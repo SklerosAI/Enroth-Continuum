@@ -623,6 +623,34 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
     EXPECT_EQ(elsewhere, 2); // Murmurwoods' long ways north and west lead on to Ironsand Desert and Ravage Roaming.
 }
 
+GAME_TEST(MM8WorldConnections, WalkingWestAlongGarroteGorgeTerrainSeamKeepsMoving) {
+    // Walking west along the terrain seam from Garrote Gorge's markerless arrival could abort.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const MapId garroteGorge = wc::outdoorMap(5);
+    const Vec2f start(-22016, 0);
+    game.teleportTo(garroteGorge, Vec3f(start.x, start.y, 1000), 180);
+    settleOnArrivalFloor(game);
+
+    auto positions = tapes.custom([] { return pParty->pos.xy(); });
+    auto maps = tapes.map();
+    auto screens = tapes.screen();
+    test.startTaping();
+    game.tick();
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    test.stopTaping();
+
+    ASSERT_EQ(positions.size(), 2);
+    EXPECT_EQ(positions.front(), start);
+    EXPECT_LT(positions.back().x, start.x);
+    EXPECT_LT(positions.back().y, start.y);
+    EXPECT_NEAR(positions.back().y, start.y, 0.001f);
+    EXPECT_EQ(maps, tape(garroteGorge));
+    EXPECT_EQ(screens, tape(SCREEN_GAME));
+}
+
 GAME_TEST(MM8WorldConnections, MurmurwoodsLongWayBordersHaveWalkableDetoursHome) {
     // Turning around at either long-way arrival leads to a third map, from which the party can still walk home.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));

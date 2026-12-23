@@ -80,8 +80,9 @@ float OutdoorTerrain::heightByPos(const Vec3f &pos) const {
             rpos = tile.v0.y - pos.y;
         }
 
-        assert(lpos >= 0 && lpos < 512);
-        assert(rpos >= 0 && rpos < 512);
+        // A position rounded to the triangle's edge can span the full tile width.
+        assert(lpos >= 0 && lpos <= 512);
+        assert(rpos >= 0 && rpos <= 512);
 
         return originz + rpos * (rz - originz) / 512 + lpos * (lz - originz) / 512;
     } else {

@@ -1237,13 +1237,25 @@ with Path(sys.argv[1]).open('a') as lock:
         self.assertEqual(receipt['status'], 'failed')
 
 class BinarySourceTests(unittest.TestCase):
-    # A fake Ninja answers -t inputs and -t deps from a JSON description next to its build tree.
+    # A fake Ninja answers -t inputs, -t deps, -t query and -n from a JSON description next to its build tree.
     NINJA = r'''
 import json, sys
 from pathlib import Path
-build, tool = Path(sys.argv[2]), sys.argv[4]
+build, mode, tool = Path(sys.argv[2]), sys.argv[3], sys.argv[4]
 spec = json.loads((build / 'fake-ninja.json').read_text())
-if tool == 'inputs':
+if mode == '-f':
+    print(f'ninja: Entering directory `{build}\'')
+    for step in spec['pending']:
+        print(step)
+    if not spec['pending']:
+        print('ninja: no work to do.')
+elif tool == 'query':
+    print('build.ninja:')
+    print('  input: RERUN_CMAKE')
+    for name in spec['manifest']:
+        print('    | ' + name)
+    print('  outputs:')
+elif tool == 'inputs':
     sys.stdout.write(''.join(name + '\0' for name in spec['inputs']))
 else:
     for obj, headers in spec['deps'].items():
@@ -1264,17 +1276,23 @@ else:
         self.ninja.write_text('#!' + sys.executable + '\n' + self.NINJA)
         self.ninja.chmod(0o700)
         self.configure(self.root)
-        (self.build / 'fake-ninja.json').write_text(json.dumps({
+        self.spec = {
             'inputs': ['src/CMakeFiles/a.dir/a.cpp.o', str(self.root / 'src/a.cpp'), 'lib/libvendor.a'],
             'deps': {'src/CMakeFiles/a.dir/a.cpp.o': ['../repo/src/a.h', '/usr/include/stdio.h'],
-                     'src/CMakeFiles/other.dir/b.cpp.o': [str(self.root / 'src/b.h')]}}))
+                     'src/CMakeFiles/other.dir/b.cpp.o': [str(self.root / 'src/b.h')]},
+            'manifest': [str(self.root / 'CMakeLists.txt'), 'CMakeFiles/cmake.verify_globs'],
+            'pending': []}
+        self.write_spec()
+        (self.build / 'build.ninja').write_text('generated')
         self.binary = self.build / 'test/Bin/UnitTest/OpenEnroth_UnitTest'
         self.binary.write_text('linked')
         self.age(self.root / 'src', 100)
+        self.age(self.root, 100)
 
     def checkout(self, name):
         root = self.base / name
         (root / 'src').mkdir(parents=True)
+        (root / 'CMakeLists.txt').write_text('add_executable(a src/a.cpp)\n')
         for file in ('a.cpp', 'a.h', 'b.h'):
             (root / 'src' / file).write_text(file + '\n')
         subprocess.run(['git', 'init', '-q', str(root)], check=True)
@@ -1287,6 +1305,9 @@ else:
         (self.build / 'CMakeCache.txt').write_text(f'CMAKE_HOME_DIRECTORY:INTERNAL={source}\n'
                                                    f'CMAKE_GENERATOR:INTERNAL={generator}\n'
                                                    f'CMAKE_MAKE_PROGRAM:FILEPATH={self.ninja}\n')
+
+    def write_spec(self):
+        (self.build / 'fake-ninja.json').write_text(json.dumps(self.spec))
 
     def age(self, directory, seconds):
         for path in directory.iterdir():
@@ -1310,6 +1331,33 @@ else:
                 self.age(self.root / 'src', 100)
         (self.root / 'src/b.h').touch()  # Belongs to another target.
         self.check()
+
+    def test_deleted_source_or_header_is_refused(self):
+        # A source file deleted after the build was left out of the comparison, and the old binary was accepted.
+        for name in ('a.cpp', 'a.h'):
+            with self.subTest(source=name):
+                (self.root / 'src' / name).unlink()
+                with self.assertRaisesRegex(ValueError, 'built from 1 files that no longer exist, .*' + name):
+                    self.check()
+                (self.root / 'src' / name).write_text(name + '\n')
+                self.age(self.root / 'src', 100)
+        self.check()
+
+    def test_build_tree_that_cmake_would_regenerate_is_refused(self):
+        # A test registered in CMake without rerunning it was missing from the binary, and the full run never noticed.
+        (self.root / 'CMakeLists.txt').write_text('add_executable(a src/a.cpp src/b.cpp)\n')
+        with self.assertRaisesRegex(ValueError, 'older than 1 of the files CMake generates it from, .*CMakeLists.txt'):
+            self.check()
+        (self.root / 'CMakeLists.txt').unlink()
+        with self.assertRaisesRegex(ValueError, 'configured from 1 files that no longer exist, .*CMakeLists.txt'):
+            self.check()
+
+    def test_binary_that_ninja_would_rebuild_is_refused(self):
+        # Ninja planned to rebuild the binary for a reason the source times did not show, and the old binary was accepted.
+        self.spec['pending'] = ['[1/2] Building CXX object src/CMakeFiles/a.dir/a.cpp.o', '[2/2] Linking CXX executable']
+        self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'ninja would still rebuild .*, starting with \\[1/2\\] Building'):
+            self.check()
 
     def test_binary_configured_from_another_checkout_needs_the_same_source(self):
         other = self.checkout('other')

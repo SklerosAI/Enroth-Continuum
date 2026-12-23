@@ -87,6 +87,53 @@ def build_tree(binary):
     raise ValueError(f'{binary} is not inside a CMake build tree, so nothing tells which source it was built from')
 
 
+def ninja_tool(ninja, build, *args):
+    result = subprocess.run([ninja, '-C', str(build), *args], capture_output=True)
+    if result.returncode:
+        raise ValueError(f'ninja {" ".join(args)} failed in {build}: {result.stderr.decode(errors="replace").strip()}')
+    return result.stdout
+
+
+def build_path(build, name):
+    return Path(os.path.normpath(build / name))  # Relative entries are relative to the build directory.
+
+
+def check_build_graph(ninja, build, binary):
+    """
+    Refuse a build tree that CMake would regenerate, or in which Ninja would still rebuild the binary. Directories
+    that CMake globs are not rescanned.
+
+    @param ninja                        Ninja executable of the build tree.
+    @param build                        Build directory.
+    @param binary                       Resolved test binary inside `build`.
+    """
+    manifest = build / 'build.ninja'
+    if not manifest.is_file():
+        raise ValueError(f'{build} has no build.ninja')
+    generated = manifest.stat().st_mtime_ns
+    inputs, reading = [], False
+    for line in ninja_tool(ninja, build, '-t', 'query', 'build.ninja').decode(errors='surrogateescape').splitlines():
+        if line.startswith('  ') and not line.startswith('    '):
+            reading = line.strip().startswith('input:')
+        elif reading and line.strip():
+            inputs.append(build_path(build, line.strip().lstrip('|').strip()))
+    configured = [path for path in inputs if not path.resolve().is_relative_to(build)]  # CMake's stamps in the build tree change on every build.
+    missing = sorted(path for path in configured if not path.exists())
+    if missing:
+        raise ValueError(f'{build} was configured from {len(missing)} files that no longer exist, {missing[0]} among them. '
+                         'Rerun CMake and build first')
+    newer = sorted(path for path in configured if path.stat().st_mtime_ns > generated)
+    if newer:
+        raise ValueError(f'{build} is older than {len(newer)} of the files CMake generates it from, {newer[0]} among them. '
+                         'Rerun CMake and build first')
+    # An absolute manifest path is a different node from the build.ninja its regeneration edge writes, so the dry run
+    # skips the regeneration that CMake's glob check schedules on every run.
+    plan = ninja_tool(ninja, build, '-f', str(manifest), '-n', binary.relative_to(build).as_posix())
+    steps = [line for line in plan.decode(errors='replace').splitlines() if line.strip() and not line.startswith('ninja: Entering directory')]
+    if steps != ['ninja: no work to do.']:
+        raise ValueError(f'ninja would still rebuild {binary}, starting with {steps[0] if steps else "an unnamed step"}. Build it first')
+
+
 def ninja_sources(ninja, build, binary, source):
     """
     List the source files a Ninja build links into a binary, headers included.
@@ -95,32 +142,29 @@ def ninja_sources(ninja, build, binary, source):
     @param build                        Build directory.
     @param binary                       Resolved test binary inside `build`.
     @param source                       Resolved source directory the build was configured from.
-    @return                             Existing files under `source` that the binary is built from.
+    @return                             Files under `source` that the binary is built from.
     """
-    def tool(*args):
-        result = subprocess.run([ninja, '-C', str(build), '-t', *args], capture_output=True)
-        if result.returncode:
-            raise ValueError(f'ninja -t {args[0]} failed in {build}: {result.stderr.decode(errors="replace").strip()}')
-        return result.stdout
-
-    def absolute(name):
-        return Path(os.path.normpath(build / name))  # Relative entries are relative to the build directory.
-
-    inputs = {absolute(os.fsdecode(name)) for name in tool('inputs', '-0', '-E', binary.relative_to(build).as_posix()).split(b'\0') if name}
+    inputs = {build_path(build, os.fsdecode(name))
+              for name in ninja_tool(ninja, build, '-t', 'inputs', '-0', '-E', binary.relative_to(build).as_posix()).split(b'\0') if name}
     wanted, headers = False, set()
-    for line in tool('deps').decode(errors='surrogateescape').splitlines():
+    for line in ninja_tool(ninja, build, '-t', 'deps').decode(errors='surrogateescape').splitlines():
         if line.startswith(' '):
             if wanted:
                 headers.add(line.strip())
         elif match := re.match(r'(.*): #deps [0-9]+', line):
-            wanted = absolute(match[1]) in inputs
-    files = {path.resolve() for path in inputs | {absolute(name) for name in headers}}
-    return {path for path in files if path.is_relative_to(source) and not path.is_relative_to(build) and path.is_file()}
+            wanted = build_path(build, match[1]) in inputs
+    files = {path.resolve() for path in inputs | {build_path(build, name) for name in headers}}
+    files = {path for path in files if path.is_relative_to(source) and not path.is_relative_to(build)}
+    missing = sorted(path for path in files if not path.is_file())
+    if missing:
+        raise ValueError(f'{binary} was built from {len(missing)} files that no longer exist, {missing[0]} among them. Build it first')
+    return files
 
 
 def check_binary_source(root, binary, identity):
     """
-    Refuse a test binary that was not built from the source under test, or that is older than a file it is built from.
+    Refuse a test binary that was not built from the source under test, that is older than a file it is built from,
+    or whose build tree has build or regeneration work pending.
 
     @param root                         Repository root.
     @param binary                       Resolved test binary.
@@ -142,6 +186,7 @@ def check_binary_source(root, binary, identity):
     if cache.get('CMAKE_GENERATOR') != 'Ninja' or not cache.get('CMAKE_MAKE_PROGRAM'):
         raise ValueError(f'{binary} comes from a {cache.get("CMAKE_GENERATOR", "unknown")} build tree. Only a Ninja build '
                          'records the inputs that prove a binary is current')
+    check_build_graph(cache['CMAKE_MAKE_PROGRAM'], build, binary)
     built = binary.stat().st_mtime_ns
     newer = sorted(path for path in ninja_sources(cache['CMAKE_MAKE_PROGRAM'], build, binary, source) if path.stat().st_mtime_ns > built)
     if newer:

@@ -315,6 +315,7 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8MissileAliases.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7HouseHours.cpp
+        GameTests_MidnightClocks.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7SoftLocks.cpp
         GameTests_MM7Bookshelves.cpp

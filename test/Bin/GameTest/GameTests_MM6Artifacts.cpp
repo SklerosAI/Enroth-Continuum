@@ -216,22 +216,22 @@ GAME_TEST(MM6ArtifactBonus, ArtifactsRaiseStats) {
     // Artifacts gave none of their stat, hit point, spell point or resistance bonuses. A character who puts one on
     // sees it on the stats tab.
     const std::vector<ArtifactCase> cases = {
-        {687, 401, 1, SKILL_INVALID, {{LSTR_MIGHT, 20}}, {}}, // Thor.
-        {353, 402, 0, SKILL_INVALID, {{LSTR_MIGHT, 20}}, {}}, // Conan.
-        {257, 403, 0, SKILL_INVALID, {{LSTR_MIGHT, 30}}, {}}, // Excalibur.
-        {808, 404, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 40}}, {}}, // Merlin.
+        {687, 401, 1, SKILL_INVALID, {{LSTR_MIGHT, 20}}, {}},
+        {353, 402, 0, SKILL_INVALID, {{LSTR_MIGHT, 20}}, {}},
+        {257, 403, 0, SKILL_INVALID, {{LSTR_MIGHT, 30}}, {}},
+        {808, 404, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 40}}, {}},
         {485, 406, 0, SKILL_CHAIN, {{LSTR_HIT_POINTS, 25}, {LSTR_FIRE, 10}, {LSTR_ELECTRICITY, 10}, {LSTR_COLD, 10}, {LSTR_POISON, 10}},
-         {LSTR_ARMOR_CLASS}}, // Galahad.
-        {907, 407, 0, SKILL_PLATE, {{LSTR_ENDURANCE, 30}}, {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}}, // Pellinore.
-        {36, 408, 1, SKILL_INVALID, {{LSTR_ACCURACY, 30}}, {LSTR_ARMOR_CLASS}}, // Valeria.
+         {LSTR_ARMOR_CLASS}},
+        {907, 407, 0, SKILL_PLATE, {{LSTR_ENDURANCE, 30}}, {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}},
+        {36, 408, 1, SKILL_INVALID, {{LSTR_ACCURACY, 30}}, {LSTR_ARMOR_CLASS}},
         {552, 409, 1, SKILL_INVALID, {{LSTR_MIGHT, 10}, {LSTR_INTELLECT, 10}, {LSTR_PERSONALITY, 10}, {LSTR_ENDURANCE, 10},
                                       {LSTR_ACCURACY, 10}, {LSTR_SPEED, 10}, {LSTR_LUCK, 10}},
-         {LSTR_HIT_POINTS, LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}}, // Arthur.
-        {117, 410, 0, SKILL_INVALID, {{LSTR_LUCK, 30}}, {LSTR_ARMOR_CLASS}}, // Pendragon.
-        {22, 411, 0, SKILL_INVALID, {{LSTR_SPEED, 30}}, {LSTR_ARMOR_CLASS}}, // Lucius.
-        {{}, 412, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 30}}, {LSTR_ARMOR_CLASS}}, // Guinevere.
-        {{}, 413, 1, SKILL_INVALID, {{LSTR_SPELL_POINTS, 25}}, {LSTR_ARMOR_CLASS}}, // Igraine.
-        {{}, 414, 3, SKILL_INVALID, {{LSTR_SPELL_POINTS, 20}}, {LSTR_ARMOR_CLASS}}, // Morgan.
+         {LSTR_HIT_POINTS, LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}},
+        {117, 410, 0, SKILL_INVALID, {{LSTR_LUCK, 30}}, {LSTR_ARMOR_CLASS}},
+        {22, 411, 0, SKILL_INVALID, {{LSTR_SPEED, 30}}, {LSTR_ARMOR_CLASS}},
+        {{}, 412, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 30}}, {LSTR_ARMOR_CLASS}},
+        {{}, 413, 1, SKILL_INVALID, {{LSTR_SPELL_POINTS, 25}}, {LSTR_ARMOR_CLASS}},
+        {{}, 414, 3, SKILL_INVALID, {{LSTR_SPELL_POINTS, 20}}, {LSTR_ARMOR_CLASS}},
     };
     checkArtifactCases(game, test, tapes, cases);
 }
@@ -239,25 +239,25 @@ GAME_TEST(MM6ArtifactBonus, ArtifactsRaiseStats) {
 GAME_TEST(MM6ArtifactBonus, RelicsRaiseStatsAndTakeTheirToll) {
     // Relics gave neither their bonuses nor their drawbacks. A character who puts one on sees both on the stats tab.
     const std::vector<ArtifactCase> cases = {
-        {4, 415, 0, SKILL_INVALID, {{LSTR_LUCK, 20}}, {}}, // Hades.
-        {353, 416, 1, SKILL_INVALID, {{LSTR_FIRE, 25}}, {}}, // Ares.
+        {4, 415, 0, SKILL_INVALID, {{LSTR_LUCK, 20}}, {}},
+        {353, 416, 1, SKILL_INVALID, {{LSTR_FIRE, 25}}, {}},
         {10, 417, 0, SKILL_SPEAR, {{LSTR_MIGHT, 20}, {LSTR_ENDURANCE, 20}, {LSTR_ACCURACY, 20}, {LSTR_SPEED, -10}},
-         {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}}, // Poseidon.
-        {27, 418, 0, SKILL_INVALID, {{LSTR_HIT_POINTS, 100}, {LSTR_LUCK, -50}}, {}}, // Cronos.
-        {157, 419, 0, SKILL_INVALID, {{LSTR_MIGHT, 50}, {LSTR_ENDURANCE, 20}, {LSTR_INTELLECT, -30}}, {LSTR_HIT_POINTS}}, // Hercules.
-        {9, 420, 0, SKILL_BOW, {{LSTR_FIRE, -10}, {LSTR_ELECTRICITY, -10}, {LSTR_COLD, -10}, {LSTR_POISON, -10}}, {}}, // Artemis.
+         {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}},
+        {27, 418, 0, SKILL_INVALID, {{LSTR_HIT_POINTS, 100}, {LSTR_LUCK, -50}}, {}},
+        {157, 419, 0, SKILL_INVALID, {{LSTR_MIGHT, 50}, {LSTR_ENDURANCE, 20}, {LSTR_INTELLECT, -30}}, {LSTR_HIT_POINTS}},
+        {9, 420, 0, SKILL_BOW, {{LSTR_FIRE, -10}, {LSTR_ELECTRICITY, -10}, {LSTR_COLD, -10}, {LSTR_POISON, -10}}, {}},
         {808, 421, 0, SKILL_CHAIN, {{LSTR_ENDURANCE, -30}, {LSTR_LUCK, 20}, {LSTR_FIRE, 20}, {LSTR_ELECTRICITY, 20}, {LSTR_COLD, 20},
                                     {LSTR_POISON, 20}},
-         {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}}, // Apollo.
-        {907, 422, 1, SKILL_PLATE, {{LSTR_HIT_POINTS, 50}, {LSTR_SPELL_POINTS, 50}, {LSTR_LUCK, 50}, {LSTR_INTELLECT, -50}}, {LSTR_ARMOR_CLASS}}, // Zeus.
-        {84, 423, 1, SKILL_INVALID, {{LSTR_LUCK, 20}, {LSTR_SPEED, -20}}, {LSTR_ARMOR_CLASS}}, // Aegis.
+         {LSTR_HIT_POINTS, LSTR_ARMOR_CLASS}},
+        {907, 422, 1, SKILL_PLATE, {{LSTR_HIT_POINTS, 50}, {LSTR_SPELL_POINTS, 50}, {LSTR_LUCK, 50}, {LSTR_INTELLECT, -50}}, {LSTR_ARMOR_CLASS}},
+        {84, 423, 1, SKILL_INVALID, {{LSTR_LUCK, 20}, {LSTR_SPEED, -20}}, {LSTR_ARMOR_CLASS}},
         {265, 424, 0, SKILL_INVALID, {{LSTR_SPEED, -40}, {LSTR_FIRE, 50}, {LSTR_ELECTRICITY, 50}, {LSTR_COLD, 50}, {LSTR_POISON, 50}},
-         {LSTR_ARMOR_CLASS}}, // Odin.
-        {875, 425, 0, SKILL_INVALID, {{LSTR_MIGHT, 100}, {LSTR_SPEED, -40}}, {LSTR_ARMOR_CLASS}}, // Atlas.
-        {875, 426, 1, SKILL_INVALID, {{LSTR_SPEED, 100}, {LSTR_ACCURACY, -40}}, {LSTR_ARMOR_CLASS}}, // Hermes.
-        {875, 427, 2, SKILL_INVALID, {{LSTR_PERSONALITY, 100}, {LSTR_LUCK, -40}}, {LSTR_ARMOR_CLASS}}, // Aphrodite.
-        {1038, 428, 2, SKILL_INVALID, {{LSTR_INTELLECT, 100}, {LSTR_MIGHT, -40}}, {LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}}, // Athena.
-        {1020, 429, 3, SKILL_INVALID, {{LSTR_HIT_POINTS, 50}, {LSTR_LUCK, 50}, {LSTR_PERSONALITY, -50}}, {LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}}, // Hera.
+         {LSTR_ARMOR_CLASS}},
+        {875, 425, 0, SKILL_INVALID, {{LSTR_MIGHT, 100}, {LSTR_SPEED, -40}}, {LSTR_ARMOR_CLASS}},
+        {875, 426, 1, SKILL_INVALID, {{LSTR_SPEED, 100}, {LSTR_ACCURACY, -40}}, {LSTR_ARMOR_CLASS}},
+        {875, 427, 2, SKILL_INVALID, {{LSTR_PERSONALITY, 100}, {LSTR_LUCK, -40}}, {LSTR_ARMOR_CLASS}},
+        {1038, 428, 2, SKILL_INVALID, {{LSTR_INTELLECT, 100}, {LSTR_MIGHT, -40}}, {LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}},
+        {1020, 429, 3, SKILL_INVALID, {{LSTR_HIT_POINTS, 50}, {LSTR_LUCK, 50}, {LSTR_PERSONALITY, -50}}, {LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}},
     };
     checkArtifactCases(game, test, tapes, cases);
 }
@@ -273,10 +273,10 @@ GAME_TEST(MM6ArtifactBonus, SwiftArtifactsShortenRecovery) {
         int recovery;
     };
     const Case cases[] = {
-        {61, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 200}, // Staff.
-        {404, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 157}, // Merlin.
-        {42, ITEM_SLOT_BOW, SKILL_BOW, 1000, 200}, // Longbow.
-        {405, ITEM_SLOT_BOW, SKILL_BOW, 1000, 157}, // Percival.
+        {61, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 200},
+        {404, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 157},
+        {42, ITEM_SLOT_BOW, SKILL_BOW, 1000, 200},
+        {405, ITEM_SLOT_BOW, SKILL_BOW, 1000, 157},
     };
     for (const Case &c : cases) {
         SCOPED_TRACE(fmt::format("weapon={}", c.weapon));
@@ -337,11 +337,11 @@ GAME_TEST(MM6ArtifactEffects, RelicsAddElementalDamage) {
     const MonsterId veteran = static_cast<MonsterId>(63);
     const MonsterId spider = static_cast<MonsterId>(162);
     const Case cases[] = {
-        {415, SKILL_SWORD, veteran, SPAWN_DUMMY, true, 20}, // Hades.
+        {415, SKILL_SWORD, veteran, SPAWN_DUMMY, true, 20},
         {415, SKILL_SWORD, spider, SPAWN_STATIONARY, true, 0},
         {415, SKILL_SWORD, spider, SPAWN_STATIONARY, false, 20},
-        {416, SKILL_MACE, veteran, SPAWN_DUMMY, true, 30}, // Ares.
-        {420, SKILL_BOW, veteran, SPAWN_DUMMY, true, 20}, // Artemis.
+        {416, SKILL_MACE, veteran, SPAWN_DUMMY, true, 30},
+        {420, SKILL_BOW, veteran, SPAWN_DUMMY, true, 20},
     };
     for (const Case &c : cases) {
         SCOPED_TRACE(fmt::format("relic={} monster={} fix={}", c.relic, std::to_underlying(c.monster), c.fix));

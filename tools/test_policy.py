@@ -995,7 +995,8 @@ def run_checks_parallel(root, plan, args, before, paths=(), donor_paths=()):
                         continue
                     # Unknown path-valued test settings may name writable shared roots. Keep those selections exclusive.
                     read_only_paths = {'ENROTH_MM6_PATCH_REFERENCE', 'ENROTH_MM6_ARCOMAGE_MM7_DATA',
-                                       'ENROTH_MM7_MINOTAUR_ICONS', 'ENROTH_MINOTAUR_MM8_DATA', 'ENROTH_MM8_MM7_DATA'}
+                                       'ENROTH_MM7_MINOTAUR_ICONS', 'ENROTH_MINOTAUR_MM8_DATA', 'ENROTH_MM8_MM7_DATA',
+                                       'ENROTH_MM8_NATIVE_SAVE_DIR', 'ENROTH_MM7_NATIVE_SAVE_DIR'}
                     def exclusive(s):
                         return any(os.path.isabs(v) and k not in read_only_paths for k, v in s['check'].get('env', {}).items())
                     if active and (exclusive(state) or any(exclusive(v['state']) for v in active)):

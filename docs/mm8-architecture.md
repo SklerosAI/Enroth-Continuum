@@ -981,7 +981,11 @@ before callbacks. Failed preflight retains the prior flags and pending operation
 clears transaction/UI authority and returns to Main Menu rather than exposing a partial playable world.
 
 Manual, quick and transition autosaves share the MM8 capture/validate/commit route.
-Native import remains unadmitted. A future importer must stage completely before writing a new MM8-profile slot.
+`gameplay.fix_mm8_original_save_import` defaults on and admits original `.dod` files from the MM8 profile's
+`saves` folder through the Load menu. The import uses Party playing time, permits an earlier valid current-map
+visit stamp, and starts the selected gameplay RNG from its default state. NPC names resolve through the authored
+table. Import metadata records the native origin of retained transient bytes. The original slot is read-only
+and continuation writes a separate `.mm8` slot through the ordinary save transaction.
 Profile isolation is enforced at startup and slot admission, not only by using a different extension.
 
 ## Presentation and media

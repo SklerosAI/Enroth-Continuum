@@ -18,6 +18,9 @@ struct MM8SessionFeatures {
     bool requiresStorage = false;
 };
 
+inline constexpr std::string_view MM8_NATIVE_IMPORT_ENTRY = "ec8original.bin";
+inline constexpr std::string_view MM8_NATIVE_IMPORT_VERSION = "EC8I1";
+
 inline constexpr std::string_view MM8_SESSION_SCHEMA_ENTRY = "ec8session.bin";
 
 /** Versioned port producer declaration. Version1/title8 requires the ID-keyed fork owner; native bytes stay native. */

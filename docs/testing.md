@@ -1415,6 +1415,8 @@ The harness helpers (`driveMovementInput`, `fightActorWithAttackInput`) are in
 | `ENROTH_MM6_*_ENABLE` | Individual `DISABLED_` MM6 tests | Admits one gate child, with the exact value the runner sets. |
 | `ENROTH_MM6_MAP_SWEEP_*`, `ENROTH_MM6_COMBAT_SWEEP_*` | `MM6MapSweep` tests | Set by the sweep runners. |
 | `MM6_OFFSCREEN_*`, `MM7_OFFSCREEN_*` | Capture tests | See [Hidden frame captures](#hidden-frame-captures). |
+| `ENROTH_MM8_NATIVE_SAVE_DIR` | `MM8OriginalSaves` | Absolute read-only fixture folder. Run each exact MM8 case as a separate headless selection to create its owner-only temporary profile. |
+| `ENROTH_MM7_NATIVE_SAVE_DIR` | `MM7OriginalSaves.ManualSaveControl` | Absolute read-only fixture folder. The control uses the ordinary RAM test profile. |
 | `ENROTH_MM7_MOD_DIR`, `ENROTH_MM7_ALL_ARTIFACTS_STORAGE`, `ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY` | Engine, MM7 mod tests | See [Mods and Atlas](mods-and-atlas.md). |
 | `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` | Engine, MM6 vendor refresh tests | See [Mods and Atlas](mods-and-atlas.md). The tests set it themselves. |
 | `EC_MM7_MAX_SAVE_SNAPSHOTS`, `EC_MM7_MAX_SESSIONS` | `mm7_playtest_capture.sh` | Recorder caps when the option is absent. |

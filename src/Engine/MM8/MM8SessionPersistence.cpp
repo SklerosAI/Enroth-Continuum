@@ -46,6 +46,7 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Logger/Logger.h"
+#include "Library/Random/MersenneTwisterRandomEngine.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
@@ -266,8 +267,16 @@ static void retractDragoonClass() {
 }
 
 std::optional<mm8::SessionSlotCandidate> mm8::readSessionSlot(const std::filesystem::path &profile, std::string_view slot) {
+    std::optional<GameplayRandomState> originalRng;
+    if (slot.ends_with(".dod") && engine->config->gameplay.FixMM8OriginalSaveImport.value()) {
+        originalRng.emplace();
+        originalRng->type = application->component<EngineRandomComponent>()->type();
+        if (originalRng->type == RANDOM_ENGINE_MERSENNE_TWISTER)
+            originalRng->mtState = MersenneTwisterRandomEngine().stateText();
+    }
+    const auto *rng = originalRng ? &*originalRng : nullptr;
     try {
-        auto file = readSessionFile(GameTitle::MM8, profile, slot, engine->_mm8SessionResources->view());
+        auto file = readSessionFile(GameTitle::MM8, profile, slot, engine->_mm8SessionResources->view(), {}, rng);
         if (!file)
             return std::nullopt;
         return SessionSlotCandidate{std::move(*file)};
@@ -276,7 +285,7 @@ std::optional<mm8::SessionSlotCandidate> mm8::readSessionSlot(const std::filesys
         if (!dragoon)
             throw;
         try {
-            if (auto file = readSessionFile(GameTitle::MM8, profile, slot, dragoon->view()))
+            if (auto file = readSessionFile(GameTitle::MM8, profile, slot, dragoon->view(), {}, rng))
                 return SessionSlotCandidate{std::move(*file), true};
         } catch (const Exception &) {
             // The live resources' refusal is reported instead.

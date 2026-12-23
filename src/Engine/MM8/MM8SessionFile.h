@@ -12,6 +12,7 @@
 #include "Engine/GameTitle.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 
+struct GameplayRandomState;
 struct MM8SessionResources;
 
 namespace mm8 {
@@ -28,10 +29,11 @@ using SessionCandidateAdmission = std::function<void(const MM8StagedSession &)>;
  * Read-only primary/valid-backup selection for an explicit native .mm8 slot. Returns no candidate when neither
  * file exists; refuses when no existing candidate validates as a complete detached session. Does not repair the
  * primary. The returned session owns its packet bytes independently of the file/read buffer and resource arguments.
- * Matching copied resources remain the caller's responsibility. No startup profile or live load admission.
+ * A supplied initial RNG state also allows read-only .dod import. Matching copied resources remain the caller's
+ * responsibility. No startup profile or live load admission.
  */
 std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
-    std::string_view slotName, const MM8SessionResources &resources, const SessionCandidateAdmission &admit = {});
+    std::string_view slotName, const MM8SessionResources &resources, const SessionCandidateAdmission &admit = {}, const GameplayRandomState *originalRng = nullptr);
 
 /**
  * Validates the entire proposed/old/readback session through the shared durable atomic transaction. Explicit MM8

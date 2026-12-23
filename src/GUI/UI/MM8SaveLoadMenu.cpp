@@ -36,7 +36,7 @@
 #include "Utility/String/Ascii.h"
 
 bool isMM8AutoOrQuickSaveSlot(std::string_view name) {
-    return ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
+    return name.ends_with(".dod") || ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
 }
 
 static SaveGameHeader slotHeader(const MM8SessionHeader &header) {
@@ -97,7 +97,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
         std::string name = entry->path().filename().string();
         if (name.ends_with(".mm8.bak"))
             name.resize(name.size() - 4);
-        if (name.ends_with(".mm8"))
+        if (name.ends_with(".mm8") || (name.ends_with(".dod") && engine->config->gameplay.FixMM8OriginalSaveImport.value()))
             names.insert(std::move(name));
     }
     if (error) {
@@ -139,7 +139,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
                 retainMalformedSlot(*profile, name);
             continue;
         }
-        if (ascii::noCaseEquals(name, "autosave.mm8"))
+        if (ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseEquals(name, "autosave.dod"))
             slot.header.name = localization->str(LSTR_AUTOSAVE);
         else if (isCrashAutosaveSlot(name))
             slot.header.name = crashAutosaveTitle();

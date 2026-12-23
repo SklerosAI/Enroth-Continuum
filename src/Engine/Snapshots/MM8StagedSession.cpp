@@ -2,6 +2,7 @@
 
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -61,13 +62,39 @@ struct MM8StagedSession::State {
     std::unique_ptr<OutdoorDelta_MM8> outdoorDelta;
 };
 
+static MM8PartyRecord nativeImportCoverageSeed(const MM8PartyRecord &seed, const MM8PartyRecord &record) {
+    const auto imported = record.bytes();
+    const auto startup = std::to_integer<unsigned int>(imported[0x718]);
+    if ((startup != 0 && startup != 1 && startup != 15) ||
+        (std::to_integer<unsigned int>(imported[0x8A0]) & ~2u) ||
+        imported[0x8A1] != std::byte() || imported[0x8A2] != std::byte() || imported[0x8A3] != std::byte() ||
+        (imported[0x8A4] != std::byte(0) && imported[0x8A4] != std::byte(1)) ||
+        imported[0x8A5] != std::byte() || imported[0x8A6] != std::byte() || imported[0x8A7] != std::byte())
+        throw Exception("Original MM8 Party has unsupported startup flags or alignment");
+
+    constexpr std::array<std::pair<size_t, size_t>, 6> retainedRanges = {{
+        {0x6D8, 0x6F0}, // Previous-frame movement state. The restore starts at the saved current pose.
+        {0x708, 0x70C}, // Footstep sound countdown.
+        {0x718, 0x719}, // Startup byte written by Party creation and reset.
+        {0x71C, 0x738}, // Calendar cache derived from the playing time.
+        {0x86E, 0x88E}, // Party creation's random array.
+        {0x8A0, 0x8A8}, // Input running flag and neutral interface alignment.
+    }};
+    std::string bytes(reinterpret_cast<const char *>(seed.bytes().data()), seed.bytes().size());
+    for (const auto &[first, last] : retainedRanges)
+        bytes.replace(first, last - first, reinterpret_cast<const char *>(imported.data() + first), last - first);
+    return MM8PartyRecord(Blob::fromString(std::move(bytes)));
+}
+
 static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFieldProjection &projection,
-    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
+    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier, bool fromOriginal) {
     requireMM8SupportedPartyState(projection.party());
     // This is a validation baseline, never a replacement for the retained original. The current port producer
     // starts from the proven reset and writes only owned fields. Any other nonneutral bytes need a real owner
     // before live admission. In particular this catches currently omitted native services/resistance words.
-    const auto seed = makeMM8NewSessionBacking(GameTitle::MM8, readMM8PartyHeader(record));
+    auto seed = makeMM8NewSessionBacking(GameTitle::MM8, readMM8PartyHeader(record));
+    if (fromOriginal)
+        seed = nativeImportCoverageSeed(seed, record);
     auto covered = captureMM8PartyFieldGroups(projection.party(), seed, resources.portraits, resources.inventory,
                                                   resources.presentation, resources.beacons, previews, allowEmptyNativeParty, carrier);
     const auto services = makeMM8SessionServicesContext(resources);
@@ -94,6 +121,14 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     staged->entities = std::make_unique<MM8MapEntityContext>(*resources.entities);
     const Blob owned = Blob::copy(bytes); // A non-owning caller view must not become retained session backing.
     deserialize(owned, &staged->packet);
+    const auto &entries = staged->packet.entries();
+    const auto hasEntry = [&](std::string_view name) {
+        return std::ranges::any_of(entries, [&](const auto &entry) { return ascii::noCaseEquals(entry.name, name); });
+    };
+    const bool fromOriginal = hasEntry(MM8_NATIVE_IMPORT_ENTRY);
+    if (fromOriginal && staged->packet.read(MM8_NATIVE_IMPORT_ENTRY).str() != MM8_NATIVE_IMPORT_VERSION)
+        throw Exception("Unsupported original MM8 import metadata");
+    const bool originalVisitTime = fromOriginal && !hasEntry(MM8_SESSION_SCHEMA_ENTRY);
     deserialize(staged->packet.read("header.bin"), &staged->header);
     (void)staged->header.title();
     MM8PartyRecord party(staged->packet.read("party.bin"));
@@ -183,7 +218,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
                                                                  resources.presentation, resources.beacons, previews, features.requiresExtendedRoster, &carrier);
     const auto services = makeMM8SessionServicesContext(resources);
     applyMM8PartyServices(party, services, &staged->projection->party());
-    requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster, &carrier);
+    requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster, &carrier, fromOriginal);
     if (extra)
         applyMM8AdditionalCharacters(*extra, recruits, characterContext, &staged->projection->party());
     if (classState) {
@@ -229,6 +264,10 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     applyMM8NpcState(npc, resources.npcs, &staged->npcs);
     MM8NpcBacking coveredNpc(Blob::fromString(std::string(MM8NpcBacking::npcByteSize, '\0')),
                              Blob::fromString(std::string(MM8NpcBacking::groupByteSize, '\0')));
+    if (fromOriginal) {
+        for (int row = 1; row < MM8NpcBacking::npcCount; ++row)
+            coveredNpc.setDword(row, 0, npc.dword(row, 0)); // Runtime names come from the authored NPC table.
+    }
     MM8NpcState npcCoverage;
     applyMM8NpcState(coveredNpc, resources.npcs, &npcCoverage);
     npcCoverage.records = staged->npcs.records;
@@ -274,8 +313,15 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             for (const auto &actor : delta.actors)
                 if (actor.npcId < 0 || static_cast<size_t>(actor.npcId) >= MM8NpcBacking::npcCount)
                     throw Exception("MM8 session map has an unowned NPC link");
-            if (current && delta.lastVisitTime != staged->header.playingTimeTicks())
-                throw Exception("MM8 current map delta is stale at the capture boundary");
+            if (current) {
+                const int64_t playingTime = staged->header.playingTimeTicks();
+                if (originalVisitTime) {
+                    if (delta.lastVisitTime < 0 || delta.lastVisitTime > playingTime)
+                        throw Exception("Original MM8 map visit is outside its Party calendar");
+                } else if (delta.lastVisitTime != playingTime) {
+                    throw Exception("MM8 current map delta is stale at the capture boundary");
+                }
+            }
         };
         if (indoor) {
             auto base = std::make_unique<IndoorLocation_MM8>();

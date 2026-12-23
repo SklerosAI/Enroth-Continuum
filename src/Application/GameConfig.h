@@ -819,6 +819,9 @@ class GameConfig : public Config {
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
 
+        Bool FixMM8OriginalSaveImport = {this, "fix_mm8_original_save_import", true,
+            "MM8 only. Load original .dod files from the profile saves folder and continue in a new .mm8 slot."};
+
         Bool FixMM8SaveScreenshots = {this, "fix_mm8_save_screenshots", true,
             "MM8 only. A save's screenshot shows the middle of the view at its true proportions, as the GrayFace patch "
             "does. In vanilla the whole wide view was squeezed into it, so it looked shrunk horizontally."};

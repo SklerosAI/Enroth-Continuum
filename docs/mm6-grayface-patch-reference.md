@@ -588,38 +588,38 @@ hint shown for a map entrance), `op 6` is `MoveToMap`, `op 7` is `OpenChest`, `o
 
 ### Scripts (`00 patch.icons.lod`)
 
-| File | Map | Change | Readme entry |
-| --- | --- | --- | --- |
-| `oute3.evt` | New Sorpigal | `MouseOver 0` added for events 101 to 103 | Missing dungeon/house hints in all outdoor locations |
-| `outd3.evt` | Castle Ironfist | `MouseOver 0` added for events 90 to 94 | same |
-| `oute1`, `oute2`, `outd1`, `outd2`, `outc1`, `outb3` `.evt` | Eel Infested Waters, Misty Islands, Silver Cove, Bootleg Bay, Frozen Highlands, Dragonsand | one `MouseOver 0` added | same |
-| `outa1.evt` | Sweet Water | `MouseOver 0` added for events 90 and 205 | same |
-| `outa3.evt` | Hermit's Isle | `MouseOver 0` added for event 90 | same |
-| `outc2.evt` | Free Haven | `MouseOver 0` added for events 150 to 153 | explicit empty hover hints for those entrance events. The Smuggler's Guild uses the original event 46 |
-| `outc3.evt` | Mire of the Damned | hint and `SpeakInHouse` moved from event 68 to 69, two hints added | Duplicated house, hints |
-| `outa2.evt` | Paradise Valley | house event 65 moved to 66, fountain `Cmp` branch target 6 to 7 | Depleted fountain showed the wrong text, duplicated house |
-| `outb1.evt` | Kriegspire | Temple of Baa `MoveToMap` direction, four hints, fountain flag `0x6d5` to `0x8d5` | Wrong entry direction, Blackshire and Kriegspire fountains shared a flag |
-| `outb2.evt` | Blackshire | events 73 and 68 gain `RefundChestArtifacts`, Lair of the Wolf direction, two hints | Repeatable statuettes reward, lost artifacts, wrong direction |
-| `d04.evt` | Hall of the Fire Lord | chest events 42 and 61 restructured | Locked chest not openable after the trap detonated |
-| `d06.evt` | Dragoons' Caverns | chest events 38 and 43 restructured | Quest item lost if the chest was opened by explosion, chests duplicated after the quest |
-| `d10.evt` | Dragoons' Keep | chest events 29 and 42 restructured | Duplicated chest, Mordred dagger chest handling |
-| `d11.evt` | Corlagon's Estate | event 50 step 7 `OpenChest` 8 to 11 | Quest item chest handling |
-| `d13.evt` | The Monolith | event 24 per-class branches collapsed to one check | +5 Personality only for unpromoted Cleric and Druid |
-| `d16.evt` | Warlord's Fortress | event 36 extended with a second quest-item check | Quest item chest handling |
-| `d18.evt` | Gharik's Forge | event 48 extended with `RefundChestArtifacts` | Artifacts generated in inaccessible chests |
-| `d19.evt` | Agar's Laboratory | event 20 `OpenChest` 0 to 2, event 35 reordered with a `Compare` guard | +50 Intellect any number of times, duplicated chests |
-| `hive.evt` | The Hive | event 100 gains `RefundChestArtifacts` | Artifacts in inaccessible chests |
-| `pyramid.evt` | Tomb of VARN | event 41 gains refund steps | same |
-| `sci-fi.evt` | Control Center | event 72 gains a hint and `OpenChest` 14 | Duplicated chest |
-| `t3.evt` | Temple of Tsantsa | event 55 variable `0x169` to `0x16a` | Spear under the pillow unobtainable, variable conflict |
-| `t5.evt` | Temple of the Moon | altar events 16 and 21 | Might altar only below 50, Luck altar gives every member +5 instead of giving the first +2 |
-| `t7.evt` | Superior Temple of Baa | event 29 `OpenChest` 6 to 0 | Duplicated chests |
-| `cd2.evt` | Castle Darkmoor | event 29 `MoveToMap` flag, event 58 variable | Cube side not teleporting, barrier opening on reload |
-| `oracle.evt` | Oracle of Enroth | event 2 split, new event 18 | Oracle gave wrong hints, star screen closing instead of opening |
-| `sewer.evt` | Free Haven Sewer | event 25 `MoveToMap` destination | Richard Harp's exit led to a different house |
-| `zarena.evt` | The Arena | exit `MoveToMap` confirm flag | Exit doors didn't ask for confirmation |
-| `global.evt` | all maps | event 46 (circus prizes) rewritten, event 105 (Slicker Silvertongue) removed | Circus removed all trophies, Cloak of Baa given repeatedly |
-| `d01.evt`, `t1.evt`, `dobjlist.bin`, `items.txt`, `npctext.txt`, `quests.txt`, `skilldes.txt` | | byte-identical to GOG 1.2 | shipped for localisation builds, no change for us |
+| File | Change | Readme entry |
+| --- | --- | --- |
+| `oute3.evt` | `MouseOver 0` added for events 101 to 103 | Missing dungeon/house hints in all outdoor locations |
+| `outd3.evt` | `MouseOver 0` added for events 90 to 94 | same |
+| `oute1`, `oute2`, `outd1`, `outd2`, `outc1`, `outb3` `.evt` | one `MouseOver 0` added | same |
+| `outa1.evt` | `MouseOver 0` added for events 90 and 205 | same |
+| `outa3.evt` | `MouseOver 0` added for event 90 | same |
+| `outc2.evt` | `MouseOver 0` added for events 150 to 153 | explicit empty hover hints for those entrance events. The Smuggler's Guild uses the original event 46 |
+| `outc3.evt` | hint and `SpeakInHouse` moved from event 68 to 69, two hints added | Duplicated house, hints |
+| `outa2.evt` | house event 65 moved to 66, fountain `Cmp` branch target 6 to 7 | Depleted fountain showed the wrong text, duplicated house |
+| `outb1.evt` | Temple of Baa `MoveToMap` direction, four hints, fountain flag `0x6d5` to `0x8d5` | Wrong entry direction, Blackshire and Kriegspire fountains shared a flag |
+| `outb2.evt` | events 73 and 68 gain `RefundChestArtifacts`, Lair of the Wolf direction, two hints | Repeatable statuettes reward, lost artifacts, wrong direction |
+| `d04.evt` | chest events 42 and 61 restructured | Locked chest not openable after the trap detonated |
+| `d06.evt` | chest events 38 and 43 restructured | Quest item lost if the chest was opened by explosion, chests duplicated after the quest |
+| `d10.evt` | chest events 29 and 42 restructured | Duplicated chest, Mordred dagger chest handling |
+| `d11.evt` | event 50 step 7 `OpenChest` 8 to 11 | Quest item chest handling |
+| `d13.evt` | event 24 per-class branches collapsed to one check | +5 Personality only for unpromoted Cleric and Druid |
+| `d16.evt` | event 36 extended with a second quest-item check | Quest item chest handling |
+| `d18.evt` | event 48 extended with `RefundChestArtifacts` | Artifacts generated in inaccessible chests |
+| `d19.evt` | event 20 `OpenChest` 0 to 2, event 35 reordered with a `Compare` guard | +50 Intellect any number of times, duplicated chests |
+| `hive.evt` | event 100 gains `RefundChestArtifacts` | Artifacts in inaccessible chests |
+| `pyramid.evt` | event 41 gains refund steps | same |
+| `sci-fi.evt` | event 72 gains a hint and `OpenChest` 14 | Duplicated chest |
+| `t3.evt` | event 55 variable `0x169` to `0x16a` | Spear under the pillow unobtainable, variable conflict |
+| `t5.evt` | altar events 16 and 21 | Might altar only below 50, Luck altar gives every member +5 instead of giving the first +2 |
+| `t7.evt` | event 29 `OpenChest` 6 to 0 | Duplicated chests |
+| `cd2.evt` | event 29 `MoveToMap` flag, event 58 variable | Cube side not teleporting, barrier opening on reload |
+| `oracle.evt` | event 2 split, new event 18 | Oracle gave wrong hints, star screen closing instead of opening |
+| `sewer.evt` | event 25 `MoveToMap` destination | Richard Harp's exit led to a different house |
+| `zarena.evt` | exit `MoveToMap` confirm flag | Exit doors didn't ask for confirmation |
+| `global.evt` | event 46 (circus prizes) rewritten, event 105 (Slicker Silvertongue) removed | Circus removed all trophies, Cloak of Baa given repeatedly |
+| `d01.evt`, `t1.evt`, `dobjlist.bin`, `items.txt`, `npctext.txt`, `quests.txt`, `skilldes.txt` | byte-identical to GOG 1.2 | shipped for localisation builds, no change for us |
 
 ### Tables (`00 patch.icons.lod`)
 

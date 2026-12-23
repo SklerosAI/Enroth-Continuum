@@ -45,8 +45,6 @@
 
 #include "Engine/Graphics/Image.h"
 
-#include "Utility/AcceptanceRed.h"
-
 template<class Face>
 static void dropDuplicateFaceVertices(Face *face) {
     auto copyVertex = [&](int src, int dst) {
@@ -1057,8 +1055,7 @@ static void snapshotOutdoorDelta(const OutdoorLocation &src, OutdoorDelta_MM7 *d
 
 static void reconstructOutdoorDelta(const OutdoorDelta_MM7 &src, OutdoorLocation *dst, MM8StagedMapEntities *staged) {
     reconstruct(src.header.info, &dst->ddm);
-    if (!acceptanceRed("original-reveal"))
-        reconstruct(src.fullyRevealedCells, &dst->uFullyRevealedCellOnMap);
+    reconstruct(src.fullyRevealedCells, &dst->uFullyRevealedCellOnMap);
     reconstruct(src.partiallyRevealedCells, &dst->uPartiallyRevealedCellOnMap);
 
     // Not all of the attributes need to be restored.

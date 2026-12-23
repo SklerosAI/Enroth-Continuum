@@ -20,8 +20,6 @@
 
 #include "KeyConfigEntry.h"
 
-#include "Utility/AcceptanceRed.h"
-
 #ifdef __ANDROID__
 #   define ConfigRenderer RENDERER_OPENGL_ES
 #   define ConfigWindowMode WINDOW_MODE_FULLSCREEN_BORDERLESS
@@ -1093,7 +1091,7 @@ class GameConfig : public Config {
                         "Enable vanilla's monster coloring method from hardware mode. "
                         "Where monsters look as if a bucket of paint was thrown at them."};
 
-        Int TorchlightDistance = {this, "torchlight_distance", acceptanceRed("radius-default") ? 801 : 800, &ValidateTorchlight,
+        Int TorchlightDistance = {this, "torchlight_distance", 800, &ValidateTorchlight,
                                   "Torchlight distance per power level. Use 0 to disable torchlight."};
 
         Int TorchlightFlicker = {this, "torchlight_flicker", 0, &ValidateTorchlight,

@@ -3,8 +3,6 @@
 
 #include "Engine/Graphics/LightsStack.h"
 
-#include "Utility/AcceptanceRed.h"
-
 LightsStack_StationaryLight_::LightsStack_StationaryLight_() {
     this->uNumLightsActive = 0;
 }
@@ -33,7 +31,7 @@ bool LightsStack_MobileLight_::AddLight(const Vec3f &pos, int uSectorID, int uRa
 
 bool LightsStack_StationaryLight_::AddLight(const Vec3f &pos, int16_t radius, Color color, char uLightType) {
     if (uNumLightsActive >= pLights.size()) {
-        if (acceptanceRed("light-spam") || !engine->config->gameplay.FixStationaryLightSpam.value())
+        if (!engine->config->gameplay.FixStationaryLightSpam.value())
             MM_WARNING("Too many stationary lights!");
         return false;
     }

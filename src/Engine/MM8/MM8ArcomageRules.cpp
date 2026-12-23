@@ -21,8 +21,6 @@
 
 #include "Utility/Exception.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace mm8 {
 
 ArcomageCards decodeArcomageCards(const Executable &exe) {
@@ -180,7 +178,7 @@ void recordArcomageGameResult(HouseId house, bool playerWon) {
         throw Exception("MM8 house {} is not an Arcomage tavern", static_cast<int>(house));
     if (playerWon) {
         bool &won = pParty->mm8ArcomageWins[static_cast<int>(house) - kFirstArcomageTavern];
-        if (!won || acceptanceRed("arcomage-pay")) {
+        if (!won) {
             won = true;
             pParty->partyFindsGold(houseTable[house].fPriceMultiplier * 100, GOLD_RECEIVE_SHARE);
             for (Character &character : pParty->pCharacters)

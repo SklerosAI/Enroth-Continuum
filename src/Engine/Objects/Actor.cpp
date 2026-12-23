@@ -79,8 +79,6 @@
 
 #include "Utility/Math/TrigLut.h"
 
-#include "Utility/AcceptanceRed.h"
-
 // should be injected into Actor but struct size cant be changed
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -2114,10 +2112,8 @@ void Actor::Die(unsigned int uActorID, DeathLoot loot) {
         }
     }
 
-    if (!acceptanceRed("corpse-roll")) {
-        if (loot == DeathLoot::Roll)
-            actor->rollPersistentCorpseLoot();
-    }
+    if (loot == DeathLoot::Roll)
+        actor->rollPersistentCorpseLoot();
 
     if (actor->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_EXPLODE) {
         Actor::Explode(uActorID);

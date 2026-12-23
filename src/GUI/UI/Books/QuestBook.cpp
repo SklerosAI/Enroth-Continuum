@@ -25,8 +25,6 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
-#include "Utility/AcceptanceRed.h"
-
 GraphicsImage *ui_book_quests_background = nullptr;
 
 GUIWindow_QuestBook::GUIWindow_QuestBook() {
@@ -132,7 +130,7 @@ void GUIWindow_QuestBook::Update() {
     }
 
     if (isMM8) {
-        DrawText(assets->pFontBookTitle.get(), {175, acceptanceRed("quest") ? 22 : 60}, colorTable.Black, localization->str(LSTR_CURRENT_QUESTS), Recti(0, 0, 640, 480));
+        DrawText(assets->pFontBookTitle.get(), {175, 60}, colorTable.Black, localization->str(LSTR_CURRENT_QUESTS), Recti(0, 0, 640, 480));
     } else {
         DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_quests_title_color,
             localization->str(LSTR_CURRENT_QUESTS), 3, isMM6 ? mm6::books::kTitleFrame : pViewport);

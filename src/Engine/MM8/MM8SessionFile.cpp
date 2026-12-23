@@ -22,8 +22,6 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace mm8 {
 
 static constexpr atomic_save::SlotPolicy sessionSlotPolicy = {".mm8", MM8StagedSession::maximumBytes};
@@ -43,8 +41,7 @@ static Blob prepareOriginalSession(MM8SaveEnvelope *envelope, const GameplayRand
 
     MM8SessionHeader header;
     deserialize(envelope->read("header.bin"), &header);
-    if (!acceptanceRed("original-calendar"))
-        header.setPlayingTimeTicks(readMM8PartyGlobals(MM8PartyRecord(envelope->read("party.bin"))).playingTimeTicks);
+    header.setPlayingTimeTicks(readMM8PartyGlobals(MM8PartyRecord(envelope->read("party.bin"))).playingTimeTicks);
     Blob headerBytes;
     serialize(header, &headerBytes);
     envelope->replace("header.bin", std::move(headerBytes));
@@ -70,7 +67,7 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
         const Blob view = Blob::view(bytes.data(), bytes.size());
         MM8SaveEnvelope envelope;
         deserialize(view, &envelope);
-        if (originalRng && !acceptanceRed("original-admit"))
+        if (originalRng)
             return std::make_unique<MM8StagedSession>(prepareOriginalSession(&envelope, *originalRng), resources);
         const auto hasEntry = [&](std::string_view name) {
             return std::ranges::any_of(envelope.entries(), [&](const auto &entry) { return ascii::noCaseEquals(entry.name, name); });

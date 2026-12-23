@@ -33,8 +33,6 @@
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace mm8 {
 
 using ArtifactBits = std::array<bool, 43>;
@@ -74,7 +72,7 @@ const SeerRules &seerRules() {
 
 std::optional<ItemId> seerLostQuestItem(const Party &party) {
     for (const SeerRecovery &recovery : seerRules().recoveries) {
-        if (recovery.item == static_cast<ItemId>(617) && engine->config->gameplay.FixMM8LostSideQuestItems.value() && !acceptanceRed("b47"))
+        if (recovery.item == static_cast<ItemId>(617) && engine->config->gameplay.FixMM8LostSideQuestItems.value())
             continue;
         if (!party._questBits[recovery.questBit])
             continue;

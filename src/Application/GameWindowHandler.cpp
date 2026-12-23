@@ -46,8 +46,6 @@
 
 #include "Utility/Streams/FileOutputStream.h"
 
-#include "Utility/AcceptanceRed.h"
-
 static PlatformWindow *textEventWindowLeaf(PlatformWindow *value) {
     for (int depth = 0; depth < 64 && value; ++depth) {
         auto *proxy = dynamic_cast<ProxyBase<PlatformWindow> *>(value);
@@ -244,7 +242,7 @@ static bool canExitDialogWithRightClick() {
         case SCREEN_INPUT_BLV:
             return dynamic_cast<const GUIWindow_Transition *>(pDialogueWindow.get()) != nullptr;
         case SCREEN_BRANCHLESS_NPC_DIALOG:
-            return pGUIWindow_BranchlessDialogue && (acceptanceRed("right-question") || pGUIWindow_BranchlessDialogue->opcode() != EVENT_InputString);
+            return pGUIWindow_BranchlessDialogue && pGUIWindow_BranchlessDialogue->opcode() != EVENT_InputString;
         case SCREEN_HOUSE:
             if (!window_SpeakInHouse)
                 return false;
@@ -273,7 +271,7 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
     pMediaPlayer->StopMovie();
     position = mouse->setPosition(position);
 
-    if (engine && engine->config->gameplay.FixRightClickDialogExit.value() && !acceptanceRed("right-exit") &&
+    if (engine && engine->config->gameplay.FixRightClickDialogExit.value() &&
         engine->config->gameplay.ExitDialogsWithRightButton.value() && canExitDialogWithRightClick()) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, window_SpeakInHouse != nullptr, 0);
         return;

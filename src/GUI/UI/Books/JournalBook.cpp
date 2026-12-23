@@ -20,8 +20,6 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
-#include "Utility/AcceptanceRed.h"
-
 GraphicsImage *ui_book_journal_background = nullptr;
 
 /**
@@ -40,8 +38,6 @@ static Recti mm8HistoryFrame() {
  */
 static std::string mm8HistoryPageText(std::string_view text, Sizei pageSize, int page) {
     GUIFont *font = assets->pFontBookOnlyShadow.get();
-    if (acceptanceRed("history") && page > 0)
-        return font->GetPageText(text, pageSize, 1, page);
     const std::string wrapped = font->WrapText(text, pageSize.w, 1);
     const int precedingLines = page * (pageSize.h / (font->GetHeight() - 3));
     size_t start = 0;

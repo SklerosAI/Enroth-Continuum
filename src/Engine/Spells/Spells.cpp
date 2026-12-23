@@ -41,8 +41,6 @@
 #include "Utility/String/Transformations.h"
 #include "Utility/MapAccess.h"
 
-#include "Utility/AcceptanceRed.h"
-
 SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
 SpellStats *pSpellStats = nullptr;
@@ -593,11 +591,8 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8
         SpellId uSpellID = static_cast<SpellId>(fromString<int>(tokens[0]));
         if (gameTitle == GameTitle::MM8) {
             std::optional<SpellId> engineSpell = mm8::engineSpell(std::to_underlying(uSpellID));
-            if (!engineSpell) {
-                if (acceptanceRed("spell-bounds"))
-                    pInfos[SPELL_FIRE_TORCH_LIGHT].name = unquote(tokens[2]);
+            if (!engineSpell)
                 continue; // An unused racial slot.
-            }
             uSpellID = *engineSpell;
         }
         if (!pInfos.indices().contains(uSpellID))

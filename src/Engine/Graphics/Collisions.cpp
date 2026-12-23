@@ -26,8 +26,6 @@
 #include "Utility/Math/Float.h"
 #include "Utility/Math/TrigLut.h"
 
-#include "Utility/AcceptanceRed.h"
-
 CollisionState collision_state;
 
 constexpr float COLLISIONS_EPS = 0.01f;
@@ -383,11 +381,10 @@ static void CollideWithDecoration(int id) {
     if (desc->canMoveThrough())
         return;
 
-    if (!acceptanceRed("arena-collision", true)) {
-        if (engine->gameTitle() == GameTitle::MM8 && desc->internalName == mm8::arenaTorchName &&
-            engine->resources()->hasMM8ArenaTorch() && isCurrentMapArena())
-            return;
-    }
+    if (engine->gameTitle() == GameTitle::MM8 && desc->internalName == mm8::arenaTorchName &&
+        engine->resources()->hasMM8ArenaTorch() && isCurrentMapArena())
+        return;
+
     if (engine->gameTitle() == GameTitle::MM6) {
         // MM6.exe 0x45F180 checks the low sphere's centre against the decoration's vertical span.
         const Vec3f offset = decor->vPosition - collision_state.position_lo;
@@ -843,7 +840,7 @@ void ProcessActorCollisionsODM(Actor &actor, bool isFlying) {
         if (isOnWater) {
             if (actor.pos.z < newFloorZ + 60) {
                 const bool corpse = actor.aiState == Dead || actor.aiState == Dying;
-                if ((corpse && (!actor.keepsCorpse() || acceptanceRed("water-corpse"))) || actor.aiState == Removed || actor.aiState == Disabled) {
+                if ((corpse && !actor.keepsCorpse()) || actor.aiState == Removed || actor.aiState == Disabled) {
                     SpriteObject::createSplashObject(Vec3f(actor.pos.x, actor.pos.y, floorFaceId != -1 ? newFloorZ + 30 : newFloorZ + 60));
                     actor.aiState = Removed;
                     break;

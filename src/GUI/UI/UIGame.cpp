@@ -85,8 +85,6 @@
 
 #include "Library/Logger/Logger.h"
 
-#include "Utility/AcceptanceRed.h"
-
 std::array<int, 4> pHealthBarPos = {{23, 138, 251, 366}}; // was 22, 137
 std::array<int, 4> pManaBarPos = {{102, 217, 331, 447}};
 extern const int pHealthManaBarYPos = 402;
@@ -1002,7 +1000,7 @@ std::string GameUI_GetMinimapHintText() {
     Pointi center(557, 74);
     if (engine->gameTitle() == GameTitle::MM8) {
         center = {564, 425}; // MM8-Rel.exe 0x44218E.
-        if (engine->config->gameplay.FixMM8MinimapHintCenter.value() && !acceptanceRed("minihint", true))
+        if (engine->config->gameplay.FixMM8MinimapHintCenter.value())
             center = mm8HudMinimapDrawRect(engine->config->gameplay.FixMM8MinimapCentering.value()).center();
     }
     v3 = 1.0 / (float)((signed int)viewparams->uMinimapZoom * 0.000015258789);

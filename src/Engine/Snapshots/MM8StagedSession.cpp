@@ -45,8 +45,6 @@
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 struct MM8StagedSession::State {
     MM8SaveEnvelope packet;
     MM8SessionHeader header;
@@ -85,8 +83,7 @@ static MM8PartyRecord nativeImportCoverageSeed(const MM8PartyRecord &seed, const
     }};
     std::string bytes(reinterpret_cast<const char *>(seed.bytes().data()), seed.bytes().size());
     for (const auto &[first, last] : retainedRanges)
-        if (first != 0x704 || !acceptanceRed("original-facet"))
-            bytes.replace(first, last - first, reinterpret_cast<const char *>(imported.data() + first), last - first);
+        bytes.replace(first, last - first, reinterpret_cast<const char *>(imported.data() + first), last - first);
     return MM8PartyRecord(Blob::fromString(std::move(bytes)));
 }
 

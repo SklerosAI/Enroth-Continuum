@@ -28,8 +28,6 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 static uint64_t nextMM8ResourceGeneration() {
     static std::atomic<uint64_t> sequence = 0;
     uint64_t current = sequence.load(std::memory_order_relaxed);
@@ -175,7 +173,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle
     const auto &view = native->view();
     const MM8ExtendedCharacterContext context{view.portraits, view.inventory, view.presentation, view.beacons};
     auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules, builtins);
-    if (catalog.instances().empty() && catalog.definitions().empty() && (acceptanceRed("mod-dependency") || !catalog.missingDependencies().any()))
+    if (catalog.instances().empty() && catalog.definitions().empty() && !catalog.missingDependencies().any())
         return native;
     MM8SessionResourceInputs complete = inputs;
     complete.customRecruits = &catalog;

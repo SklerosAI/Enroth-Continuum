@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "Engine/Engine.h"
-#include "Engine/MM8/MM8ArenaTorch.h"
 #include "Engine/MM8/MM8ChestRules.h"
 #include "Engine/MM8/MM8DataFixes.h"
 #include "Engine/MM8/MM8Sounds.h"
@@ -78,8 +77,6 @@
 #include "Utility/String/Ascii.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Exception.h"
-
-#include "Utility/AcceptanceRed.h"
 
 
 IndoorLocation *pIndoor = nullptr;
@@ -171,7 +168,7 @@ static constexpr IndexedArray<SoundId, MAP_FIRST, MAP_LAST> pDoorSoundIDsByLocat
  */
 static SoundId movingDoorSound() {
     if (engine->gameTitle() == GameTitle::MM8)
-        return acceptanceRed("native-door", true) ? SOUND_Invalid : mm8::nativeDoorSound(mm8::executable(), engine->_currentLoadedMapId);
+        return mm8::nativeDoorSound(mm8::executable(), engine->_currentLoadedMapId);
     if (engine->_currentLoadedMapId == MAP_INVALID)
         return SOUND_wood_door0101;
     return pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
@@ -216,8 +213,8 @@ static void textureMM8NecromancersGuild(std::string_view filename, std::vector<B
     static constexpr std::array slitFaces = {3069, 3072};
     static constexpr std::array furnitureFaces = {1244, 1247, 1249, 1387, 1390, 1392, 1594, 1597, 1599, 1704, 1707, 1709};
     if (engine->config->gameplay.FixMM8NecromancersGuildSlit.value())
-        textureBareFaces(faces, std::span(slitFaces).first(acceptanceRed("slit") ? 1 : slitFaces.size()), mm8::necromancersGuildSlitBitmap);
-    if (engine->config->gameplay.FixMM8NecromancersGuildFurniture.value() && !acceptanceRed("b37", true))
+        textureBareFaces(faces, slitFaces, mm8::necromancersGuildSlitBitmap);
+    if (engine->config->gameplay.FixMM8NecromancersGuildFurniture.value())
         textureBareFaces(faces, furnitureFaces, mm8::necromancersGuildFurnitureBitmap);
 }
 
@@ -1147,8 +1144,7 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
         if (definition->uSoundID != SOUND_Invalid)
             decorationsWithSound.push_back(index);
         if (!(decoration.uFlags & LEVEL_DECORATION_INVISIBLE) && !definition->dontDraw() && definition->uLightRadius) {
-            const Color color = render->config->graphics.ColoredLights.value() &&
-                (!acceptanceRed("arena-light") || engine->gameTitle() != GameTitle::MM8 || definition->internalName != mm8::arenaTorchName) ? definition->uColoredLight : colorTable.White;
+            const Color color = render->config->graphics.ColoredLights.value() ? definition->uColoredLight : colorTable.White;
             pStationaryLightsStack->AddLight(decoration.vPosition + Vec3f(0, 0, definition->uDecorationHeight),
                                             definition->uLightRadius, color, _4E94D0_light_type);
         }
@@ -1236,8 +1232,7 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
         if (!(pLevelDecorations[i].uFlags & LEVEL_DECORATION_INVISIBLE)) {
             if (!decoration->dontDraw()) {
                 if (decoration->uLightRadius) {
-                    Color color = render->config->graphics.ColoredLights.value() &&
-                        (!acceptanceRed("arena-light") || engine->gameTitle() != GameTitle::MM8 || decoration->internalName != mm8::arenaTorchName) ? decoration->uColoredLight : colorTable.White;
+                    Color color = render->config->graphics.ColoredLights.value() ? decoration->uColoredLight : colorTable.White;
                     pStationaryLightsStack->AddLight(pLevelDecorations[i].vPosition +
                         Vec3f(0, 0, decoration->uDecorationHeight),
                         decoration->uLightRadius, color, _4E94D0_light_type);
@@ -1693,7 +1688,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     const bool onRamp = floorFace.polygonType == POLYGON_InBetweenFloorAndWall && rampNormalZ > 0;
     constexpr float groundSlopeNormalZ = 0.984807753f; // cos(10 degrees)
     float groundedZ = floorZ + 1;
-    if (engine->config->gameplay.FixIndoorGroundSlope.value() && !acceptanceRed("ramp-grade") && onRamp && rampNormalZ >= groundSlopeNormalZ) {
+    if (engine->config->gameplay.FixIndoorGroundSlope.value() && onRamp && rampNormalZ >= groundSlopeNormalZ) {
         const float groundClearance = closestdist + pParty->radius * (1 / groundSlopeNormalZ - 1);
         groundedZ = floorFace.zCalc.calculate(pParty->pos.x, pParty->pos.y) + groundClearance;
     }
@@ -1708,7 +1703,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     }
 
     const float rampContactMargin = std::max(closestdist, rampNormalZ); // A vertical unit projected onto the face normal, or the collision backoff.
-    const bool touchingRamp = engine->config->gameplay.FixIndoorRampPlates.value() && !acceptanceRed("ramp-plate") && onRamp &&
+    const bool touchingRamp = engine->config->gameplay.FixIndoorRampPlates.value() && onRamp &&
         floorFace.facePlane.signedDistanceTo(collisionSphereCenter) <= pParty->radius + rampContactMargin;
     if (!isAboveGround || touchingRamp) {
         if (pParty->floor_face_id != -1 && pParty->floor_face_id != faceId && floorFace.Pressure_Plate())

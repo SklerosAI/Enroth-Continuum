@@ -17,8 +17,6 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace {
 constexpr size_t maximumBytes = 1024 * 1024;
 constexpr size_t headerBytes = 20;
@@ -246,15 +244,10 @@ void requireMM8AppearanceResources(const MM8AppearanceState &state, const mm8::A
             if (!appearance)
                 throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}', and no loaded appearance pack defines it",
                                                      look.id, look.version, row.instanceId);
-            if (appearance->identity.nativeShadow != slot->nativeShadow) {
-                if (acceptanceRed("appearance-refusal"))
-                    throw Exception("MM8 save needs appearance '{}' version {} for '{}' on native face {}, and the loaded "
-                                    "appearance pack defines it on native face {}", look.id, look.version, row.instanceId,
-                                    slot->nativeShadow, appearance->identity.nativeShadow);
+            if (appearance->identity.nativeShadow != slot->nativeShadow)
                 throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}' on native face {}, and the loaded "
                                                      "appearance pack defines it on native face {}", look.id, look.version, row.instanceId,
                                                      slot->nativeShadow, appearance->identity.nativeShadow);
-            }
             if (!mm8::acceptsSavedAppearanceVersion(*appearance, look.version))
                 throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}'. The loaded appearance pack has version {}, "
                                                      "which does not accept saves made with version {}", look.id, look.version, row.instanceId,

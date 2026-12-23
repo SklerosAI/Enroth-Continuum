@@ -75,8 +75,6 @@
 #include "Utility/Segment.h"
 #include "Utility/Exception.h"
 
-#include "Utility/AcceptanceRed.h"
-
 using Io::Mouse;
 
 Party *pParty = nullptr;
@@ -902,11 +900,9 @@ void Party::Reset() {
 
     isArtifactGenerated.fill(false);
     mm8GeneratedArtifacts.fill(false);
-    if (!acceptanceRed("native-reserve")) {
-        if (engine->gameTitle() == GameTitle::MM8) {
-            for (int id : mm8::nativeReservedArtifacts)
-                mm8GeneratedArtifacts[id - 500] = true;
-        }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (int id : mm8::nativeReservedArtifacts)
+            mm8GeneratedArtifacts[id - 500] = true;
     }
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
@@ -1186,7 +1182,7 @@ void travelOnFoot(int days) {
                 character.SetCondition(CONDITION_WEAK, 0);
             ++pParty->days_played_without_rest;
         }
-        pParty->TakeFood(engine->gameTitle() == GameTitle::MM8 ? (acceptanceRed("food") ? days - 1 : days) : days);
+        pParty->TakeFood(days);
     } else {
         for (Character &character : pParty->pCharacters)
             character.SetCondition(CONDITION_WEAK, 0);

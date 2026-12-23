@@ -21,8 +21,6 @@
 
 #include "Utility/Exception.h"
 
-#include "Utility/AcceptanceRed.h"
-
 struct HuntSite {
     std::string_view map;
     int event;
@@ -74,7 +72,7 @@ static bool huntActorBlocks(const HuntSite &site, int monster, AIState state, in
         return false;
     // An old hunt disabled the whole summon group, including any corpses already in that group.
     return !(legacy && state == Disabled && hidden && group == legacy->group &&
-             (hp <= 0 || (uniqueName == legacy->uniqueName && origin == legacy->origin && !acceptanceRed("hunt-legacy"))));
+             (hp <= 0 || (uniqueName == legacy->uniqueName && origin == legacy->origin)));
 }
 
 static bool liveHuntSiteCleared(const HuntSite &site, const HuntSummon *legacy) {
@@ -168,12 +166,10 @@ std::optional<MM8TwoMapHuntBranch> mm8TwoMapHuntBranch(const EvtContext &context
                 return std::nullopt;
         }
 
-        if (acceptanceRed("hunt-summon") && site.map == "d12.blv")
-            return std::nullopt;
         const bool firstClear = pParty->_questBits[static_cast<QuestBit>(hunt.firstClearBit)];
-        if (!liveHuntSiteCleared(site, firstClear ? &*summon : nullptr) && !acceptanceRed("hunt-live"))
+        if (!liveHuntSiteCleared(site, firstClear ? &*summon : nullptr))
             return MM8TwoMapHuntBranch{fail->target_step};
-        if ((acceptanceRed("hunt-remote") && !firstClear) || parkedHuntSiteCleared(indoors ? hunt.outdoor : hunt.indoor, firstClear))
+        if (parkedHuntSiteCleared(indoors ? hunt.outdoor : hunt.indoor, firstClear))
             return MM8TwoMapHuntBranch{finishStep};
         return MM8TwoMapHuntBranch{fail->target_step, firstClear ? nullptr : &*at(halfStep + 1)};
     }

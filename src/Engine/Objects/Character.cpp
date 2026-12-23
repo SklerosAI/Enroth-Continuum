@@ -116,8 +116,6 @@
 #include "Utility/IndexedArray.h"
 #include "Utility/Exception.h"
 
-#include "Utility/AcceptanceRed.h"
-
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
 namespace mm6 {
@@ -634,10 +632,8 @@ bool Character::CanSteal() const {
 std::optional<mm8::AppearanceSelection> Character::mm8DisplayedAppearance() const {
     if (mm8Appearance)
         return mm8Appearance;
-    if (!acceptanceRed("custom-look")) {
-        if (mm8RecruitAppearance && mm8RecruitAppearance->nativeShadow == uCurrentFace)
-            return mm8RecruitAppearance->selection;
-    }
+    if (mm8RecruitAppearance && mm8RecruitAppearance->nativeShadow == uCurrentFace)
+        return mm8RecruitAppearance->selection;
     return std::nullopt;
 }
 
@@ -650,7 +646,7 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
             return false;
         const ItemData &definition = pItemTable->items[uItemID];
         const ItemType type = definition.type;
-        if (engine->config->gameplay.FixMM8TrollPlateArmor.value() && !acceptanceRed("troll-equip", true) && mm8::isPlateArmorOnTrollBody(uCurrentFace, type, definition.skill))
+        if (engine->config->gameplay.FixMM8TrollPlateArmor.value() && mm8::isPlateArmorOnTrollBody(uCurrentFace, type, definition.skill))
             return false;
         if (!mm8::enhancedMinotaurAllowsItemType(form.identity, type))
             return false;
@@ -1868,7 +1864,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
         return 0;
     } else {
         int whichplayer = pParty->getCharacterIdInParty(this);
-        const SoundId breakAndStealSound = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BreakAndStealSound.value() && !acceptanceRed("star2", true)
+        const SoundId breakAndStealSound = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BreakAndStealSound.value()
             ? SOUND_star2 : SOUND_metal_vs_metal03h;
 
         // pass this to new fucntion??
@@ -4212,7 +4208,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             case ITEM_POTION_PURE_ACCURACY:
             case ITEM_POTION_PURE_MIGHT: {
                 Attribute stat = statForPureStatPotion(pParty->pPickedItem.itemId);
-                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixWastedBlackPotion.value() && !acceptanceRed("pure-potion") &&
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixWastedBlackPotion.value() &&
                     playerAffected->_pureStatPotionUsed[stat]) {
                     // MM8 GrayFace Hooks.pas3301..3307 returns through1.1's4671CA, before drink/recovery/consumption.
                     pAudioPlayer->playUISound(SOUND_error);
@@ -5250,7 +5246,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
                 if (main_hand->numCharges <= 0) {
                     if (engine->config->gameplay.DestroyDischargedWands.value()) {
                         character->inventory.take(main_hand);
-                    } else if (engine->gameTitle() == GameTitle::MM6 || (engine->gameTitle() == GameTitle::MM8 && !acceptanceRed("empty-wand"))) {
+                    } else if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
                         main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 or MM8 wand on the next attack.
                     }
                 } else {
@@ -5280,7 +5276,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
         int distance_x = actor->pos.x - pParty->pos.x,
             distance_y = actor->pos.y - pParty->pos.y,
             distance_z = actor->pos.z - pParty->pos.z;
-        actor_distance = Vec3i(distance_x, distance_y, distance_z).length() - (acceptanceRed("melee-radius") ? 0 : actor->radius);
+        actor_distance = Vec3i(distance_x, distance_y, distance_z).length() - actor->radius;
         if (actor_distance < 0) actor_distance = 0;
     }
 
@@ -5515,12 +5511,12 @@ SoundId Character::playReaction(SpeechId speech, int a3) {
                 speechCount++;
             }
         }
-        if (engine->gameTitle() == GameTitle::MM8 && speech == SPEECH_DAMAGED && vrng->random(100) > 10 && !acceptanceRed("groans"))
+        if (engine->gameTitle() == GameTitle::MM8 && speech == SPEECH_DAMAGED && vrng->random(100) > 10)
             speechCount = 0; // MM8-Rel.exe 0x494A21 voices about one hit in nine. The face still reacts to every hit.
         if (speechCount) {
             // TODO(captainurist): encapsulate the logic here.
             int pickedVariant = speechVariants[speech][vrng->random(speechCount)];
-            const int numberOfSubvariants = engine->gameTitle() == GameTitle::MM8 && !acceptanceRed("voice-takes") ? mm8::speechTakes(pickedVariant, uVoiceID)
+            const int numberOfSubvariants = engine->gameTitle() == GameTitle::MM8 ? mm8::speechTakes(pickedVariant, uVoiceID)
                                                                                    : byte_4ECF08[pickedVariant - 1][uVoiceID];
             if (numberOfSubvariants > 0) {
                 pickedSoundID = vrng->random(numberOfSubvariants) + 2 * (pickedVariant + 50 * uVoiceID) + 4998;

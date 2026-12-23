@@ -15,8 +15,6 @@
 #include "Utility/Sha256.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace {
 struct Record {
     int event;
@@ -173,7 +171,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool cargo = silverDustCargo && script->name == "global.evt";
     const bool refusal = cargoRefusal && script->name == "global.evt";
     const bool prophecies = templeProphecies && script->name == "d05.evt";
-    const bool trollHome = trollHomeClearing && script->name == "out07.evt" && !acceptanceRed("troll-home");
+    const bool trollHome = trollHomeClearing && script->name == "out07.evt";
     const bool hornPrice = wyvernHornPrice && script->name == "global.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
@@ -223,7 +221,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                 if (record.opcode != 17 || record.bytes.size() != 11 || key != 16)
                     return std::nullopt;
                 cargoClear = record.bytes;
-                if (const auto offer = std::ranges::find(cargoOffers, record.event, &CargoOffer::event); offer != cargoOffers.end() && !acceptanceRed("cargo"))
+                if (const auto offer = std::ranges::find(cargoOffers, record.event, &CargoOffer::event); offer != cargoOffers.end())
                     cargoClear = variable(record.event, 7, 17, 16, offer->reopenBit);
             } else if (record.step == 8) {
                 if (record.opcode != 14 || record.bytes.size() != 12 || key != 21 || byte(record.bytes, 11) != 10)
@@ -246,7 +244,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         if (hornPrice && record.event == 243 && record.step == 5) {
             if (record.bytes != variable(243, 5, 16, 21, 500))
                 return std::nullopt;
-            result += variable(243, 5, 16, 21, (acceptanceRed("horn-price") ? 500 : 1500)); // The gold the topic's title and text promise for each horn.
+            result += variable(243, 5, 16, 21, 1500); // The gold the topic's title and text promise for each horn.
             hornPriceEdits++;
             continue;
         }

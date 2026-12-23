@@ -12,8 +12,6 @@
 #include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Party.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace mm6 {
 
 inline ArtifactCollection &artifactCollection() {
@@ -53,12 +51,10 @@ inline const std::array<std::uint8_t, 30> *collectedArtifactExclusion() {
         if (std::ranges::count(excluded, 1) >= 13)
             excluded.fill(1);
     }
-    if (!acceptanceRed("mm6-reserve")) {
-        if (engine->config->gameplay.FixPersistentArtifactLoot.value()) {
-            for (int index = 0; index < excluded.size(); ++index)
-                if (isPreplacedRandomArtifact(GameTitle::MM6, static_cast<ItemId>(400 + index)))
-                    excluded[index] = 1;
-        }
+    if (engine->config->gameplay.FixPersistentArtifactLoot.value()) {
+        for (int index = 0; index < excluded.size(); ++index)
+            if (isPreplacedRandomArtifact(GameTitle::MM6, static_cast<ItemId>(400 + index)))
+                excluded[index] = 1;
     }
     return &excluded;
 }

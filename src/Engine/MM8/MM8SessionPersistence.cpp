@@ -51,8 +51,6 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
-#include "Utility/AcceptanceRed.h"
-
 struct PendingMM8RosterAdmission {
     const Party *party;
     const MM8SessionResources *resources;
@@ -162,7 +160,6 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
 }
 
 bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary) {
-    static bool quickSaveRefused = false;
     const bool admission = static_cast<bool>(rosterAdmission);
     std::string admissionQuarantineMessage;
     try {
@@ -171,8 +168,6 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         const auto profile = startupSessionProfile();
         if (!profile)
             throw Exception("MM8 saving requires an isolated native session profile");
-        if (boundary == SessionSaveBoundary::QuickInput && acceptanceRed("quick-refusal") && quickSaveRefused)
-            throw SessionSaveRefusal(unfinishedActionSaveRefusal);
         requireSessionBoundary(boundary);
         const auto &resources = engine->_mm8SessionResources->view();
         validateMM8AppearanceParty(*pParty, resources);
@@ -222,8 +217,7 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         if (!receipt.commit())
             throw Exception("MM8 save bytes were written but the live session changed before receipt publication");
         if (boundary != SessionSaveBoundary::BeforeTransition && boundary != SessionSaveBoundary::Crash) {
-            if (!acceptanceRed("remember-reset"))
-                engine->_mm8SaveMenuSelections = {};
+            engine->_mm8SaveMenuSelections = {};
             engine->_lastLoadedSaveFileName.swap(selection);
         }
         return true;
@@ -241,8 +235,6 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
     } catch (const std::exception &error) {
         MM_WARNING("MM8 save refused: {}", error.what());
         const auto *policy = dynamic_cast<const SessionSaveRefusal *>(&error);
-        if (boundary == SessionSaveBoundary::QuickInput && policy)
-            quickSaveRefused = true;
         if (engine && engine->_statusBar) {
             if (admission)
                 engine->_statusBar->setEvent("Recruits were not added; the checkpoint could not be saved.");

@@ -36,10 +36,8 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 bool isMM8LoadOnlySaveSlot(std::string_view name) {
-    return (!acceptanceRed("original-overwrite") && name.ends_with(".dod")) || ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
+    return name.ends_with(".dod") || ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
 }
 
 static SaveGameHeader slotHeader(const MM8SessionHeader &header) {
@@ -114,7 +112,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             const auto candidate = mm8::readSessionSlot(*profile, name);
             if (!candidate)
                 continue;
-            if ((!name.ends_with(".dod") || acceptanceRed("original-quarantine")) && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
+            if (!name.ends_with(".dod") && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
                 retainMalformedSlot(*profile, name);
             const auto &header = candidate->file.session->header();
             if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
@@ -135,21 +133,19 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
             if (const auto header = refusedSlotHeader(directory, name))
                 slot.header = slotHeader(*header);
-            if (acceptanceRed("original-quarantine") && quarantineDamaged && name.ends_with(".dod") && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
-                retainMalformedSlot(*profile, name);
             slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
-            if ((!name.ends_with(".dod") || acceptanceRed("original-quarantine")) && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
+            if (!name.ends_with(".dod") && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
                 retainMalformedSlot(*profile, name);
             continue;
         }
-        if (!acceptanceRed("autosave-menu") && (ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseEquals(name, "autosave.dod")))
+        if (ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseEquals(name, "autosave.dod"))
             slot.header.name = localization->str(LSTR_AUTOSAVE);
         else if (isCrashAutosaveSlot(name))
             slot.header.name = crashAutosaveTitle();
         else if (ascii::noCaseStartsWith(name, quickSaveFileNamePrefix))
-            slot.header.name = acceptanceRed("quicksave-menu") ? localization->str(LSTR_QUICKSAVE) : quickSaveDisplayName();
+            slot.header.name = quickSaveDisplayName();
         if (slot.header.name.empty())
             slot.header.name = name.substr(0, name.size() - 4);
         slots.push_back(std::move(slot));

@@ -41,8 +41,6 @@
 #include "EngineFileSystem.h"
 #include "TileGenerator.h"
 
-#include "Utility/AcceptanceRed.h"
-
 static Palette maskedPalette(const LodImage &image, const ResourceMask &mask) {
     Palette result = image.palette;
     switch (mask.mode) {
@@ -180,7 +178,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _gameTitle = gameTitle;
     _mm6DataFixes = mm6DataFixes;
     _mm8JuggernautRadius = mm8JuggernautRadius;
-    _mm8TrashPerception = mm8TrashPerception && (mm8EventSkills || acceptanceRed("trash-link")); // Without S30 MM8 fails every Perception check.
+    _mm8TrashPerception = mm8TrashPerception && mm8EventSkills; // Without S30 MM8 fails every Perception check.
     _mm8HeartDepartureRewards = mm8HeartDepartureRewards;
     _mm8GuardReload = mm8GuardReload;
     _mm8DragonTopic = mm8DragonTopic;

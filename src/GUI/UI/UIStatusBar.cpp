@@ -18,8 +18,6 @@
 
 #include "GUI/UI/UIGame.h"
 
-#include "Utility/AcceptanceRed.h"
-
 const std::string &StatusBar::get() {
     return showsEvent() ? _eventStatusString : _statusString;
 }
@@ -124,5 +122,5 @@ void StatusBar::nothingHere() {
 }
 
 bool StatusBar::showsEvent() const {
-    return _eventStatusExpireTime && !(engine && engine->config && engine->config->gameplay.FixRightClickHints.value() && !acceptanceRed("right-hint", true) && isHoldingMouseRightButton());
+    return _eventStatusExpireTime && !(engine && engine->config && engine->config->gameplay.FixRightClickHints.value() && isHoldingMouseRightButton());
 }

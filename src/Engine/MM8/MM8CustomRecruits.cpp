@@ -35,8 +35,6 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
-#include "Utility/AcceptanceRed.h"
-
 namespace mm8 {
 
 static int skillContribution(const CustomRecruitDefinition &definition, Skill skill, const ClassFormRules &rules) {
@@ -112,8 +110,8 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     body.setClassType(definition.classType);
     body.setFace(definition.portrait);
     body.setPreviousFace(definition.portrait);
-    body.setVoice(acceptanceRed("custom-voice") ? definition.portrait : definition.voice);
-    body.setPreviousVoice(acceptanceRed("custom-voice") ? definition.portrait : definition.voice);
+    body.setVoice(definition.voice);
+    body.setPreviousVoice(definition.voice);
     body.setBaseLevel(definition.level);
     body.setBirthYear(definition.birthYear);
     body.setExperience(definition.experience);

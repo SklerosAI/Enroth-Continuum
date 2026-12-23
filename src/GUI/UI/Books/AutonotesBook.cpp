@@ -25,8 +25,6 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
-#include "Utility/AcceptanceRed.h"
-
 GraphicsImage *ui_book_autonotes_background = nullptr;
 
 AutonoteType autonoteBookDisplayType;
@@ -391,7 +389,7 @@ void GUIWindow_AutonotesBook::Update() {
     for (int i = _startingNotesIdx; i < _activeNotesIdx.size(); ++i) {
         pTextHeight = assets->pFontBookOnlyShadow->CalcTextHeight(pAutonoteTxt[_activeNotesIdx[i]].pText, autonotes_frameRect.w, 1);
         const int glyphHeight = pTextHeight + 6; // CalcTextHeight excludes six pixels of the rendered glyph height.
-        if (!acceptanceRed("notes") && isMM8 && engine->config->gameplay.FixMM8NotesPageFit.value() && _currentPageNotes && autonotes_frameRect.y + glyphHeight > 390)
+        if (isMM8 && engine->config->gameplay.FixMM8NotesPageFit.value() && _currentPageNotes && autonotes_frameRect.y + glyphHeight > 390)
             break;
         _currentPageNotes++;
 

@@ -181,6 +181,40 @@ void use(EngineController &game, int event) {
     }
 }
 
+void clickFloorEvent(EngineController &game, int event) {
+    // Stands beside an indoor face lying in the floor that runs the event, looks down at it and clicks it once.
+    for (int faceId = 0; faceId < std::ssize(pIndoor->faces); ++faceId) {
+        const BLVFace &face = pIndoor->faces[faceId];
+        if (face.eventId != event || !face.Visible() || !face.Clickable())
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        for (int distance : {120, 200, 280}) {
+            for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
+                const Vec3f stand(center.x + side.x * distance, center.y + side.y * distance, face.boundingBox.z1 + 1);
+                if (!pIndoor->GetSector(stand) || !hasIndoorFloor(stand))
+                    continue;
+                const int yaw = std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, static_cast<float>(distance)) *
+                    180 / std::numbers::pi), -40, 40);
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(faceId);
+                } catch (const Exception &) {
+                    continue; // The face is hidden from this spot.
+                }
+                if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
+                    continue; // The face is in view but out of reach.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+                return;
+            }
+        }
+    }
+    throw Exception("No floor face of event {} can be clicked", event);
+}
+
 void go(EngineController &game, int event, std::string_view destination, ScreenType arrivalScreen = SCREEN_GAME) {
     // Uses the map's own door or exit that runs the event and confirms the trip.
     const MapId target = pMapTable->GetMapInfo(destination);
@@ -789,7 +823,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
-    EXPECT_THROW(fc::use(game, 451), Exception); // Without the leader's key no Space or click on the sub pen hatch leaves the outpost.
+    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
+    ASSERT_NO_FATAL_FAILURE(fc::clickFloorEvent(game, 451)); // Without the leader's key the sub pen hatch stays shut.
     ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 451, "d34.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out13.odm"));

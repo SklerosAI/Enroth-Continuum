@@ -256,6 +256,7 @@ GAME_TEST(MM6B80, RightClickKeepsTheWeaponShopOpen) {
 
 GAME_TEST(MM7B80, RightClickKeepsTheWeaponShopOpen) {
     // The shop should stay open until Escape.
+    engine->config->debug.NoMargaret.setValue(true); // Her tour would stop the party at the door.
     game.startNewGame();
     checkHouseStaysOpenOnRightClick(game, test, tapes, {13510, 4480, 128});
 }

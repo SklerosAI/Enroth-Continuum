@@ -1553,7 +1553,8 @@ resources open, each family whose original palettes match their recorded hashes 
 with fixed HSV rules. A variant's palette id is its sprite number, as in GrayFace's `dsft.bin`. 31 ids are new, and
 503, 513 and 515 replace shipped palettes that no frame uses. 1230 frames of 34 variants move to their own id. Water
 Elementals A and B swap palettes, and 15 palettes are recoloured in place. Wimpy Plane Guardians share the Plane
-Guardian palettes and change with them. A modified palette leaves its family as supplied. No palette is shipped.
+Guardian palettes and change with them. A modified palette, or a frame of any variant pointed at another palette
+than MM8's, leaves its family as supplied. No palette is shipped.
 
 MM8's `CheckItemsCount` retains its native first-ID comparison for equipment. Default-on
 `gameplay.fix_mm8_check_items_count` counts a matching occupied equipment slot even when broken. Off retains the

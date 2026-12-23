@@ -395,8 +395,10 @@ fences and proof hashes retain the same requirements as serial execution.
 
 Before the first selection the guard ties each test binary to the source under test. The binary must sit in a
 Ninja build tree whose `CMakeCache.txt` names this checkout, or a checkout with the same runtime source identity
-described under `--reuse` below. It must also be newer than every source file and header that Ninja records for it.
-A build step that was skipped or failed therefore refuses the round instead of testing the previous binary.
+described under `--reuse` below. It must also be newer than every source file and header that Ninja records for it,
+and none of them may be missing. `build.ninja` must be newer than every file CMake generated it from, and a Ninja dry
+run of the binary's target must have no work left. A build step that was skipped or failed, or a CMake change that was
+never configured, therefore refuses the round instead of testing the previous binary.
 
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
 skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest
@@ -744,7 +746,7 @@ runs `DISABLED_Verify` to load the new crash slot. `DISABLED_AbortWithoutCrashFi
 `crashsave.mm8` and its backup at startup. No production owner profile is involved.
 
 `BoundedCrashAction.*` uses isolated subprocess deaths for abort, termination, fatal signals, failed debug asserts,
-reentry, forced-stall timeout and normal watcher cleanup. `MM7CrashAutosave.LoadMenuUsesTheCurrentLanguageForItsCrashSlot`
+reentry, forced-stall timeout, a crash reason blocked on a full stderr pipe and normal watcher cleanup. `MM7CrashAutosave.LoadMenuUsesTheCurrentLanguageForItsCrashSlot`
 replaces the Autosave translation in an explicit in-memory localization fixture, then opens the actual Load menu.
 
 `MM8SaveQuarantine.DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValidBackup` is an exact disposable-profile

@@ -125,7 +125,9 @@ selected. Its previous contents become the slot's backup. There is no prompt.
 An exception escaping the game loop saves on the game thread after unwinding. The optional
 `gameplay.fix_crash_autosave_on_abort`, on by default, also attempts that same slot when a fatal signal, assertion
 or termination reaches the crash handler. Its watchdog thread is created during healthy game startup. Fatal entry
-arms it before trace formatting or saving. A stalled attempt ends the process after the five-second deadline.
+starts its deadline before the crash reason is printed, and before trace formatting or saving. On Linux and macOS the
+crash reason is written without formatting or buffered output. A stalled attempt, a blocked stderr included, ends the
+process after the five-second deadline.
 Normal game exit disarms and joins the watchdog. A reentrant fatal action is not entered again.
 
 Crash saves remain best effort. The party must be in play on the game screen, outside the Arena, with no menu,

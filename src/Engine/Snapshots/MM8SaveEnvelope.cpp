@@ -219,14 +219,19 @@ void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
     staged._archive = Blob::share(src);
     staged._entries.reserve(root.numItems);
     std::unordered_set<std::string> names;
+    bool nativeHeaderStubSeen = false;
     for (size_t i = 0; i < root.numItems; i++) {
         const auto record = readUnaligned<LodEntry_MM6>(bytes + root.dataOffset + i * sizeof(LodEntry_MM6));
         const std::string name = readName(record.name);
         if (name.empty() || record.numItems != 0 || record.dataOffset < indexSize ||
             !regionFits(record.dataOffset, record.dataSize, root.dataSize))
             throw Exception("MM8 save envelope has an invalid entry at directory position {}", i);
-        if (!names.insert(ascii::toLower(name)).second)
-            throw Exception("MM8 save envelope has duplicate entry '{}'", name);
+        if (!names.insert(ascii::toLower(name)).second) {
+            // The original game appends a second header.bin stub that holds only the map name. The sorted first one is the header.
+            if (ascii::toLower(name) != "header.bin" || std::exchange(nativeHeaderStubSeen, true))
+                throw Exception("MM8 save envelope has duplicate entry '{}'", name);
+            continue;
+        }
         staged._entries.push_back({name, static_cast<size_t>(root.dataOffset) + record.dataOffset, record.dataSize});
     }
 

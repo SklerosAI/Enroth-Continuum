@@ -1,6 +1,4 @@
 #include <algorithm>
-#include <cmath>
-#include <numbers>
 #include <set>
 #include <string>
 #include <string_view>
@@ -10,16 +8,14 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
-#include "Engine/Evt/EvtEnums.h"
-#include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
-#include "Engine/Graphics/Vis.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -27,8 +23,6 @@
 #include "GUI/UI/UIHouses.h"
 
 #include "Io/KeyboardActionMapping.h"
-
-#include "Utility/Exception.h"
 
 static bool shipsArt(const std::string &name) {
     // Names a drawn image whose art MM8's icons, language, bitmap or sprite archive holds.
@@ -89,107 +83,28 @@ static void walkBooksRestAndMenu(EngineController &game) {
     for (InputAction action : {INPUT_ACTION_OPEN_QUESTS, INPUT_ACTION_OPEN_AUTONOTES, INPUT_ACTION_OPEN_MAP,
                                INPUT_ACTION_OPEN_CALENDAR}) {
         pressAction(game, action);
+        ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
     pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)); // Its doorstep is quiet enough to rest on.
     game.goToGame();
-    game.pressAndReleaseKey(PlatformKey::KEY_R);
-    game.tick();
+    pressAction(game, INPUT_ACTION_REST);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
     game.pressGuiButton("GameMenu_Controls");
-    game.tick();
+    game.tick(2); // The menu dispatches click messages after presenting the current frame.
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
     game.pressAndReleaseButton(BUTTON_LEFT, Pointi(345, 212)); // The sound volume's left arrow.
-    game.tick();
+    game.tick(2);
     game.pressGuiButton("Controls_Video");
-    game.tick();
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_VIDEO_OPTIONS);
     game.pressGuiButton("Video_GammaDecrease");
-    game.tick();
-}
-
-static void enterDungeon(EngineController &game, std::string_view dungeon) {
-    // Walks up to the loaded outdoor map's entrance into `dungeon`, presses Space and accepts the transition.
-    const MapId target = pMapTable->GetMapInfo(dungeon);
-    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
-        const BLVFace face = pOutdoor->faces[faceId];
-        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f)
-            continue;
-        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [target](const EvtInstruction &ir) {
-            return ir.opcode == EVENT_MoveToMap && pMapTable->GetMapInfo(ir.str) == target;
-        }))
-            continue;
-        const Vec3f center = face.boundingBox.center();
-        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        for (int side : {1, -1}) {
-            const Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, face.boundingBox.z1 + 1);
-            const Vec2f delta = center.xy() - stand.xy();
-            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
-            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-            game.tick();
-            if (current_screen_type != SCREEN_INPUT_BLV && current_screen_type != SCREEN_CHANGE_LOCATION)
-                continue;
-            game.pressGuiButton("Transition_Yes");
-            game.tick();
-            game.skipLoadingScreen();
-            game.goToGame();
-            if (engine->_currentLoadedMapId == target)
-                return;
-        }
-    }
-    throw Exception("No entrance into {} accepted Space", dungeon);
-}
-
-static bool onlyMovesADoor(int eventId) {
-    // Event scripts that show a hint and move one door with a sound, without a lock or a trap.
-    const auto &function = engine->_localEventMap.function(eventId);
-    if (!std::ranges::all_of(function, [](const EvtInstruction &ir) {
-        return ir.opcode == EVENT_MouseOver || ir.opcode == EVENT_ChangeDoorState || ir.opcode == EVENT_Exit;
-    }) || std::ranges::count(function, EVENT_ChangeDoorState, &EvtInstruction::opcode) != 1)
-        return false;
-    const int doorId = std::ranges::find(function, EVENT_ChangeDoorState, &EvtInstruction::opcode)->data.door_descr.door_id;
-    const auto door = std::ranges::find(pIndoor->doors, doorId, &BLVDoor::doorId);
-    return door != pIndoor->doors.end() && !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
-}
-
-static void clickDoorSwitch(EngineController &game) {
-    // Stands on the floor in front of the first face whose event only moves a door, and clicks it.
-    for (size_t faceId = 0; faceId < pIndoor->faces.size(); ++faceId) {
-        const BLVFace &face = pIndoor->faces[faceId];
-        if (!face.eventId || !face.Clickable() || face.facePlane.normal.xy().length() < 0.5f || !onlyMovesADoor(face.eventId))
-            continue;
-        const Vec3f center = face.boundingBox.center();
-        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        for (int side : {1, -1}) {
-            const Vec3f probe(center.x + side * normal.x * 150, center.y + side * normal.y * 150, face.boundingBox.z1 + 40);
-            const int sector = pIndoor->GetSector(probe);
-            if (!sector)
-                continue;
-            const float floor = BLV_GetFloorLevel(probe, sector);
-            if (std::abs(floor - face.boundingBox.z1) > 100)
-                continue; // Not the floor in front of the face, or no floor at all.
-            const Vec2f delta = center.xy() - probe.xy();
-            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            game.teleportTo(engine->_currentLoadedMapId, Vec3f(probe.x, probe.y, floor + 1), yaw);
-            try {
-                game.pointMouseAtFace(faceId);
-            } catch (const Exception &) {
-                continue;
-            }
-            if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
-                continue;
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-            if (std::ranges::any_of(pIndoor->doors, [](const BLVDoor &door) {
-                return door.state == DOOR_OPENING || door.state == DOOR_CLOSING;
-            }))
-                return;
-        }
-    }
-    throw Exception("No door switch in map {} moved a door", std::to_underlying(engine->_currentLoadedMapId));
+    game.tick(2);
 }
 
 GAME_TEST(MM8Round52Data, CharacterScreensAndHouseDialogueDrawOnlyArtMM8Ships) {
@@ -225,6 +140,8 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
     EXPECT_TRUE(screen.contains(SCREEN_REST));
     EXPECT_TRUE(screen.contains(SCREEN_MENU));
+    EXPECT_TRUE(screen.contains(SCREEN_OPTIONS));
+    EXPECT_TRUE(screen.contains(SCREEN_VIDEO_OPTIONS));
     EXPECT_EQ(volume.delta(), -1);
     EXPECT_EQ(gamma.delta(), -1);
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
@@ -249,34 +166,38 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
     // MM8 doors played MM7's per-map sound ids, which MM8's sound table gives to wind, battle cries and clicks.
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    auto map = tapes.map();
-    auto moving = tapes.custom([] {
-        return uCurrentlyLoadedLevelType == LEVEL_INDOOR && std::ranges::any_of(pIndoor->doors, [](const BLVDoor &door) {
-            return door.state == DOOR_OPENING || door.state == DOOR_CLOSING;
-        });
-    });
-    auto sounds = tapes.sounds();
-    test.startTaping();
-    game.tick();
-    for (std::string_view dungeon : {"d05.blv", "d06.blv"}) {
-        if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out01.odm")) {
-            game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(0, 0, 1000), 0);
-            game.goToGame();
-        }
-        ASSERT_NO_FATAL_FAILURE(enterDungeon(game, dungeon));
-        ASSERT_NO_FATAL_FAILURE(clickDoorSwitch(game));
-        while (std::ranges::any_of(pIndoor->doors, [](const BLVDoor &door) {
-            return door.state == DOOR_OPENING || door.state == DOOR_CLOSING;
-        }))
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(6)); // The island's reload event reveals the Pirate Outpost.
+
+    const auto checkSwitch = [&](int event, int doorId, int movingSound, int stoppingSound) {
+        SCOPED_TRACE(event);
+        const MapId dungeon = engine->_currentLoadedMapId;
+        const auto isMoving = [=] {
+            if (engine->_currentLoadedMapId != dungeon)
+                return false;
+            const auto door = std::ranges::find(pIndoor->doors, doorId, &BLVDoor::doorId);
+            return door != pIndoor->doors.end() && (door->state == DOOR_OPENING || door->state == DOOR_CLOSING);
+        };
+        const auto moving = tapes.custom(isMoving);
+        const auto sounds = tapes.sounds();
+        test.startTaping();
+        game.tick();
+        useEventFace(game, event, isMoving);
+        for (int frame = 0; frame < 300 && isMoving(); ++frame)
             game.tick(); // The door slides to its stop.
-    }
-    EXPECT_CONTAINS(map, pMapTable->GetMapInfo("d05.blv"));
-    EXPECT_CONTAINS(map, pMapTable->GetMapInfo("d06.blv"));
-    EXPECT_EQ(moving.count(true), 2); // One door moved in each dungeon and stopped again.
-    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(181)); // d05's stone door0301 moving.
-    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(182)); // Its stopping sound.
-    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(169)); // d06's wood door0201 moving.
-    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(170)); // Its stopping sound.
+        test.stopTaping();
+        EXPECT_EQ(moving, tape(false, true, false));
+        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(movingSound));
+        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(stoppingSound));
+    };
+
+    walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
+    checkSwitch(13, 3, 181, 182);
+    walkThroughTempleDoor(game, pMapTable->GetMapInfo("out01.odm"));
+    useDungeonFace(game, 502);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, pMapTable->GetMapInfo("d06.blv"));
+    checkSwitch(14, 4, 169, 170);
 }
 
 GAME_TEST(MM8Round52Data, OutdoorFogRollsEachMapsNativeChances) {

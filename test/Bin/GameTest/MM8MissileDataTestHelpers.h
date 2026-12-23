@@ -28,6 +28,8 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+void MM7_LoadLods();
+
 namespace missile_data_test {
 inline constexpr int trashIndex = 549;
 inline constexpr int portalIndex = 690;
@@ -43,9 +45,7 @@ inline void policies(bool radius, bool trash, bool skills = true) {
     engine->config->gameplay.FixMM8JuggernautRadius.setValue(radius);
     engine->config->gameplay.FixMM8TrashPerception.setValue(trash);
     engine->config->gameplay.FixMM8EventSkills.setValue(skills);
-    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
-                              GameTitle::MM8, true, radius, trash, true, true, true, true, true, true, true, true, true,
-                              true, true, true, true, true, true, true, true, skills);
+    MM7_LoadLods();
     deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterList, GameTitle::MM8);
     engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
 }

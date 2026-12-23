@@ -111,12 +111,11 @@ GAME_TEST(MM8EnhancedMinotaur, ClassEquipmentLimitsHoldOnANonMinotaurBodyWhilePl
         return;
     }
     enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
-    for (int i = 0; i < 30 && (pParty->pCharacters[0].uCurrentFace == 20 || pParty->pCharacters[0].uCurrentFace == 21); ++i) {
-        game.pressGuiButton("PartyCreation_FaceNext");
+    for (int i = 0; i < 30 && pParty->pCharacters[0].uCurrentFace != 0; ++i) {
+        game.pressGuiButton("PartyCreation_FacePrev");
         game.tick();
     }
-    ASSERT_NE(pParty->pCharacters[0].uCurrentFace, 20);
-    ASSERT_NE(pParty->pCharacters[0].uCurrentFace, 21);
+    ASSERT_EQ(pParty->pCharacters[0].uCurrentFace, 0);
     ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]),
         mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false));
     enhanced_minotaur_test::finish(game);

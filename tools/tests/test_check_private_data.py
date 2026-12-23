@@ -188,6 +188,25 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('message: quotes 20 decoded game strings', out)
 
+    def test_range_checks_what_a_merge_resolution_adds(self) -> None:
+        # Range mode read nothing but the message of a merge commit, so a file added while resolving it went unchecked.
+        self.commit({'src/notes.cpp': b'int notes;\n'}, 'Shared start')
+        start = self.git('rev-parse', 'HEAD').strip()
+        self.git('checkout', '-q', '-b', 'side')
+        self.commit({'src/notes.cpp': ('\n'.join(LINES[:3]) + '\nint side;\n').encode()}, 'Side')
+        self.git('checkout', '-q', '-')
+        self.commit({'src/notes.cpp': b'int main;\n'}, 'Main')
+        subprocess.run(['git', 'merge', '-q', '--no-commit', 'side'], cwd=self.repo, capture_output=True)
+        (self.repo / 'src/notes.cpp').write_bytes(('\n'.join(LINES) + '\n').encode())
+        (self.repo / 'test/Data/issue_9.mm7').write_bytes(b'new save')
+        self.git('add', '-f', 'src/notes.cpp', 'test/Data/issue_9.mm7')
+        self.git('commit', '-q', '-m', 'Merge side')
+        code, out = self.run_tool('--range', f'{start}..HEAD')
+        self.assertEqual(code, 1)
+        merge = self.git('rev-parse', 'HEAD').strip()[:12]
+        self.assertIn(f'{merge} test/Data/issue_9.mm7: new file in the upstream test/Data fixtures', out)
+        self.assertIn(f'{merge} src/notes.cpp: quotes 17 decoded game strings', out) # The side branch had three of them.
+
     def test_drafted_text_is_checked(self) -> None:
         draft = self.root / 'pr-body.md'
         draft.write_text('The fix.\n\n' + '\n'.join(LINES))

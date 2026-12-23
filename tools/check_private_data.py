@@ -326,6 +326,20 @@ def added_lines(repo: Path, commit: str, path: str) -> bytes:
     return b'\n'.join(line[1:] for line in diff.split(b'\n') if line.startswith(b'+') and not line.startswith(b'+++'))
 
 
+def merge_added_lines(repo: Path, commit: str, path: str, parents: int) -> bytes:
+    diff = git('show', '--cc', '--format=', '--no-color', '--unified=0', commit, '--', path, cwd=repo)
+    hunk, added = b'@' * (parents + 1) + b' ', []
+    inside = False
+    for line in diff.split(b'\n'):
+        if line.startswith(b'diff --'):
+            inside = False
+        elif line.startswith(hunk):
+            inside = True
+        elif inside and line[:parents] == b'+' * parents:
+            added.append(line[parents:]) # Lines that no parent has are the resolution's own.
+    return b'\n'.join(added)
+
+
 def tracked_paths(repo: Path) -> list[str]:
     return [p for p in git('ls-files', '-z', cwd=repo).decode().split('\0') if p]
 
@@ -347,12 +361,40 @@ def check_tree(repo: Path, index: GameIndex | None, quote_limit: int, include_th
     return findings
 
 
+def merge_findings(repo: Path, commit: str, parents: int, index: GameIndex | None, quote_limit: int) -> list[Finding]:
+    """
+    Check what a merge commit itself adds: the paths whose merged content differs from every parent.
+
+    @param repo                         Repository to check.
+    @param commit                       Merge commit.
+    @param parents                      Number of parents of `commit`.
+    @param index                        Fingerprints of the game installations, or None.
+    @param quote_limit                  Distinct long game strings one file may quote.
+    @return                             Findings, each labelled with the short commit hash.
+    """
+    short, findings = commit[:12], []
+    changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--cc', '--name-status', commit, cwd=repo)
+    fields = [f for f in changes.decode().split('\0') if f]
+    for status, path in zip(fields[::2], fields[1::2]):
+        if set(status) == {'D'}:
+            continue
+        findings += [Finding(f'{short} {f.where}', f.rule) for f in path_findings(path, new='A' in status)]
+        if index:
+            findings += copy_findings(f'{short} {path}', git('show', f'{commit}:{path}', cwd=repo), index)
+        findings += inventory_findings(f'{short} {path}', merge_added_lines(repo, commit, path, parents), index, quote_limit)
+    return findings
+
+
 def check_range(repo: Path, revisions: str, index: GameIndex | None, quote_limit: int) -> list[Finding]:
     findings = []
     for commit in git('rev-list', '--reverse', revisions, cwd=repo).decode().split():
         short = commit[:12]
         message = git('log', '-1', '--format=%B', commit, cwd=repo)
         findings += inventory_findings(f'{short} message', message, index, quote_limit)
+        parents = len(git('rev-list', '--parents', '-n', '1', commit, cwd=repo).split()) - 1
+        if parents > 1:
+            findings += merge_findings(repo, commit, parents, index, quote_limit)
+            continue
         changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--name-status', '--root', commit, cwd=repo)
         fields = [f for f in changes.decode().split('\0') if f]
         while fields:

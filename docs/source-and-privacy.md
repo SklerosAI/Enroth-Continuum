@@ -120,8 +120,9 @@ as string literals or code spans are asset ids and don't count toward a cluster,
 Review the matches privately because a list of legitimate source references can match the same names as an inventory.
 
 At the next release tag, repeat the current-tree check and add a full reachable-history scan with `--range=HEAD`
-from the candidate checkout and the same owned data roots. Review history findings and merge-only additions privately
-before publishing the tag. Keep only the aggregate conclusion in public release notes.
+from the candidate checkout and the same owned data roots. For a merge commit, range mode checks the paths whose
+merged content differs from every parent and the lines no parent has. Review history findings privately before
+publishing the tag. Keep only the aggregate conclusion in public release notes.
 
 ## The private companion wiki
 

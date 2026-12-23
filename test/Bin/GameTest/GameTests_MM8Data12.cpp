@@ -1,0 +1,64 @@
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/RenderEntities.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Tables/DecorationTable.h"
+
+#include "Utility/ScopeGuard.h"
+
+static void faceOutdoorDecoration(EngineController &game, int decoration) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+
+    ASSERT_LT(decoration, std::ssize(pLevelDecorations));
+    const Vec3f target = pLevelDecorations[decoration].vPosition;
+    for (const auto &[offset, yaw] : {std::pair{Vec3f(-600, 0, 0), 0}, std::pair{Vec3f(600, 0, 0), 180},
+                                     std::pair{Vec3f(0, -600, 0), 90}, std::pair{Vec3f(0, 600, 0), 270}}) {
+        Vec3f stand = target + offset;
+        bool water = false;
+        int face = 0;
+        stand.z = ODM_GetFloorLevel(stand, &water, &face) + 1;
+        if (!water && std::abs(stand.z - target.z) <= 128) {
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, -10);
+            return;
+        }
+    }
+    FAIL() << "No dry ground in view of the decoration";
+}
+
+GAME_TEST(MM8Data12, WinterRendersTheNativeOutdoorRock) {
+    // In winter an outdoor rock used another rock's sprite because its frame number meant a tree in MM7.
+    constexpr int decoration = 421;
+    auto &seasons = engine->config->graphics.SeasonsChange;
+    const bool previous = seasons.value();
+    ScopeGuard restore([&] { seasons.setValue(previous); });
+    seasons.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(faceOutdoorDecoration(game, decoration));
+    ASSERT_EQ(pParty->uCurrentMonth, 0);
+    const int sprite = pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->uSpriteID;
+    ASSERT_EQ(sprite, 486);
+    pSpriteFrameTable->InitializeSprite(sprite);
+    const auto &nativeImages = pSpriteFrameTable->pSpriteSFrames[sprite].sprites;
+    auto drawsNativeRock = tapes.custom([&] {
+        for (int i = 0; i < uNumBillboardsToDraw; ++i)
+            if (pBillboardRenderList[i].object_pid == Pid::decoration(decoration))
+                return std::ranges::find(nativeImages, pBillboardRenderList[i].sprite) != nativeImages.end();
+        return false;
+    });
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(drawsNativeRock, tape(true));
+}

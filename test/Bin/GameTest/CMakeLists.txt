@@ -24,9 +24,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CodexGrayFaceInput.cpp
         GameTests_MM8CodexQuarantine.cpp
         GameTests_MM8CodexTextureReload.cpp
+        GameTests_MM8Data12.cpp
         GameTests_MM8MediaFallbacks.cpp
         GameTests_MM8MediaStartup.cpp
-        GameTests_MM8Round52Data.cpp
         GameTests_MM8Round52GrayFace.cpp
         GameTests_MM8Round52Media.cpp
         GameTests_MM8ReadyActions.cpp

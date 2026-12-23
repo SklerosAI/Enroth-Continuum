@@ -14,6 +14,18 @@ inline Time nextHazardDamageDeadline(Time now, bool lava) {
 }
 
 /**
+ * @param deadline                      Deadline from `nextHazardDamageDeadline`.
+ * @param now                           Current playing time.
+ * @return                              Whether the party takes its next hazard damage. Only the low32 bits of both
+ *                                      count, so the cadence holds once playing time passes 2^31 ticks. A deadline
+ *                                      further ahead than one interval is stale and is due.
+ */
+inline bool hazardDamageDue(Time deadline, Time now) {
+    const int32_t ahead = std::bit_cast<int32_t>(static_cast<uint32_t>(deadline.ticks()) - static_cast<uint32_t>(now.ticks()));
+    return ahead < 0 || ahead > 128;
+}
+
+/**
  * @offset 0x483842
  *
  * @param water                         Whether the terrain tile is water.

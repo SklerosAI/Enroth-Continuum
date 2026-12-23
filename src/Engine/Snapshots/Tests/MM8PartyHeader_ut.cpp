@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Unit/UnitTest.h"
 
@@ -115,4 +116,20 @@ UNIT_TEST(MM8HazardRules, WaterAndLavaUseTheirNativeIntervalsAndSignedLowWordRol
     EXPECT_EQ(mm8::nextHazardDamageDeadline(Time::fromTicks(INT32_MAX), false).ticks(), int64_t(INT32_MIN) + 63);
     EXPECT_EQ(mm8::nextHazardDamageDeadline(Time::fromTicks(UINT32_MAX), true).ticks(), 127);
     EXPECT_EQ(mm8::nextHazardDamageDeadline(Time::fromTicks(int64_t(UINT32_MAX) + 1000), false).ticks(), 1063);
+}
+
+UNIT_TEST(MM8HazardRules, DamageKeepsItsCadencePastTheLowWord) {
+    // Past 2^31 ticks of playing time the stored deadline read as long gone, and water and lava hurt every frame.
+    for (int64_t start : {int64_t(1000), int64_t(INT32_MAX) - 100, int64_t(INT32_MAX) + 1000, int64_t(UINT32_MAX) - 100, int64_t(UINT32_MAX) + 1000}) {
+        SCOPED_TRACE(start);
+        Time deadline = Time::fromTicks(start - 1);
+        std::vector<int64_t> hits;
+        for (int64_t tick = start; tick < start + 200; ++tick) {
+            if (!mm8::hazardDamageDue(deadline, Time::fromTicks(tick)))
+                continue;
+            hits.push_back(tick - start);
+            deadline = mm8::nextHazardDamageDeadline(Time::fromTicks(tick), false);
+        }
+        EXPECT_EQ(hits, std::vector<int64_t>({0, 65, 130, 195}));
+    }
 }

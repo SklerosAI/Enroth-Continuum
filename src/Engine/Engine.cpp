@@ -1521,8 +1521,14 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     // TODO(pskelton): do water and lava damage need to be more accurate to dt?
     const bool levitates = engine->gameTitle() == GameTitle::MM8 && mm8::partyLevitates(); // MM8-Rel.exe 0x494404 and 0x494516.
 
+    auto hazardDue = [] {
+        return engine->gameTitle() == GameTitle::MM8
+            ? mm8::hazardDamageDue(pParty->_6FC_water_lava_timer, pParty->GetPlayingTime())
+            : pParty->_6FC_water_lava_timer < pParty->GetPlayingTime();
+    };
+
     // water damage
-    if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
+    if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && !levitates && hazardDue()) {
         pParty->_6FC_water_lava_timer = engine->gameTitle() == GameTitle::MM8
             ? mm8::nextHazardDamageDeadline(pParty->GetPlayingTime(), false) : pParty->GetPlayingTime() + 128_ticks;
         // MM8-Rel.exe 0x494480 exempts native item 528, not the MM7 item with the same artifact role.
@@ -1546,7 +1552,7 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     }
 
     // lava damage
-    if (pParty->uFlags & PARTY_FLAG_BURNING && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
+    if (pParty->uFlags & PARTY_FLAG_BURNING && !levitates && hazardDue()) {
         pParty->_6FC_water_lava_timer = engine->gameTitle() == GameTitle::MM8
             ? mm8::nextHazardDamageDeadline(pParty->GetPlayingTime(), true) : pParty->GetPlayingTime() + 128_ticks;
 

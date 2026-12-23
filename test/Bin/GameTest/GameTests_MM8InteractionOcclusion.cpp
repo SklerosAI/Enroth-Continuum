@@ -21,7 +21,6 @@
 
 #include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
-#include "Utility/ScopeGuard.h"
 
 static constexpr int kBracadaChestFace = 3152;
 static constexpr int kDaggerWoundChestFace = 3391;

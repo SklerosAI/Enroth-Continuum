@@ -1,12 +1,13 @@
 #include <algorithm>
 #include <cassert>
+#include <charconv>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <iterator>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -189,8 +190,12 @@ GAME_TEST(MM6Melee, CheapHirelingsTakeAShareInWholeHundreds) {
     game.pressAndReleaseButton(BUTTON_LEFT); // Search the body.
     game.tick();
 
+    constexpr std::string_view prefix = "You found ";
+    std::string_view amount = statusTape.back();
+    ASSERT_TRUE(amount.starts_with(prefix));
+    amount.remove_prefix(prefix.size());
     int found = 0;
-    ASSERT_EQ(std::sscanf(statusTape.back().c_str(), "You found %d gold", &found), 1);
+    ASSERT_EQ(std::from_chars(amount.data(), amount.data() + amount.size(), found).ec, std::errc{});
     EXPECT_GE(found, 1000);
     EXPECT_EQ(statusTape.back(), localization->format(LSTR_YOU_FOUND_LU_GOLD_FOLLOWERS_TAKE_LU, found, 1));
     EXPECT_EQ(goldTape, tape(200, 200 + found - 1));

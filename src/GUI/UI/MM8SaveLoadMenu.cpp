@@ -50,7 +50,7 @@ static SaveGameHeader slotHeader(const MM8SessionHeader &header) {
  * @return                              Header of the file a refused slot was read from, the primary or else its
  *                                      backup. Nothing when neither has a readable header.
  */
-static std::optional<MM8SessionHeader> refusedSlotHeader(const std::filesystem::path &directory, std::string_view name) {
+static std::optional<SaveGameHeader> refusedSlotHeader(const std::filesystem::path &directory, std::string_view name) {
     for (const auto &path : {directory / name, directory / fmt::format("{}.bak", name)}) {
         std::error_code error;
         if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path, error)))
@@ -61,7 +61,7 @@ static std::optional<MM8SessionHeader> refusedSlotHeader(const std::filesystem::
             deserialize(bytes, &envelope);
             MM8SessionHeader header;
             deserialize(envelope.read("header.bin"), &header);
-            return header;
+            return slotHeader(header); // Throws for unterminated header text.
         } catch (const std::exception &error) {
             MM_DEBUG("MM8 save menu could not read the header of '{}': {}", path.string(), error.what());
             return std::nullopt;
@@ -131,8 +131,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             }
         } catch (const mm8::SessionCompatibilityError &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
-            if (const auto header = refusedSlotHeader(directory, name))
-                slot.header = slotHeader(*header);
+            if (auto header = refusedSlotHeader(directory, name))
+                slot.header = std::move(*header);
             slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());

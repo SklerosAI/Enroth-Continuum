@@ -427,6 +427,54 @@ GAME_TEST(MM8SaveRetention, LoadMenuLeavesOutADateBeforeTheCalendar) {
     EXPECT_EQ(weekdayStates(text), std::vector<bool>({false, true}));
 }
 
+GAME_TEST(MM8SaveRetention, LoadMenuListsASaveFromANewerGameWithAnUnterminatedTitle) {
+    // Opening the Load menu threw out of the menu when a save from a newer game had an unterminated title.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    saveClassProfile(game, true);
+    rewriteMM8Save(profile, "save000.mm8", true, std::nullopt, true);
+    auto screen = tapes.screen();
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+
+    EXPECT_EQ(screen.back(), SCREEN_LOADGAME);
+    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm8"}));
+    EXPECT_EQ(loadMenuRefusal("save000.mm8"), std::string("MM8 save needs a newer gameplay RNG reader"));
+    EXPECT_EQ(saveLoadMenu()->slots()[loadMenuRow("save000.mm8")].header.name, "save000"); // The file name stands in for the title.
+}
+
+GAME_TEST(MM8SaveRetention, LoadMenuRetainsASaveWithAnUnterminatedTitle) {
+    // A save with an unterminated title was left out of the Load menu without being moved aside.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    saveClassProfile(game, true);
+    rewriteMM8Save(profile, "save000.mm8", true, std::nullopt, false);
+    const std::string damaged = profile.read("saves/save000.mm8");
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto retained = tapes.custom([&] {
+        std::map<std::string, std::pair<std::string, bool>> result; // Original name to the notice's game and whether the bytes are intact.
+        for (const auto &[name, kept] : profile.retained())
+            result.emplace(name, std::pair(kept.first, kept.second == damaged));
+        return result;
+    });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm8"}, std::set<std::string>{}));
+    using Retained = std::map<std::string, std::pair<std::string, bool>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"save000.mm8", {"mm8", true}}}));
+    EXPECT_EQ(loadMenuRow("save000.mm8"), -1);
+}
+
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
     // An unreadable quick save blocked later writes to its slot.
     createClassProfileHero(game);

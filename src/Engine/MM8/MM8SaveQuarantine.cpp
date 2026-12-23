@@ -22,6 +22,8 @@ static bool malformed(std::span<const uint8_t> bytes) {
         deserialize(Blob::view(bytes.data(), bytes.size()), &envelope);
         MM8SessionHeader header;
         deserialize(envelope.read("header.bin"), &header);
+        (void)header.title(); // The text fields throw when they are not terminated.
+        (void)header.mapName();
         return false;
     } catch (const Exception &) {
         return true;

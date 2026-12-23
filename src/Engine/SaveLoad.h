@@ -2,13 +2,16 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
+#include <optional>
 #include <unordered_map>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/MM7/MM7AtomicSaveFile.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
@@ -63,6 +66,16 @@ void parkCurrentMapAfterDeathLeave(const Party &source, MapId sourceMap, uint64_
 
 // Returns false when a save cannot be safely admitted without changing the live game state.
 bool loadGame(std::string_view fileName);
+
+/**
+ * Read-only choice of the file `loadGame` loads an MM7 slot of a native profile from.
+ *
+ * @param profileRoot               Native MM7 profile folder.
+ * @param fileName                  Slot file name, e.g. "save000.mm7".
+ * @return                          Bytes of the primary, or of the backup when the primary doesn't load. Nothing when
+ *                                  the slot has neither file. Throws when neither file loads.
+ */
+std::optional<mm7::SaveFileCandidate> preflightMM7SaveSlot(const std::filesystem::path &profileRoot, std::string_view fileName);
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title);
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title = {});
 void autoSave();

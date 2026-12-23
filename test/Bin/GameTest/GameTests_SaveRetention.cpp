@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -92,6 +93,17 @@ static std::string mm7SaveTitle(const NativeSaveProfileForTest &profile, const s
         return save.header.name;
     } catch (const std::exception &) {
         return {};
+    }
+}
+
+static std::optional<Time> mm7SaveTime(const NativeSaveProfileForTest &profile, const std::string &name) {
+    // Game time stored in an MM7 save, nothing when the file is missing or unreadable.
+    try {
+        SaveGameLite save;
+        deserialize(Blob::fromString(profile.read("saves/" + name)), &save, tags::via<SaveGameLite_MM7>);
+        return save.header.playingTime;
+    } catch (const std::exception &) {
+        return std::nullopt;
     }
 }
 
@@ -193,6 +205,53 @@ GAME_TEST(MM7SaveRetention, LoadMenuLoadsASlotLeftWithItsBackup) {
     EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"}));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm7");
+}
+
+GAME_TEST(MM7SaveRetention, LoadMenuShowsTheBackupItLoads) {
+    // The Load menu showed the date of a save that doesn't load, while Load loaded its backup.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    saveIntoMM7Slot(game, 0, true);
+    game.tick(100); // Five game minutes pass, so the next save differs.
+    saveIntoMM7Slot(game, 1, false); // The new slot comes first, the save made above second.
+    SaveGame_MM7 broken;
+    deserialize(Blob::fromString(profile.read("saves/save000.mm7")), &broken);
+    broken.mapDeltas.clear(); // The header still reads, but the save has no state for the map the party is on.
+    Blob brokenBytes;
+    serialize(broken, &brokenBytes);
+    profile.write("saves/save000.mm7", std::string(static_cast<const char *>(brokenBytes.data()), brokenBytes.size()));
+    auto shown = tapes.custom([&]() -> std::string {
+        // Which of the slot's two files the Load menu shows the date of.
+        if (current_screen_type != SCREEN_LOADGAME)
+            return {};
+        const auto &slots = saveLoadMenu()->slots();
+        const auto found = std::ranges::find(slots, "save000.mm7", &SavegameSlot::fileName);
+        if (found == slots.end())
+            return "missing";
+        if (found->header.playingTime == mm7SaveTime(profile, "save000.mm7.bak"))
+            return "backup";
+        return found->header.playingTime == mm7SaveTime(profile, "save000.mm7") ? "primary" : "neither";
+    });
+    auto time = tapes.custom([] { return pParty->GetPlayingTime(); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, "save000.mm7", &SavegameSlot::fileName);
+    ASSERT_NE(found, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.tick(2);
+    game.skipLoadingScreen();
+    game.tick(2);
+
+    EXPECT_EQ(shown, tape(std::string(), std::string("backup"), std::string()));
+    EXPECT_LT(time.back(), time.front());
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 GAME_TEST(MM7SaveRetention, QuickLoadInGameLoadsAQuickSaveLeftWithItsBackup) {

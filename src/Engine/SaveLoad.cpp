@@ -111,6 +111,14 @@ bool mm8::testing::hasLoadGameOverride() {
     return static_cast<bool>(mm8LoadGameOverride);
 }
 
+static bool isLoadableMM7Save(std::span<const std::uint8_t> bytes) {
+    return pGames_LOD && pGames_LOD->isOpen() && mm7::preflightNativeSaveStructure(bytes, GameTitle::MM7, *pGames_LOD);
+}
+
+std::optional<mm7::SaveFileCandidate> preflightMM7SaveSlot(const std::filesystem::path &profileRoot, std::string_view fileName) {
+    return mm7::preflightSaveSlot(profileRoot, fileName, isLoadableMM7Save);
+}
+
 bool loadGame(std::string_view fileName) {
     if (engine->gameTitle() == GameTitle::MM8) {
         if (mm8LoadGameOverride) {
@@ -140,14 +148,10 @@ bool loadGame(std::string_view fileName) {
 
     Blob saveBytes;
     try {
-        const auto validate = [](std::span<const std::uint8_t> candidate) {
-            return pGames_LOD && pGames_LOD->isOpen() &&
-                   mm7::preflightNativeSaveStructure(candidate, GameTitle::MM7, *pGames_LOD);
-        };
         if (const auto profileRoot = mm7::startupNativeProfileRoot()) {
             // Select a valid backup read-only when a native primary is corrupt;
             // recovery is deliberately a separate, explicit user decision.
-            const auto candidate = mm7::preflightSaveSlot(*profileRoot, fileName, validate);
+            const auto candidate = preflightMM7SaveSlot(*profileRoot, fileName);
             if (!candidate) {
                 MM_WARNING("loadGame: '{}' doesn't exist", fileName);
                 reportFailedMM7SaveAction();
@@ -162,7 +166,7 @@ bool loadGame(std::string_view fileName) {
                 return false;
             }
             saveBytes = Blob::copy(ufs->read(path));
-            if (!validate(std::span<const std::uint8_t>(static_cast<const std::uint8_t *>(saveBytes.data()), saveBytes.size()))) {
+            if (!isLoadableMM7Save(std::span<const std::uint8_t>(static_cast<const std::uint8_t *>(saveBytes.data()), saveBytes.size()))) {
                 MM_WARNING("loadGame: '{}' failed MM7 structural save admission", fileName);
                 reportFailedMM7SaveAction();
                 return false;

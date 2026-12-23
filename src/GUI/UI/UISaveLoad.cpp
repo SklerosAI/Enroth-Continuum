@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 #include "Engine/MM7/MM7AtomicSaveFile.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -79,14 +81,14 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
     if (!ufs->exists("saves"))
         return result;
 
-    const bool nativeBackups = engine->gameTitle() == GameTitle::MM7 && mm7::startupNativeProfileRoot();
+    const auto nativeRoot = engine->gameTitle() == GameTitle::MM7 ? mm7::startupNativeProfileRoot() : std::nullopt;
     std::set<std::string> names;
     for (const auto &entry : ufs->ls("saves")) {
         if (entry.type != FILE_REGULAR)
             continue;
         if (entry.name.ends_with(".mm7"))
             names.insert(entry.name);
-        else if (nativeBackups && entry.name.ends_with(".mm7.bak"))
+        else if (nativeRoot && entry.name.ends_with(".mm7.bak"))
             names.insert(entry.name.substr(0, entry.name.size() - 4));
     }
 
@@ -97,20 +99,28 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
         SaveGameLite save;
         const std::string primary = fmt::format("saves/{}", name);
         try {
-            if (!ufs->exists(primary))
-                throw Exception("Primary file is missing");
-            deserialize(ufs->read(primary), &save, tags::via<SaveGameLite_MM7>);
-        } catch (const std::exception &e) {
-            if (!nativeBackups) {
-                MM_WARNING("Couldn't load savegame '{}': {}", name, e.what());
+            if (!nativeRoot)
+                throw Exception("Profile keeps no backups");
+            // The header and preview come from the file loadGame loads.
+            const auto candidate = preflightMM7SaveSlot(*nativeRoot, name);
+            if (!candidate)
                 continue;
+            deserialize(Blob::copy(candidate->bytes.data(), candidate->bytes.size()), &save, tags::via<SaveGameLite_MM7>);
+        } catch (const std::exception &) {
+            // A slot that loads from neither file still lists the first header that reads.
+            bool listed = false;
+            for (const std::string &path : {primary, primary + ".bak"}) {
+                try {
+                    if (!listed && (path == primary || nativeRoot) && ufs->exists(path)) {
+                        deserialize(ufs->read(path), &save, tags::via<SaveGameLite_MM7>);
+                        listed = true;
+                    }
+                } catch (const std::exception &e) {
+                    MM_WARNING("Couldn't load savegame '{}': {}", path, e.what());
+                }
             }
-            try {
-                deserialize(ufs->read(primary + ".bak"), &save, tags::via<SaveGameLite_MM7>);
-            } catch (const std::exception &backupError) {
-                MM_WARNING("Couldn't load savegame '{}' or its backup: {}, {}", name, e.what(), backupError.what());
+            if (!listed)
                 continue;
-            }
         }
         slot.header = save.header;
 

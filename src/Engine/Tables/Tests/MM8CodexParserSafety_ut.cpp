@@ -18,13 +18,13 @@
 UNIT_TEST(MM8CodexParserSafety, HistoryRefusesAnIndexOutsideItsNativeArrayBeforeWriting) {
     // A supplied history row could write before or beyond the native twenty-nine-entry array.
     for (int row : {-1, 29, 2147483647}) {
+        SCOPED_TRACE(row);
         HistoryTable table;
-        EXPECT_THROW(table.Initialize(Blob::fromString(fmt::format("localized header\r\n{}\ttext\tnote\ttitle\r\n", row))), Exception);
+        ASSERT_NO_THROW(table.Initialize(Blob::fromString("localized header\r\n28\ttext\tnote\ttitle\r\n")));
+        EXPECT_THROW(table.Initialize(Blob::fromString(fmt::format("localized header\r\n{}\tother text\tnote\tother title\r\n", row))), Exception);
+        EXPECT_EQ(table.historyLines[28].pText, "text");
+        EXPECT_EQ(table.historyLines[28].pPageTitle, "title");
     }
-    HistoryTable table;
-    EXPECT_NO_THROW(table.Initialize(Blob::fromString("localized header\r\n28\ttext\tnote\ttitle\r\n")));
-    EXPECT_EQ(table.historyLines[28].pText, "text");
-    EXPECT_EQ(table.historyLines[28].pPageTitle, "title");
 }
 
 UNIT_TEST(MM8CodexParserSafety, OriginalTablesOwnTheirResultsAfterAllSourceBlobsDie) {
@@ -60,10 +60,13 @@ UNIT_TEST(MM8CodexParserSafety, UnusedAndInvalidNativeSpellRowsNeverIndexTheEngi
     // Native spell rows beyond a supported racial slot must not index engine spell records.
     ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
     for (int row : {-1, 0, 104, 110, 115, 121, 126, 132, 133, 2147483647}) {
+        SCOPED_TRACE(row);
         SpellStats spells;
-        EXPECT_NO_THROW(spells.Initialize(Blob::fromString(fmt::format(
-            "header\r\nheader\r\n{}\tx\tname\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\tme\t\r\n", row)), GameTitle::MM8));
+        ASSERT_NO_THROW(spells.Initialize(Blob::fromString(fmt::format(
+            "header\r\nheader\r\n"
+            "{}\tx\tunused\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n"
+            "1\tx\tvalid\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n", row)), GameTitle::MM8));
         for (SpellId id : spells.pInfos.indices())
-            EXPECT_TRUE(spells.pInfos[id].name.empty()) << row;
+            EXPECT_EQ(spells.pInfos[id].name, id == SPELL_FIRE_TORCH_LIGHT ? "valid" : "");
     }
 }

@@ -554,55 +554,93 @@ GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventori
 }
 
 GAME_TEST(MM8Inn, UnavailableRetainedInspectionRefusesQueuedActionsAndReturnsToTheInn) {
+    // An inspection whose recruit becomes unavailable should show a warning and return to the Inn on Escape.
     enterInspectionFixture(game);
-    pParty->_questBits.reset(static_cast<QuestBit>(401));
-    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, 1, 0);
-    engine->_messageQueue->addMessageCurrentFrame(UIMSG_InventoryLeftClick, 0, 0);
+    auto screens = tapes.screen();
+    auto houses = tapes.house();
+    auto roster = tapes.custom(rosterIds);
+    auto messages = tapes.messageBoxes();
+    auto preview = tapes.custom([] {
+        auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+        return record && record->displayedCharacter();
+    });
+    auto spellbook = tapes.custom([] {
+        auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+        return record && record->inspectionSpellbookOpen();
+    });
+    test.startTaping();
     game.tick();
-    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
-    ASSERT_NE(record, nullptr);
-    EXPECT_EQ(record->displayedCharacter(), nullptr);
+
+    pParty->_questBits.reset(static_cast<QuestBit>(401));
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    EXPECT_EQ(preview, tape(true, false));
+    EXPECT_EQ(spellbook, tape(false));
+    EXPECT_CONTAINS(messages.flatten(), std::string("This recruit view is no longer current. Press Escape to return to the Inn."));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
-    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
-    EXPECT_EQ(rosterIds(), (std::vector<size_t>{0, 2}));
+    EXPECT_EQ(screens, tape(SCREEN_CHARACTERS, SCREEN_HOUSE));
+    EXPECT_EQ(houses, tape(static_cast<HouseId>(185)));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0, 2}));
 }
 
 GAME_TEST(MM8Inn, ReopenedInspectionRejectsNavigationFromThePreviousCharacterWindow) {
+    // An unavailable recruit should not open an inspection, and a reopened inspection should ignore old controls.
     enterInspectionFixture(game);
     auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
     ASSERT_NE(record, nullptr);
     const auto stale = record->inspectionControlMessage(1);
+    auto screens = tapes.screen();
+    auto spellbook = tapes.custom([] {
+        auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+        return record && record->inspectionSpellbookOpen();
+    });
+    test.startTaping();
+    game.tick();
+
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    ASSERT_EQ(screens, tape(SCREEN_CHARACTERS, SCREEN_HOUSE));
+    pParty->_questBits.reset(static_cast<QuestBit>(401));
     game.pressGuiButton("MM8Inn_Inspect");
     game.tick();
-    record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
-    ASSERT_NE(record, nullptr);
+    ASSERT_EQ(screens, tape(SCREEN_CHARACTERS, SCREEN_HOUSE));
+
+    pParty->_questBits.set(static_cast<QuestBit>(401));
+    game.pressGuiButton("MM8Inn_Inspect");
+    game.tick();
+    ASSERT_EQ(screens, tape(SCREEN_CHARACTERS, SCREEN_HOUSE, SCREEN_CHARACTERS));
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, stale, 0);
     game.tick();
-    EXPECT_FALSE(record->inspectionSpellbookOpen());
+    EXPECT_EQ(spellbook, tape(false));
     game.pressGuiButton("MM8Inspect_Spells");
     game.tick();
-    EXPECT_TRUE(record->inspectionSpellbookOpen());
+    EXPECT_EQ(spellbook, tape(false, true));
 }
 
 GAME_TEST(MM8Inn, ReplacedInspectionResourcesRefuseTheOldPreviewAndControls) {
+    // A change of session resources should invalidate the open recruit view and its controls.
     enterInspectionFixture(game);
-    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
-    ASSERT_NE(record, nullptr);
-    const auto token = record->inspectionControlMessage(1);
+    auto screens = tapes.screen();
+    auto messages = tapes.messageBoxes();
+    auto spellbook = tapes.custom([] {
+        auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+        return record && record->inspectionSpellbookOpen();
+    });
+    test.startTaping();
+    game.tick();
+
     auto replacement = creation_test::provider();
     auto previous = std::move(engine->_mm8SessionResources);
     engine->_mm8SessionResources = std::move(replacement);
-    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, token, 0);
+    ScopeGuard restoreResources([&] { engine->_mm8SessionResources = std::move(previous); });
+    game.pressGuiButton("MM8Inspect_Spells");
     game.tick();
-    EXPECT_EQ(record->displayedCharacter(), nullptr);
-    EXPECT_FALSE(record->inspectionSpellbookOpen());
-    engine->_mm8SessionResources = std::move(previous);
+    EXPECT_EQ(spellbook, tape(false));
+    EXPECT_CONTAINS(messages.flatten(), std::string("This recruit view is no longer current. Press Escape to return to the Inn."));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
-    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(screens, tape(SCREEN_CHARACTERS, SCREEN_HOUSE));
 }
 
 GAME_TEST(MM8Inn, RetainedInspectionCanDescribeKnownSpellsWithoutTheirLearnedSchool) {

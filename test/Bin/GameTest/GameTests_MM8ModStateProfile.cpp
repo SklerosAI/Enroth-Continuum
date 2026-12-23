@@ -144,7 +144,6 @@ GAME_TEST(MM8ModStateProfile, DISABLED_FailedSaveKeepsTheOldSaveAndTheStash) {
     createClassProfileHero(game);
     saveClassProfile(game, true);
     ASSERT_NO_FATAL_FAILURE(depositOpaqueItem(game));
-    const auto stash = pParty->mm8Storage;
     const auto saves = *mm8::startupSessionProfile() / "saves";
     const auto originalMode = std::filesystem::status(saves).permissions();
     ScopeGuard restoreMode([&] {
@@ -152,14 +151,6 @@ GAME_TEST(MM8ModStateProfile, DISABLED_FailedSaveKeepsTheOldSaveAndTheStash) {
         std::filesystem::permissions(saves, originalMode, ignored);
     });
 
-    auto screenTape = tapes.screen();
-    auto statusTape = tapes.statusBar();
-    auto stashTape = tapes.custom([] { return pParty->mm8Storage; });
-    auto namesTape = tapes.custom([] { return modStateSaveNames(); });
-    auto primaryTape = tapes.custom([] { return modStateSaveBytes("save000.mm8"); });
-    test.startTaping();
-    const auto writeBits = std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
-    std::filesystem::permissions(saves, originalMode & ~writeBits);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     game.pressGuiButton("GameMenu_SaveGame");
@@ -173,18 +164,39 @@ GAME_TEST(MM8ModStateProfile, DISABLED_FailedSaveKeepsTheOldSaveAndTheStash) {
         game.tick(2);
     }
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
+
+    auto screenTape = tapes.screen();
+    auto renderedText = tapes.allGUIWindowsText();
+    auto slotTape = tapes.custom([] { return current_screen_type == SCREEN_SAVEGAME ? saveLoadMenu()->selectedSlot().fileName : std::string(); });
+    auto stashTape = tapes.custom([] { return pParty->mm8Storage; });
+    auto namesTape = tapes.custom(modStateSaveNames);
+    auto primaryTape = tapes.custom([] { return modStateSaveBytes("save000.mm8"); });
+    auto backupTape = tapes.custom([] {
+        return ufs->exists("saves/save000.mm8.bak") ? modStateSaveBytes("save000.mm8.bak") : std::string();
+    });
+    test.startTaping();
+    game.tick();
+
+    const auto writeBits = std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
+    std::filesystem::permissions(saves, originalMode & ~writeBits);
+    ASSERT_TRUE(mm8::startupSessionProfile());
     game.pressGuiButton("SaveMenu_Save");
     game.tick(3); // The pressed Save button animates before it saves.
-    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
-    EXPECT_CONTAINS(statusTape, std::string("MM8 save could not be confirmed."));
+    ASSERT_EQ(screenTape, tape(SCREEN_SAVEGAME));
+    EXPECT_EQ(slotTape, tape(std::string("save000.mm8")));
+    EXPECT_CONTAINS(renderedText.flatten(), std::string("MM8 save could not be confirmed."));
+    ASSERT_EQ(primaryTape.size(), 1u);
+    EXPECT_EQ(backupTape, tape(std::string()));
+
     std::filesystem::permissions(saves, originalMode);
     game.pressGuiButton("SaveMenu_Save");
     game.tick(3);
-    EXPECT_EQ(screenTape, tape(SCREEN_MENU, SCREEN_SAVEGAME, SCREEN_GAME));
-    EXPECT_EQ(stashTape, tape(stash));
+    EXPECT_EQ(screenTape, tape(SCREEN_SAVEGAME, SCREEN_GAME));
+    EXPECT_EQ(slotTape, tape(std::string("save000.mm8"), std::string()));
+    EXPECT_EQ(stashTape, tape(std::vector<MM8ItemRecord>{storage_profile::opaqueItem()}));
     EXPECT_EQ(namesTape, tape(std::vector<std::string>{"autosave.mm8", "save000.mm8"}, std::vector<std::string>{"autosave.mm8", "save000.mm8", "save000.mm8.bak"}));
     ASSERT_EQ(primaryTape.size(), 2u);
     EXPECT_EQ(modStateSavedStash(primaryTape.front()), std::vector<MM8ItemRecord>{});
-    EXPECT_EQ(modStateSavedStash(primaryTape.back()), stash);
-    EXPECT_EQ(modStateSaveBytes("save000.mm8.bak"), primaryTape.front());
+    EXPECT_EQ(modStateSavedStash(primaryTape.back()), std::vector<MM8ItemRecord>{storage_profile::opaqueItem()});
+    EXPECT_EQ(backupTape, tape(std::string(), primaryTape.front()));
 }

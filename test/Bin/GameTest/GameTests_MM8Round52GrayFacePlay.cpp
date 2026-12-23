@@ -211,10 +211,11 @@ GAME_TEST(MM8Round52GrayFacePlay, AttackAndShootTooltipsShowRecoveryForTheEquipp
     game.tick();
 }
 
-static void checkNumericReputation(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+static void checkNumericReputation(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool supportsNumber) {
     const bool previous = engine->config->gameplay.FixNumericReputation.value();
     ScopeGuard restore([&] { engine->config->gameplay.FixNumericReputation.setValue(previous); });
     auto text = tapes.drawnTexts();
+    auto screen = tapes.screen();
     struct Row { int stored; const char *number; LstrId adjective; };
     const std::array rows = {Row{17, "(-17)", LSTR_REPUTATION_UNFRIENDLY}, Row{-23, "(23)", LSTR_REPUTATION_FRIENDLY},
         Row{0, "(0)", LSTR_REPUTATION_NEUTRAL}};
@@ -227,14 +228,14 @@ static void checkNumericReputation(EngineController &game, TestController &test,
             game.tick();
             game.pressAndReleaseKey(engine->config->keybindings.QuickReference.value());
             game.tick();
-            ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+            ASSERT_EQ(screen.back(), SCREEN_QUICK_REFERENCE);
             const auto &frame = text.back();
             const auto line = std::ranges::find_if(frame, [](const DrawnText &part) {
                 return part.text.starts_with(localization->str(LSTR_REPUTATION));
             });
             ASSERT_NE(line, frame.end());
             EXPECT_NE(line->text.find(localization->str(row.adjective)), std::string::npos);
-            EXPECT_EQ(line->text.find(row.number) != std::string::npos, fixed);
+            EXPECT_EQ(line->text.find(row.number) != std::string::npos, fixed && supportsNumber);
             test.stopTaping();
             game.goToGame();
         }
@@ -244,11 +245,11 @@ static void checkNumericReputation(EngineController &game, TestController &test,
 GAME_TEST(MM8Round52GrayFacePlay, QuickReferenceShowsSignedNumericReputation) {
     // The reputation adjective hid both the exact value and the size of any change.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
-    ASSERT_NO_FATAL_FAILURE(checkNumericReputation(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(checkNumericReputation(game, test, tapes, true));
 }
 
-GAME_TEST(MM7GrayFacePlay, QuickReferenceShowsSignedNumericReputation) {
-    // MM7 Quick Reference also showed only the adjective.
+GAME_TEST(MM7GrayFacePlay, QuickReferenceShowsTheNativeReputationAdjective) {
+    // MM7 Quick Reference should show the reputation adjective alone.
     game.startNewGame();
-    ASSERT_NO_FATAL_FAILURE(checkNumericReputation(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(checkNumericReputation(game, test, tapes, false));
 }

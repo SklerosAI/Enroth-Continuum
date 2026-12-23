@@ -275,13 +275,13 @@ class GameConfig : public Config {
             "Disable for shop tint and, when fix_right_click_inventory_tint is enabled, tint while right click is held."};
 
         Bool FixRightClickInventoryTint = {this, "fix_right_click_inventory_tint", true,
-            "MM6, MM7 and MM8. Tint unidentified backpack items green while the right mouse button is held."};
+            "MM8 only. Tint unidentified backpack items green while the right mouse button is held, as the GrayFace patch does."};
 
         Bool FixRightClickHints = {this, "fix_right_click_hints", true,
-            "MM6, MM7 and MM8. Show the current hover hint while the right mouse button is held. Restore any unexpired status message on release."};
+            "MM8 only. Show the current hover hint while the right mouse button is held. Restore any unexpired status message on release."};
 
         Bool FixRightClickDialogExit = {this, "fix_right_click_dialog_exit", true,
-            "MM6, MM7 and MM8. Allow the optional right-click shortcut for leaving conversations."};
+            "MM8 only. Allow the optional right-click shortcut for leaving conversations, as the GrayFace patch does."};
 
         Bool ExitDialogsWithRightButton = {this, "exit_dialogs_with_right_button", false,
             "When fix_right_click_dialog_exit is enabled, right click acts like Escape in conversations and entrance prompts. "
@@ -621,7 +621,7 @@ class GameConfig : public Config {
             "MM8 only. Allow opening Rest while safely supported over water. Airborne parties and active water or fire hazards still prevent rest."};
 
         Bool FixNumericReputation = {this, "fix_numeric_reputation", true,
-            "MM6, MM7 and MM8. Show the numeric reputation alongside its adjective in Quick Reference. Positive numbers indicate a good reputation."};
+            "MM8 only. Show the numeric reputation alongside its adjective in Quick Reference, as the GrayFace patch does. Positive numbers indicate good reputation."};
 
         Bool FixMM8StolenItemRecovery = {this, "fix_mm8_stolen_item_recovery", true,
             "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
@@ -730,7 +730,7 @@ class GameConfig : public Config {
             "was never shown."};
 
         Bool FixChestPacking = {this, "fix_chest_packing", true,
-            "MM7 and MM8 only. When chest loot does not all fit, prioritize quest items and value and try compact placement."};
+            "MM8 only. When chest loot does not all fit, place more valuable loot first and try compact placement, as the GrayFace patch does."};
 
         Bool FixChestQuestItemsFirst = {this, "fix_chest_quest_items_first", true,
             "Lay out quest items before ordinary chest loot even when every item could fit. Applies in all three games independently of chest overflow."};
@@ -924,7 +924,7 @@ class GameConfig : public Config {
             "MM8 only. Keep the item tooltip inside the render canvas at either side of the cursor."};
 
         Bool FixCreditsScrollRate = {this, "fix_credits_scroll_rate", true,
-            "MM7 and MM8 only. Scroll credits at 15 pixels per second. Disabled advances the credits by a quarter pixel per rendered frame."};
+            "MM8 only. Scroll credits at 15 pixels per second. Disabled advances the credits by one pixel per rendered frame."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

@@ -733,15 +733,20 @@ GAME_TEST(MM6Chest, OverflowShowsMostValuableItems) {
     // of the Abandoned Temple. MM6 showed eight, four gold piles among them, and hid four weapons. Placed most valuable
     // first and packed into rows, only the Emerald Staff, nine cells tall, has no room on the first page.
     constexpr int ornateTrident = 40, longbow = 42, accurateCrossbow = 48, emeraldStaff = 62;
+    auto &sharedPacking = engine->config->gameplay.FixChestPacking;
+    const bool previous = sharedPacking.value();
+    MM_AT_SCOPE_EXIT(sharedPacking.setValue(previous));
     for (bool fix : {false, true}) {
         SCOPED_TRACE(fmt::format("fix={}", fix));
         test.prepareForNextTest();
+        sharedPacking.setValue(true);
         engine->config->gameplay.FixChestOverflow.setValue(fix);
         enterAbandonedTempleWithChestRoll(game, 4265220630u);
         auto hiddenTape = tapes.custom([] { return hiddenChestItems(1); });
         auto quadsTape = tapes.hudQuads();
         auto screenTape = tapes.screen();
         test.startTaping();
+        game.tick();
 
         useMM6CampaignChainIndoorEventFace(game, 12); // Opens chest 1.
 

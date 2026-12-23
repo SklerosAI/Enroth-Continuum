@@ -19,6 +19,7 @@
 
 #include "Library/Image/Png.h"
 
+#include "Utility/ScopeGuard.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
 
@@ -105,6 +106,11 @@ GAME_TEST(MM6MainMenu, CreditsPreserveProjectAttribution) {
 }
 
 GAME_TEST(MM6MainMenu, CreditsMovieCanBeSkippedToProjectAttribution) {
+    // MM6 Credits should play the original movie when the scrolling option is on.
+    auto &scroll = engine->config->gameplay.FixCreditsScrollRate;
+    const bool previous = scroll.value();
+    MM_AT_SCOPE_EXIT(scroll.setValue(previous));
+    scroll.setValue(true);
     auto screenTape = tapes.screen();
     auto videoTape = tapes.videoRequests();
     test.startTaping();

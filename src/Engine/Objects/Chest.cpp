@@ -692,7 +692,7 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
 
     std::array<char, 144> compactCells;
     std::span<const char> placementCells = cells;
-    if (engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixChestPacking.value() && !chest.Initialized() && !rerollOnly) {
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixChestPacking.value() && !chest.Initialized() && !rerollOnly) {
         const auto original = planChestPlacement(chest.inventory, order, cells);
         if (std::ranges::contains(original, false)) {
             std::ranges::stable_sort(order, std::greater(), [&](int index) {

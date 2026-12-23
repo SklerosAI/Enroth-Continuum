@@ -5,7 +5,6 @@
 #include <memory>
 #include <numbers>
 #include <string>
-#include <tuple>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -513,11 +512,11 @@ GAME_TEST(MM8KeyBindings, MainMenuKeysOpenCreditsAndPartyCreation) {
     EXPECT_MISSES(menu, MENU_SAVELOAD);
 }
 
-static void checkCreditsScrollRate(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+static void checkCreditsScrollRate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool supportsTimedScroll) {
     const bool original = engine->config->gameplay.FixCreditsScrollRate.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixCreditsScrollRate.setValue(original));
-    constexpr std::array<std::tuple<int, bool, int>, 4> cases = {{{100, true, 13}, {20, true, 13}, {100, false, 18}, {20, false, 14}}};
-    for (const auto &[frameMs, fixed, finalY] : cases) {
+    constexpr std::array cases = {std::pair{100, true}, std::pair{20, true}, std::pair{100, false}, std::pair{20, false}};
+    for (const auto &[frameMs, fixed] : cases) {
         SCOPED_TRACE(frameMs);
         SCOPED_TRACE(fixed);
         test.prepareForNextTest(frameMs, RANDOM_ENGINE_MERSENNE_TWISTER);
@@ -529,15 +528,19 @@ static void checkCreditsScrollRate(EngineController &game, TestController &test,
         game.pressGuiButton("MainMenu_Credits");
         for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
             game.tick();
-        ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+        ASSERT_EQ(screen.back(), SCREEN_CREATORS);
 
-        game.tick(400 / frameMs);
+        const bool timed = supportsTimedScroll && fixed;
+        game.tick(timed ? 400 / frameMs : 3);
         const auto drawn = quads.flatten();
         EXPECT_CONTAINS(drawn, (DrawnQuad{"mm6title.pcx", {0, 0}}));
         const auto positions = drawn.filter([](const DrawnQuad &quad) { return quad.texture.empty() && quad.position.x == 389; })
             .map([](const DrawnQuad &quad) { return quad.position.y; });
         ASSERT_FALSE(positions.empty());
-        EXPECT_EQ(positions.frontBack(), tape(19, finalY));
+        if (timed)
+            EXPECT_EQ(positions.frontBack(), tape(19, 13));
+        else
+            EXPECT_EQ(positions, tape(19, 18, 17, 16));
 
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
@@ -547,14 +550,14 @@ static void checkCreditsScrollRate(EngineController &game, TestController &test,
     }
 }
 
-GAME_TEST(MM7KeyBindings, CreditsScrollAtTheSamePaceAcrossFrameRates) {
-    // Credits scrolled faster when the renderer drew more frames per second.
-    checkCreditsScrollRate(game, test, tapes);
+GAME_TEST(MM7KeyBindings, CreditsAdvanceByTheNativePixelPerFrame) {
+    // MM7 credits should advance by one pixel per frame at either frame rate.
+    checkCreditsScrollRate(game, test, tapes, false);
 }
 
 GAME_TEST(MM8KeyBindings, CreditsScrollAtTheSamePaceAcrossFrameRates) {
     // Credits scrolled faster when the renderer drew more frames per second.
-    checkCreditsScrollRate(game, test, tapes);
+    checkCreditsScrollRate(game, test, tapes, true);
 }
 
 GAME_TEST(MM8KeyBindings, CreationRoomStaysStillWhileTheNameCaretBlinks) {

@@ -21,5 +21,5 @@ class GUICredits : public GUIWindow {
     GraphicsImage *_mm6TitleTexture = nullptr;
     std::unique_ptr<GraphicsImage> _creditsTexture;
     int64_t _scrollStartedAt = 0;
-    float _moveY = 0;
+    int _moveY = 0;
 };

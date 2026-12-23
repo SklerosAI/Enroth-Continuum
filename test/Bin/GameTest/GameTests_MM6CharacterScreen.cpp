@@ -33,12 +33,12 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/MM6PaperdollArt.h"
 #include "GUI/UI/UICharacter.h"
-#include "GUI/UI/UIQuickReference.h"
 
 #include "Library/Color/ColorTable.h"
 
 #include "Library/Image/Png.h"
 
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
@@ -492,11 +492,15 @@ GAME_TEST(MM6CharacterScreenHeadless, RestButtonsAnswerAtTheirPictures) {
 
 GAME_TEST(MM6CharacterScreenHeadless, QuickReferenceShowsMM6Reputation) {
     // Quick reference looked MM6 reputation up with MM7's string ids and showed "Tip Barkeep".
-    auto lineTape = tapes.custom([] {
-        return current_screen_type == SCREEN_QUICK_REFERENCE ? GUIWindow_QuickReference::reputationLine() : std::string();
-    });
+    auto &numeric = engine->config->gameplay.FixNumericReputation;
+    const bool previous = numeric.value();
+    MM_AT_SCOPE_EXIT(numeric.setValue(previous));
+    numeric.setValue(true);
+    auto textTape = tapes.drawnTexts();
+    auto screenTape = tapes.screen();
     enterFirstMapFromNewGame(game);
     test.startTaping();
+    game.tick();
 
     for (int reputation : {0, -300}) {
         game.runGameRoutine([reputation] { pParty->mm6Reputation = reputation; });
@@ -506,8 +510,12 @@ GAME_TEST(MM6CharacterScreenHeadless, QuickReferenceShowsMM6Reputation) {
         game.tick();
     }
 
-    EXPECT_EQ(lineTape, tape(fmt::format("Reputation: {::}Average (0)\f00000", colorTable.White.tag()), std::string(),
-                             fmt::format("Reputation: {::}Vile (-300)\f00000", colorTable.Red.tag()), std::string()));
+    const std::string label = localization->str(LSTR_REPUTATION);
+    const auto lines = textTape.flatten().filter([&](const DrawnText &part) { return part.text.starts_with(label); })
+        .map([](const DrawnText &part) { return part.text; }).unique();
+    EXPECT_EQ(lines, tape(fmt::format("{}: {::}{}\f00000", label, colorTable.White.tag(), localization->str(LSTR_AVERAGE)),
+                          fmt::format("{}: {::}{}\f00000", label, colorTable.Red.tag(), localization->str(LSTR_VILE))));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_QUICK_REFERENCE, SCREEN_GAME, SCREEN_QUICK_REFERENCE, SCREEN_GAME));
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, EquippedArmorHasPaperdollHitArea) {

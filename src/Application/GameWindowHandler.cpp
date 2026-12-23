@@ -271,7 +271,7 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
     pMediaPlayer->StopMovie();
     position = mouse->setPosition(position);
 
-    if (engine && engine->config->gameplay.FixRightClickDialogExit.value() &&
+    if (engine && engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixRightClickDialogExit.value() &&
         engine->config->gameplay.ExitDialogsWithRightButton.value() && canExitDialogWithRightClick()) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, window_SpeakInHouse != nullptr, 0);
         return;

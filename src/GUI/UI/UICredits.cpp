@@ -51,16 +51,16 @@ void GUICredits::Update() {
                  "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.", frameRect);
         return;
     }
-    const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value();
+    const bool fixedRate = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixCreditsScrollRate.value();
     if (fixedRate)
         _moveY = std::min<int64_t>((platform->tickCount() - _scrollStartedAt) * 15 / 1000, _creditsTexture->height());
 
     render->SetUIClipRect(creditsRect);
-    render->DrawQuad2D(_creditsTexture.get(), {creditsRect.x, static_cast<int>(creditsRect.y - _moveY)});
+    render->DrawQuad2D(_creditsTexture.get(), {creditsRect.x, creditsRect.y - _moveY});
     render->ResetUIClipRect();
 
     if (!fixedRate)
-        _moveY += 0.25f;
+        ++_moveY;
 
     if (_moveY >= _creditsTexture->height()) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_CreditsFinished);

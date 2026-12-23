@@ -84,7 +84,7 @@ std::string GUIWindow_QuickReference::reputationLine() {
         label = GetReputationString(reputation);
         displayedReputation = -static_cast<int64_t>(reputation);
     }
-    if (engine->config->gameplay.FixNumericReputation.value())
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixNumericReputation.value())
         label = fmt::format("{} ({})", label, displayedReputation);
     return fmt::format("{}: {::}{}\f00000", localization->str(LSTR_REPUTATION), color.tag(), label);
 }

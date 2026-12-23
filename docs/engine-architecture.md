@@ -187,15 +187,15 @@ Game tests run on a separate control thread that the `EngineControlComponent` st
 
 ### Right-click options
 
-`gameplay.fix_right_click_hints` gives the current hover hint priority while the right button is held. Any timed
-message that is still current returns on release. Its expiry continues during the hold.
+In MM8, `gameplay.fix_right_click_hints` gives the current hover hint priority while the right button is held.
+Any timed message that is still current returns on release. Its expiry continues during the hold.
 
-`gameplay.fix_right_click_inventory_tint` shows an unidentified backpack item in green during a hold. The
+In MM8, `gameplay.fix_right_click_inventory_tint` shows an unidentified backpack item in green during a hold. The
 `show_unidentified_item` option keeps it green without a hold. Broken-item and shop tint rules still apply.
 
-`gameplay.exit_dialogs_with_right_button` is off by default. With `gameplay.fix_right_click_dialog_exit` enabled,
-it lets right click take the same action as Escape in NPC dialogs, entrance and travel prompts, simple messages
-and supported house screens. Text questions retain their keyboard controls.
+In MM8, `gameplay.exit_dialogs_with_right_button` is off by default. With `gameplay.fix_right_click_dialog_exit`
+enabled, it lets right click take the same action as Escape in NPC dialogs, entrance and travel prompts, simple
+messages and supported house screens. Text questions retain their keyboard controls.
 
 ## Rendering
 

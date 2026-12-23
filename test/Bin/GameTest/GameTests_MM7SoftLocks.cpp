@@ -17,23 +17,24 @@
 #include "Engine/Tables/ItemTable.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr int kSeashellChest = 2; // Emerald Isle's chest that ships with a Seashell among its random items.
 static constexpr int kSeashellChestEvent = 119;
 
-static void packChestPastItsQuestItem(int chestId, ItemId questItem) {
-    // Before the chest is first laid out, stashes a one-cell Ruby for every cell of its grid and puts its own quest item
-    // after them, so laying the chest out in record order leaves no room for it.
+static void packChestPastItsQuestItem(int chestId, ItemId questItem, ItemId filler = ITEM_GEM_RUBY, ItemId extra = ITEM_NULL) {
     ChestInventory &inventory = vChests[chestId].inventory;
     ASSERT_FALSE(vChests[chestId].Initialized());
     ASSERT_TRUE(inventory.find(questItem));
-    ASSERT_EQ(Item(ITEM_GEM_RUBY).inventorySize(), Sizei(1, 1));
+    ASSERT_EQ(Item(filler).inventorySize(), Sizei(1, 1));
     const Item quest = *inventory.find(questItem);
     const Sizei grid = inventory.gridSize();
     inventory.clear();
     for (int cell = 0; cell < grid.w * grid.h; cell++)
-        inventory.stash(Item(ITEM_GEM_RUBY));
-    inventory.stash(quest);
+        ASSERT_TRUE(inventory.stash(Item(filler)));
+    if (extra != ITEM_NULL)
+        ASSERT_TRUE(inventory.stash(Item(extra)));
+    ASSERT_TRUE(inventory.stash(quest));
 }
 
 static std::pair<int, int> gridCellOf(int chestId, ItemId id) {
@@ -114,6 +115,36 @@ GAME_TEST(MM7SoftLocks, ChestLaysOutItsQuestItemFirst) {
         EXPECT_EQ(cellTape, tape(std::pair(-1, -1), cell, std::pair(-1, -1)));
         EXPECT_EQ(heldTape, tape(ITEM_NULL, ITEM_QUEST_SEASHELL));
     }
+}
+
+GAME_TEST(MM7B80, CrowdedChestKeepsSlotOrderAfterItsQuestItem) {
+    // The Seashell should fit ahead of common loot and the last, more valuable gem should stay buried.
+    game.startNewGame();
+    auto &option = engine->config->gameplay.FixChestPacking;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    option.setValue(true);
+    ASSERT_LT(Item(ITEM_GEM_BLUE_QUARTZ).GetValue(), Item(ITEM_GEM_RUBY).GetValue());
+    ASSERT_EQ(Item(ITEM_GEM_RUBY).inventorySize(), Sizei(1, 1));
+    ASSERT_NO_FATAL_FAILURE(packChestPastItsQuestItem(kSeashellChest, ITEM_QUEST_SEASHELL, ITEM_GEM_BLUE_QUARTZ, ITEM_GEM_RUBY));
+    standAtEventFace(game, kSeashellChestEvent);
+
+    auto screen = tapes.screen();
+    auto shell = tapes.custom([] { return gridCellOf(kSeashellChest, ITEM_QUEST_SEASHELL); });
+    auto ruby = tapes.custom([] { return gridCellOf(kSeashellChest, ITEM_GEM_RUBY); });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    test.startTaping();
+    game.tick();
+    pressSpace(game);
+    ASSERT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHEST));
+    const auto [x, y] = shell.back();
+    ASSERT_NE(shell.back(), std::pair(-1, -1));
+    EXPECT_EQ(ruby, tape(std::pair(-1, -1)));
+    const Pointi offset = chestTable[vChests[kSeashellChest].chestTypeId].inventoryOffset;
+    game.pressAndReleaseButton(BUTTON_LEFT, offset + Pointi(x, y) * 32 + Pointi(16, 16));
+    game.tick();
+    EXPECT_EQ(held, tape(ITEM_NULL, ITEM_QUEST_SEASHELL));
+    EXPECT_EQ(shell, tape(std::pair(-1, -1), std::pair(x, y), std::pair(-1, -1)));
 }
 
 GAME_TEST(MM7SoftLocks, CorpseOnWaterKeepsItsItem) {

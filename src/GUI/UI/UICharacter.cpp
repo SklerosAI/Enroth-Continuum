@@ -2047,7 +2047,8 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
         CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
     render->ResetUIClipRect();
 
-    const bool highlightUnidentified = Cover_Strip || (engine->config->gameplay.FixRightClickInventoryTint.value() && isHoldingMouseRightButton());
+    const bool highlightUnidentified = Cover_Strip || (engine->gameTitle() == GameTitle::MM8 &&
+        engine->config->gameplay.FixRightClickInventoryTint.value() && isHoldingMouseRightButton());
     for (InventoryEntry entry : player->inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;

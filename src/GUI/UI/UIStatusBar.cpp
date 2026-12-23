@@ -142,5 +142,6 @@ void StatusBar::nothingHere() {
 }
 
 bool StatusBar::showsEvent() const {
-    return _eventStatusExpireTime && !(engine && engine->config && engine->config->gameplay.FixRightClickHints.value() && isHoldingMouseRightButton());
+    return _eventStatusExpireTime && !(engine && engine->config && engine->gameTitle() == GameTitle::MM8 &&
+        engine->config->gameplay.FixRightClickHints.value() && isHoldingMouseRightButton());
 }

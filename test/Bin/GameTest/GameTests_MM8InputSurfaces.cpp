@@ -11,6 +11,7 @@
 #include "Application/GameConfig.h"
 
 #include "Testing/Game/GameTest.h"
+#include "MM6SideQuests.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
@@ -137,6 +138,128 @@ static bool anyLineHas(const std::vector<std::string> &lines, std::initializer_l
     });
 }
 
+static void checkTimedStatusDuringRightClick(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    auto &option = engine->config->gameplay.FixRightClickHints;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    option.setValue(true);
+    auto status = tapes.statusBar();
+    auto held = tapes.custom([] { return isHoldingMouseRightButton(); });
+    const std::string rest = localization->str(LSTR_REST);
+    const std::string event = "Timed status fixture";
+    game.hoverGuiButton("Game_Rest");
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(status.back(), rest);
+    engine->_statusBar->setEvent(event);
+    game.tick();
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    EXPECT_EQ(status, tape(rest, event));
+    EXPECT_EQ(held, tape(false, true, false));
+}
+
+static void checkInventoryTintDuringRightClick(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    auto &persistent = engine->config->gameplay.ShowUndentifiedItem;
+    auto &heldTint = engine->config->gameplay.FixRightClickInventoryTint;
+    const bool oldPersistent = persistent.value();
+    const bool oldHeldTint = heldTint.value();
+    MM_AT_SCOPE_EXIT(persistent.setValue(oldPersistent); heldTint.setValue(oldHeldTint));
+    persistent.setValue(false);
+    heldTint.setValue(true);
+
+    Character &member = pParty->pCharacters[0];
+    member.inventory.clear();
+    const InventoryEntry item = member.inventory.add({0, 0}, Item(ITEM_CRUDE_LONGSWORD));
+    ASSERT_TRUE(item);
+    ASSERT_FALSE(item->IsIdentified());
+    const std::string icon = assets->getIcon(item->GetIconName())->name();
+    const Pointi empty = mapFromInventoryGrid(kBackpackMiddle, characterInventoryGridOrigin(engine->gameTitle())) + Pointi(16, 16);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+
+    auto draws = tapes.hudQuads();
+    auto held = tapes.custom([] { return isHoldingMouseRightButton(); });
+    game.moveMouse(empty);
+    test.startTaping();
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, empty);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT, empty);
+    game.tick();
+
+    const auto colors = draws.flatten().filter([&](const DrawnQuad &quad) { return quad.texture == icon; })
+        .map([](const DrawnQuad &quad) { return quad.tint; }).unique();
+    EXPECT_EQ(colors, tape(colorTable.White));
+    EXPECT_EQ(held, tape(false, true, false));
+}
+
+static void checkHouseStaysOpenOnRightClick(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Vec3f door) {
+    auto &fix = engine->config->gameplay.FixRightClickDialogExit;
+    auto &option = engine->config->gameplay.ExitDialogsWithRightButton;
+    const bool oldFix = fix.value();
+    const bool oldOption = option.value();
+    MM_AT_SCOPE_EXIT(fix.setValue(oldFix); option.setValue(oldOption));
+    fix.setValue(true);
+    option.setValue(true);
+    game.teleportTo(engine->_currentLoadedMapId, door, 0);
+    auto screen = tapes.screen();
+    auto held = tapes.custom([] { return isHoldingMouseRightButton(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(screen.back(), SCREEN_HOUSE);
+    game.pressButton(BUTTON_RIGHT, {100, 100});
+    game.tick();
+    EXPECT_EQ(screen.back(), SCREEN_HOUSE);
+    game.releaseButton(BUTTON_RIGHT, {100, 100});
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
+    EXPECT_EQ(held, tape(false, true, false));
+}
+
+GAME_TEST(MM6B80, TimedStatusKeepsPriorityDuringRightClick) {
+    // A held right click should leave the unexpired status message visible.
+    startMM6SideQuestGame(game);
+    checkTimedStatusDuringRightClick(game, test, tapes);
+}
+
+GAME_TEST(MM7B80, TimedStatusKeepsPriorityDuringRightClick) {
+    // A held right click should leave the unexpired status message visible.
+    game.startNewGame();
+    checkTimedStatusDuringRightClick(game, test, tapes);
+}
+
+GAME_TEST(MM6B80, RightClickKeepsTheBackpackItemUntinted) {
+    // A held right click should leave the backpack icon white.
+    startMM6SideQuestGame(game);
+    checkInventoryTintDuringRightClick(game, test, tapes);
+}
+
+GAME_TEST(MM7B80, RightClickKeepsTheBackpackItemUntinted) {
+    // A held right click should leave the backpack icon white.
+    game.startNewGame();
+    checkInventoryTintDuringRightClick(game, test, tapes);
+}
+
+GAME_TEST(MM6B80, RightClickKeepsTheWeaponShopOpen) {
+    // The shop should stay open until Escape.
+    startMM6SideQuestGame(game);
+    checkHouseStaysOpenOnRightClick(game, test, tapes, {-8422, -7392, 300});
+}
+
+GAME_TEST(MM7B80, RightClickKeepsTheWeaponShopOpen) {
+    // The shop should stay open until Escape.
+    game.startNewGame();
+    checkHouseStaysOpenOnRightClick(game, test, tapes, {13510, 4480, 128});
+}
+
 GAME_TEST(MM8InputSurfaces, TopBarAndMapButtonsNameThemselvesUnderTheMouse) {
     // The top bar and map zoom buttons put their names into the status bar while the mouse is over them.
     createClassProfileHero(game);
@@ -245,11 +368,14 @@ GAME_TEST(MM8InputSurfaces, OptionalRightClickExitUsesTheHouseEscapeAction) {
     // Right click kept the conversation open even when the player wanted it to act as Escape.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     auto &option = engine->config->gameplay.ExitDialogsWithRightButton;
+    auto &fix = engine->config->gameplay.FixRightClickDialogExit;
     const bool previous = option.value();
-    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    const bool previousFix = fix.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous); fix.setValue(previousFix));
     auto screen = tapes.screen();
     const Pointi interior(100, 100);
-    for (bool enabled : {false, true}) {
+    for (const auto &[fixed, enabled] : {std::pair{true, false}, std::pair{false, true}, std::pair{true, true}}) {
+        fix.setValue(fixed);
         option.setValue(enabled);
         ASSERT_NO_FATAL_FAILURE(enterWeaponShop(game));
         ASSERT_EQ(houseNpcs.size(), 1);
@@ -258,15 +384,15 @@ GAME_TEST(MM8InputSurfaces, OptionalRightClickExitUsesTheHouseEscapeAction) {
         ASSERT_EQ(screen.back(), SCREEN_HOUSE);
         game.pressAndReleaseButton(BUTTON_RIGHT, interior);
         game.tick();
-        EXPECT_EQ(screen.back(), enabled ? SCREEN_GAME : SCREEN_HOUSE);
-        if (!enabled) {
+        EXPECT_EQ(screen.back(), fixed && enabled ? SCREEN_GAME : SCREEN_HOUSE);
+        if (!fixed || !enabled) {
             game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
             game.tick();
             EXPECT_EQ(screen.back(), SCREEN_GAME);
         }
         test.stopTaping();
     }
-    EXPECT_EQ(screen, tape(SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
+    EXPECT_EQ(screen, tape(SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
 }
 
 GAME_TEST(MM8InputSurfaces, PortraitHoverNamesTheMemberAndTheirCondition) {

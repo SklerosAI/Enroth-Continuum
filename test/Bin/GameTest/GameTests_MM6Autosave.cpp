@@ -2078,12 +2078,13 @@ GAME_TEST(MM6InGameSave, QuickSaveReplacesAnOversizedQuickSave) {
     auto keptTape = tapes.custom([&] {
         // The retained files by their notices, with their sizes instead of their bytes.
         std::map<std::string, std::uintmax_t> result;
-        if (std::filesystem::exists(profile / "quarantined-saves"))
-            for (const auto &transaction : std::filesystem::directory_iterator(profile / "quarantined-saves")) {
-                const Json notice = Json::parse(fileText(transaction.path() / "notice.json"));
-                const std::string file = notice.at("file").get<std::string>();
-                result.emplace(fmt::format("{} {}", notice.at("game").get<std::string>(), file), std::filesystem::file_size(transaction.path() / file));
-            }
+        if (!std::filesystem::exists(profile / "quarantined-saves"))
+            return result;
+        for (const auto &transaction : std::filesystem::directory_iterator(profile / "quarantined-saves")) {
+            const Json notice = Json::parse(fileText(transaction.path() / "notice.json"));
+            const std::string file = notice.at("file").get<std::string>();
+            result.emplace(fmt::format("{} {}", notice.at("game").get<std::string>(), file), std::filesystem::file_size(transaction.path() / file));
+        }
         return result;
     });
     auto statusTape = tapes.statusBar();

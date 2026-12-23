@@ -260,6 +260,36 @@ struct ExtendedSessionFixture {
 
 static mm8::ClassFormCatalog sessionClasses(bool registered = true, uint32_t version = 7, int shadow = 4, std::vector<uint32_t> compatible = {});
 
+UNIT_TEST(MM8ExtendedSession, OriginalStandingFacetSurvivesResaveWithoutBecomingLiveContact) {
+    // A manual save with a saved floor contact was refused before its map could load.
+    ExtendedSessionFixture fixture(false);
+    const auto resources = fixture.resources();
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    std::string partyBytes(packet.read("party.bin").str());
+    constexpr std::string_view standingFacet = "\x67\x45\x23\x01";
+    partyBytes.replace(0x704, standingFacet.size(), standingFacet);
+    packet.replace("party.bin", Blob::fromString(partyBytes));
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), resources), Exception);
+
+    packet.removeOwnedOptional(MM8_FORK_STATE_ENTRY);
+    packet.removeOwnedOptional(MM8_SESSION_SCHEMA_ENTRY);
+    packet.upsert(MM8_NATIVE_IMPORT_ENTRY, Blob::fromString(std::string(MM8_NATIVE_IMPORT_VERSION)));
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    EXPECT_EQ(loaded.party().floor_face_id, -1);
+
+    partyBytes[0x6FC] = '\x35';
+    packet.replace("party.bin", Blob::fromString(partyBytes));
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), resources), Exception);
+
+    fixture.party = std::make_unique<Party>(loaded.party());
+    beginMM8ImportedSessionBacking(*fixture.party, loaded);
+    fixture.party->floor_face_id = 12;
+    const auto resaved = captureMM8RetainedSession(fixture.source(), resources, loaded.originalPacket());
+    EXPECT_EQ(resaved.read("party.bin").str().substr(0x704, standingFacet.size()), standingFacet);
+    const MM8StagedSession reloaded(Blob::fromString(packetBytes(resaved)), resources);
+    EXPECT_EQ(reloaded.party().floor_face_id, -1);
+}
+
 UNIT_TEST(MM8ExtendedSession, NativeTextShorteningRetainsOpaqueTailsWithoutAdmittingOtherUnownedBytes) {
     ExtendedSessionFixture fixture(false);
     const auto resources = fixture.resources();

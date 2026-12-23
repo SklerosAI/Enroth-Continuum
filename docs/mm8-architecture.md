@@ -1001,6 +1001,9 @@ table. Import metadata records the native origin of retained transient bytes. Th
 and appears only in Load. Continuation writes a separately named `.mm8` slot through Save. A recovery from a
 valid backup can also be saved to a new slot while the backup and quarantined original remain available for review.
 
+Original Party records preserve the standing-facet word at offset `0x704` through continuation saves. The live contact
+is rebuilt for the loaded map, matching the native reset at `0x4641FB`.
+
 A migrated `.mm8` slot with native import metadata still requires its producer schema. If an external re-save
 drops every port entry, the resulting native-shaped file cannot resume as a `.mm8` slot. A compatible `.dod`
 can enter through native import with default gameplay RNG and neutral fork state. Native bytes cannot restore

@@ -72,8 +72,9 @@ static MM8PartyRecord nativeImportCoverageSeed(const MM8PartyRecord &seed, const
         imported[0x8A5] != std::byte() || imported[0x8A6] != std::byte() || imported[0x8A7] != std::byte())
         throw Exception("Original MM8 Party has unsupported startup flags or alignment");
 
-    constexpr std::array<std::pair<size_t, size_t>, 6> retainedRanges = {{
+    constexpr std::array<std::pair<size_t, size_t>, 7> retainedRanges = {{
         {0x6D8, 0x6F0}, // Previous-frame movement state. The restore starts at the saved current pose.
+        {0x704, 0x708}, // Saved standing facet. MM8-Rel.exe clears the live field at 0x4641FB.
         {0x708, 0x70C}, // Footstep sound countdown.
         {0x718, 0x719}, // Startup byte written by Party creation and reset.
         {0x71C, 0x738}, // Calendar cache derived from the playing time.

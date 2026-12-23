@@ -675,6 +675,13 @@ Independent owned-executable methods establish these rules. Literal, input and c
 exercise their named boundaries. Natural dungeon access, every presentation scale and original-save compatibility
 remain separate. See [status](mm8-status.md) for executed results.
 
+### World map frame
+
+With `gameplay.fix_mm8_world_map_frame` enabled by default, the Map Book fits the entire MM8 Town Portal map and
+its town highlight inside the transparent opening of the WORMAP compass frame from MM8's `icons.lod`. The party
+arrow follows the same map coordinates at its normal size. The obelisk tab switches between the two pages.
+Disabling the option restores the full-screen world map.
+
 ### Untextured faces
 
 Of the 47 indoor maps in MM8's `games.lod`, only the Necromancers' Guild, `d19.blv`, has solid faces without a

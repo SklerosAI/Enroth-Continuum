@@ -78,6 +78,8 @@ static constexpr Pointi kMM8WorldMapButton = {483, 192}; // The notes book's sec
 namespace {
 constexpr Recti mm8NoteCanvas(151, 128, 264, 264);
 constexpr Recti mm8NoteTextField(107, 410, 356, 18);
+constexpr Recti mm8WorldMapFrame(129, 143, 309, 232);
+constexpr Recti mm8WorldMapCanvas(151, 165, 264, 198);
 constexpr std::array<Pointi, 3> mm8NoteControlPositions = {{{483, 250}, {483, 295}, {483, 340}}};
 constexpr std::array<std::string_view, 3> mm8NoteControlUp = {"irt11r", "irt13r", "irt12r"};
 constexpr std::array<std::string_view, 3> mm8NoteControlDown = {"irt11b", "irt13b", "irt12b"};
@@ -358,17 +360,36 @@ void GUIWindow_MapBook::showWorldMap(bool show) {
 
 void GUIWindow_MapBook::drawWorldMap() {
     const WorldMapPage &page = worldMapPage();
-    if (engine->gameTitle() == GameTitle::MM6)
+    const GameTitle title = engine->gameTitle();
+    const bool framed = title == GameTitle::MM8 && engine->config->gameplay.FixMM8WorldMapFrame.value();
+    GraphicsImage *background = assets->getIcon(page.background);
+    const Sizei mapSize = background->size();
+    const Recti canvas = framed ? mm8WorldMapCanvas : Recti(page.position, mapSize);
+    const auto project = [framed, mapSize](Pointi point) {
+        if (!framed)
+            return point;
+        return mm8WorldMapCanvas.topLeft() + Pointi(point.x * mm8WorldMapCanvas.w / mapSize.w, point.y * mm8WorldMapCanvas.h / mapSize.h);
+    };
+
+    if (title == GameTitle::MM6)
         drawExitButton();
-    render->DrawQuad2D(assets->getIcon(page.background), page.position);
+    if (framed)
+        render->DrawQuad2D(ui_book_map_background, {0, 0});
+    render->DrawQuad2D(background, Recti(Pointi(), mapSize), canvas);
     if (_worldMapMarker && _worldMapMarker->town) {
         const auto [icon, position] = townPortalTownIcon(*_worldMapMarker->town);
-        render->DrawQuad2D(icon, position);
+        const Recti town(position, icon->size());
+        render->DrawQuad2D(icon, Recti(Pointi(), town.size()), Recti(project(town.topLeft()), project(town.bottomRight())));
     }
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (framed) {
+        GraphicsImage *frame = assets->getIcon("wormap");
+        render->DrawQuad2D(frame, Recti(Pointi(), frame->size()), mm8WorldMapFrame);
+    }
+
+    if (title == GameTitle::MM6) {
         render->DrawQuad2D(assets->getIcon("tabexit"), {360, 332}); // The Town Portal page draws the exit tab again over its map.
         drawMM6Tab(mm6::books::kWorldMapTabY, ui_book_button7_on, ui_book_button7_off, true);
-    } else if (engine->gameTitle() == GameTitle::MM8) {
+    } else if (title == GameTitle::MM8) {
         render->DrawQuad2D(ui_book_button7_off, kMM8WorldMapButton);
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
         drawMM8BookTabs();
@@ -377,14 +398,14 @@ void GUIWindow_MapBook::drawWorldMap() {
         render->DrawQuad2D(ui_book_button7_off, pViewport.topLeft() + kMM7WorldMapTabOff);
     }
     if (_worldMapMarker)
-        render->DrawQuad2D(game_ui_minimap_dirs[partyArrowOctant()], _worldMapMarker->position - Pointi(3, 3), colorTable.Red);
+        render->DrawQuad2D(game_ui_minimap_dirs[partyArrowOctant()], project(_worldMapMarker->position) - Pointi(3, 3), colorTable.Red);
 
     if (engine->_currentLoadedMapId == MAP_INVALID)
         return;
     const std::string &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (title == GameTitle::MM6) {
         DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, mapName, 3, mm6::books::kTitleFrame);
-    } else if (engine->gameTitle() == GameTitle::MM8) {
+    } else if (title == GameTitle::MM8) {
         DrawText(assets->pFontComic.get(), {220, 460}, ui_book_map_coordinates_color, mapName, Recti(0, 0, 640, 480)); // Where the local map shows the coordinates.
     } else {
         DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, mapName, 3, pViewport); // Where the Town Portal page has its title.

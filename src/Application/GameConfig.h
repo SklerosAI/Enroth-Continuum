@@ -572,6 +572,8 @@ class GameConfig : public Config {
             "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
             "and prevent cursor recovery alone from enabling repeated corpse loot, as the GrayFace patch does."};
 
+        Bool FixMM8WorldMapFrame = {this, "fix_mm8_world_map_frame", true,
+            "MM8 only. Show the Map Book's world map inside the WORMAP compass frame. Disable for the full-screen map."};
         Bool FixMM8MinimapHintCenter = {this, "fix_mm8_minimap_hint_center", true,
             "MM8 only. Center minimap click hints on the drawn minimap. Disable for the original origin two pixels to the left."};
         Bool FixMM8BrokenItemTint = {this, "fix_mm8_broken_item_tint", true,

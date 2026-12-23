@@ -1523,14 +1523,13 @@ logs stay in a new output directory outside the repository.
 
 ```sh
 python3 tools/run_mm8_campaign_chain.py --binary "$GAME_TEST" --data-path "$MM8_DATA_PATH" \
-    --native-save-dir "$MM8_ORIGINALS" --recruit-manifest "$MM8_RECRUITS" --output-dir "$PRIVATE_OUTPUT"
+    --native-save-dir "$MM8_ORIGINALS" --output-dir "$PRIVATE_OUTPUT"
 ```
 
-The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, enhanced Minotaurs, and the standalone
-custom recruit pack. Repeat `--configuration` to select specific configurations. The first boat to Ravenshore runs
-between accepting and delivering the letter. The recruit pack uses a
-native-compatible `recruits.json` with definitions and instances. The original inputs are the three owner-provided
-saves used by the [original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
+The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, and enhanced Minotaurs. Repeat
+`--configuration` to select specific configurations. The first boat to Ravenshore runs between accepting and
+delivering the letter. The original inputs are the three owner-provided saves used by the
+[original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
 
 ### `run_mm7_pretag_checkpoints.py`
 

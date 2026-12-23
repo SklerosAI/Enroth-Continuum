@@ -27,7 +27,7 @@ assert (root / ".codex-mm8-disposable-profile").read_text().strip() == "disposab
 assert "GTEST_FILTER" not in os.environ
 assert "ENROTH_MM8_MOD_DIR" not in os.environ
 assert os.environ["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == "0"
-assert len(list((root / "mods/mm8").glob("recruits.json"))) == (os.environ["EXPECT_RECRUITS"] == "1")
+assert not (root / "mods").exists()
 
 save = root / "saves/save000.mm8"
 print(root)
@@ -102,22 +102,20 @@ class CampaignFakeBinaryTest(unittest.TestCase):
             (self.originals / name).write_text("fake fixture")
         self.data = self.root / "data"
         self.data.mkdir()
-        self.manifest = self.root / "recruits.json"
-        self.manifest.write_text('{"definitions": [{}], "instances": [{}]}')
         self.output = self.root / "output"
         self.args = ["runner", "--binary", str(self.binary), "--data-path", str(self.data), "--test-path", str(self.data),
-                     "--native-save-dir", str(self.originals), "--output-dir", str(self.output), "--recruit-manifest", str(self.manifest)]
+                     "--native-save-dir", str(self.originals), "--output-dir", str(self.output)]
 
-    def test_custom_recruit_run_forks_and_keeps_exact_filter_logs(self):
-        with (patch("sys.argv", self.args + ["--configuration", "custom-recruits"]),
-              patch.dict(os.environ, EXPECT_RECRUITS="1", GTEST_FILTER="*", ENROTH_MM8_MOD_DIR="/installed"),
+    def test_enhanced_minotaur_run_forks_and_keeps_exact_filter_logs(self):
+        with (patch("sys.argv", self.args + ["--configuration", "enhanced-minotaur"]),
+              patch.dict(os.environ, GTEST_FILTER="*", ENROTH_MM8_MOD_DIR="/installed"),
               patch.object(chain, "require_free_space"), contextlib.redirect_stdout(io.StringIO())):
             self.assertEqual(chain.main(), 0)
-        output = self.output / "custom-recruits"
-        plan = chain.build_plan("custom-recruits")
+        output = self.output / "enhanced-minotaur"
+        plan = chain.build_plan("enhanced-minotaur")
         self.assertEqual(len(list(output.glob("*/*.log"))), sum(len(profile.filters) for profile in plan))
         metadata = json.loads((output / "plan.json").read_text())
-        self.assertEqual(metadata["recruit_manifest"], str(self.manifest.resolve()))
+        self.assertEqual(metadata["environment"]["ENROTH_MM8_ENHANCED_MINOTAUR"], "1")
         last_filter = {profile.name: profile.filters[-1] for profile in plan}
         used_roots = set()
         for profile in plan:
@@ -135,7 +133,7 @@ class CampaignFakeBinaryTest(unittest.TestCase):
 
     def test_zero_passes_stops_the_chain(self):
         with (patch("sys.argv", self.args + ["--configuration", "vanilla"]),
-              patch.dict(os.environ, EXPECT_RECRUITS="0", FAKE_SKIP="1"),
+              patch.dict(os.environ, FAKE_SKIP="1"),
               patch.object(chain, "require_free_space"), contextlib.redirect_stderr(io.StringIO()) as output):
             self.assertEqual(chain.main(), 1)
         self.assertIn("did not pass exactly one test", output.getvalue())

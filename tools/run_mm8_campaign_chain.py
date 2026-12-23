@@ -25,7 +25,6 @@ CONFIGURATIONS = {
     "vanilla": (),
     "fortune-storage": ("MONSTER_LOOT_REROLL", "ALL_ARTIFACTS", "STORAGE"),
     "enhanced-minotaur": ("ENHANCED_MINOTAUR",),
-    "custom-recruits": (),
 }
 
 
@@ -99,13 +98,9 @@ def require_free_space(*directories):
             raise RuntimeError(f"MM8 campaign needs 10 GiB free on {directory}")
 
 
-def create_profile(cleanup, temp_root, manifest, parent=None):
+def create_profile(cleanup, temp_root, parent=None):
     profile = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="mm8-session-profile-", dir=temp_root)))
     (profile / PROFILE_MARKER).write_text("disposable-mm8-session-profile-v1\n", encoding="ascii")
-    if manifest is not None:
-        destination = profile / "mods/mm8/recruits.json"
-        destination.parent.mkdir(parents=True)
-        destination.write_bytes(manifest)
     if parent is not None:
         require_file(parent / "saves/save000.mm8")
         shutil.copy2(require_file(parent / NATIVE_MARKER), profile / NATIVE_MARKER)
@@ -138,7 +133,7 @@ def run_filter(args, profile, name, log, env):
     print(f"{log.parent.parent.name}/{log.parent.name} {name} passed", flush=True)
 
 
-def run_configuration(args, configuration, output, temp_root, manifest):
+def run_configuration(args, configuration, output, temp_root):
     plan = build_plan(configuration)
     env = configuration_environment(configuration, args.native_save_dir, os.environ)
     output.mkdir(mode=0o700)
@@ -147,14 +142,13 @@ def run_configuration(args, configuration, output, temp_root, manifest):
         "data_path": str(args.data_path),
         "test_path": str(args.test_path),
         "environment": {key: value for key, value in env.items() if key.startswith("ENROTH_MM8_")},
-        "recruit_manifest": str(args.recruit_manifest) if manifest is not None else None,
         "profiles": [asdict(step) for step in plan],
     }, indent=2) + "\n", encoding="utf-8")
 
     with ExitStack() as cleanup:
         profiles = {}
         for branch in plan:
-            profile = create_profile(cleanup, temp_root, manifest, profiles.get(branch.parent))
+            profile = create_profile(cleanup, temp_root, profiles.get(branch.parent))
             profiles[branch.name] = profile
             logs = output / branch.name
             logs.mkdir()
@@ -171,15 +165,12 @@ def parse_args():
     parser.add_argument("--output-dir", type=Path, required=True, help="New private log directory outside the repository")
     parser.add_argument("--native-save-dir", type=Path, default=os.environ.get("ENROTH_MM8_NATIVE_SAVE_DIR"),
                         help="Read-only directory with the three owner-provided original MM8 saves")
-    parser.add_argument("--recruit-manifest", type=Path, help="Standalone native-compatible custom recruits.json")
-    parser.add_argument("--configuration", action="append", choices=CONFIGURATIONS, help="Repeat to select multiple. Default runs all four")
+    parser.add_argument("--configuration", action="append", choices=CONFIGURATIONS, help="Repeat to select multiple. Default runs all three")
     parser.add_argument("--timeout", type=int, default=900, help="Seconds allowed per child process")
     args = parser.parse_args()
     args.configuration = list(dict.fromkeys(args.configuration or CONFIGURATIONS))
     if args.native_save_dir is None:
         parser.error("--native-save-dir or ENROTH_MM8_NATIVE_SAVE_DIR is required")
-    if "custom-recruits" in args.configuration and args.recruit_manifest is None:
-        parser.error("custom-recruits requires --recruit-manifest")
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
     return args
@@ -197,16 +188,6 @@ def main():
                 raise ValueError(f"Expected a directory: {directory}")
         for slot in ("autosave.dod", "save000.dod", "save002.dod"):
             require_file(args.native_save_dir / slot)
-        manifest = None
-        if "custom-recruits" in args.configuration:
-            path = require_file(args.recruit_manifest.absolute())
-            if path.stat().st_size > 1024 * 1024:
-                raise ValueError("The custom recruit manifest exceeds 1 MiB")
-            manifest = path.read_bytes()
-            pack = json.loads(manifest)
-            if not isinstance(pack, dict) or not pack.get("definitions") or not pack.get("instances"):
-                raise ValueError("The custom recruit manifest needs definitions and instances")
-            args.recruit_manifest = path.resolve()
         temp_root = Path(tempfile.gettempdir()).resolve(strict=True)
         output = args.output_dir.resolve()
         if any(output.is_relative_to(path) for path in (REPO, args.data_path, args.test_path, args.native_save_dir)):
@@ -220,8 +201,7 @@ def main():
     failed = False
     for configuration in args.configuration:
         try:
-            run_configuration(args, configuration, output / configuration, temp_root,
-                              manifest if configuration == "custom-recruits" else None)
+            run_configuration(args, configuration, output / configuration, temp_root)
         except (OSError, RuntimeError, ValueError) as error:
             print(f"MM8 campaign stopped in {configuration}: {error}", file=sys.stderr, flush=True)
             failed = True

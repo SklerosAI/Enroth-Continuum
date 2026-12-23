@@ -540,14 +540,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         const int summoner = game.spawnMonster(gf_combat::ahead(400), summonerModel)->id;
-        // No row of MM8's monsters.txt summons, so a native model carries the special.
-        pActors[summoner].monsterInfo.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
-        pActors[summoner].monsterInfo.field_3C_some_special_attack = 4; // Native Lizardman Soldier.
-        pActors[summoner].monsterInfo.specialAbilityDamageDiceRolls = 1; // Always the A variant.
-        pActors[summoner].monsterInfo.specialAbilityDamageDiceBonus = 0;
-        fillActorSlots(game, gf_combat::ahead(-2000), summonerModel, full ? 0 : 1);
-        SummonAttemptCounter summons(grng);
-        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
+        fillActorSlots(full ? 0 : 1);
         auto onField = actorTapes.totalCount();
         auto minions = tapes.custom([summoner] {
             return static_cast<int>(std::ranges::count_if(pActors, [summoner](const Actor &actor) {
@@ -556,6 +549,13 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
         });
         auto quota = tapes.custom([summoner] { return pActors[summoner].monsterInfo.specialAbilityDamageDiceBonus; });
         test.startTaping();
+        game.tick();
+        // No row of MM8's monsters.txt summons, so a native model carries the special.
+        pActors[summoner].monsterInfo.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
+        pActors[summoner].monsterInfo.field_3C_some_special_attack = 4; // Native Lizardman Soldier.
+        pActors[summoner].monsterInfo.specialAbilityDamageDiceRolls = 1;
+        SummonAttemptCounter summons(grng);
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
         for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
             game.tick(); // The summoner walks up and fights, and one of its attack decisions in twenty summons.
         test.stopTaping();

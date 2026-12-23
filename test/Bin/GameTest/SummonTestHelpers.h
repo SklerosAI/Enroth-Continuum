@@ -3,10 +3,8 @@
 #include <algorithm>
 
 #include "Application/GameConfig.h"
-#include "Engine/Components/Control/EngineController.h"
 #include "Engine/Engine.h"
 #include "Engine/Objects/Actor.h"
-#include "Library/Geometry/Vec.h"
 #include "Library/Random/RandomEngine.h"
 
 class SummonAttemptCounter : public RandomEngine {
@@ -51,7 +49,7 @@ inline int freeActorSlots() {
     return engine->config->gameplay.MaxActors.value() - static_cast<int>(pActors.size()) + removed;
 }
 
-inline void fillActorSlots(EngineController &game, const Vec3f &position, MonsterId monster, int keepFree) {
+inline void fillActorSlots(int keepFree) {
     while (freeActorSlots() > keepFree)
-        game.spawnMonster(position, monster)->aiState = Disabled; // A monster elsewhere on the map, off the field.
+        AllocateActor()->aiState = Disabled;
 }

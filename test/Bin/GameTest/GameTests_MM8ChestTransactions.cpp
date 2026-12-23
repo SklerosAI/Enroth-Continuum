@@ -51,6 +51,12 @@ static constexpr ItemId kZircon = static_cast<ItemId>(177); // MM8's Zircon, an 
 static constexpr ItemId kMediumPile = static_cast<ItemId>(188); // MM8's medium gold pile.
 static constexpr int kPileChest = 14; // Ravage Roaming's chest of authored gold piles. Trapped, and the map's lock is 4.
 
+static Item nativeChestItem(ItemId id) {
+    Item item;
+    mm8::setItemIdIntoNull(&item, id);
+    return item;
+}
+
 static void openDaggerWoundChest(EngineController &game) {
     // Clicks the chest next to the hero's starting point, which opens chest 0.
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
@@ -404,7 +410,7 @@ GAME_TEST(MM8ChestTransactions, HeldItemDropsIntoTheFirstCellItFits) {
         const Item stone = *inventory.find(kPowerStone);
         inventory.clear();
         inventory.add({2, 2}, stone);
-        inventory.add({0, 0}, Item(kAmber));
+        inventory.add({0, 0}, nativeChestItem(kAmber));
         test.startTaping();
         game.tick();
         clickChestCell(game, 0, {2, 2});
@@ -802,6 +808,10 @@ void open(EngineController &game, int chest, int event) {
     throw Exception("No in-range original indoor face for chest{} event{}", chest, event);
 }
 
+bool isVisibleNonGold(InventoryConstEntry entry) {
+    return entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold();
+}
+
 std::pair<int, int> firstOriginalChest(EngineController &game) {
     const auto events = engine->_localEventMap.enumerateTriggers(EVENT_OpenChest);
     for (int chest = 0; chest < std::ssize(vChests); ++chest) {
@@ -813,9 +823,7 @@ std::pair<int, int> firstOriginalChest(EngineController &game) {
             }))
                 continue;
             open(game, chest, trigger.eventId);
-            if (std::ranges::any_of(vChests[chest].inventory.entries(), [](const auto entry) {
-                    return !entry->isGold();
-                }))
+            if (std::ranges::any_of(vChests[chest].inventory.entries(), isVisibleNonGold))
                 return {chest, trigger.eventId};
             game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
             game.tick();
@@ -826,7 +834,7 @@ std::pair<int, int> firstOriginalChest(EngineController &game) {
 
 MM8ItemRecord take(EngineController &game, int chest, int padding) {
     auto entries = vChests[chest].inventory.entries();
-    const auto source = std::ranges::find_if(entries, [](const auto entry) { return !entry->isGold(); });
+    const auto source = std::ranges::find_if(entries, isVisibleNonGold);
     ASSERT_NE(source, entries.end());
     const auto entry = *source;
     if (padding)
@@ -834,8 +842,8 @@ MM8ItemRecord take(EngineController &game, int chest, int padding) {
     const auto expected = ore_test::nativeItem(*entry);
     const int index = entry.index();
     clickChestCell(game, chest, entry.geometry().topLeft());
-    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
-    EXPECT_FALSE(vChests[chest].inventory.entry(index));
+    ASSERT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
+    ASSERT_FALSE(vChests[chest].inventory.entry(index));
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
@@ -1026,6 +1034,8 @@ GAME_TEST(MM8ChestTransactions, QuestItemIsLaidOutBeforeTheItemsAheadOfIt) {
 
 GAME_TEST(MM8ChestTransactions, CrowdedChestShowsTheMoreValuableGemFirst) {
     // A more valuable gem went under the grid when cheaper gems were earlier in the chest record.
+    const bool previous = engine->config->gameplay.FixChestPacking.value();
+    ScopeGuard restore([&] { engine->config->gameplay.FixChestPacking.setValue(previous); });
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);
         test.prepareForNextTest();
@@ -1034,9 +1044,10 @@ GAME_TEST(MM8ChestTransactions, CrowdedChestShowsTheMoreValuableGemFirst) {
         auto &inventory = vChests[0].inventory;
         const Sizei grid = inventory.gridSize();
         inventory.clear();
+        const Item zircon = nativeChestItem(kZircon);
         for (int cell = 0; cell < grid.w * grid.h; ++cell)
-            inventory.stash(Item(kZircon));
-        inventory.stash(Item(kAmber));
+            inventory.stash(zircon);
+        inventory.stash(nativeChestItem(kAmber));
         auto amber = tapes.custom([] { return gridCellOf(0, kAmber); });
         auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
         test.startTaping();
@@ -1075,18 +1086,19 @@ GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
         }
     ASSERT_NE(tall, ITEM_NULL);
     inventory.clear();
+    const Item amber = nativeChestItem(kAmber);
     for (int y = 0; y < grid.h; ++y)
         for (int x = 0; x < grid.w; ++x) {
             const Pointi cell(x, y);
             if (cell != Pointi(0, 0) && cell != tallAnchor && cell != bottom)
-                inventory.add(cell, Item(kAmber));
+                inventory.add(cell, amber);
         }
-    Item gold(kMediumPile);
+    Item gold = nativeChestItem(kMediumPile);
     gold.goldAmount = 10000;
     ASSERT_EQ(gold.inventorySize(), Sizei(1, 1));
     inventory.stash(gold);
-    inventory.stash(Item(tall));
-    inventory.stash(Item(kZircon));
+    inventory.stash(nativeChestItem(tall));
+    inventory.stash(nativeChestItem(kZircon));
 
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
     game.pointMouseAtFace(3391);

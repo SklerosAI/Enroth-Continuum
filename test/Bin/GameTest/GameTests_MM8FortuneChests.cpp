@@ -11,7 +11,9 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8MeleeTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -802,39 +804,55 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
             return std::ranges::contains(caveDragons, actor.monsterInfo.id) && !actor.IsNotAlive();
         });
         ASSERT_NE(dragon, pActors.end());
-        // Declared combat fixture: ground the dragon at its authored spawn with one hit point and the artifact.
         dragon->pos = dragon->initialPosition;
         dragon->velocity = {};
         dragon->monsterInfo.flying = false;
         dragon->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
         dragon->moveSpeed = 1;
-        dragon->hp = 1;
+        dragon->hp = dragon->monsterInfo.hp = 1;
         dragon->monsterInfo.level = 1;
         dragon->monsterInfo.ac = 0;
         dragon->carriedItemId = artifact;
         pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
-        Vec3f stand = dragon->pos + Vec3f(480, 0, 0);
-        int sector = 0;
-        int floorFace = -1;
-        stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->eyeLevel), &sector, &floorFace) + 1;
-        ASSERT_GT(stand.z, -29000);
-        ASSERT_GE(floorFace, 0);
-        int partySector = 0;
-        ASSERT_EQ(GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &partySector), stand.z - 1);
-        ASSERT_EQ(sector, partySector);
-        const Vec3f aim = dragon->pos + Vec3f(0, 0, dragon->height / 2.0f) - stand;
-        const int pitch = std::lround(std::atan2(aim.z - pParty->eyeLevel, aim.xy().length()) * 180 / std::numbers::pi);
-        game.teleportTo(cave, stand, 180, pitch);
-        game.pointMouseAtActor(dragon->id);
+        const Vec3f center = dragon->pos + Vec3f(0, 0, dragon->height / 2.0f);
+        bool aimed = false;
+        for (int heading = 0; heading < 360; heading += 45) {
+            Vec3f stand = dragon->pos + Vec3f::fromPolar(480, heading * 512 / 90, 0);
+            int sector = 0;
+            int face = -1;
+            stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face) + 1;
+            if (face < 0 || !hasIndoorFloor(stand) || (pIndoor->faces[face].Pressure_Plate() && pIndoor->faces[face].eventId != 452))
+                continue; // The chamber's plate 452 sets a quest bit without opening dialogue.
+            const Vec3f aim = center - stand - Vec3f(0, 0, pParty->eyeLevel);
+            if (Check_LOS_Obscurred_Indoors(center, stand + Vec3f(0, 0, pParty->eyeLevel)))
+                continue;
+            const int pitch = std::lround(std::atan2(aim.z, aim.xy().length()) * 180 / std::numbers::pi);
+            pParty->velocity = {};
+            game.teleportTo(cave, stand, (heading + 180) % 360, pitch);
+            if (current_screen_type == SCREEN_GAME && pointAtMeleeActor(game, dragon->id)) {
+                aimed = true;
+                break;
+            }
+            game.goToGame();
+        }
+        ASSERT_TRUE(aimed);
         for (int frame = 0; frame < 300 && !dragon->IsNotAlive(); ++frame) {
-            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            if (!pParty->pCharacters[0].timeToRecovery)
+                game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
         }
         for (int frame = 0; frame < 100 && dragon->aiState == Dying; ++frame)
             game.tick();
         ASSERT_EQ(corpseTape.back(), 1);
-        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, gorge)); // The cave's exit to Garrote Gorge.
-        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
+        ASSERT_EQ(relicTape.back(), 1);
+        for (int frame = 0; frame < 100 && pParty->pCharacters[0].timeToRecovery; ++frame)
+            game.tick();
+        useDungeonFace(game, 501);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, gorge);
+        useDungeonFace(game, 502);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, cave);
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
         EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));

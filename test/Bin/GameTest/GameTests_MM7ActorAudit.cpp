@@ -246,11 +246,14 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
         SCOPED_TRACE(full);
         for (Actor &actor : pActors)
             actor.aiState = Removed;
-        const int necromancer = game.spawnMonster(pParty->pos + Vec3f(0, 1500, 0), MONSTER_NECROMANCER_A)->id;
-        ASSERT_EQ(pActors[necromancer].monsterInfo.specialAbilityType, MONSTER_SPECIAL_ABILITY_SUMMON);
-        fillActorSlots(game, pParty->pos + Vec3f(0, -2000, 0), MONSTER_NECROMANCER_A, full ? 0 : 1);
-        SummonAttemptCounter summons(grng);
-        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
+        auto &ability = pMonsterStats->infos[MONSTER_NECROMANCER_A].specialAbilityType;
+        ASSERT_EQ(ability, MONSTER_SPECIAL_ABILITY_SUMMON);
+        int necromancer;
+        {
+            ScopedRollback abilityGuard(&ability, MONSTER_SPECIAL_ABILITY_NONE);
+            necromancer = game.spawnMonster(pParty->pos + Vec3f(0, 1500, 0), MONSTER_NECROMANCER_A)->id;
+        }
+        fillActorSlots(full ? 0 : 1);
         auto onField = actorTapes.totalCount();
         auto minions = tapes.custom([necromancer] {
             return static_cast<int>(std::ranges::count_if(pActors, [necromancer](const Actor &actor) {
@@ -259,6 +262,10 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
         });
         auto quota = tapes.custom([necromancer] { return pActors[necromancer].monsterInfo.specialAbilityDamageDiceBonus; });
         test.startTaping();
+        game.tick();
+        pActors[necromancer].monsterInfo.specialAbilityType = ability;
+        SummonAttemptCounter summons(grng);
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
         for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
             game.tick(); // The necromancer fights the party, and one of its attack decisions in twenty summons a ghost.
         test.stopTaping();

@@ -2,12 +2,14 @@
 #include <cmath>
 #include <iterator>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8MeleeTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Application/GameConfig.h"
@@ -29,12 +31,30 @@ struct HuntJourney {
     int outdoorMonster;
     int doneBit;
     int firstBit;
+    std::optional<Vec2f> indoorFightStand = std::nullopt;
 };
 
 enum class FirstHuntMap { INDOORS, OUTDOORS };
 
-static int spawnLastHuntMonster(EngineController &game, MonsterId monster) {
-    // The last target stands within melee range on checked ground near the authored arrival.
+static int spawnLastHuntMonster(EngineController &game, MonsterId monster, std::optional<Vec3f> fightStand = std::nullopt) {
+    if (fightStand) {
+        Vec3f target = *fightStand - Vec3f(480, 0, 0);
+        int sector = 0;
+        int face = -1;
+        target.z = GetIndoorFloorZ(target + Vec3f(0, 0, pParty->radius), &sector, &face);
+        ASSERT_GE(face, 0);
+        ASSERT_NE(sector, 0);
+        ASSERT_NEAR(target.z, fightStand->z, 2);
+        Actor *actor = game.spawnMonster(target, monster, SPAWN_DUMMY);
+        actor->pos = target;
+        actor->velocity = {};
+        actor->sectorId = sector;
+        actor->monsterInfo.flying = false;
+        actor->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+        actor->hp = actor->monsterInfo.hp = 1;
+        actor->monsterInfo.ac = 0;
+        return actor->id;
+    }
     const Vec3f stand = pParty->pos;
     const Vec3f eyes = stand + Vec3f(0, 0, pParty->eyeLevel);
     for (float distance : {240.0f, 160.0f}) {
@@ -77,12 +97,7 @@ static bool aimAtHuntMonster(EngineController &game, int id, Vec3f stand) {
         game.goToGame();
         return false;
     }
-    try {
-        game.pointMouseAtActor(id);
-        return true;
-    } catch (const Exception &) {
-        return false;
-    }
+    return pointAtMeleeActor(game, id);
 }
 
 static bool findHuntMonsterApproach(EngineController &game, int id) {
@@ -110,10 +125,11 @@ static bool findHuntMonsterApproach(EngineController &game, int id) {
     return false;
 }
 
-static void killLastHuntMonster(EngineController &game, int id) {
+static void killLastHuntMonster(EngineController &game, int id, std::optional<Vec3f> fightStand = std::nullopt) {
     ASSERT_LT(id, std::ssize(pActors));
     ASSERT_EQ(pActors[id].hp, 1);
-    ASSERT_TRUE(findHuntMonsterApproach(game, id)) << "No melee approach to hunt actor " << id;
+    ASSERT_TRUE(fightStand ? aimAtHuntMonster(game, id, *fightStand) : findHuntMonsterApproach(game, id))
+        << "No melee approach to hunt actor " << id;
     for (int frame = 0; frame < 160 && pActors[id].hp > 0; ++frame) {
         if (!pParty->pCharacters[0].timeToRecovery)
             game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -200,9 +216,20 @@ static void checkTwoMapHunt(EngineController &game, TestController &test, Common
     crossHuntDoor(game, hunt.entrance, indoors);
     debug.NoActors.setValue(false);
     indoorMessage = engine->_levelStrings.at(indoorText);
-    indoorId = spawnLastHuntMonster(game, static_cast<MonsterId>(hunt.indoorMonster));
+    std::optional<Vec3f> indoorFightStand;
+    if (hunt.indoorFightStand) {
+        Vec3f stand(hunt.indoorFightStand->x, hunt.indoorFightStand->y, 0);
+        int sector = 0;
+        int face = -1;
+        stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face) + 1;
+        ASSERT_NE(sector, 0);
+        ASSERT_GE(face, 0);
+        ASSERT_TRUE(hasIndoorFloor(stand));
+        indoorFightStand = stand;
+    }
+    indoorId = spawnLastHuntMonster(game, static_cast<MonsterId>(hunt.indoorMonster), indoorFightStand);
     if (!outdoorsFirst) {
-        ASSERT_NO_FATAL_FAILURE(killLastHuntMonster(game, indoorId));
+        ASSERT_NO_FATAL_FAILURE(killLastHuntMonster(game, indoorId, indoorFightStand));
         ASSERT_EQ(indoorHp.back(), 0);
     }
     crossHuntDoor(game, wayOut, outdoors);
@@ -214,7 +241,7 @@ static void checkTwoMapHunt(EngineController &game, TestController &test, Common
     ASSERT_EQ(actorCount.back(), 1);
     ASSERT_EQ(indoorHp.back(), outdoorsFirst ? 1 : 0);
     if (outdoorsFirst)
-        ASSERT_NO_FATAL_FAILURE(killLastHuntMonster(game, indoorId));
+        ASSERT_NO_FATAL_FAILURE(killLastHuntMonster(game, indoorId, indoorFightStand));
     ASSERT_EQ(indoorHp.back(), 0);
     crossHuntDoor(game, wayOut, outdoors);
     if (!outdoorsFirst) {
@@ -247,5 +274,6 @@ GAME_TEST(MM8TwoMapHunts, DragonHuntersCampAndGarroteGorge) {
 
 GAME_TEST(MM8TwoMapHunts, DragonCaveAndGarroteGorge) {
     // The cleared gorge plants no hatchlings and the cave's last dragon still has to die.
-    checkTwoMapHunt(game, test, tapes, {"d17.blv", "out05.odm", 502, 9, 24, 131, 17, 70, 190, 155, 156}, FirstHuntMap::OUTDOORS);
+    checkTwoMapHunt(game, test, tapes, {"d17.blv", "out05.odm", 502, 9, 24, 131, 17, 70, 190, 155, 156, Vec2f(-2300, 0)},
+        FirstHuntMap::OUTDOORS);
 }

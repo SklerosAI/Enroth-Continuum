@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
@@ -248,15 +249,15 @@ static int shownTorches() {
     });
 }
 
-static bool drawsMM7Torch() {
-    // Whether the last drawn frame has a decoration billboard with an image from MM7's sprites.lod.
+static std::vector<int> drawnMM7TorchIds() {
+    std::vector<int> ids;
     for (int i = 0; i < uNumBillboardsToDraw; ++i) {
         const RenderBillboard &billboard = pBillboardRenderList[i];
         if (billboard.object_pid.type() == OBJECT_Decoration && billboard.sprite &&
             billboard.sprite->name().starts_with(mm8::arenaTorchSpritePrefix))
-            return true;
+            ids.push_back(billboard.object_pid.id());
     }
-    return false;
+    return ids;
 }
 
 GAME_TEST(MM8Arena, AuthoredTransportAndMasterAllTiersNativePoolPrizeAndRepeat) {
@@ -610,7 +611,7 @@ GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
             }));
         });
         auto shown = tapes.custom([] { return shownTorches(); });
-        auto drawn = tapes.custom([] { return drawsMM7Torch(); });
+        auto drawn = tapes.custom([] { return !drawnMM7TorchIds().empty(); });
         test.startTaping();
         game.tick();
         test.stopTaping();
@@ -669,13 +670,17 @@ GAME_TEST(MM8Arena, DISABLED_WallTorchCapture) {
     ASSERT_FALSE(application->window()->isVisible());
     ASSERT_TRUE(engine->resources()->hasMM8ArenaTorch()); // ENROTH_MM8_MM7_DATA names an original MM7 installation.
     createArenaHero(game);
-    enterArenaByNativeTransport(game);
-    faceHallTorch(game);
-    auto drawn = tapes.custom([] { return drawsMM7Torch(); });
+    ASSERT_NO_FATAL_FAILURE(enterArenaByNativeTransport(game));
+    const Vec3f stand(3310, 3380, 0);
+    ASSERT_TRUE(hasIndoorFloor(stand));
+    game.teleportTo(engine->_currentLoadedMapId, stand, 294, 24);
+    auto drawn = tapes.custom(drawnMM7TorchIds);
     test.startTaping();
     game.tick();
     test.stopTaping();
-    EXPECT_EQ(drawn, tape(true));
+    ASSERT_NE(drawn.size(), 0u);
+    for (int torch : {26, 29, 30})
+        EXPECT_TRUE(std::ranges::contains(drawn.back(), torch)) << "Decoration " << torch;
     const auto frame = drawOffscreenGameFrame(game);
     EXPECT_EQ(frame.size(), Sizei(640, 480));
     writeOffscreenCapture(capture, frame);

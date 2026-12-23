@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -550,7 +551,7 @@ GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
 }
 
 GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildDormitoryFurniture) {
-    // A view of the repaired furniture near a dormitory bed.
+    // The bed needs to fit in the frame with the repaired wood visible below its mattress.
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_WORLD_CAPTURE_PATH");
@@ -559,10 +560,23 @@ GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildDormitoryFurniture) {
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     engine->config->debug.NoActors.setValue(true);
     const MapId guild = pMapTable->GetMapInfo("d19.blv");
-    game.teleportTo(guild, {900, 1248, 992}, 0, -30);
+    game.runGameRoutine([guild] {
+        onMapLeave();
+        startMapTransition(MapDestination(guild, MAP_START_POINT_PARTY));
+    });
+    game.skipLoadingScreen();
+    game.goToGame();
     ASSERT_EQ(engine->_currentLoadedMapId, guild);
-    for (int face : {1244, 1247, 1249})
-        ASSERT_EQ(pIndoor->faces[face].GetTexture()->name(), mm8::necromancersGuildFurnitureBitmap) << face;
+    const Vec3f stand(800, 1460, 992);
+    ASSERT_TRUE(hasIndoorFloor(stand));
+    pParty->eyeLevel = 10; // Both repaired strips under the bed rails face the floor.
+    game.teleportTo(guild, stand, 325, 3);
+    auto wood = tapes.custom([] { return indoorFaceBitmaps(std::array{1247, 1249}); });
+    test.startTaping();
+    game.tick();
+    test.stopTaping();
+    const std::string bitmap = fmt::format("{} 128x128", mm8::necromancersGuildFurnitureBitmap);
+    EXPECT_EQ(wood, tape(std::vector{bitmap, bitmap}));
     writeOffscreenCapture(path, drawOffscreenGameFrame(game));
 }
 

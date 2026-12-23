@@ -159,6 +159,19 @@ class SelectionTests(unittest.TestCase):
         value['checks'].append({'kind': 'unit', 'full': True, 'reason': 'Final common build'})
         self.assertEqual(self.errors(value, paths), [])
 
+    def test_vendored_and_build_files_are_runtime_code(self):
+        # A change to thirdparty/ validated with no checks, and a full unit suite for it was refused as tooling-only.
+        for path in ['thirdparty/glm/glm.hpp', 'distribution/CMakeLists.txt', 'android/openenroth/jni/CMakeLists.txt']:
+            with self.subTest(path=path):
+                self.assertEqual(policy.impact([path]), (set(), [path]))
+                value = self.shared()
+                value.update(boundary='final', reason='Frozen candidate')
+                value['checks'] = [{'kind': 'unit', 'full': True, 'reason': 'Library bump'}]
+                errors = self.errors(value, [path])
+                self.assertFalse(any('tooling-only' in e for e in errors))
+                self.assertIn('checkpoint/final runtime acceptance requires the full mm7 regular suite', errors)
+        self.assertEqual(policy.impact(['thirdparty/glm/README.md', 'launcher/AtlasApp.swift']), (set(), []))
+
     def test_wrong_schema_is_refused(self):
         value = plan()
         value['checks'] = ['not an object']

@@ -263,6 +263,7 @@ launch regular binaries directly to bypass the guard. Policy/tool self-tests and
 Create a private JSON plan before launching a round. `base` is the source revision before the entire unaccepted
 batch, including already committed steps. Do not reset it to HEAD to hide shared changes. The guard includes staged,
 unstaged, deleted, renamed and untracked paths. It conservatively treats unclassified runtime paths as shared.
+Vendored libraries under `thirdparty/` and every `CMakeLists.txt` count as shared runtime code.
 Add `shared_reason` when title-owned files affect shared callers indirectly. Path classification is a lower bound,
 not a proof of reachability. The agent/reviewer remains responsible for the stated coverage reasons.
 

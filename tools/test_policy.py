@@ -97,7 +97,7 @@ def manifest(value):
 def impact(paths):
     owners, shared = set(), []
     for path in paths:
-        if not (path.startswith(('src/', 'resources/', 'test/', 'CMakeModules/')) or path == 'CMakeLists.txt'):
+        if not (path.startswith(('src/', 'resources/', 'test/', 'CMakeModules/', 'thirdparty/')) or Path(path).name == 'CMakeLists.txt'):
             continue
         if path.endswith('.md'):
             continue

@@ -708,9 +708,13 @@ kept as `.bak`. Loading runs a bounded structural preflight over framing, decomp
 actor and door references. A corrupt primary falls back to a valid backup without rewriting either file. A manual save
 or quicksave mutates no live state until the write succeeds. An autosave always parks the map being left and a New
 Game always resets the world, because later map loads read them from memory. When their file can't be written the
-status bar shows Error. The autosave and quicksave slots move an existing primary or backup that fails the preflight
-aside to `<file>.unreadable-N` and write the new save. A manual slot with such a file refuses the save and keeps both
-files. `src/Engine/MM7/MM7AtomicSaveFile.cpp`, `src/Engine/MM7/MM7SaveValidation.cpp`.
+status bar shows Error. Every title shares the slot rules in `src/Engine/AtomicSaveFile.cpp`. Once the new save is
+durable, the autosave, quicksave and crash save slots move an existing primary or backup that fails the preflight into
+the profile's `quarantined-saves/save-NNNN` folder with a `notice.json`. Atlas reports those files. A manual slot with
+an unreadable primary refuses the save and keeps both files. An unreadable backup behind a valid primary is retained
+the same way in every slot. A valid backup is never moved, and a slot left with only its backup can be saved again
+with that backup kept. Files named `<file>.unreadable-N` from older builds stay where they are.
+`src/Engine/MM7/MM7AtomicSaveFile.cpp`, `src/Engine/MM7/MM7SaveValidation.cpp`.
 
 ## Runtime paths and save migration
 

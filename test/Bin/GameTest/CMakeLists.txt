@@ -456,6 +456,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8DungeonFaceTestHelpers.h
         GameTestCommon.h
         GameTestOptions.h
+        NativeSaveProfileForTest.h
         MM6CampaignChain.h
         MM6SideQuests.h
         MM7CampaignChain.h
@@ -499,6 +500,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7OffscreenFrame.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7FrontendCapture.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7CastAdmission.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7DisposableSave.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_SaveRetention.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Combat.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6GiveItemEvent.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6BorderRest.cpp)

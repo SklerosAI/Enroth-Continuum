@@ -530,7 +530,7 @@ GAME_TEST(MM7DisposableSave, DISABLED_AutosaveOverUnreadableFile) {
     SaveGameLite header;
     deserialize(autosave, &header, tags::via<SaveGameLite_MM7>);
     EXPECT_EQ(header.header.locationName, pMapTable->pInfos[MAP_HARMONDALE].fileName);
-    EXPECT_TRUE(ufs->read("saves/autosave.mm7.unreadable-0").str() == unreadable.str());
+    EXPECT_TRUE(ufs->read("quarantined-saves/save-0000/autosave.mm7").str() == unreadable.str());
     EXPECT_FALSE(ufs->exists("saves/autosave.mm7.bak"));
 }
 

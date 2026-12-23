@@ -1,5 +1,6 @@
 #include "AtomicSaveFile.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstddef>
 #include <fstream>
@@ -12,8 +13,14 @@
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
+
+#include "Library/Json/Json.h"
+
+#include "Utility/String/Ascii.h"
+#include "Utility/String/Format.h"
 
 namespace atomic_save {
 
@@ -177,21 +184,175 @@ class TempSaveFile {
   int _fd = -1;
 };
 
-static void moveAside(const std::filesystem::path &path) {
-  for (int index = 0; index < 1000; ++index) {
-    std::filesystem::path target = path;
-    target += ".unreadable-" + std::to_string(index);
-    if (std::filesystem::symlink_status(target).type() !=
-        std::filesystem::file_type::not_found)
+/**
+ * Reads an open file whole, refusing one that is not an ordinary file of the user's, grows past `maximumBytes` or
+ * changes while it is read.
+ */
+static std::optional<std::vector<std::uint8_t>> readPinnedFile(int fd, const std::filesystem::path &path,
+                                                               std::uintmax_t maximumBytes) {
+  struct stat before = {};
+  if (::fstat(fd, &before) != 0 || !S_ISREG(before.st_mode) || before.st_uid != ::geteuid() || before.st_size < 0 ||
+      static_cast<std::uintmax_t>(before.st_size) > maximumBytes)
+    return std::nullopt;
+  std::vector<std::uint8_t> bytes(static_cast<size_t>(before.st_size));
+  size_t offset = 0;
+  while (offset < bytes.size()) {
+    const ssize_t count = ::pread(fd, bytes.data() + offset, bytes.size() - offset, static_cast<off_t>(offset));
+    if (count < 0 && errno == EINTR)
       continue;
-    if (::rename(path.c_str(), target.c_str()) < 0)
-      throw std::system_error(errno, std::generic_category(),
-                              "move aside unreadable save file");
-    return;
+    if (count <= 0)
+      return std::nullopt;
+    offset += static_cast<size_t>(count);
   }
-  throw std::runtime_error("too many unreadable copies of a save file");
-}
+  std::uint8_t tail;
+  ssize_t count;
+  do {
+    count = ::pread(fd, &tail, 1, static_cast<off_t>(offset));
+  } while (count < 0 && errno == EINTR);
+  struct stat after = {}, endpoint = {};
+  if (count != 0 || ::fstat(fd, &after) != 0 || ::lstat(path.c_str(), &endpoint) != 0 || !S_ISREG(endpoint.st_mode) ||
+      before.st_dev != endpoint.st_dev || before.st_ino != endpoint.st_ino || before.st_size != after.st_size ||
+      before.st_mtime != after.st_mtime || before.st_ctime != after.st_ctime)
+    return std::nullopt;
+#ifdef __APPLE__
+  if (before.st_mtimespec.tv_nsec != after.st_mtimespec.tv_nsec || before.st_ctimespec.tv_nsec != after.st_ctimespec.tv_nsec)
+    return std::nullopt;
+#else
+  if (before.st_mtim.tv_nsec != after.st_mtim.tv_nsec || before.st_ctim.tv_nsec != after.st_ctim.tv_nsec)
+    return std::nullopt;
 #endif
+  return bytes;
+}
+
+static std::optional<std::vector<std::uint8_t>> readOwnedFile(const std::filesystem::path &path, std::uintmax_t maximumBytes) {
+  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (fd < 0)
+    return std::nullopt;
+  std::optional<std::vector<std::uint8_t>> bytes = readPinnedFile(fd, path, maximumBytes);
+  ::close(fd);
+  return bytes;
+}
+
+static void syncPath(const std::filesystem::path &path, bool directory) {
+  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | (directory ? O_DIRECTORY : 0));
+  if (fd < 0)
+    throw std::system_error(errno, std::generic_category(), "open retained save endpoint");
+  const int result = ::fsync(fd);
+  const int error = errno;
+  ::close(fd);
+  if (result < 0)
+    throw std::system_error(error, std::generic_category(), "sync retained save endpoint");
+}
+
+static bool isPrivateDirectory(const std::filesystem::path &path) {
+  struct stat status = {};
+  return ::lstat(path.c_str(), &status) == 0 && S_ISDIR(status.st_mode) && status.st_uid == ::geteuid() &&
+         (status.st_mode & (S_IRWXG | S_IRWXO)) == 0;
+}
+
+/** Removes a transaction folder whose file never arrived, so a refused retention leaves nothing behind. */
+class PendingTransaction {
+ public:
+  explicit PendingTransaction(std::filesystem::path folder) : _folder(std::move(folder)) {}
+  ~PendingTransaction() {
+    if (_folder.empty())
+      return;
+    std::error_code error;
+    std::filesystem::remove(_folder / "notice.json", error);
+    std::filesystem::remove(_folder, error);
+  }
+  PendingTransaction(const PendingTransaction &) = delete;
+  PendingTransaction &operator=(const PendingTransaction &) = delete;
+  void commit() { _folder.clear(); }
+
+ private:
+  std::filesystem::path _folder;
+};
+#endif
+
+bool isFixedSaveSlot(std::string_view slotName) {
+  const std::string_view stem = slotName.substr(0, slotName.find('.'));
+  return ascii::noCaseEquals(stem, "autosave") || ascii::noCaseEquals(stem, "crashsave") ||
+         ascii::noCaseStartsWith(stem, "quicksave");
+}
+
+std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
+                                                    const SlotPolicy &policy, std::string_view reason,
+                                                    const RetainedFileCheck &check) {
+#ifdef _WIN32
+  (void)profileRoot;
+  (void)fileName;
+  (void)policy;
+  (void)reason;
+  (void)check;
+  return std::nullopt;
+#else
+  std::string_view slotName = fileName;
+  if (slotName.ends_with(".bak"))
+    slotName.remove_suffix(4);
+  if (policy.game.empty() || !check)
+    throw std::invalid_argument("save retention needs a game and a check");
+  const std::filesystem::path saves = savesDirectory(profileRoot, slotName, policy);
+  if (!savesDirectoryExists(saves))
+    return std::nullopt;
+  const std::filesystem::path source = saves / std::string(fileName);
+  const int pinned = ::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  if (pinned < 0)
+    return std::nullopt;
+  struct Closer {
+    int fd;
+    ~Closer() { ::close(fd); }
+  } closer{pinned};
+  const std::optional<std::vector<std::uint8_t>> bytes = readPinnedFile(pinned, source, policy.maximumBytes);
+  if (!bytes || !check(*bytes))
+    return std::nullopt;
+  const std::filesystem::path root = profileRoot / "quarantined-saves";
+  if (std::filesystem::create_directory(root))
+    std::filesystem::permissions(root, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+  if (!isPrivateDirectory(root))
+    return std::nullopt;
+  if (::fchmod(pinned, S_IRUSR | S_IWUSR) != 0 || ::fsync(pinned) != 0)
+    throw std::system_error(errno, std::generic_category(), "make retained save private before moving");
+
+  std::filesystem::path transaction;
+  for (int index = 0; index < 10000 && transaction.empty(); ++index) {
+    const std::filesystem::path candidate = root / fmt::format("save-{:04}", index);
+    if (std::filesystem::create_directory(candidate))
+      transaction = candidate;
+  }
+  if (transaction.empty())
+    return std::nullopt;
+  PendingTransaction pending(transaction);
+  std::filesystem::permissions(transaction, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+  const std::filesystem::path destination = transaction / std::string(fileName);
+  const std::filesystem::path notice = transaction / "notice.json";
+  const Json metadata = {{"formatVersion", 1}, {"game", policy.game}, {"file", fileName},
+                         {"byteCount", bytes->size()}, {"reason", reason}};
+  std::ofstream output(notice, std::ios::binary | std::ios::trunc);
+  output << metadata.dump(2) << '\n';
+  output.close();
+  if (!output)
+    return std::nullopt;
+  std::filesystem::permissions(notice, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                               std::filesystem::perm_options::replace);
+  syncPath(notice, false);
+  syncPath(transaction, true);
+  syncPath(root, true);
+  syncPath(profileRoot, true);
+  if (::rename(source.c_str(), destination.c_str()) < 0)
+    throw std::system_error(errno, std::generic_category(), "retain save file");
+  pending.commit();
+  if (readOwnedFile(destination, policy.maximumBytes) != bytes) {
+    if (!std::filesystem::exists(std::filesystem::symlink_status(source)))
+      std::filesystem::rename(destination, source);
+    throw std::runtime_error("Save changed while being moved aside. Every file was retained.");
+  }
+  syncPath(destination, false);
+  syncPath(transaction, true);
+  syncPath(saves, true);
+  return destination;
+#endif
+}
 
 std::optional<SaveFileCandidate>
 preflightSaveSlot(const std::filesystem::path &profileRoot,
@@ -225,11 +386,10 @@ preflightSaveSlot(const std::filesystem::path &profileRoot,
 }
 
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
-                                 std::string_view slotName,
-                                 std::span<const std::uint8_t> bytes,
-                                 const SlotPolicy &policy, const SaveBytesValidator &validate,
-                                 const AtomicSaveFault &fault,
-                                 UnreadableSlotFiles unreadable) {
+                         std::string_view slotName,
+                         std::span<const std::uint8_t> bytes,
+                         const SlotPolicy &policy, const SaveBytesValidator &validate,
+                         const AtomicSaveFault &fault) {
 #ifdef _WIN32
   throw std::runtime_error(
       "native atomic saves are unsupported on Windows");
@@ -240,33 +400,31 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     throw std::invalid_argument("invalid save candidate");
   const std::filesystem::path directory = savesDirectory(profileRoot, slotName, policy);
   const bool directoryExists = savesDirectoryExists(directory);
-  const std::filesystem::path primary = directory / std::string(slotName);
-  const std::filesystem::path backup =
-      directory / (std::string(slotName) + ".bak");
-  const bool hasPrimary = directoryExists && regularFileExists(primary);
-  const bool hasBackup = directoryExists && regularFileExists(backup);
-  if (!hasPrimary && hasBackup && unreadable == UNREADABLE_SLOT_FILES_REFUSE)
-    throw std::runtime_error("recover save backup before writing slot");
-  bool movedAside = false;
-  const auto admitExisting = [&](const std::filesystem::path &path)
-      -> std::optional<std::vector<std::uint8_t>> {
-    try {
-      return readValidatedFile(path, validate, policy);
-    } catch (const InvalidSaveCandidate &) {
-      if (unreadable == UNREADABLE_SLOT_FILES_REFUSE)
-        throw;
-      moveAside(path);
-      movedAside = true;
-      return std::nullopt;
-    }
+  const std::string primaryName(slotName);
+  const std::string backupName = primaryName + ".bak";
+  const std::filesystem::path primary = directory / primaryName;
+  const std::filesystem::path backup = directory / backupName;
+  const bool fixedSlot = isFixedSaveSlot(slotName);
+
+  struct ExistingFile {
+    std::vector<std::uint8_t> bytes;
+    bool valid = false;
   };
-  std::optional<std::vector<std::uint8_t>> previous;
-  if (hasPrimary)
-    previous = admitExisting(primary);
-  if (hasBackup)
-    (void)admitExisting(backup);
-  if (movedAside)
-    syncDirectory(directory);
+  const auto inspect = [&](const std::filesystem::path &path) -> std::optional<ExistingFile> {
+    if (!directoryExists || !regularFileExists(path))
+      return std::nullopt;
+    ExistingFile file{readBoundedFile(path, policy)};
+    file.valid = !file.bytes.empty() && validate(file.bytes);
+    return file;
+  };
+  const std::optional<ExistingFile> oldPrimary = inspect(primary);
+  const std::optional<ExistingFile> oldBackup = inspect(backup);
+  const bool validPrimary = oldPrimary && oldPrimary->valid;
+  const bool retainPrimary = oldPrimary && !oldPrimary->valid;
+  const bool retainBackup = oldBackup && !oldBackup->valid;
+  if (!fixedSlot && (retainPrimary || (retainBackup && !validPrimary)))
+    throw InvalidSaveCandidate("save slot holds a file that failed validation");
+
   if (!directoryExists) {
     std::filesystem::create_directory(directory);
     syncDirectory(profileRoot); // Persist saves/ in its parent before the first slot.
@@ -275,12 +433,26 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   if (fault)
     fault(AtomicSaveStep::BeforeTempWrite);
   next.write(bytes, validate, policy, fault);
-  if (previous) {
-    TempSaveFile prior(directory, slotName);
-    prior.write(*previous, validate, policy);
+  std::optional<TempSaveFile> prior;
+  if (validPrimary) {
+    prior.emplace(directory, slotName);
+    prior->write(oldPrimary->bytes, validate, policy);
+  }
+  const auto retain = [&](const std::string &fileName, const ExistingFile &file) {
+    const auto retained = retainSaveFile(profileRoot, fileName, policy,
+                                         "The game could not read this save when it wrote a new save into its slot.",
+                                         [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); });
+    if (!retained)
+      throw std::runtime_error("unreadable save file could not be retained");
+  };
+  if (retainPrimary)
+    retain(primaryName, *oldPrimary);
+  if (retainBackup)
+    retain(backupName, *oldBackup);
+  if (prior) {
     if (fault)
       fault(AtomicSaveStep::BeforeBackupReplace);
-    prior.replace(backup);
+    prior->replace(backup);
     syncDirectory(directory);
   }
   if (fault)

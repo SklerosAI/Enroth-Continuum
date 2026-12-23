@@ -5,9 +5,11 @@
 #endif
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
@@ -71,14 +73,22 @@ void write(const std::filesystem::path &path,
   output.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
 }
 
-std::filesystem::path unreadable(const std::filesystem::path &file, int index) {
-  return file.string() + ".unreadable-" + std::to_string(index);
+std::map<std::string, std::vector<std::uint8_t>> retained(const std::filesystem::path &root) {
+  // Every retained save file under the profile, by transaction folder and name.
+  std::map<std::string, std::vector<std::uint8_t>> result;
+  if (!std::filesystem::exists(root / "quarantined-saves"))
+    return result;
+  for (const auto &transaction : std::filesystem::directory_iterator(root / "quarantined-saves"))
+    for (const auto &file : std::filesystem::directory_iterator(transaction.path()))
+      if (file.path().filename() != "notice.json")
+        result.emplace(transaction.path().filename().string() + "/" + file.path().filename().string(), read(file.path()));
+  return result;
 }
 
-size_t tempCount(const std::filesystem::path &directory) {
+size_t tempCount(const std::filesystem::path &directory, std::string_view slotName = "save001.mm7") {
   size_t count = 0;
   for (const auto &entry : std::filesystem::directory_iterator(directory))
-    if (entry.path().filename().string().starts_with(".save001.mm7.tmp."))
+    if (entry.path().filename().string().starts_with("." + std::string(slotName) + ".tmp."))
       ++count;
   return count;
 }
@@ -233,18 +243,19 @@ UNIT_TEST(MM7AtomicSaveFile, CorruptPrimarySelectsBackupWithoutRepair) {
   EXPECT_EQ(read(profile.backup()), old);
 }
 
-UNIT_TEST(MM7AtomicSaveFile, CorruptBackupAndNewSlotFaultDoNotReplaceFiles) {
+UNIT_TEST(MM7AtomicSaveFile, CorruptBackupBehindValidPrimaryIsRetainedAndNewSlotFaultWritesNothing) {
+  // An unreadable backup behind a readable save refused every later save to
+  // its slot.
   TestProfile profile;
   const auto old = sample(35);
   const auto next = sample(36);
   mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", old, validate);
   const std::vector<std::uint8_t> corrupt = {'M', 35, 0};
   write(profile.backup(), corrupt);
-  EXPECT_THROW(
-      mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", next, validate),
-      std::runtime_error);
-  EXPECT_EQ(read(profile.primary()), old);
-  EXPECT_EQ(read(profile.backup()), corrupt);
+  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", next, validate);
+  EXPECT_EQ(read(profile.primary()), next);
+  EXPECT_EQ(read(profile.backup()), old);
+  EXPECT_EQ(retained(profile.root()), (std::map<std::string, std::vector<std::uint8_t>>{{"save-0000/save001.mm7.bak", corrupt}}));
 
   const auto failPartial = [](mm7::detail::AtomicSaveStep step) {
     if (step == mm7::detail::AtomicSaveStep::AfterPartialTempWrite)
@@ -258,7 +269,8 @@ UNIT_TEST(MM7AtomicSaveFile, CorruptBackupAndNewSlotFaultDoNotReplaceFiles) {
       std::filesystem::exists(profile.root() / "saves/save002.mm7.bak"));
 }
 
-UNIT_TEST(MM7AtomicSaveFile, BackupOnlyAndDoubleCorruptionFailClosed) {
+UNIT_TEST(MM7AtomicSaveFile, BackupOnlySlotKeepsItsBackupAndDoubleCorruptionFailsClosed) {
+  // A slot with only its backup left refused every later save to it.
   TestProfile profile;
   std::filesystem::create_directory(profile.root() / "saves");
   const auto old = sample(40);
@@ -268,10 +280,8 @@ UNIT_TEST(MM7AtomicSaveFile, BackupOnlyAndDoubleCorruptionFailClosed) {
   EXPECT_TRUE(chosen);
   EXPECT_TRUE(chosen->fromBackup);
   EXPECT_EQ(chosen->bytes, old);
-  EXPECT_THROW(mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7",
-                                        sample(41), validate),
-               std::runtime_error);
-  EXPECT_FALSE(std::filesystem::exists(profile.primary()));
+  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(41), validate);
+  EXPECT_EQ(read(profile.primary()), sample(41));
   EXPECT_EQ(read(profile.backup()), old);
 
   const std::vector<std::uint8_t> corrupt = {'M', 42, 0};
@@ -285,65 +295,65 @@ UNIT_TEST(MM7AtomicSaveFile, BackupOnlyAndDoubleCorruptionFailClosed) {
                std::runtime_error);
   EXPECT_EQ(read(profile.primary()), corrupt);
   EXPECT_EQ(read(profile.backup()), corrupt);
+  EXPECT_TRUE(retained(profile.root()).empty());
 }
 
-UNIT_TEST(MM7AtomicSaveFile, MoveAsideWritesPastUnreadablePrimary) {
+UNIT_TEST(MM7AtomicSaveFile, FixedSlotsRetainUnreadablePrimary) {
   // One unreadable primary refused every later write to its slot, which
-  // stopped the autosave for good.
-  TestProfile profile;
-  const auto old = sample(60);
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", old, validate);
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(61), validate);
-  const std::vector<std::uint8_t> corrupt = {'M', 61, 0};
-  write(profile.primary(), corrupt);
+  // stopped the autosave, the quick saves and the crash autosave for good.
+  for (std::string_view name : {"autosave.mm7", "quicksave3.mm7", "crashsave.mm7"}) {
+    TestProfile profile;
+    const auto primary = profile.root() / "saves" / name;
+    const auto backup = profile.root() / "saves" / (std::string(name) + ".bak");
+    const auto old = sample(60);
+    mm7::writeAtomicSaveSlot(profile.root(), name, old, validate);
+    mm7::writeAtomicSaveSlot(profile.root(), name, sample(61), validate);
+    const std::vector<std::uint8_t> corrupt = {'M', 61, 0};
+    write(primary, corrupt);
 
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(62), validate,
-                           mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE);
-  EXPECT_EQ(read(profile.primary()), sample(62));
-  EXPECT_EQ(read(profile.backup()), old);
-  EXPECT_EQ(read(unreadable(profile.primary(), 0)), corrupt);
+    mm7::writeAtomicSaveSlot(profile.root(), name, sample(62), validate);
+    EXPECT_EQ(read(primary), sample(62));
+    EXPECT_EQ(read(backup), old);
+    EXPECT_EQ(retained(profile.root()), (std::map<std::string, std::vector<std::uint8_t>>{{"save-0000/" + std::string(name), corrupt}}));
 
-  write(profile.primary(), corrupt);
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(63), validate,
-                           mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE);
-  EXPECT_EQ(read(profile.primary()), sample(63));
-  EXPECT_EQ(read(profile.backup()), old);
-  EXPECT_EQ(read(unreadable(profile.primary(), 0)), corrupt);
-  EXPECT_EQ(read(unreadable(profile.primary(), 1)), corrupt);
-  EXPECT_EQ(tempCount(profile.root() / "saves"), 0);
+    write(primary, corrupt);
+    mm7::writeAtomicSaveSlot(profile.root(), name, sample(63), validate);
+    EXPECT_EQ(read(primary), sample(63));
+    EXPECT_EQ(read(backup), old);
+    EXPECT_EQ(retained(profile.root()).size(), 2);
+    EXPECT_EQ(tempCount(profile.root() / "saves", name), 0);
+  }
 }
 
-UNIT_TEST(MM7AtomicSaveFile, MoveAsideWritesPastUnreadableOrLoneBackup) {
+UNIT_TEST(MM7AtomicSaveFile, UnreadableOrLoneBackupNeverBlocksFixedSlot) {
   // An unreadable backup, or a backup with no primary, refused every later
   // write to its slot.
   TestProfile profile;
+  const auto primary = profile.root() / "saves/autosave.mm7";
+  const auto backup = profile.root() / "saves/autosave.mm7.bak";
   const auto old = sample(70);
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", old, validate);
+  mm7::writeAtomicSaveSlot(profile.root(), "autosave.mm7", old, validate);
   const std::vector<std::uint8_t> corrupt = {'M', 70, 0};
-  write(profile.backup(), corrupt);
+  write(backup, corrupt);
 
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(71), validate,
-                           mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE);
-  EXPECT_EQ(read(profile.primary()), sample(71));
-  EXPECT_EQ(read(profile.backup()), old);
-  EXPECT_EQ(read(unreadable(profile.backup(), 0)), corrupt);
+  mm7::writeAtomicSaveSlot(profile.root(), "autosave.mm7", sample(71), validate);
+  EXPECT_EQ(read(primary), sample(71));
+  EXPECT_EQ(read(backup), old);
+  EXPECT_EQ(retained(profile.root()), (std::map<std::string, std::vector<std::uint8_t>>{{"save-0000/autosave.mm7.bak", corrupt}}));
 
-  std::filesystem::remove(profile.primary());
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(72), validate,
-                           mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE);
-  EXPECT_EQ(read(profile.primary()), sample(72));
-  EXPECT_EQ(read(profile.backup()), old);
+  std::filesystem::remove(primary);
+  mm7::writeAtomicSaveSlot(profile.root(), "autosave.mm7", sample(72), validate);
+  EXPECT_EQ(read(primary), sample(72));
+  EXPECT_EQ(read(backup), old);
 
-  write(profile.primary(), corrupt);
-  write(profile.backup(), corrupt);
-  mm7::writeAtomicSaveSlot(profile.root(), "save001.mm7", sample(73), validate,
-                           mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE);
-  EXPECT_EQ(read(profile.primary()), sample(73));
-  EXPECT_FALSE(std::filesystem::exists(profile.backup()));
-  EXPECT_EQ(read(unreadable(profile.primary(), 0)), corrupt);
-  EXPECT_EQ(read(unreadable(profile.backup(), 0)), corrupt);
-  EXPECT_EQ(read(unreadable(profile.backup(), 1)), corrupt);
-  EXPECT_EQ(tempCount(profile.root() / "saves"), 0);
+  write(primary, corrupt);
+  write(backup, corrupt);
+  mm7::writeAtomicSaveSlot(profile.root(), "autosave.mm7", sample(73), validate);
+  EXPECT_EQ(read(primary), sample(73));
+  EXPECT_FALSE(std::filesystem::exists(backup));
+  EXPECT_EQ(retained(profile.root()), (std::map<std::string, std::vector<std::uint8_t>>{
+      {"save-0000/autosave.mm7.bak", corrupt}, {"save-0001/autosave.mm7", corrupt}, {"save-0002/autosave.mm7.bak", corrupt}}));
+  EXPECT_EQ(tempCount(profile.root() / "saves", "autosave.mm7"), 0);
 }
 
 UNIT_TEST(MM7AtomicSaveFile,

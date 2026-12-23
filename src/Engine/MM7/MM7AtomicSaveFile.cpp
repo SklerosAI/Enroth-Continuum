@@ -5,7 +5,7 @@
 namespace mm7 {
 
 static std::optional<std::filesystem::path> startupRoot;
-static constexpr atomic_save::SlotPolicy slotPolicy = {".mm7"};
+static constexpr atomic_save::SlotPolicy slotPolicy = {".mm7", 64 * 1024 * 1024, "mm7"};
 
 void setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
                                  const std::filesystem::path &userPath) {
@@ -54,17 +54,15 @@ void detail::writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                                  std::string_view slotName,
                                  std::span<const std::uint8_t> bytes,
                                  const SaveBytesValidator &validate,
-                                 const AtomicSaveFault &fault,
-                                 UnreadableSlotFiles unreadable) {
-  atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, slotPolicy, validate, fault, unreadable);
+                                 const AtomicSaveFault &fault) {
+  atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, slotPolicy, validate, fault);
 }
 
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                          std::string_view slotName,
                          std::span<const std::uint8_t> bytes,
-                         const SaveBytesValidator &validate,
-                         UnreadableSlotFiles unreadable) {
-  detail::writeAtomicSaveSlot(profileRoot, slotName, bytes, validate, {}, unreadable);
+                         const SaveBytesValidator &validate) {
+  detail::writeAtomicSaveSlot(profileRoot, slotName, bytes, validate, {});
 }
 
 } // namespace mm7

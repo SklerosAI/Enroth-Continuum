@@ -1,0 +1,118 @@
+#include <filesystem>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/CrashAutosave.h"
+#include "Engine/Engine.h"
+#include "Engine/Localization.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UISaveLoad.h"
+
+#include "Library/Snapshots/SnapshotSerialization.h"
+
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+
+#include "MM8ProfileTestHelpers.h"
+#include "NativeSaveProfileForTest.h"
+
+static std::set<std::string> saveNames(const NativeSaveProfileForTest &profile) {
+    std::set<std::string> result;
+    for (const auto &[name, bytes] : profile.saves())
+        result.insert(name);
+    return result;
+}
+
+static std::string mm7SaveTitle(const NativeSaveProfileForTest &profile, const std::string &name) {
+    // Title stored in an MM7 save, empty when the file is missing or unreadable.
+    try {
+        SaveGameLite save;
+        deserialize(Blob::fromString(profile.read("saves/" + name)), &save, tags::via<SaveGameLite_MM7>);
+        return save.header.name;
+    } catch (const std::exception &) {
+        return {};
+    }
+}
+
+GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
+    // An unreadable crashsave.mm7 refused every later crash save, so a crash in play saved nothing.
+    MM_AT_SCOPE_EXIT(setCrashAutosaveEnabled(false));
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    std::filesystem::create_directory(profile.root() / "saves");
+    profile.write("saves/crashsave.mm7", "crash save cut short");
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto title = tapes.custom([&] { return mm7SaveTitle(profile, "crashsave.mm7"); });
+    auto retained = tapes.custom([&] { return profile.retained(); });
+    test.startTaping();
+
+    setCrashAutosaveEnabled(true);
+    game.runGameRoutine([] {
+        EXPECT_THROW(callWithCrashAutosave([] { throw Exception("Test crash"); }), Exception);
+    });
+    game.tick();
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"crashsave.mm7"}));
+    EXPECT_EQ(title, tape(std::string(), std::string(crashAutosaveStoredTitle)));
+    EXPECT_EQ(retained.back(), (std::map<std::string, std::pair<std::string, std::string>>{
+        {"crashsave.mm7", {"mm7", "crash save cut short"}}}));
+    EXPECT_EQ(retained.size(), 2);
+}
+
+GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
+    // An unreadable quicksave refused every later quick save into its slot.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm8.
+    std::filesystem::create_directory(profile.root() / "saves");
+    profile.write("saves/quicksave0.mm8", "quick save cut short");
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto retained = tapes.custom([&] { return profile.retained(); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(3);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3); // The menu dispatches clicks after presenting the current frame.
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm8"}));
+    EXPECT_EQ(retained.back(), (std::map<std::string, std::pair<std::string, std::string>>{
+        {"quicksave0.mm8", {"mm8", "quick save cut short"}}}));
+    EXPECT_EQ(retained.size(), 2);
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(loadMenuRefusal("quicksave0.mm8"), std::string());
+}
+
+GAME_TEST(MM8SaveRetention, SavingIntoASlotLeftWithItsBackupKeepsTheBackup) {
+    // A numbered slot that had only its backup left refused every save into it.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    saveClassProfile(game, true);
+    game.tick(100); // Five game minutes pass, so the next save differs.
+    saveClassProfile(game, false);
+    ASSERT_EQ(saveNames(profile), (std::set<std::string>{"save000.mm8", "save000.mm8.bak"}));
+    std::filesystem::remove(profile.root() / "saves/save000.mm8");
+    const std::string backup = profile.read("saves/save000.mm8.bak");
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto kept = tapes.custom([&] { return profile.read("saves/save000.mm8.bak") == backup; });
+    auto retained = tapes.custom([&] { return profile.retained().size(); });
+    test.startTaping();
+
+    saveClassProfile(game, false);
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm8.bak"}, std::set<std::string>{"save000.mm8", "save000.mm8.bak"}));
+    EXPECT_EQ(kept, tape(true));
+    EXPECT_EQ(retained, tape(0));
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), std::string());
+}

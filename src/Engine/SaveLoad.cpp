@@ -60,8 +60,6 @@
 #include "Library/Logger/Logger.h"
 #include "Library/LodFormats/LodFormats.h"
 
-#include "Utility/String/Ascii.h"
-
 std::unordered_map<std::string, Blob> pMapDeltas;
 
 namespace {
@@ -89,12 +87,10 @@ bool writeMm7Save(std::string_view path, const Blob &bytes) {
     const auto validate = [](std::span<const std::uint8_t> candidate) {
         return mm7::preflightNativeSaveStructure(candidate, GameTitle::MM7, *pGames_LOD);
     };
-    const bool fixedSlot = ascii::noCaseEquals(slotName, autosaveFileName) ||
-                           ascii::noCaseStartsWith(slotName, quickSaveFileNamePrefix); // The player can't pick another slot for these.
     mm7::writeAtomicSaveSlot(*profileRoot, slotName,
                              std::span<const std::uint8_t>(
                                  static_cast<const std::uint8_t *>(bytes.data()), bytes.size()),
-                             validate, fixedSlot ? mm7::UNREADABLE_SLOT_FILES_MOVE_ASIDE : mm7::UNREADABLE_SLOT_FILES_REFUSE);
+                             validate);
     return true;
 }
 } // namespace

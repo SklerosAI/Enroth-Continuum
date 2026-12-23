@@ -47,6 +47,91 @@ static std::vector<uint8_t> readAtomicBytes(const std::filesystem::path &path) {
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 
+static std::string readAtomicText(const std::filesystem::path &path) {
+    std::ifstream input(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+UNIT_TEST(AtomicSaveFile, FixedSlotRetainsUnreadablePrimaryOnlyOnceTheNewSaveIsDurable) {
+    // A fixed slot moved its unreadable primary away before the new save was written, so a failed write left the slot
+    // empty.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    const auto primary = profile.root() / "saves/autosave.mm8";
+    const std::vector<uint8_t> corrupt = {'S', 1, 0};
+    std::filesystem::create_directory(profile.root() / "saves");
+    {
+        std::ofstream output(primary, std::ios::binary);
+        output.write(reinterpret_cast<const char *>(corrupt.data()), corrupt.size());
+    }
+    for (auto phase : {atomic_save::AtomicSaveStep::BeforeTempWrite, atomic_save::AtomicSaveStep::AfterPartialTempWrite}) {
+        EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "autosave.mm8", atomicBytes(2), policy, validAtomicBytes,
+            [phase](auto step) {
+                if (step == phase)
+                    throw std::runtime_error("injected temp failure");
+            }), std::runtime_error);
+        EXPECT_EQ(readAtomicBytes(primary), corrupt);
+        EXPECT_FALSE(std::filesystem::exists(profile.root() / "quarantined-saves"));
+    }
+    atomic_save::writeAtomicSaveSlot(profile.root(), "autosave.mm8", atomicBytes(2), policy, validAtomicBytes);
+    EXPECT_EQ(readAtomicBytes(primary), atomicBytes(2));
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/autosave.mm8.bak"));
+    const auto transaction = profile.root() / "quarantined-saves/save-0000";
+    EXPECT_EQ(readAtomicBytes(transaction / "autosave.mm8"), corrupt);
+    const std::string notice = readAtomicText(transaction / "notice.json");
+    EXPECT_TRUE(notice.contains("\"game\": \"mm8\""));
+    EXPECT_TRUE(notice.contains("\"file\": \"autosave.mm8\""));
+    EXPECT_TRUE(notice.contains("\"byteCount\": 3"));
+    EXPECT_EQ(std::filesystem::status(transaction).permissions() & std::filesystem::perms::all, std::filesystem::perms::owner_all);
+    EXPECT_EQ(std::filesystem::status(transaction / "autosave.mm8").permissions() & std::filesystem::perms::all,
+              std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+}
+
+UNIT_TEST(AtomicSaveFile, RefusedRetentionLeavesNoTransactionFolder) {
+    // A retention that was refused after its folder was made left an empty save-NNNN folder behind on every attempt.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(3), policy, validAtomicBytes);
+    for (int attempt = 0; attempt < 3; attempt++)
+        EXPECT_FALSE(atomic_save::retainSaveFile(profile.root(), "save001.mm8", policy, "test", [](auto) { return false; }));
+    EXPECT_FALSE(atomic_save::retainSaveFile(profile.root(), "save002.mm8", policy, "test", [](auto) { return true; }));
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), atomicBytes(3));
+    const auto root = profile.root() / "quarantined-saves";
+    EXPECT_TRUE(!std::filesystem::exists(root) || std::filesystem::is_empty(root));
+    EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "save001.mm8", {".mm8"}, "test", [](auto) { return true; }),
+                 std::invalid_argument);
+}
+
+UNIT_TEST(AtomicSaveFile, PlayerSlotRefusesUnreadablePrimaryAndKeepsAValidLoneBackup) {
+    // A numbered slot with only its valid backup left refused every save into it.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    const auto primary = profile.root() / "saves/save001.mm8";
+    const auto backup = profile.root() / "saves/save001.mm8.bak";
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(4), policy, validAtomicBytes);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(5), policy, validAtomicBytes);
+    std::filesystem::remove(primary);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(6), policy, validAtomicBytes);
+    EXPECT_EQ(readAtomicBytes(primary), atomicBytes(6));
+    EXPECT_EQ(readAtomicBytes(backup), atomicBytes(4));
+    {
+        std::ofstream output(primary, std::ios::binary);
+        output << "bad";
+    }
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(7), policy, validAtomicBytes), std::runtime_error);
+    EXPECT_EQ(readAtomicText(primary), "bad");
+    EXPECT_EQ(readAtomicBytes(backup), atomicBytes(4));
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "quarantined-saves"));
+}
+
+UNIT_TEST(AtomicSaveFile, FixedSlotNamesAreTheSameInEveryTitle) {
+    for (std::string_view name : {"autosave.mm7", "autosave.ec6", "AUTOSAVE.mm8", "quicksave0.mm7", "quicksave4.ec6",
+                                  "quicksave2.mm8", "crashsave.mm7", "crashsave.ec6", "crashsave.mm8"})
+        EXPECT_TRUE(atomic_save::isFixedSaveSlot(name)) << name;
+    for (std::string_view name : {"save000.mm7", "save001.ec6", "save002.mm8", "autosaves.mm8", "myautosave.mm7"})
+        EXPECT_FALSE(atomic_save::isFixedSaveSlot(name)) << name;
+}
+
 UNIT_TEST(AtomicSaveFile, ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes) {
     AtomicTestProfile profile;
     const atomic_save::SlotPolicy policy = {".mm8"};

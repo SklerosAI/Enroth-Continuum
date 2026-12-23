@@ -6,8 +6,9 @@
 
 namespace mm8 {
 /**
- * Moves a fully read MM8 file with a malformed native envelope/header into an owner-only retained directory.
- * Content/resource compatibility refusals and IO failures do not authorize a move. No file is deleted.
+ * Moves a fully read MM8 file with a malformed native envelope/header into the profile's `quarantined-saves` folder
+ * with a notice, through `atomic_save::retainSaveFile`. Content/resource compatibility refusals and IO failures do not
+ * authorize a move. No file is deleted.
  *
  * @param profile                       Canonical startup profile.
  * @param fileName                      One ordinary `.mm8` or `.mm8.bak` file in its saves folder.

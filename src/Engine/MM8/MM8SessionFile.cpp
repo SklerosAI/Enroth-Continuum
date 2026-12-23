@@ -24,7 +24,7 @@
 
 namespace mm8 {
 
-static constexpr atomic_save::SlotPolicy sessionSlotPolicy = {".mm8", MM8StagedSession::maximumBytes};
+static constexpr atomic_save::SlotPolicy sessionSlotPolicy = {".mm8", MM8StagedSession::maximumBytes, "mm8"};
 
 static constexpr atomic_save::SlotPolicy originalSlotPolicy = {".dod", MM8StagedSession::maximumBytes};
 
@@ -128,8 +128,17 @@ std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::
 void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
     std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault) {
     requireSessionFileTitle(title);
+    const bool fixedSlot = atomic_save::isFixedSaveSlot(slotName);
     atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, sessionSlotPolicy,
-        [&](std::span<const uint8_t> candidate) { return static_cast<bool>(stageSessionCandidate(candidate, resources)); }, fault);
+        [&](std::span<const uint8_t> candidate) {
+            try {
+                return static_cast<bool>(stageSessionCandidate(candidate, resources));
+            } catch (const SessionCompatibilityError &) {
+                if (fixedSlot)
+                    return false; // A save these resources refuse is not this slot's save, the player can't pick another slot.
+                throw;
+            }
+        }, fault);
 }
 
 } // namespace mm8

@@ -755,6 +755,11 @@ This does not establish semantic corruption classification or a repair service. 
 in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal and symlink
 refusal using caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
 
+`MM7SaveRetention.*` and `MM8SaveRetention.*` in `GameTests_SaveRetention.cpp` are regular tests.
+`NativeSaveProfileForTest` moves the running game onto an owner-only native profile in the system temp folder for the
+test and removes it afterwards. The tests write an unreadable crash save or quicksave, or leave a slot with only its
+backup, then save through input and check the saves folder, the retained files and their notices.
+
 `launcher/tests/save_repair/main.swift` uses a mock transport and explicit local metadata fixtures to exercise
 per-save consent, replay refusal, selected-byte and destination revalidation, retained candidates, response limits,
 path admission and no-overwrite collisions. It also checks the CLI's outbound arguments and environment. No real

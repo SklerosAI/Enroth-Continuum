@@ -297,9 +297,9 @@ GAME_TEST(MM8GrayFaceSpells, WaitBeforeDawnUsesNightMinuteCacheOnlyWithFixAndNat
 
 GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinRangedAttackDepth) {
     // Souldrinker drained monsters far beyond the party, as far away as the mouse could identify them.
-    AnyConfigEntry *range = engine->config->gameplay.entry("fix_mm8_souldrinker_range");
-    const std::string initial = range ? range->string() : "";
-    MM_AT_SCOPE_EXIT(if (range) range->setString(initial));
+    auto &range = engine->config->gameplay.FixMM8SouldrinkerRange;
+    const bool initial = range.value();
+    MM_AT_SCOPE_EXIT(range.setValue(initial));
     ASSERT_NO_FATAL_FAILURE(createAtPlane(game, CLASS_MM8_NECROMANCER));
     ASSERT_NO_FATAL_FAILURE(promoteCaster(game));
     auto &hero = pParty->pCharacters[0];
@@ -308,8 +308,7 @@ GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinRangedAttackDept
     hero.setSpellKnown(SPELL_DARK_SOULDRINKER);
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
-        if (range)
-            range->setString(fixed ? "true" : "false");
+        range.setValue(fixed);
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         ASSERT_NO_FATAL_FAILURE(settle(game));
@@ -319,11 +318,11 @@ GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinRangedAttackDept
         const int distant = game.spawnMonster(ahead(6000, 200), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
         for (int id : {nearby, ranged, distant})
             pActors[id].hp = 1000;
-        game.tick(); // Souldrinker drains the monsters drawn in the last frame.
-        ASSERT_EQ(render->getActorsInViewport(engine->config->gameplay.MouseInfoDepthOutdoor.value()).size(), 3);
         auto hp = actorTapes.hps({nearby, ranged, distant});
         auto mp = charTapes.mp(0);
         test.startTaping();
+        game.tick();
+        ASSERT_EQ(render->getActorsInViewport(engine->config->gameplay.MouseInfoDepthOutdoor.value()).size(), 3);
         game.castSpell(0, SPELL_DARK_SOULDRINKER);
         for (int frame = 0; frame < 10 && hero.mana == 500; ++frame)
             game.tick();

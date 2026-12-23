@@ -87,43 +87,46 @@ GAME_TEST(MM8TriggerHeaders, LeavingTheDragonCaveRunsItsSlainDragonsCheck) {
 }
 
 GAME_TEST(MM8TriggerHeaders, TheDragonCaveKeepsItsHiddenHatchlingsAndItsHuntOpen) {
-    // Leaving the Dragon Cave with its dragons slain summons hatchlings and disables them. Back in the cave the party
-    // sees none of them, and they keep the cave's own check from finishing the hunt.
+    // The Dragon Cave could summon hidden hatchlings on exit even after the party cleared it.
     auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
-    const bool fixed = huntFix.value();
-    ScopeGuard restore([&] { huntFix.setValue(fixed); });
-    huntFix.setValue(false);
-    startInDragonValley(game);
-    const DungeonFaceInput door = walkThroughCaveFace(game, caveDoor, dragonCave(), nullptr);
-    killEveryCountedDragon();
+    const bool initial = huntFix.value();
+    ScopeGuard restore([&] { huntFix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        huntFix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(startInDragonValley(game));
+        const DungeonFaceInput door = walkThroughCaveFace(game, caveDoor, dragonCave(), nullptr);
+        ASSERT_NO_FATAL_FAILURE(killEveryCountedDragon());
 
-    auto found = tapes.custom([&] {
-        return std::tuple(engine->_currentLoadedMapId, !!pParty->_questBits[dragonsFirstFound], !!pParty->_questBits[dragonsSecondFound]);
-    });
-    auto hatchlings = tapes.custom([&] {
-        if (engine->_currentLoadedMapId != dragonCave())
-            return -1;
-        return static_cast<int>(std::ranges::count(pActors, hiddenSummonGroup, &Actor::group));
-    });
-    auto awakeHatchlings = tapes.custom([&] {
-        if (engine->_currentLoadedMapId != dragonCave())
-            return -1;
-        return static_cast<int>(std::ranges::count_if(pActors, [](const Actor &actor) {
-            return actor.group == hiddenSummonGroup && actor.aiState != Disabled;
-        }));
-    });
-    test.startTaping();
-    game.tick();
-    const DungeonFaceInput wayOut = walkThroughCaveFace(game, caveWayOut, dragonValley(), nullptr);
-    walkThroughCaveFace(game, caveDoor, dragonCave(), &door);
-    EXPECT_EQ(hatchlings.back(), 223); // MM8-Rel.exe spawns as many, the script's count byte.
-    EXPECT_EQ(found.back(), std::tuple(dragonCave(), true, false));
-    walkThroughCaveFace(game, caveWayOut, dragonValley(), &wayOut);
+        auto found = tapes.custom([&] {
+            return std::tuple(engine->_currentLoadedMapId, !!pParty->_questBits[dragonsFirstFound], !!pParty->_questBits[dragonsSecondFound]);
+        });
+        auto hatchlings = tapes.custom([&] {
+            if (engine->_currentLoadedMapId != dragonCave())
+                return -1;
+            return static_cast<int>(std::ranges::count(pActors, hiddenSummonGroup, &Actor::group));
+        });
+        auto awakeHatchlings = tapes.custom([&] {
+            if (engine->_currentLoadedMapId != dragonCave())
+                return -1;
+            return static_cast<int>(std::ranges::count_if(pActors, [](const Actor &actor) {
+                return actor.group == hiddenSummonGroup && actor.aiState != Disabled;
+            }));
+        });
+        test.startTaping();
+        game.tick();
+        const DungeonFaceInput wayOut = walkThroughCaveFace(game, caveWayOut, dragonValley(), nullptr);
+        walkThroughCaveFace(game, caveDoor, dragonCave(), &door);
+        EXPECT_EQ(hatchlings.back(), fixed ? 0 : 223); // The native count is the script's count byte.
+        EXPECT_EQ(found.back(), std::tuple(dragonCave(), true, false));
+        walkThroughCaveFace(game, caveWayOut, dragonValley(), &wayOut);
 
-    EXPECT_EQ(hatchlings.front(), 0);
-    EXPECT_EQ(awakeHatchlings, tape(0, -1, 0, -1));
-    EXPECT_EQ(found.back(), std::tuple(dragonValley(), true, false));
-    test.stopTaping();
+        EXPECT_EQ(hatchlings.front(), 0);
+        EXPECT_EQ(awakeHatchlings, tape(0, -1, 0, -1));
+        EXPECT_EQ(found.back(), std::tuple(dragonValley(), true, false));
+        test.stopTaping();
+    }
 
     huntFix.setValue(true);
     for (Actor &actor : pActors) {

@@ -198,8 +198,11 @@ GAME_TEST(MM8TurnHireCommonInput, StreetDialogueUsesThePlaceholderForAnEmptyNati
 }
 
 GAME_TEST(MM8TurnHireCommonInput, NativeInnActualHireEndsTurnModeBeforeJoiningOrFullRefusal) {
+    // An Inn hire in turn-based mode should end combat before the roster changes.
     namespace h = native_hire_input;
-    h::DefaultCorrection correction;
+    auto &fix = engine->config->gameplay.FixMM8TurnBasedHiring;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
     ASSERT_NO_FATAL_FAILURE(h::owner::create(game));
     ASSERT_NO_FATAL_FAILURE(h::owner::quiesceOriginalActors(game));
     engine->config->debug.NoDamage.setValue(true);
@@ -207,8 +210,9 @@ GAME_TEST(MM8TurnHireCommonInput, NativeInnActualHireEndsTurnModeBeforeJoiningOr
     auto modes = tapes.custom(&h::mode);
     auto eligibility = tapes.custom([] { return pParty->_questBits.test(h::receipt); });
     int rows = 0;
-    for (bool capacity : {true, false}) {
-        SCOPED_TRACE(capacity);
+    for (const auto &[fixed, capacity] : {std::pair(true, true), std::pair(false, true), std::pair(true, false)}) {
+        SCOPED_TRACE(fmt::format("fixed={} capacity={}", fixed, capacity));
+        fix.setValue(fixed);
         const std::span<const size_t> members = capacity ? std::span<const size_t>(h::solo) : std::span<const size_t>(h::full);
         ASSERT_NO_FATAL_FAILURE(h::fixture(game, members, true));
         Character *const body = &pParty->pCharacters.rosterAt(h::recruit);
@@ -227,14 +231,16 @@ GAME_TEST(MM8TurnHireCommonInput, NativeInnActualHireEndsTurnModeBeforeJoiningOr
         game.tick();
         test.stopTaping();
         auto expected = std::vector<size_t>(members.begin(), members.end());
-        if (capacity)
+        const bool joined = fixed && capacity;
+        if (joined)
             expected.push_back(h::recruit);
         EXPECT_EQ(orders.back(), expected);
-        EXPECT_EQ(modes.back().front(), 0);
-        h::expectEnded();
+        EXPECT_EQ(modes.back().front(), fixed ? 0 : 1);
+        if (fixed)
+            h::expectEnded();
         EXPECT_EQ(h::order(), expected);
-        EXPECT_EQ(pParty->pCharacters.activeIndexForRoster(h::recruit).has_value(), capacity);
-        EXPECT_EQ(h::innListed(), !capacity); // Full refusal legitimately keeps the registered inactive offer.
+        EXPECT_EQ(pParty->pCharacters.activeIndexForRoster(h::recruit).has_value(), joined);
+        EXPECT_EQ(h::innListed(), !joined);
         EXPECT_TRUE(eligibility.back());
         EXPECT_FALSE(pNPCStats->pNPCData[h::recruitNpc].Hired()); // Inn common entry does not forge NPC-topic confirmation.
         EXPECT_EQ(&pParty->pCharacters.rosterAt(h::recruit), body);

@@ -11,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
@@ -1174,7 +1175,6 @@ GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
 GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill) {
     // An artifact rolled in a chest the party never opened stayed on the found list after the map refilled. The refill
     // threw the chest's items away, so no chest could roll that artifact again.
-    createClassProfileHero(game);
     const MapId desert = pMapTable->GetMapInfo("out04.odm");
     const MapId dungeon = pMapTable->GetMapInfo("d13.blv");
     constexpr int dungeonDoor = 501; // Ironsand Desert's door to d13.blv, and d13.blv's way out.
@@ -1182,20 +1182,22 @@ GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill
     const bool noActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixUnopenedChestArtifacts.setValue(initial);
                      engine->config->debug.NoActors.setValue(noActors));
-    engine->config->gameplay.FixUnopenedChestArtifacts.setValue(true);
-    engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(desert, Vec3f(5888, 9984, 192), 180); // One chest of Ironsand Desert rolls an artifact.
-    game.goToGame();
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
         engine->config->gameplay.FixUnopenedChestArtifacts.setValue(fixed);
+        engine->config->debug.NoActors.setValue(true);
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        game.teleportTo(desert, Vec3f(5888, 9984, 192), 180);
+        game.goToGame();
+        ScopedRollback refill(&pMapTable->pInfos[desert].respawnIntervalDays, 0u);
         auto mapTape = tapes.map();
         auto chestTape = tapes.custom([=] { return engine->_currentLoadedMapId == desert ? std::optional(chestArtifacts()) : std::nullopt; });
         auto foundTape = tapes.custom([] { return foundArtifacts(); });
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, dungeon));
-        pParty->playing_time += Duration::fromDays(336); // Calendar fixture only, Ironsand Desert refills after 336 days.
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, desert));
         test.stopTaping();
         EXPECT_EQ(mapTape, tape(desert, dungeon, desert));

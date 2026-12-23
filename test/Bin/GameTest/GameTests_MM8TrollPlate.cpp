@@ -140,24 +140,28 @@ GAME_TEST(MM8TrollPlate, QuickLoadMovesLegacyPlateToItsWearersBackpack) {
     });
 
     using Location = std::tuple<int, ItemSlot, bool, uint8_t, uint8_t>;
-    const auto armor = charTapes.custom(0, [](const Character &hero) {
-        const auto plate = hero.inventory.find(kPlate);
-        if (!plate)
-            return Location(-1, ITEM_SLOT_INVALID, false, 0, 0);
-        return Location(plate.index(), plate.slot(), plate.zone() == INVENTORY_ZONE_GRID,
-            plate->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), plate->mm8RawRecord->rawByte(MM8ItemByte::PADDING));
-    });
-    const auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    test.startTaping();
-    game.tick();
     const Location worn(0, ITEM_SLOT_ARMOUR, false, std::to_underlying(ITEM_SLOT_ARMOUR), kPadding);
-    ASSERT_EQ(armor, tape(worn));
-    fix.setValue(true);
-    game.pressAndReleaseKey(PlatformKey::KEY_F9);
-    game.skipLoadingScreen();
-    game.tick();
-    test.stopTaping();
-    ASSERT_EQ(engine->_mm8SessionRestore, nullptr);
-    EXPECT_EQ(armor, tape(worn, Location(0, ITEM_SLOT_INVALID, true, 0, kPadding)));
-    EXPECT_EQ(held, tape(ITEM_NULL));
+    const Location packed(0, ITEM_SLOT_INVALID, true, 0, kPadding);
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
+        const auto armor = charTapes.custom(0, [](const Character &hero) {
+            const auto plate = hero.inventory.find(kPlate);
+            if (!plate)
+                return Location(-1, ITEM_SLOT_INVALID, false, 0, 0);
+            return Location(plate.index(), plate.slot(), plate.zone() == INVENTORY_ZONE_GRID,
+                plate->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), plate->mm8RawRecord->rawByte(MM8ItemByte::PADDING));
+        });
+        const auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick();
+        ASSERT_EQ(armor, tape(worn));
+        game.pressAndReleaseKey(PlatformKey::KEY_F9);
+        game.skipLoadingScreen();
+        game.tick();
+        test.stopTaping();
+        ASSERT_EQ(engine->_mm8SessionRestore, nullptr);
+        EXPECT_EQ(armor, fixed ? tape(worn, packed) : tape(worn));
+        EXPECT_EQ(held, tape(ITEM_NULL));
+    }
 }

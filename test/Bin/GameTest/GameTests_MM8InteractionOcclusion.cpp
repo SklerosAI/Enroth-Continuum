@@ -21,6 +21,7 @@
 
 #include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr int kBracadaChestFace = 3152;
 static constexpr int kDaggerWoundChestFace = 3391;
@@ -99,7 +100,7 @@ static void placeWallInFrontOfChest(const ChestApproach &approach) {
     pOutdoor->faces.push_back(wall);
 }
 
-static void spacePicksUpGoldBesideTheWall(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const ChestApproach &approach) {
+static void spacePicksUpGoldBesideTheWall(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const ChestApproach &approach, bool fixed) {
     game.pointMouseAtFace(approach.faceId);
     const int pile = placeGold(cameraPosition() + approach.forward * 225 + approach.sideways * 125);
     ASSERT_GE(pile, 0);
@@ -111,10 +112,11 @@ static void spacePicksUpGoldBesideTheWall(EngineController &game, TestController
     test.startTaping();
     game.tick();
     pressSpace(game);
-    EXPECT_EQ(gold.delta(), kGold);
+    test.stopTaping();
+    EXPECT_EQ(gold.delta(), fixed ? kGold : 0);
     EXPECT_EQ(screen, tape(SCREEN_GAME));
     EXPECT_EQ(chest, tape(-1));
-    EXPECT_EQ(remaining, tape(true, false));
+    EXPECT_EQ(remaining, fixed ? tape(true, false) : tape(true));
 }
 
 static void useChestThroughScenery(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const ChestApproach &approach, bool fixed) {
@@ -186,13 +188,21 @@ static void useGoldPileBehindRidge(EngineController &game, TestController &test,
 GAME_TEST(MM7FaceReach, SpacePicksUpGoldBesideAWall) {
     // A wall in front of a chest took Space away from a reachable gold pile beside it.
     startAtBracadaChest(game);
-    spacePicksUpGoldBesideTheWall(game, test, tapes, kBracadaApproach);
+    spacePicksUpGoldBesideTheWall(game, test, tapes, kBracadaApproach, true);
 }
 
 GAME_TEST(MM8InteractionOcclusion, SpacePicksUpGoldBesideAWall) {
     // A wall in front of a chest took Space away from a reachable gold pile beside it.
-    ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
-    spacePicksUpGoldBesideTheWall(game, test, tapes, kDaggerWoundApproach);
+    auto &fix = engine->config->gameplay.FixSpaceWallCandidates;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
+        spacePicksUpGoldBesideTheWall(game, test, tapes, kDaggerWoundApproach, fixed);
+    }
 }
 
 GAME_TEST(MM7FaceReach, SceneryLetsSpaceAndClicksUseAChest) {

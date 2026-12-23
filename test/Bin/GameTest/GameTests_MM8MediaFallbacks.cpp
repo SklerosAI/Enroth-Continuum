@@ -469,42 +469,50 @@ GAME_TEST(MM8Media, MusicStaysMutedAcrossFocusReturnAndResumesAtNonzeroVolume) {
     ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
 
     const MusicId islandTrack = pMapTable->pInfos[pMapTable->GetMapInfo("out01.odm")].musicId;
-    auto levels = tapes.config(engine->config->settings.MusicLevel);
-    auto track = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
-    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
-    auto pauses = tapes.musicPauses();
-    auto requests = tapes.music();
-    auto screens = tapes.screen();
-    auto controls = tapes.hudQuads();
-    test.startTaping();
-    game.tick();
-    ASSERT_EQ(track.back(), islandTrack);
-    ASSERT_FALSE(paused.back());
-
-    for (const auto &[x, level] : {std::pair(360, 0), std::pair(500, 7)}) {
-        game.pressAndReleaseButton(BUTTON_LEFT, {x, 282});
-        game.tick(2); // The volume change takes effect after the Controls screen draws.
-        ASSERT_EQ(levels.back(), level);
-        ASSERT_EQ(paused.back(), level == 0);
-
-        // The inactive event loop waits for activation before it draws another frame.
-        for (const auto type : {EVENT_WINDOW_DEACTIVATE, EVENT_WINDOW_ACTIVATE}) {
-            auto event = std::make_unique<PlatformWindowEvent>();
-            event->type = type;
-            event->window = window;
-            game.postEvent(std::move(event));
-        }
+    auto &fix = engine->config->gameplay.FixMutedMusicResume;
+    const bool initialFix = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initialFix); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
+        auto levels = tapes.config(engine->config->settings.MusicLevel);
+        auto track = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+        auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+        auto pauses = tapes.musicPauses();
+        auto requests = tapes.music();
+        auto screens = tapes.screen();
+        auto controls = tapes.hudQuads();
+        test.startTaping();
         game.tick();
-        EXPECT_EQ(paused.back(), level == 0);
+        ASSERT_EQ(track.back(), islandTrack);
+        ASSERT_FALSE(paused.back());
+
+        const int initialLevel = fixed ? 1 : 7;
+        for (const auto &[x, level] : {std::pair(360, 0), std::pair(500, 7)}) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {x, 282});
+            game.tick(2); // The volume change takes effect after the Controls screen draws.
+            ASSERT_EQ(levels.back(), level);
+            ASSERT_EQ(paused.back(), level == 0);
+
+            // The inactive event loop waits for activation before it draws another frame.
+            for (const auto type : {EVENT_WINDOW_DEACTIVATE, EVENT_WINDOW_ACTIVATE}) {
+                auto event = std::make_unique<PlatformWindowEvent>();
+                event->type = type;
+                event->window = window;
+                game.postEvent(std::move(event));
+            }
+            game.tick();
+            EXPECT_EQ(paused.back(), fixed && level == 0);
+        }
+        EXPECT_EQ(levels, tape(initialLevel, 0, 7));
+        EXPECT_EQ(track, tape(islandTrack));
+        EXPECT_EQ(paused, tape(false, true, false));
+        EXPECT_EQ(pauses.flatten(), tape(1, 1));
+        EXPECT_TRUE(requests.flatten().empty());
+        EXPECT_EQ(screens, tape(SCREEN_OPTIONS));
+        EXPECT_CONTAINS(controls.flatten(), (DrawnQuad{"convol10", {356, 274}}));
+        EXPECT_CONTAINS(controls.flatten(), (DrawnQuad{"convol80", {493, 274}}));
     }
-    EXPECT_EQ(levels, tape(1, 0, 7));
-    EXPECT_EQ(track, tape(islandTrack));
-    EXPECT_EQ(paused, tape(false, true, false));
-    EXPECT_EQ(pauses.flatten(), tape(1, 1));
-    EXPECT_TRUE(requests.flatten().empty());
-    EXPECT_EQ(screens, tape(SCREEN_OPTIONS));
-    EXPECT_CONTAINS(controls.flatten(), (DrawnQuad{"convol10", {356, 274}}));
-    EXPECT_CONTAINS(controls.flatten(), (DrawnQuad{"convol80", {493, 274}}));
 }
 
 GAME_TEST(MM8Media, NewGameReachesTheIslandWithoutAMovie) {

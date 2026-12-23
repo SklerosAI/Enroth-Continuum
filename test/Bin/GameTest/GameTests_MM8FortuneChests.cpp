@@ -765,15 +765,18 @@ GAME_TEST(MM8FortuneChests, RefillKeepsAnArtifactLeftInAChest) {
 }
 
 GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse) {
-    // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
-    // Artifacts keeps the separate ground relic.
+    // A refill used to discard the corpse holding an artifact. All Artifacts also keeps the separate ground relic.
     constexpr ItemId artifact = ITEM_ARTIFACT_PUCK; // An artifact in MM8 too.
     constexpr ItemId relic = static_cast<ItemId>(524);
     const MapId cave = pMapTable->GetMapInfo("d17.blv");
     const MapId gorge = pMapTable->GetMapInfo("out05.odm");
-    for (bool allArtifacts : {false, true}) {
-        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+    auto &fix = engine->config->gameplay.FixPersistentArtifactLoot;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (const auto &[fixed, allArtifacts] : {std::pair(true, false), std::pair(false, false), std::pair(true, true)}) {
+        SCOPED_TRACE(fmt::format("fixed={} allArtifacts={}", fixed, allArtifacts));
         test.prepareForNextTest();
+        fix.setValue(fixed);
         MM8AllArtifactsFlag mod(allArtifacts);
         engine->config->debug.NoDamage.setValue(true); // Garrote Gorge's dragons may attack the party.
         createClassProfileHero(game);
@@ -857,7 +860,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         finishDungeonTransition(game, cave);
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
-        EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));
+        EXPECT_EQ(corpseTape, fixed ? tape(0, 1, 0, 1) : tape(0, 1, 0));
         EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }

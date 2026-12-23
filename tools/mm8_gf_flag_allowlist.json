@@ -1538,6 +1538,201 @@
         "const int sides = provider == 0 ? 12 : provider == 1 ? 1 : 5;",
         "EXPECT_EQ(hp.back(), 1000 - expectedDamage);"
       ]
+    },
+    "fix_mm8_save_screenshots": {
+      "test": "MM8SavePreviews.DISABLED_ScreenshotKeepsTheViewProportions",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SavePreviews.cpp",
+        "code": "config.FixMM8SaveScreenshots.setValue(fixed);"
+      },
+      "checks": [
+        "std::tuple(true, PlatformKey::KEY_B, \"b\"), std::tuple(false, PlatformKey::KEY_C, \"c\")",
+        "EXPECT_GT(fixed ? asKept : asSqueezed, 0.95);",
+        "EXPECT_GT(fixed ? asKept : asSqueezed, fixed ? asSqueezed : asKept);"
+      ]
+    },
+    "fix_mm8_silent_npc_greeting_saves": {
+      "test": "MM8NpcScriptDomains.DISABLED_SaveSilentGreeting",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Round52Service.cpp",
+        "code": "auto provider = fixed ? nullptr : engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_FROM_OPTION);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "fix.setValue(fixed);",
+        "EXPECT_EQ(hasSave, fixed ? tape(false, true) : tape(false));",
+        "EXPECT_CONTAINS(status, \"MM8 save could not be confirmed.\");"
+      ]
+    },
+    "fix_mm8_souldrinker_range": {
+      "test": "MM8GrayFaceSpells.SouldrinkerDrainsOnlyMonstersWithinRangedAttackDepth",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceSpells.cpp",
+        "code": "range.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_LT(hp.slice(1).back(), 1000);",
+        "EXPECT_EQ(hp.slice(2).back() < 1000, !fixed);"
+      ]
+    },
+    "fix_mm8_temple_prophecies": {
+      "test": "MM8DungeonTravel.TempleFindsTheProphecyInAnyMembersPack",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp",
+        "code": "config.FixMM8TempleProphecies.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "const bool counted = fixed || carrier == 0;",
+        "EXPECT_EQ(asked, counted ? tape(true, false) : tape(true));",
+        "EXPECT_EQ(found, counted ? tape(false, true) : tape(false));"
+      ]
+    },
+    "fix_mm8_town_portal_autosave": {
+      "test": "MM8PortalSnapshotProfile.DISABLED_WriteProfile",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8PortalSnapshot.cpp",
+        "code": "EXPECT_EQ(saved->party().pCharacters[0].timeToRecovery == 0_ticks, dialogFix || saveFix);"
+      },
+      "checks": [
+        "for (bool saveFix : {false, true})",
+        "ASSERT_NO_FATAL_FAILURE(sample(game, held, dialogFix, saveFix, true));"
+      ]
+    },
+    "fix_mm8_troll_home_clearing": {
+      "test": "MM8DungeonTravel.TrollHomeIsFoundByWalkingOutWithEveryThunderLizardDead",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp",
+        "code": "config.FixMM8TrollHomeClearing.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(homelandFound.back(), !fixed);",
+        "EXPECT_EQ(homelandFound.back(), !fixed || lizardsDead);",
+        "EXPECT_EQ(shown.back(), fixed && lizardsDead);"
+      ]
+    },
+    "fix_mm8_troll_plate_armor": {
+      "test": "MM8TrollPlate.QuickLoadMovesLegacyPlateToItsWearersBackpack",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8TrollPlate.cpp",
+        "code": "fix.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_EQ(armor, fixed ? tape(worn, packed) : tape(worn));",
+        "EXPECT_EQ(held, tape(ITEM_NULL));"
+      ]
+    },
+    "fix_mm8_turn_based_hiring": {
+      "test": "MM8TurnHireCommonInput.NativeInnActualHireEndsTurnModeBeforeJoiningOrFullRefusal",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8TurnHireCommonInput.cpp",
+        "code": "fix.setValue(fixed);"
+      },
+      "checks": [
+        "std::pair(true, true), std::pair(false, true), std::pair(true, false)",
+        "const bool joined = fixed && capacity;",
+        "EXPECT_EQ(modes.back().front(), fixed ? 0 : 1);",
+        "EXPECT_EQ(orders.back(), expected);"
+      ]
+    },
+    "fix_mm8_two_map_hunts": {
+      "test": "MM8TriggerHeaders.TheDragonCaveKeepsItsHiddenHatchlingsAndItsHuntOpen",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Round52Evt.cpp",
+        "code": "huntFix.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(hatchlings.back(), fixed ? 0 : 223);",
+        "EXPECT_EQ(found.back(), std::tuple(dragonValley(), true, false));"
+      ]
+    },
+    "fix_mm8_vampire_mind_immunity": {
+      "test": "MM8GrayFaceConsumers.NativeVampireMindImmunityNegatesActualEventDamageWithoutChangingOtherClassesOrSchools",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceConsumers.cpp",
+        "code": "engine->config->gameplay.FixMM8VampireMindImmunity.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "(fixed && vampire && type == DAMAGE_MIND)",
+        "const int expected = immune ? 0 : resisted ? 4 : 64;",
+        "EXPECT_EQ(hp, tape(1000, 1000 - expected));",
+        "EXPECT_EQ(hp, tape(1000));"
+      ]
+    },
+    "fix_mm8_world_map_frame": {
+      "test": "MM8BooksAndNotes.WorldMapMarksThePartysIsland",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8BooksAndNotes.cpp",
+        "code": "engine->config->gameplay.FixMM8WorldMapFrame.setValue(false);"
+      },
+      "checks": [
+        "DrawnQuad{\"wormap\", {129, 143}}",
+        "DrawnQuad{\"townport\", {0, 0}}",
+        "EXPECT_FALSE(drawsTexture(quads.back(), \"wormap\"));"
+      ]
+    },
+    "fix_muted_music_resume": {
+      "test": "MM8Media.MusicStaysMutedAcrossFocusReturnAndResumesAtNonzeroVolume",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8MediaFallbacks.cpp",
+        "code": "fix.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(paused.back(), fixed && level == 0);",
+        "EXPECT_EQ(track, tape(islandTrack));"
+      ]
+    },
+    "fix_persistent_artifact_loot": {
+      "test": "MM8FortuneChests.DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8FortuneChests.cpp",
+        "code": "fix.setValue(fixed);"
+      },
+      "checks": [
+        "std::pair(true, false), std::pair(false, false), std::pair(true, true)",
+        "EXPECT_EQ(corpseTape, fixed ? tape(0, 1, 0, 1) : tape(0, 1, 0));"
+      ]
+    },
+    "fix_space_wall_candidates": {
+      "test": "MM8InteractionOcclusion.SpacePicksUpGoldBesideAWall",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InteractionOcclusion.cpp",
+        "code": "EXPECT_EQ(remaining, fixed ? tape(true, false) : tape(true));"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "fix.setValue(fixed);",
+        "spacePicksUpGoldBesideTheWall(game, test, tapes, kDaggerWoundApproach, fixed);"
+      ]
+    },
+    "fix_travel_autosave": {
+      "test": "MM8Transport.DISABLED_WritePaidDepartureProfile",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Transport.cpp",
+        "code": "EXPECT_EQ(saved->session->party().GetGold(), fixed ? 200 : pParty->GetGold());"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "option.setValue(fixed);",
+        "EXPECT_EQ(saved->session->header().mapName(), \"out01.odm\");"
+      ]
+    },
+    "fix_unopened_chest_artifacts": {
+      "test": "MM8ChestTransactions.UnopenedChestArtifactCanBeFoundAgainAfterARefill",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp",
+        "code": "engine->config->gameplay.FixUnopenedChestArtifacts.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(std::ranges::contains(foundTape.back(), artifact), !fixed || rolledAgain);"
+      ]
     }
   },
   "effects": {

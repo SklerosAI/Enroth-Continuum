@@ -12,6 +12,7 @@
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
+#include "Engine/MM8/MM8SessionPack.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8NpcResources.h"
@@ -290,7 +291,47 @@ GAME_TEST(MM8NpcScriptDomains, DISABLED_SaveSilentGreeting) {
     ASSERT_EQ(screens.back(), SCREEN_GAME);
     test.stopTaping();
 
-    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    auto &fix = engine->config->gameplay.FixMM8SilentNpcGreetingSaves;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
+        auto provider = fixed ? nullptr : engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_FROM_OPTION);
+        if (provider)
+            engine->_mm8SessionResources.swap(provider);
+        ScopeGuard restoreProvider([&] {
+            if (provider)
+                engine->_mm8SessionResources.swap(provider);
+        });
+
+        auto saveScreens = tapes.screen();
+        auto status = tapes.statusBar();
+        auto hasSave = tapes.custom([] { return ufs->exists("saves/save000.mm8"); });
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        game.pressGuiButton("GameMenu_SaveGame");
+        game.tick(3);
+        ASSERT_EQ(saveScreens.back(), SCREEN_SAVEGAME);
+        game.pressGuiButton("SaveMenu_Save");
+        game.tick(3);
+        game.pressAndReleaseKey(PlatformKey::KEY_C);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick(8);
+        test.stopTaping();
+
+        EXPECT_EQ(hasSave, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(saveScreens.back(), fixed ? SCREEN_GAME : SCREEN_SAVEGAME);
+        if (!fixed) {
+            EXPECT_CONTAINS(status, "MM8 save could not be confirmed.");
+            game.goToGame();
+        }
+    }
 }
 
 GAME_TEST(MM8NpcScriptDomains, DISABLED_ReloadSilentGreeting) {

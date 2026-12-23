@@ -232,7 +232,7 @@ static void firstBoat(EngineController &game, const std::function<void(const cha
         capture("offer");
     game.pressGuiButton(fmt::format("HouseDialogue_Option{}", owner.choice));
     game.tick();
-    EXPECT_EQ(pParty->GetGold(), 200);
+    EXPECT_EQ(pParty->GetGold(), engine->config->gameplay.FixTravelAutosave.value() ? 200 : 200 - fare);
     EXPECT_EQ(engine->_currentLoadedMapId, origin);
     EXPECT_EQ(pParty->GetPlayingTime(), departure);
     if (capture)
@@ -322,14 +322,13 @@ GAME_TEST(MM8Transport, EveryScheduledAuthoredRouteChargesOnceRefusesInsufficien
 
 GAME_TEST(MM8Transport, FareLeavesWithTheDepartureAfterItsAutosave) {
     // The departure autosave was written after the fare was paid, so loading it lost the fare without the trip.
-    AnyConfigEntry *option = engine->config->gameplay.entry("fix_travel_autosave");
-    ASSERT_NE(option, nullptr);
-    const std::string initial = option->string();
-    MM_AT_SCOPE_EXIT(option->setString(initial));
+    auto &option = engine->config->gameplay.FixTravelAutosave;
+    const bool initial = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(initial));
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         test.prepareForNextTest();
-        option->setString(fixed ? "true" : "false");
+        option.setValue(fixed);
         createTravelParty(game);
         const auto owners = authoredRoutes();
         const auto found = std::ranges::find_if(owners, [](const auto &entry) { return entry.second.map == "out01.odm"; });
@@ -341,7 +340,7 @@ GAME_TEST(MM8Transport, FareLeavesWithTheDepartureAfterItsAutosave) {
         const Time arrival = pParty->GetPlayingTime() + Duration::fromDays(std::max(1, route.travelDays));
         auto purse = tapes.custom([arrival] { return std::pair<int, bool>(pParty->GetGold(), pParty->GetPlayingTime() >= arrival); });
         test.startTaping();
-        game.tick(); // Record the initial state.
+        game.tick();
         game.pressGuiButton(fmt::format("HouseDialogue_Option{}", found->second.choice));
         finishTravel(game, static_cast<MapId>(route.map), arrival);
         test.stopTaping();
@@ -630,16 +629,24 @@ GAME_TEST(MM8Transport, WayBackBringsThePartyToWhereItLeft) {
 
 GAME_TEST(MM8Transport, DISABLED_WritePaidDepartureProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
-    firstBoat(game);
+    auto &option = engine->config->gameplay.FixTravelAutosave;
+    const bool initial = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(initial));
     const auto &resources = engine->_mm8SessionResources->view();
-    const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", resources);
-    ASSERT_TRUE(saved);
-    EXPECT_FALSE(saved->fromBackup);
-    EXPECT_EQ(saved->session->header().mapName(), "out01.odm");
-    EXPECT_EQ(saved->session->party().GetGold(), 200);
-    EXPECT_EQ(saved->session->party().pCharacters.size(), 2);
-    EXPECT_EQ(saved->session->party().pCharacters[0].health, 1);
-    EXPECT_TRUE(saved->session->party().pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        game.goToMainMenu();
+        option.setValue(fixed);
+        firstBoat(game);
+        const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", resources);
+        ASSERT_TRUE(saved);
+        EXPECT_FALSE(saved->fromBackup);
+        EXPECT_EQ(saved->session->header().mapName(), "out01.odm");
+        EXPECT_EQ(saved->session->party().GetGold(), fixed ? 200 : pParty->GetGold());
+        EXPECT_EQ(saved->session->party().pCharacters.size(), 2);
+        EXPECT_EQ(saved->session->party().pCharacters[0].health, 1);
+        EXPECT_TRUE(saved->session->party().pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    }
     saveClassProfile(game, true); // Ordinary arrival checkpoint also satisfies the existing exact-profile reader guard.
 }
 

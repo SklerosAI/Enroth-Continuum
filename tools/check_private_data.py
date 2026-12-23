@@ -50,17 +50,23 @@ MAX_TEXT_SIZE = 8 << 20
 MIN_RECORDS = 12
 NAME_WINDOW = 32
 RECORD_KEY = re.compile(r'^(?:native[_ -]?)?(?:item|monster|npc|house|map|sprite|sound|spell|record|asset)[_ -]?(?:id|index|name|file)$')
+# Text tables of interface labels rather than records. Upstream LocalizationEnums.h names every one of their rows, and
+# their long strings still count as quotes.
+LABEL_TABLES = frozenset({'global.txt'})
 LEDGER_KEYS = (
     {'catalogDispositions', 'entryDispositions'}, {'evtRecords', 'opcodeDispositions'}, {'event_index', 'prerequisites'},
     {'classifiedExceptions', 'scriptResources'},
 )
 
-# Upstream OpenEnroth files that label every string or item id with its English text. The tree check skips their
-# quotes, and the range check still counts any quote a new commit adds to them.
+# Upstream OpenEnroth files that label ids with their English text. The tree check skips their quotes and names, and
+# the range check still counts any a new commit adds to them. The upstream test/Data traces are skipped the same way.
 UPSTREAM_QUOTING = frozenset({
+    'src/Engine/Data/SoundEnums.h', # Music ids name the maps that play them.
     'src/Engine/Localization.cpp',
     'src/Engine/LocalizationEnums.h',
     'src/Engine/Objects/ItemEnums.h',
+    'src/Engine/Objects/MonsterEnums.h', # Monster ids name their monsters.
+    'src/Scripting/GameBindings.cpp', # Lua names for the class, skill and monster enums.
 })
 
 
@@ -196,10 +202,16 @@ def index_data(roots: list[Path]) -> GameIndex:
                     index.add_bytes(payload)
                 if name.lower().endswith(('.txt', '.str')):
                     index.add_strings(game_strings(payload))
+                    if name.lower() in LABEL_TABLES:
+                        continue
                     for line in payload.decode('latin-1').splitlines():
                         cells = line.split('\t', 3)
                         if len(cells) > 1 and cells[0].strip().isdigit():
                             index.add_name(cells[1], (title_index, name))
+    for catalogs in index.names.values():
+        if any(archive.lower().endswith('.lod') for _, archive in catalogs):
+            # A table cell that is also an archive entry name, such as the picture column of items.txt, is an asset id.
+            catalogs.intersection_update({c for c in catalogs if c[1].lower().endswith('.lod')})
     return index
 
 
@@ -278,13 +290,13 @@ def inventory_findings(where: str, data: bytes, index: GameIndex | None, quote_l
             quoted = re.findall(r'"([^"\\\n]{5,64})"|`([^`\n]{5,64})`', line)
             list_line = re.sub(r'^\s*(?:[-*]|\d+[.)])\s+', '', line).strip()
             cells = re.split(r'[|,\t]', list_line)
+            bare_names = {cell.strip().casefold() for cell in cells}
             names = {cell.strip().strip('"`').casefold() for cell in cells}
             quoted_names = {(a or b).casefold() for a, b in quoted}
-            inventory_row = line.lstrip().startswith(('|', '-', '*', '"', '`', '[')) or '\t' in line
             for name in (names | quoted_names) & index.names.keys():
                 for catalog in index.names[name]:
-                    if name not in names and not inventory_row and catalog[1].lower().endswith('.lod'):
-                        continue
+                    if name not in bare_names and catalog[1].lower().endswith('.lod'):
+                        continue # Source and docs name the assets and files they use as string literals and code spans.
                     key = (catalog, name)
                     if not seen[key]:
                         counts[catalog] += 1
@@ -322,7 +334,8 @@ def check_tree(repo: Path, index: GameIndex | None, quote_limit: int, include_th
         data = file.read_bytes()
         if index:
             findings += copy_findings(path, data, index)
-        findings += inventory_findings(path, data, None if path in UPSTREAM_QUOTING else index, quote_limit)
+        upstream = path in UPSTREAM_QUOTING or (path.startswith(FIXTURES) and path.lower().endswith(FIXTURE_SUFFIXES))
+        findings += inventory_findings(path, data, None if upstream else index, quote_limit)
     return findings
 
 

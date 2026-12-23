@@ -19,6 +19,8 @@ SCRIPT = ROOT / 'tools/check_private_data.py'
 
 LINES = [f'Line number {i} of the made-up global table, long enough to count.' for i in range(20)]
 NAMES = [f'Made-up Widget {i}' for i in range(16)]
+LABELS = [f'Made-up Label {i}' for i in range(16)]
+PICTURES = [f'picture{i:02}' for i in range(16)]
 
 
 def lod(entries: dict[str, bytes]) -> bytes:
@@ -43,10 +45,14 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.repo = self.root / 'repo'
         self.data = self.root / 'game'
         (self.data / 'data').mkdir(parents=True)
-        self.table = ('Global Text\r\n\r\n' + ''.join(f'{i}\t{line}\r\n' for i, line in enumerate(LINES))).encode()
+        rows = ''.join(f'{i}\t{line}\r\n' for i, line in enumerate(LINES + LABELS))
+        self.table = ('Global Text\r\n\r\n' + rows).encode()
         self.sprite = bytes(range(256)) * 4
         catalog = '\n'.join(f'{i}\t{name}\t0' for i, name in enumerate(NAMES)).encode()
-        (self.data / 'data/events.lod').write_bytes(lod({'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog}))
+        pictures = '\n'.join(f'{i}\t{picture}\t0' for i, picture in enumerate(PICTURES)).encode()
+        entries = {'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog, 'gadget.txt': pictures}
+        entries.update((picture, self.sprite[:i + 1]) for i, picture in enumerate(PICTURES))
+        (self.data / 'data/events.lod').write_bytes(lod(entries))
         self.repo.mkdir()
         self.git('init', '-q')
         self.git('config', 'user.email', 'test@example.invalid')
@@ -118,6 +124,24 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.assertIn('docs/labels.md: cluster of native record names', out)
         self.assertNotIn('small.cpp', out)
         self.assertNotIn(NAMES[0], out)
+
+    def test_asset_ids_and_interface_labels_are_not_record_names(self) -> None:
+        # Code names the pictures it loads, also when a table column lists them. A bare dump of the archive does not pass.
+        self.commit({'src/art.cpp': '\n'.join(f'{{"{picture}", {i}}},' for i, picture in enumerate(PICTURES)).encode(),
+                     'docs/art.md': '\n'.join(f'| `{picture}` | {i} |' for i, picture in enumerate(PICTURES)).encode(),
+                     'docs/labels.md': '\n'.join(f'- {label}' for label in LABELS).encode()})
+        self.assertEqual(self.run_tool('--tree'), (0, ''))
+        self.commit({'docs/archive.md': '\n'.join(f'- {picture}' for picture in PICTURES).encode()})
+        self.assertEqual(self.run_tool('--tree'), (1, 'docs/archive.md: cluster of native record names\n'))
+
+    def test_upstream_fixtures_and_labelled_enums_are_skipped_in_the_tree_only(self) -> None:
+        names = '\n'.join(f'"{name}",' for name in NAMES).encode()
+        self.commit({'test/Data/issue_1.json': names, 'src/Engine/Objects/MonsterEnums.h': names}, 'Upstream')
+        upstream = self.git('rev-parse', 'HEAD').strip()
+        self.assertEqual(self.run_tool('--tree'), (0, ''))
+        code, out = self.run_tool('--range', f'{self.base}..{upstream}')
+        self.assertEqual(code, 1)
+        self.assertIn('src/Engine/Objects/MonsterEnums.h: cluster of native record names', out)
 
     def test_byte_copies_of_entries_and_payloads_are_refused(self) -> None:
         self.commit({'resources/sprite.bin': self.sprite, 'docs/global.txt': self.table})

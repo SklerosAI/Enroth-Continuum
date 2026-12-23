@@ -115,8 +115,9 @@ Run [the private-data scanner](../tools/check_private_data.py) with `--tree` and
 available owned installation to check current tracked files. Use `--text` with the same data roots to check an
 unpublished issue, pull request or message draft. Review the draft for inventories and paraphrased game text as well.
 The `check_style` target checks tracked private paths and inventory structures without game data. Adding `--data`
-enables fingerprints and checks for clusters of native record names and decoded strings. Review those matches
-privately because a list of legitimate source references can match the same names as an inventory.
+enables fingerprints and checks for clusters of native record names and decoded strings. Archive entry names written
+as string literals or code spans are asset ids and don't count toward a cluster, and neither do `global.txt` labels.
+Review the matches privately because a list of legitimate source references can match the same names as an inventory.
 
 At the next release tag, repeat the current-tree check and add a full reachable-history scan with `--range=HEAD`
 from the candidate checkout and the same owned data roots. Review history findings and merge-only additions privately

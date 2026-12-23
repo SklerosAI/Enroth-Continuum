@@ -30,8 +30,9 @@
 
 static std::set<std::string> saveNames(const NativeSaveProfileForTest &profile) {
     std::set<std::string> result;
-    for (const auto &[name, bytes] : profile.saves())
-        result.insert(name);
+    if (std::filesystem::exists(profile.root() / "saves"))
+        for (const auto &entry : std::filesystem::directory_iterator(profile.root() / "saves"))
+            result.insert(entry.path().filename().string());
     return result;
 }
 
@@ -54,6 +55,33 @@ static bool fitsSizeLimit(const NativeSaveProfileForTest &profile, const std::st
     std::error_code error;
     const std::uintmax_t size = std::filesystem::file_size(profile.root() / "saves" / name, error);
     return !error && size < oversizedSaveBytes;
+}
+
+static void quickLoadBackupOnlyQuickSave(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool fromMainMenu) {
+    // Quick saves, leaves only the backup of the quick save and presses F9 five game minutes later.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The quick save goes into quicksave0.mm7.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    std::filesystem::rename(profile.root() / "saves/quicksave0.mm7", profile.root() / "saves/quicksave0.mm7.bak");
+    game.tick(100);
+    auto time = tapes.custom([] { return pParty->GetPlayingTime(); });
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto loaded = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    auto screen = tapes.screen();
+    test.startTaping();
+
+    if (fromMainMenu)
+        game.goToMainMenu();
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    game.tick(2);
+
+    EXPECT_LT(time.back(), time.front());
+    EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm7.bak"}));
+    EXPECT_EQ(loaded.back(), "quicksave0.mm7");
+    EXPECT_EQ(screen.back(), SCREEN_GAME);
 }
 
 static std::string mm7SaveTitle(const NativeSaveProfileForTest &profile, const std::string &name) {
@@ -165,6 +193,16 @@ GAME_TEST(MM7SaveRetention, LoadMenuLoadsASlotLeftWithItsBackup) {
     EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"}));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm7");
+}
+
+GAME_TEST(MM7SaveRetention, QuickLoadInGameLoadsAQuickSaveLeftWithItsBackup) {
+    // F9 in the game refused a quick save slot that had only its valid backup left.
+    quickLoadBackupOnlyQuickSave(game, test, tapes, false);
+}
+
+GAME_TEST(MM7SaveRetention, QuickLoadInMainMenuLoadsAQuickSaveLeftWithItsBackup) {
+    // F9 in the main menu refused a quick save slot that had only its valid backup left.
+    quickLoadBackupOnlyQuickSave(game, test, tapes, true);
 }
 
 GAME_TEST(MM7SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {

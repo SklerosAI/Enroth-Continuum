@@ -101,5 +101,12 @@ void setMainMenuAutosaveQuickLoadOverride(bool enabled);
 
 void quickSaveGame();
 void quickLoadGame();
+
+/**
+ * @param fileName                  MM7 or MM8 slot file name, e.g. "quicksave0.mm7".
+ * @return                          Whether `loadGame` has a file to try for the slot, its primary or a backup it
+ *                                  loads from.
+ */
+bool saveSlotHasFile(std::string_view fileName);
 std::string getCurrentQuickSave();
 const std::string &quickSaveDisplayName();

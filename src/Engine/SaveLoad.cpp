@@ -683,7 +683,7 @@ void quickLoadGame() {
         return;
     }
 
-    if (!ufs->exists(fmt::format("saves/{}", fileName))) {
+    if (!saveSlotHasFile(fileName)) {
         MM_ERROR("QuickLoadGame:: No quick save could be found!");
         pAudioPlayer->playUISound(SOUND_error);
         return;
@@ -693,6 +693,13 @@ void quickLoadGame() {
         return;
     uGameState = GAME_STATE_LOADING_GAME;
     pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+}
+
+bool saveSlotHasFile(std::string_view fileName) {
+    const std::string path = fmt::format("saves/{}", fileName);
+    const bool backups = engine->gameTitle() == GameTitle::MM8 ||
+                         (engine->gameTitle() == GameTitle::MM7 && mm7::startupNativeProfileRoot());
+    return ufs->exists(path) || (backups && ufs->exists(path + ".bak"));
 }
 
 std::string getCurrentQuickSave() {

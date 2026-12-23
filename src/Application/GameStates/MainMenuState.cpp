@@ -115,8 +115,7 @@ FsmAction MainMenuState::update() {
                 break;
             }
             std::string fileName = getCurrentQuickSave();
-            if (ufs->exists(fmt::format("saves/{}", fileName)) ||
-                (engine->gameTitle() == GameTitle::MM8 && ufs->exists(fmt::format("saves/{}.bak", fileName)))) {
+            if (saveSlotHasFile(fileName)) {
                 pAudioPlayer->playUISound(SOUND_StartMainChoice02);
                 engine->_pendingLoadFileName = fileName;
                 SetCurrentMenuID(MENU_LoadingProcInMainMenu);

@@ -1063,6 +1063,7 @@ void landing(EngineController &game, bool protectedFall) {
 } // namespace fire_air_buff_test
 
 GAME_TEST(MM8FireAirBuffConsumers, LegalMasteryPayloadsAndPhysicalExpiryConsequencesShareOneInitializedGame) {
+    // Legal masteries set the expected buff payloads, and expiry ends their effects on play.
     namespace fa = fire_air_buff_test;
     ASSERT_NO_FATAL_FAILURE(effect_test::create(game, true));
     game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {13858, -19595, 1}, 0);
@@ -1179,19 +1180,23 @@ GAME_TEST(MM8FireAirBuffConsumers, LegalMasteryPayloadsAndPhysicalExpiryConseque
     }
 
     {
-        SCOPED_TRACE("Native party Shield negative arrows");
+        SCOPED_TRACE("Shield halves arrows until expiry");
         const auto &shield = fa::rows[5];
         ASSERT_NO_FATAL_FAILURE(fa::ready(game, shield, 1, MASTERY_EXPERT));
+        auto shieldActive = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active(); });
+        test.startTaping();
+        game.tick();
         ASSERT_NO_FATAL_FAILURE(fa::cast(game, shield.spell));
         ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active());
         hero.uLevel = 200; // Declared survival reserve for an actual255 arrow, no earned training credit.
         hero.health = hero.GetMaxHealth();
         ASSERT_GT(hero.health, 255);
-        ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, 255)); // Native only checks personal Shield, not this party spell.
+        ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, 127));
         ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_SHIELD].expireTime));
-        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active());
         hero.health = hero.GetMaxHealth();
         ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, 255));
+        test.stopTaping();
+        EXPECT_EQ(shieldActive, tape(false, true, false));
     }
 
     {

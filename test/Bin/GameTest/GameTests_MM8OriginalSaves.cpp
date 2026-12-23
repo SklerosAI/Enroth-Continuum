@@ -355,6 +355,11 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     const auto state = tapes.custom(liveOriginalSave);
     const auto screen = tapes.custom([] { return current_screen_type; });
     const auto loadedSlot = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    const auto loadChoices = tapes.custom([] {
+        if (current_screen_type != SCREEN_LOADGAME)
+            return std::pair(size_t{0}, false);
+        return std::pair(saveLoadMenu()->slots().size(), saveLoadMenu()->hasLoadableSelectedSlot());
+    });
     const auto originalsListedForWriting = tapes.custom([] {
         return current_screen_type == SCREEN_SAVEGAME && std::ranges::any_of(saveLoadMenu()->slots(), [](const SavegameSlot &slot) {
             return slot.fileName.ends_with(".dod");
@@ -362,6 +367,26 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     });
     test.startTaping();
     game.tick();
+
+    auto &import = engine->config->gameplay.FixMM8OriginalSaveImport;
+    const bool oldImport = import.value();
+    MM_AT_SCOPE_EXIT(import.setValue(oldImport));
+    if (title == GameTitle::MM8) {
+        import.setValue(false);
+        game.pressGuiButton("MainMenu_LoadGame");
+        game.tick(3);
+        ASSERT_EQ(screen.back(), SCREEN_LOADGAME);
+        game.pressGuiButton("LoadMenu_Load");
+        game.tick(2);
+        EXPECT_EQ(screen.back(), SCREEN_LOADGAME);
+        EXPECT_EQ(loadChoices, tape(std::pair(size_t{0}, false)));
+        EXPECT_EQ(loadedSlot, tape(std::string()));
+        EXPECT_TRUE(checkpoints.empty());
+        game.pressGuiButton("LoadMenu_Cancel");
+        game.tick(2);
+        ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+        import.setValue(true);
+    }
 
     ASSERT_NO_FATAL_FAILURE(loadOriginalSaveThroughMenu(game, name, title));
     ASSERT_EQ(screen.back(), SCREEN_GAME);

@@ -5,6 +5,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ReadyPortalTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Media/Audio/SoundList.h"
 
 namespace rt = ready_portal_test;
 namespace {
@@ -55,6 +56,7 @@ GAME_TEST(MM8ReadyActions, RecoveringPortraitsRemainInspectableAcrossFivePositio
     const auto mana = pParty->pCharacters.rosterAt(7).mana;
     auto actions = tapes.uiMessages();
     test.startTaping();
+    game.tick();
     game.pointMouseAtActor(target);
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
@@ -63,18 +65,39 @@ GAME_TEST(MM8ReadyActions, RecoveringPortraitsRemainInspectableAcrossFivePositio
     EXPECT_LE(pParty->pCharacters.rosterAt(7).timeToRecovery, recovering);
     EXPECT_GT(pParty->pCharacters.rosterAt(7).timeToRecovery, recovering - 64_ticks); // No replacement attack recovery on inspected owner.
     EXPECT_EQ(pParty->pCharacters.rosterAt(7).mana, mana);
-    for (auto &body : pParty->pCharacters) body.timeToRecovery = 5000_ticks;
-    ASSERT_NO_FATAL_FAILURE(click(game, 7));
-    ASSERT_NO_FATAL_FAILURE(rt::selected(7));
-    const int hp = pActors[target].hp;
-    const auto items = ore_test::ownedItems(*pParty);
-    game.pressAndReleaseKey(PlatformKey::KEY_A);
-    game.tick(2);
-    EXPECT_EQ(pActors[target].hp, hp); // All recovering: no extra attack, source cost or item mutation.
-    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
-    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(false);
+    test.stopTaping();
+
+    auto swings = tapes.sounds();
+    pParty->pCharacters.rosterAt(7).inventory.clear();
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        for (auto &body : pParty->pCharacters)
+            body.timeToRecovery = 5000_ticks;
+        engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(click(game, 7));
+        ASSERT_NO_FATAL_FAILURE(rt::selected(7));
+        engine->config->gameplay.FixMM8InactivePlayersActing.setValue(fixed);
+        auto hp = actorTapes.hp(target);
+        auto items = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(rt::selected(7));
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        test.stopTaping();
+        if (fixed) {
+            EXPECT_MISSES(swings.flatten(), SOUND_swing_with_blunt_weapon01);
+            EXPECT_EQ(hp, tape(hp.front()));
+        } else {
+            EXPECT_CONTAINS(swings.flatten(), SOUND_swing_with_blunt_weapon01);
+        }
+        EXPECT_EQ(items, tape(items.front()));
+    }
+    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true);
     pParty->pCharacters.rosterAt(0).timeToRecovery = 0_ticks;
-    pParty->setActiveCharacterIndex(*pParty->pCharacters.activeIndexForRoster(0));
+    ASSERT_NO_FATAL_FAILURE(click(game, 0));
+    ASSERT_NO_FATAL_FAILURE(rt::selected(0));
+    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(false);
     ASSERT_NO_FATAL_FAILURE(click(game, 7));
     ASSERT_NO_FATAL_FAILURE(rt::selected(0)); // Exact native recovering-portrait refusal comparator.
 }

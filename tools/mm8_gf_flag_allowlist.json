@@ -1290,6 +1290,254 @@
         "const int expected = fixed ? farewell : original;",
         "EXPECT_GE(departure->tick - booked->tick, expected - 32);"
       ]
+    },
+    "fix_mm8_far_monsters_appear_green": {
+      "test": "MM8GrayFaceCombat.MonsterShotFromBeyondTheActiveRadiusTurnsHostile",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceCombat.cpp",
+        "code": "auto &option = engine->config->gameplay.FixMM8FarMonstersAppearGreen;"
+      },
+      "checks": [
+        "option.setValue(fixed);",
+        "EXPECT_EQ(nearby, tape(false, true));",
+        "EXPECT_EQ(hostile, fixed ? tape(false, true) : tape(false));"
+      ]
+    },
+    "fix_mm8_feather_fall": {
+      "test": "MM8ArtifactEffects.ArchangelAndFeatherEnchantProtectNativeSpeechAndInitialLandingButGateOutdoorCollision",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+        "code": "engine->config->gameplay.FixMM8FeatherFall.setValue(fixed);",
+        "count": 2
+      },
+      "checks": [
+        "ASSERT_NO_FATAL_FAILURE(fall(game, initial, protectedItem && (initial || fixed)));",
+        "EXPECT_EQ(screamed, !initial && !protectedItem);"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+          "code": "if (protectedLanding) { EXPECT_EQ(hero.health, before); EXPECT_EQ(hpChanges, 0); } else { EXPECT_LT(hero.health, before); EXPECT_EQ(hpChanges, 1);"
+        }
+      ]
+    },
+    "fix_mm8_flute_sound": {
+      "test": "MM8ItemUse.FlutePlaysWithoutBeingUsedUp",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ItemUse.cpp",
+        "code": "engine->config->gameplay.FixMM8FluteSound.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_EQ(count, tape(1));",
+        "EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Heal, kMM8Flute));"
+      ]
+    },
+    "fix_mm8_guard_hostility_reload": {
+      "test": "MM8GuardReload.EarnedAggressionSurvivesActualCoveDepartureAndReentryWhileNativeReloadClearsIt",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8QuestRepairsTestHelpers.h",
+        "code": "config.FixMM8GuardHostilityReload.setValue(guard);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "ASSERT_NO_FATAL_FAILURE(qr::begin(game, true, fixed));",
+        "ASSERT_NO_FATAL_FAILURE(qr::expectGuard(fixed));",
+        "ASSERT_NO_FATAL_FAILURE(qr::observeGuardAI(game, fixed));"
+      ]
+    },
+    "fix_mm8_heart_departure_rewards": {
+      "test": "MM8HeartDeparture.ActualNativeHeartPickupAndPortalExitGrantTheSameOnceOnlyRewardWithoutConsumingTheHeart",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8QuestRepairsTestHelpers.h",
+        "code": "config.FixMM8HeartDepartureRewards.setValue(heart);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "ASSERT_NO_FATAL_FAILURE(qr::begin(game, fixed));",
+        "ASSERT_NO_FATAL_FAILURE(qr::expectExperience(initialXp, fixed ? 100000 : 0));",
+        "ASSERT_NO_FATAL_FAILURE(qr::expectExperience(initialXp, 100000));"
+      ]
+    },
+    "fix_mm8_inactive_players_acting": {
+      "test": "MM8ReadyActions.RecoveringPortraitsRemainInspectableAcrossFivePositionsAndAttackChoosesOnlyReadyOwner",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ReadyActions.cpp",
+        "code": "engine->config->gameplay.FixMM8InactivePlayersActing.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_MISSES(swings.flatten(), SOUND_swing_with_blunt_weapon01);",
+        "EXPECT_CONTAINS(swings.flatten(), SOUND_swing_with_blunt_weapon01);",
+        "engine->config->gameplay.FixMM8InactivePlayersActing.setValue(false); ASSERT_NO_FATAL_FAILURE(click(game, 7)); ASSERT_NO_FATAL_FAILURE(rt::selected(0));"
+      ]
+    },
+    "fix_mm8_inactive_scroll_readers": {
+      "test": "MM8GrayFaceItemActions.RecoveringMemberCantReadScroll",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceItemActions.cpp",
+        "code": "engine->config->gameplay.FixMM8InactiveScrollReaders.setValue(fixed);"
+      },
+      "checks": [
+        "std::pair{true, true}, std::pair{false, true}",
+        "if (fixed && recovering)",
+        "EXPECT_EQ(held, tape(ITEM_NULL, featherFall));",
+        "EXPECT_EQ(feather, tape(false, true));"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8TurnBased.cpp",
+          "code": "auto &readers = engine->config->gameplay.FixMM8InactiveScrollReaders;"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8TurnBased.cpp",
+          "code": "for (bool fix : {true, false}) { SCOPED_TRACE(fix); test.prepareForNextTest(); readers.setValue(fix);"
+        }
+      ]
+    },
+    "fix_mm8_juggernaut_radius": {
+      "test": "MM8JuggernautRadius.NativeDruidCirclePortalAdmitsTheCorrectedActorAndBlocksTheOriginalRadius",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8MissileDataTestHelpers.h",
+        "code": "engine->config->gameplay.FixMM8JuggernautRadius.setValue(radius);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "ASSERT_NO_FATAL_FAILURE(md::begin(game, fixed, true));",
+        "ASSERT_NO_FATAL_FAILURE(md::chase(game, fixed));"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/MM8MissileDataTestHelpers.h",
+          "code": "EXPECT_EQ(crossed, fixed)"
+        }
+      ]
+    },
+    "fix_mm8_localized_quicksave_name": {
+      "test": "MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SavePreviews.cpp",
+        "code": "auto &quicksaveName = engine->config->gameplay.FixMM8LocalizedQuicksaveName;"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "quicksaveName.setValue(fixed);",
+        "const std::string expectedTitle = fixed ? \"q-earlier\" : legacyQuicksave;",
+        "EXPECT_EQ(savedTitle, tape(fixed ? legacyQuicksave : std::string(), expectedTitle));",
+        "line.text == expectedTitle;"
+      ]
+    },
+    "fix_mm8_lost_chest_artifact": {
+      "test": "MM8GFMapFixes.PrisonOfTheLordOfWaterRollsNoArtifactIntoTheChestNothingOpens",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp",
+        "code": "ASSERT_NO_FATAL_FAILURE(startWithMapFix(game, test, &config.FixMM8LostChestArtifact, fixed));"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(reachable + lost, generatedTape.delta());",
+        "if (fixed) EXPECT_EQ(lost, 0); else EXPECT_GE(lost, 1);"
+      ]
+    },
+    "fix_mm8_minimap_hint_center": {
+      "test": "MM8Automap.MinimapClickUsesTheDrawnCenterAtTheBuildingEdge",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp",
+        "code": "engine->config->gameplay.FixMM8MinimapHintCenter.setValue(false);"
+      },
+      "checks": [
+        "ASSERT_EQ(status.back().second, building->hint);",
+        "EXPECT_EQ(status.back().second, mapName);",
+        "EXPECT_EQ(position.size(), 1);"
+      ]
+    },
+    "fix_mm8_monster_jump_down": {
+      "test": "MM8GrayFaceCombat.KnockedBackMonsterStaysOnItsLedge",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceCombat.cpp",
+        "code": "auto &option = engine->config->gameplay.FixMM8MonsterJumpDown;"
+      },
+      "checks": [
+        "option.setValue(fixed);",
+        "EXPECT_EQ(knockedBack, tape(false, true));",
+        "EXPECT_EQ(onPlatform, fixed ? tape(true) : tape(true, false));"
+      ]
+    },
+    "fix_mm8_necromancers_guild_furniture": {
+      "test": "MM8WorldSweep.NecromancersGuildDormitoryFurnitureDrawsWood",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Round52World.cpp",
+        "code": "engine->config->gameplay.FixMM8NecromancersGuildFurniture.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "fixed ? fmt::format(\"{} 128x128\", mm8::necromancersGuildFurnitureBitmap)",
+        "EXPECT_EQ(furnitureTape, tape(std::vector<std::string>(dormitoryFurnitureFaces.size(), wood)));"
+      ]
+    },
+    "fix_mm8_notes_page_fit": {
+      "test": "MM8CodexBooks.PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHistoryAndNotesPage",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexBooks.cpp",
+        "code": "engine->config->gameplay.FixMM8NotesPageFit.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_EQ(entry.bounds.y + entry.bounds.h, 405);",
+        "EXPECT_EQ(shown, expected);",
+        "EXPECT_GT(legacyOverflows, 0);"
+      ]
+    },
+    "fix_mm8_obelisks": {
+      "test": "MM8EnvironmentEvents.UnicornKingWaitsForTheLastObelisk",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8EnvironmentEvents.cpp",
+        "code": "AnyConfigEntry *option = engine->config->gameplay.entry(\"fix_mm8_obelisks\");",
+        "count": 2
+      },
+      "checks": [
+        "option->setString(fixed ? \"true\" : \"false\");",
+        "EXPECT_EQ(kingTape, fixed ? tape(false, true) : tape(true));"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8EnvironmentEvents.cpp",
+          "code": "EXPECT_EQ(kingTape, fixed ? tape(true, false) : tape(true, false, true));"
+        }
+      ]
+    },
+    "fix_mm8_original_save_import": {
+      "test": "MM8OriginalSaves.DISABLED_FirstManualSave",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8OriginalSaves.cpp",
+        "code": "import.setValue(false);"
+      },
+      "checks": [
+        "exerciseOriginalSave(game, test, tapes, GameTitle::MM8, \"save000.dod\");"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8OriginalSaves.cpp",
+          "code": "EXPECT_EQ(loadChoices, tape(std::pair(size_t{0}, false)));"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8OriginalSaves.cpp",
+          "code": "import.setValue(true); } ASSERT_NO_FATAL_FAILURE(loadOriginalSaveThroughMenu(game, name, title));"
+        }
+      ]
+    },
+    "fix_mm8_psychic_shock": {
+      "test": "MM8PsychicShockCorrection.OneLearnedBookChecksStartupNativeAndLaterNumericProvidersAtActualMindAndFireImpacts",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8PsychicShockCorrection.cpp",
+        "code": "auto &option = engine->config->gameplay.FixMM8PsychicShock;"
+      },
+      "checks": [
+        "option.setValue(provider != 1);",
+        "auto rules = mm8::decodeSpellRules(mm8::executable(), option.value());",
+        "const int sides = provider == 0 ? 12 : provider == 1 ? 1 : 5;",
+        "EXPECT_EQ(hp.back(), 1000 - expectedDamage);"
+      ]
     }
   },
   "effects": {

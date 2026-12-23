@@ -317,9 +317,11 @@ GAME_TEST(MM8GrayFaceItemActions, InspectedCorpseLateArtifactUsesRealGeneratorAn
 GAME_TEST(MM8GrayFaceItemActions, RecoveringMemberCantReadScroll) {
     // A member who was still recovering from an attack could read a spell scroll.
     constexpr ItemId featherFall = static_cast<ItemId>(312);
-    for (bool recovering : {true, false}) {
+    for (const auto &[fixed, recovering] : {std::pair{true, true}, std::pair{false, true}, std::pair{true, false}}) {
+        SCOPED_TRACE(fixed);
         SCOPED_TRACE(recovering);
         test.prepareForNextTest();
+        engine->config->gameplay.FixMM8InactiveScrollReaders.setValue(fixed);
         auto status = tapes.statusBar();
         auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
         auto feather = tapes.custom([] { return pParty->FeatherFallActive(); });
@@ -334,6 +336,7 @@ GAME_TEST(MM8GrayFaceItemActions, RecoveringMemberCantReadScroll) {
         mm8::setItemIdIntoNull(&scroll, featherFall, std::to_underlying(ITEM_IDENTIFIED));
         ASSERT_TRUE(hero.inventory.add(Pointi(0, 0), scroll));
         test.startTaping();
+        game.tick();
         if (recovering) {
             game.pressAndReleaseKey(PlatformKey::KEY_A); // The hero swings at the air.
             game.tick();
@@ -344,16 +347,18 @@ GAME_TEST(MM8GrayFaceItemActions, RecoveringMemberCantReadScroll) {
         ASSERT_EQ(pParty->pPickedItem.itemId, featherFall);
         ASSERT_EQ(hero.timeToRecovery > 0_ticks, recovering);
         game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
-        game.tick(2); // A scroll that was read casts on the next frame.
+        game.tick();
+        if (!fixed || !recovering)
+            game.tick(); // A scroll that was read casts on the next frame.
         test.stopTaping();
-        if (recovering) {
+        if (fixed && recovering) {
             EXPECT_EQ(held, tape(ITEM_NULL, featherFall));
             EXPECT_EQ(feather, tape(false));
-            EXPECT_CONTAINS(status, "That player is not active");
+            EXPECT_CONTAINS(status, localization->str(LSTR_PLAYER_IS_NOT_ACTIVE));
         } else {
             EXPECT_EQ(held, tape(ITEM_NULL, featherFall, ITEM_NULL));
             EXPECT_EQ(feather, tape(false, true));
-            EXPECT_MISSES(status, "That player is not active");
+            EXPECT_MISSES(status, localization->str(LSTR_PLAYER_IS_NOT_ACTIVE));
         }
         EXPECT_EQ(mana, tape(mana.front()));
     }

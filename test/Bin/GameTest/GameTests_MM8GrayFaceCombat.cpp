@@ -30,7 +30,6 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/ItemGrid.h"
-#include "Library/Config/AnyConfigEntry.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
@@ -592,9 +591,9 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
 
 GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
     // A hostile monster shot from beyond the active radius kept a green friendly dot on the minimap.
-    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_far_monsters_appear_green");
-    const std::string initial = option ? option->string() : "";
-    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    auto &option = engine->config->gameplay.FixMM8FarMonstersAppearGreen;
+    const bool initial = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(initial));
     ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
     auto &hero = pParty->pCharacters[0];
     ASSERT_NE(hero.maxSkillMastery(SKILL_BOW), MASTERY_NONE);
@@ -620,8 +619,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
     };
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
-        if (option)
-            option->setString(fixed ? "true" : "false");
+        option.setValue(fixed);
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         // A native Ironsand Desert troll, past the active radius and the ranged targeting depth, so the arrow flies unaimed.
@@ -630,6 +628,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
         auto nearby = actorTapes.custom(troll, [](const Actor &actor) { return actor.ActorNearby(); });
         auto hostile = actorTapes.custom(troll, [](const Actor &actor) { return static_cast<bool>(actor.attributes & ACTOR_HOSTILE); });
         test.startTaping();
+        game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
         ASSERT_TRUE(arrowInFlight());
@@ -707,9 +706,9 @@ GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
     // A monster knocked back by blows fell off the Plane of Earth's platform onto the cave floor far below.
     constexpr MonsterId model = static_cast<MonsterId>(4); // Native Lizardman Soldier.
     const Vec3f start(1280, 10492, -1344); // 60 short of the platform's south edge, 640 above the floor below.
-    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_monster_jump_down");
-    const std::string initial = option ? option->string() : "";
-    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    auto &option = engine->config->gameplay.FixMM8MonsterJumpDown;
+    const bool initial = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(initial));
     ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
     pParty->pCharacters[0].inventory.clear(); // Bare fists, so no weapon or wand effect joins the blow.
     engine->config->debug.NoActors.setValue(true);
@@ -718,8 +717,7 @@ GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
     engine->config->debug.NoActors.setValue(false);
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
-        if (option)
-            option->setString(fixed ? "true" : "false");
+        option.setValue(fixed);
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         const int target = game.spawnMonster(start, model, SPAWN_DUMMY)->id;

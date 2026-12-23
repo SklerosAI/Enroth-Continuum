@@ -408,10 +408,34 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
     localization = &currentLocale;
     MM_AT_SCOPE_EXIT(localization = previousLocale);
 
-    engine->config->gameplay.QuickSavesCount.setValue(4);
-    game.pressAndReleaseKey(PlatformKey::KEY_F5);
-    game.tick();
-    ASSERT_EQ(readPreviewSave("quicksave0.mm8")->header().title(), "q-earlier");
+    auto &quicksaveName = engine->config->gameplay.FixMM8LocalizedQuicksaveName;
+    const bool oldQuicksaveName = quicksaveName.value();
+    MM_AT_SCOPE_EXIT(quicksaveName.setValue(oldQuicksaveName));
+    const std::string legacyQuicksave = localization->str(LSTR_QUICKSAVE);
+    ASSERT_NE(legacyQuicksave, "q-earlier");
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        quicksaveName.setValue(fixed);
+        engine->config->gameplay.QuickSavesCount.setValue(4);
+        auto savedTitle = tapes.custom([] {
+            return ufs->exists("saves/quicksave0.mm8") ? std::string(readPreviewSave("quicksave0.mm8")->header().title()) : std::string();
+        });
+        const std::string expectedTitle = fixed ? "q-earlier" : legacyQuicksave;
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(savedTitle, tape(fixed ? legacyQuicksave : std::string(), expectedTitle));
+        panel.take();
+
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, false));
+        ASSERT_NO_FATAL_FAILURE(closePanel(game, false));
+        test.stopTaping();
+        EXPECT_TRUE(shownRows(panel.take().drawn).flatten().contains([&](const DrawnText &line) { return line.text == expectedTitle; }));
+    }
 
     ASSERT_NO_FATAL_FAILURE(changeLabel(LSTR_MM8_QUICKSAVE, quicksave));
     useLocale();

@@ -176,15 +176,14 @@ GAME_TEST(MM8TurnBased, EnterInTheMainMenuDoesNotReachTheNewGame) {
 
 GAME_TEST(MM8TurnBased, OnlyTheMemberWhoseTurnItIsReadsAScroll) {
     // In turn-based mode a member waiting for another member's turn could read a spell scroll.
-    AnyConfigEntry *readers = engine->config->gameplay.entry("fix_mm8_inactive_scroll_readers");
-    const std::string initial = readers ? readers->string() : "";
-    MM_AT_SCOPE_EXIT(if (readers) readers->setString(initial));
+    auto &readers = engine->config->gameplay.FixMM8InactiveScrollReaders;
+    const bool initial = readers.value();
+    MM_AT_SCOPE_EXIT(readers.setValue(initial));
     constexpr ItemId featherFall = static_cast<ItemId>(312);
     for (bool fix : {true, false}) {
         SCOPED_TRACE(fix);
         test.prepareForNextTest();
-        if (readers)
-            readers->setString(fix ? "true" : "false");
+        readers.setValue(fix);
         auto status = tapes.statusBar();
         auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
         auto feather = tapes.custom([] { return pParty->FeatherFallActive(); });
@@ -193,6 +192,7 @@ GAME_TEST(MM8TurnBased, OnlyTheMemberWhoseTurnItIsReadsAScroll) {
         pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 7});
         GameUI_ReloadPlayerPortraits(1, pParty->pCharacters[1].uCurrentFace);
         test.startTaping();
+        game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
         game.tick();
         ASSERT_TRUE(pParty->bTurnBasedModeOn);
@@ -211,7 +211,9 @@ GAME_TEST(MM8TurnBased, OnlyTheMemberWhoseTurnItIsReadsAScroll) {
         mm8::setItemIdIntoNull(&scroll, featherFall, std::to_underlying(ITEM_IDENTIFIED));
         pParty->setHoldingItem(scroll);
         game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(waiting) + Pointi(31, 40));
-        game.tick(2); // A scroll that was read casts on the next frame.
+        game.tick();
+        if (!fix)
+            game.tick(); // A scroll that was read casts on the next frame.
         test.stopTaping();
         if (fix) {
             EXPECT_EQ(held, tape(ITEM_NULL, featherFall));

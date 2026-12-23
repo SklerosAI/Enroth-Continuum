@@ -7,6 +7,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8FortuneTestHelpers.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SpellRules.h"
@@ -20,7 +21,6 @@
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
-#include "Library/Config/AnyConfigEntry.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 
@@ -67,19 +67,15 @@ std::string psychicTextWithFireType(std::string original) {
 } // namespace
 
 GAME_TEST(MM8PsychicShockCorrection, OneLearnedBookChecksStartupNativeAndLaterNumericProvidersAtActualMindAndFireImpacts) {
-    // API-free test proposal: it compiles against the original runtime. Source0f73309f7 is expected to fail the
-    // startup upper endpoints numerically. No new correction helper is called to cast, hit or calculate expected damage.
+    // Psychic Shock rolled one-sided dice with the native numeric spell table.
     ScopedRollback<decltype(pSpellDatas)> restoreRules(&pSpellDatas, pSpellDatas);
     ScopedRollback<SpellStats> restoreText(pSpellStats, *pSpellStats);
     const auto startupRules = pSpellDatas;
     const Blob originalText = engine->resources()->eventsData("spells.txt");
     const std::string customText = psychicTextWithFireType(std::string(originalText.str()));
-    const auto nativeRules = mm8::decodeSpellRules(mm8::executable()); // Pure default/native decode is the original-off control.
-    auto laterOverride = nativeRules;
-    laterOverride[65].damageDiceSides = 5; // Declared later numeric provider. Its five-sided override must retain precedence.
-    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_psychic_shock");
-    const std::string initialOption = option ? option->string() : "";
-    MM_AT_SCOPE_EXIT(if (option) option->setString(initialOption));
+    auto &option = engine->config->gameplay.FixMM8PsychicShock;
+    const bool initialOption = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(initialOption));
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_CLERIC));
     engine->config->debug.AllMagic.setValue(false);
     engine->config->debug.NoDamage.setValue(true);
@@ -112,13 +108,16 @@ GAME_TEST(MM8PsychicShockCorrection, OneLearnedBookChecksStartupNativeAndLaterNu
     ASSERT_TRUE(hero.knowsSpell(SPELL_MIND_PSYCHIC_SHOCK));
     int casts = 0;
     for (int provider = 0; provider < 3; ++provider) {
-        if (option)
-            option->setString(provider == 1 ? "false" : "true"); // Setting is load-time; the following provider load is explicit fixture setup.
+        option.setValue(provider != 1);
         game.runGameRoutine([&] {
-            if (provider == 0)
-                pSpellDatas = startupRules; // Actual startup projection, never a fabricated corrected row.
-            else
-                mm8::loadSpellRules(provider == 1 ? nativeRules : laterOverride);
+            if (provider == 0) {
+                pSpellDatas = startupRules;
+            } else {
+                auto rules = mm8::decodeSpellRules(mm8::executable(), option.value());
+                if (provider == 2)
+                    rules[65].damageDiceSides = 5; // A later numeric provider supplies its own die size.
+                mm8::loadSpellRules(rules);
+            }
         });
         const int sides = provider == 0 ? 12 : provider == 1 ? 1 : 5;
         EXPECT_EQ(pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK].baseDamage, 12);

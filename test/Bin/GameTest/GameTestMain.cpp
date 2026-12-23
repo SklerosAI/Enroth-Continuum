@@ -760,7 +760,7 @@ static void validateMm8AppearanceProfileManifest(const std::filesystem::path &ro
 
 static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom,
     bool classPack, bool retainedCertificate, bool appearancePack, bool missingAppearance, bool saveBoundaries,
-    bool allQuickSaves, bool fatalCrash) {
+    bool allQuickSaves, bool fatalCrash, bool campaign = false) {
     namespace fs = std::filesystem;
     constexpr std::string_view prefix = "mm8-session-profile-";
     if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
@@ -783,7 +783,7 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
         if (name == mm8NativeProfileMarker) {
             if (!matchesMm8ProfileText(entry.path(), "Enroth Continuum MM8 profile v1\n"))
                 throw Exception("MM8 session gate has an incompatible native profile marker.");
-        } else if (custom && name == "mods") {
+        } else if ((custom || campaign) && name == "mods") {
             if (appearancePack)
                 validateMm8AppearanceProfileManifest(root);
             else if (classPack)
@@ -1310,6 +1310,11 @@ int platformMain(int argc, char **argv) {
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || recruitVersionMm8Profile ||
             admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile || dragoonCustomMm8Profile;
+        const bool campaignMm8Profile = opts.gameTitle == GameTitle::MM8 && opts.headless && !opts.offscreenCapture && (
+            std::ranges::contains(mm8JourneyProfileFilters, filter) || std::ranges::contains(mm8RegionalJourneyProfileFilters, filter) ||
+            std::ranges::contains(mm8DungeonJourneyProfileFilters, filter) || std::ranges::contains(mm8EarlyQuestProfileFilters, filter) ||
+            (filter.starts_with("MM8CampaignEarnedProfile.") && std::ranges::contains(mm8Campaign250ProfileFilters, filter)) ||
+            std::ranges::contains(mm8SystemsJourneyProfileFilters, filter) || std::ranges::contains(mm8FreshCampaignProfileFilters, filter));
         const bool mm8ProfileWriter = filter == mm8FatalCrashProfileFilters.front() || filter == mm8PetProfileWriteFilter || filter == mm8InventoryOwnershipProfileFilters.front() ||
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
             std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
@@ -1486,7 +1491,7 @@ int platformMain(int argc, char **argv) {
                 appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider" ||
                     filter == mm8AppearanceVersionProfileRemovedFilter,
                 std::ranges::contains(mm8SaveBoundariesFilters, filter), std::ranges::contains(mm8SaveStateProfileFilters, filter),
-                std::ranges::contains(mm8FatalCrashProfileFilters, filter)).string());
+                std::ranges::contains(mm8FatalCrashProfileFilters, filter), campaignMm8Profile).string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;
@@ -1544,7 +1549,7 @@ int platformMain(int argc, char **argv) {
                                 (usesMm8Profile || usesAutomaticMm8Profile) ? std::string(mm8DisposableMarker) :
                                 usesMm7WarDarkChainProfile ? std::string(mm7WarDarkChainProfileLayout.marker) :
                                 usesMm7DarkChainProfile ? std::string(mm7DarkChainProfileLayout.marker) :
-                                                         std::string(mm7ProfileLayout.marker), customMm8Profile);
+                                                         std::string(mm7ProfileLayout.marker), customMm8Profile || campaignMm8Profile);
             GameTest::init(game, &test);
             if (!mm6ChainRoot.empty())
                 game->runGameRoutine([&] { setMM6CampaignChainProfile(mm6ChainRoot); });

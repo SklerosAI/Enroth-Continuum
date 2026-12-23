@@ -1437,6 +1437,24 @@ python3 tools/run_mm7_campaign_chain.py --title mm6 --profile /tmp/mm6-restart-c
 The per-chapter timeout is three hours. Status of the chains is on [MM6 Campaign Status](mm6-campaign-status.md) and
 [MM7 Status](mm7-status.md).
 
+### `run_mm8_campaign_chain.py`
+
+Runs fresh campaign checkpoints through all four alliance combinations and repeats early original-save continuation.
+Each exact filter runs in a fresh headless process against a marked, owner-only temporary profile. Alliance branches
+copy the previous checkpoint, and the original imports and direct Fortune, All Artifacts and Storage transaction
+checks each start in separate profiles. Profiles are removed on exit. The selected filters, settings and private
+logs stay in a new output directory outside the repository.
+
+```sh
+python3 tools/run_mm8_campaign_chain.py --binary "$GAME_TEST" --data-path "$MM8_DATA_PATH" \
+    --native-save-dir "$MM8_ORIGINALS" --recruit-manifest "$MM8_RECRUITS" --output-dir "$PRIVATE_OUTPUT"
+```
+
+The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, enhanced Minotaurs, and the standalone
+custom recruit pack. Repeat `--configuration` to select specific configurations. The recruit pack uses a
+native-compatible `recruits.json` with definitions and instances. The original inputs are the three owner-provided
+saves used by the [original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
+
 ### `run_mm7_pretag_checkpoints.py`
 
 Runs every registered MM7 checkpoint writer and reader pair, one at a time, each in a fresh marked temporary profile,

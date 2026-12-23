@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -11,6 +13,9 @@
 
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Vis.h"
+#include "Engine/MM6/MM6ChestMapLoadRoute.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
@@ -57,38 +62,101 @@ static AccessibleVector<int> fireballBurstHeights() {
     return result;
 }
 
-static void killMonsterWithKinAcrossTheMap(EngineController &game, TestController &test, ActorTapeRecorder &actorTapes, MonsterId id) {
-    // The party fights a monster at 1 HP in one corner of the map, with one of its kin close by and another in the
-    // opposite corner, about 65600 units away.
-    engine->config->debug.NoActors.setValue(true);
-    game.startNewGame();
-    engine->config->debug.NoActors.setValue(false);
-    engine->config->debug.NoDamage.setValue(true); // The corner may be water.
-    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-23600, -23200, 0), 0);
+static void startMM6NewGameThroughInput(EngineController &game) {
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (PlatformKey key : {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        for (int skill = 0; skill < 3; ++skill) {
+            game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
+            game.tick();
+        }
+        for (int attribute = 0; attribute < 7; ++attribute) {
+            for (int point = 0; point < 3; ++point) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ADD);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+            game.tick();
+        }
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
     game.tick();
-    const Vec3f target = pParty->pos + Vec3f(400, 0, 0);
-    Actor *victim = game.spawnMonster(target, id, SPAWN_DUMMY);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("oute3.odm"));
+}
+
+static void killMonsterWithKinAcrossTheMap(EngineController &game, TestController &test, ActorTapeRecorder &actorTapes,
+                                          MapId map, Vec3f stand, Vec3f farKin, MonsterId id) {
+    engine->config->debug.NoDamage.setValue(true);
+    const float direction = farKin.x > stand.x ? 1.0f : -1.0f;
+    const int yaw = direction > 0 ? 0 : 180;
+    {
+        std::optional<mm6::ScopedChestMapLoadOptIn> chestLoad;
+        MM_AT_SCOPE_EXIT(if (chestLoad) game.runGameRoutine([&] { chestLoad.reset(); }));
+        if (engine->gameTitle() == GameTitle::MM6)
+            game.runGameRoutine([&] { chestLoad.emplace(); });
+        game.teleportTo(map, stand, yaw);
+    }
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+
+    const auto onLand = [](Vec3f position) {
+        bool water = false;
+        int floorFace = -1;
+        position.z = ODM_GetFloorLevel(position, &water, &floorFace);
+        EXPECT_FALSE(water);
+        EXPECT_EQ(floorFace, -1);
+        return position;
+    };
+    const auto spawnPeasant = [&](Vec3f position) {
+        Actor *actor = game.spawnMonster(position, id, SPAWN_DUMMY | SPAWN_FRIENDLY);
+        actor->pos = position;
+        actor->moveSpeed = 0;
+        actor->hostilityGroup = monsterTypeForMonsterId(actor->monsterInfo.id);
+        return actor;
+    };
+    const Vec3f target = onLand(stand + Vec3f(180 * direction, 0, 0));
+    Actor *victim = spawnPeasant(target);
     victim->hp = 1;
     const int monster = victim->id;
-    std::array<int, 2> kin;
-    for (int i = 0; const Vec3f &offset : {Vec3f(1600, 0, 0), Vec3f(46400, 46400, 0)}) {
-        Actor *actor = game.spawnMonster(target + offset, id, SPAWN_STATIONARY | SPAWN_FRIENDLY);
-        actor->hostilityGroup = pActors[monster].hostilityGroup; // Friendly kin, still of the monster's faction.
-        kin[i++] = actor->id;
-    }
+    const int near = spawnPeasant(onLand(target + Vec3f(1600 * direction, 0, 0)))->id;
+    const int far = spawnPeasant(onLand(farKin))->id;
+    ASSERT_GE(std::abs(pActors[far].pos.x - victim->pos.x), 46400);
+    ASSERT_GE(std::abs(pActors[far].pos.y - victim->pos.y), 46400);
 
-    auto monsterTape = actorTapes.aiState(monster);
-    auto kinTape = actorTapes.custom({kin[0], kin[1]}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
-    test.startTaping();
+    stand.z = onLand(stand).z + 1;
+    const float eyeToTarget = victim->pos.z + victim->height / 2 - stand.z - pParty->eyeLevel;
+    const int pitch = std::lround(std::atan2(eyeToTarget, 180 + pParty->_yawGranularity) * 180 / std::numbers::pi);
+    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    pParty->pCharacters[0].inventory.clear();
     game.pointMouseAtActor(monster);
-    for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(monster));
+
+    auto hpTape = actorTapes.hp(monster);
+    auto monsterTape = actorTapes.aiState(monster);
+    auto kinTape = actorTapes.custom({near, far}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+    auto aggressorTape = actorTapes.custom({near, far}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 120 && hpTape.back() > 0; ++frame) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
     test.stopTaping();
 
+    ASSERT_EQ(hpTape, tape(1, 0));
     EXPECT_CONTAINS(monsterTape, Dying);
-    EXPECT_EQ(kinTape.frontBack(), tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY}, {HOSTILITY_LONG, HOSTILITY_FRIENDLY}));
+    EXPECT_EQ(kinTape, tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY}, {HOSTILITY_LONG, HOSTILITY_FRIENDLY}));
+    EXPECT_EQ(aggressorTape, tape({false, false}, {true, false}));
 }
 
 GAME_TEST(MM7Combat, DragoonVitalsAdvanceAtEachPromotion) {
@@ -668,15 +736,17 @@ GAME_TEST(MM7Combat, LosingMovieOnEmeraldIslandGivesTheMusicBack) {
 }
 
 GAME_TEST(MM7Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
-    // Kin of a monster the party killed turned hostile from across the map, their distance overflowed and counted as
-    // near.
-    killMonsterWithKinAcrossTheMap(game, test, actorTapes, MONSTER_GOBLIN_A);
+    // A peasant's kin turned hostile from across the map when the party killed the peasant.
+    game.startNewGame();
+    killMonsterWithKinAcrossTheMap(game, test, actorTapes, pMapTable->GetMapInfo("out11.odm"),
+        {-15360, 15232, 1}, {31220, -31168, 0}, MONSTER_PEASANT_HUMAN1_MALE_A_A);
 }
 
 GAME_TEST(MM6Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
-    // Kin of a monster the party killed turned hostile from across the map, their distance overflowed and counted as
-    // near.
-    killMonsterWithKinAcrossTheMap(game, test, actorTapes, static_cast<MonsterId>(39));
+    // A peasant's kin turned hostile from across the map when the party killed the peasant.
+    ASSERT_NO_FATAL_FAILURE(startMM6NewGameThroughInput(game));
+    killMonsterWithKinAcrossTheMap(game, test, actorTapes, pMapTable->GetMapInfo("outc2.odm"),
+        {15360, -16512, 161}, {-31220, 29888, 160}, static_cast<MonsterId>(121));
 }
 
 GAME_TEST(MM7Combat, TreasureSeenWithTelepathyDropsFromTheCorpse) {

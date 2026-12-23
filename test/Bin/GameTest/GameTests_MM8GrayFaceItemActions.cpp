@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "ArtifactCorpseTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
@@ -297,7 +298,11 @@ GAME_TEST(MM8GrayFaceItemActions, InspectedCorpseLateArtifactUsesRealGeneratorAn
     ASSERT_NO_FATAL_FAILURE(inspect(game, id));
     EXPECT_EQ(pActors[id].items[2].itemId, ITEM_NULL);
     EXPECT_EQ(pParty->mm8ArtifactCollection, before);
-    ASSERT_NO_FATAL_FAILURE(kill(game, id));
+    ASSERT_NO_FATAL_FAILURE(settle(game));
+    game.pointMouseAtActor(id);
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, id));
+    EXPECT_EQ(pActors[id].items[2].itemId, static_cast<ItemId>(expected)); // The deferred treasure is rolled when the monster dies.
+    EXPECT_EQ(pParty->mm8ArtifactCollection, before);
     ASSERT_NO_FATAL_FAILURE(loot(game, id));
     EXPECT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(expected)), 1);
     EXPECT_EQ(pParty->GetGold(), 1001);

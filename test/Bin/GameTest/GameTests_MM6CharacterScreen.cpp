@@ -506,8 +506,8 @@ GAME_TEST(MM6CharacterScreenHeadless, QuickReferenceShowsMM6Reputation) {
         game.tick();
     }
 
-    EXPECT_EQ(lineTape, tape(fmt::format("Reputation: {::}Average\f00000", colorTable.White.tag()), std::string(),
-                             fmt::format("Reputation: {::}Vile\f00000", colorTable.Red.tag()), std::string()));
+    EXPECT_EQ(lineTape, tape(fmt::format("Reputation: {::}Average (0)\f00000", colorTable.White.tag()), std::string(),
+                             fmt::format("Reputation: {::}Vile (-300)\f00000", colorTable.Red.tag()), std::string()));
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, EquippedArmorHasPaperdollHitArea) {

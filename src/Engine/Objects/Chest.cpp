@@ -594,6 +594,24 @@ static bool questItemsFitInOrder(const ChestInventory &inventory, const std::vec
     return true;
 }
 
+/**
+ * @param inventory                     Chest with the items still in their original records.
+ * @param order                         Stashed item indices, in placement order.
+ * @param cells                         Candidate anchors, in scan order.
+ * @return                              Whether each item in `order` fits, in the same order.
+ */
+static std::vector<bool> planChestPlacement(ChestInventory inventory, const std::vector<int> &order, std::span<const char> cells) {
+    std::vector<bool> placed;
+    for (int index : order) {
+        InventoryEntry entry = inventory.entry(index);
+        const auto position = firstFreeChestCell(inventory, cells, entry->inventorySize());
+        placed.push_back(position.has_value());
+        if (position)
+            inventory.add(*position, inventory.take(entry));
+    }
+    return placed;
+}
+
 void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     Chest &chest = vChests[uChestID];
 
@@ -633,10 +651,28 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     if (!questItemsFitInOrder(chest.inventory, order, cells))
         std::ranges::stable_partition(order, [&](int index) { return isChestQuestItem(chest.inventory.entry(index)->itemId); });
 
+    std::array<char, 144> compactCells;
+    std::span<const char> placementCells = cells;
+    if (engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixChestPacking.value() && !chest.Initialized() && !rerollOnly) {
+        const auto original = planChestPlacement(chest.inventory, order, cells);
+        if (std::ranges::contains(original, false)) {
+            std::ranges::stable_sort(order, std::greater(), [&](int index) {
+                InventoryConstEntry entry = chest.inventory.entry(index);
+                return std::pair(isChestQuestItem(entry->itemId), entry->isGold() ? entry->goldAmount : entry->GetValue());
+            });
+            std::iota(compactCells.begin(), compactCells.end(), 0);
+            const auto compactOrder = std::span(compactCells).first(uChestArea);
+            const auto sorted = planChestPlacement(chest.inventory, order, cells);
+            const auto packed = planChestPlacement(chest.inventory, order, compactOrder);
+            if (sorted < packed)
+                placementCells = compactOrder;
+        }
+    }
+
     for (int index : order) {
         InventoryEntry entry = chest.inventory.entry(index);
         Sizei itemSize = entry->inventorySize();
-        if (std::optional<Pointi> pos = firstFreeChestCell(chest.inventory, cells, itemSize)) {
+        if (std::optional<Pointi> pos = firstFreeChestCell(chest.inventory, placementCells, itemSize)) {
             // TODO(captainurist): this is a weird place to call postGenerate, and we won't call it for items that
             //                     end up buried. But it's here b/c we don't want to break the traces, at least now.
             //                     Redo this properly and write a small test.
@@ -663,7 +699,7 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
 }
 
 /**
- * Puts the held item into an MM8 chest the way MM8-Rel.exe 0x41FB8B does when called with position -1. The cell
+ * Puts the held item into an MM8 chest without an explicit grid position. The cell
  * under the cursor plays no part.
  *
  * @param chest                         Open chest.
@@ -679,10 +715,11 @@ static bool putHeldItemIntoMM8Chest(Chest *chest) {
         return false; // 0x41FB4D looks for an empty record among the first width x height only, and says nothing.
 
     const Sizei footprint = pParty->pPickedItem.inventorySize();
-    for (int cell = 0; cell < cells; cell++) { // 0x41FA59 is tried on every cell in row-major order.
-        const Pointi position(cell % size.w, cell / size.w);
+    const bool vertical = engine->config->gameplay.FixChestVerticalPlacement.value();
+    for (int cell = 0; cell < cells; ++cell) {
+        const Pointi position = vertical ? Pointi(cell / size.h, cell % size.h) : Pointi(cell % size.w, cell / size.w);
         if (chest->inventory.canAdd(position, footprint)) {
-            chest->inventory.add(position, pParty->takeHoldingItem()); // Takes the lowest empty record, the one found above.
+            chest->inventory.add(position, pParty->takeHoldingItem());
             return true;
         }
     }

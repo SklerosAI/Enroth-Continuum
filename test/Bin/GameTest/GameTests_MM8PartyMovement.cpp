@@ -9,10 +9,13 @@
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Io/KeyboardActionMapping.h"
+
+#include "Utility/ScopeGuard.h"
 
 constexpr Vec3f kOpenField(4400, 20736, 1); // Flat Shadowspire ground with no model or decoration nearby.
 constexpr Vec3f kRidgePlateau(11520, 4608, 1281); // Flat Shadowspire ground west of the Vampire Crypt's entrance.
@@ -318,13 +321,41 @@ GAME_TEST(MM8PartyMovement, PartyOnASteepRidgeSlidesDownToTheFlatGround) {
     test.startTaping();
     game.tick();
     const auto resting = [] { return pParty->pos.x < kRidgeFoot && pParty->pos.z == kBelowRidge.z; };
-    for (int frame = 0; frame < 50 && !resting(); ++frame)
+    for (int frame = 0; frame < 200 && !resting(); ++frame)
         game.tick();
     EXPECT_GT(x.front(), kRidgeFoot);
     EXPECT_LT(x.back(), kRidgeFoot);
     EXPECT_TRUE(x.adjacentDeltas().filter([](float delta) { return delta >= 0; }).empty());
     EXPECT_LE(z.max(), kOnRidge.z);
     EXPECT_EQ(z.back(), kBelowRidge.z);
+}
+
+GAME_TEST(MM8PartyMovement, RunningUphillOnTheRidgeLosesLessGroundWithClimbBetter) {
+    // The downhill push on a steep ridge could overcome the party's uphill run.
+    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+    const MapId map = pMapTable->GetMapInfo("out06.odm");
+    const bool previous = engine->config->gameplay.FixSteepSlopeClimbing.value();
+    ScopeGuard restore([&] { engine->config->gameplay.FixSteepSlopeClimbing.setValue(previous); });
+    auto position = tapes.custom([] { return pParty->pos.x; });
+    std::array<float, 2> movement{};
+    for (bool fixed : {false, true}) {
+        engine->config->gameplay.FixSteepSlopeClimbing.setValue(fixed);
+        pParty->velocity = {};
+        game.teleportTo(map, kOnRidge, 0);
+        test.startTaping();
+        game.tick();
+        ASSERT_TRUE(pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos));
+        const float start = position.back();
+        const auto forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+        game.pressKey(forward);
+        game.tick();
+        game.releaseKey(forward);
+        movement[fixed] = position.back() - start;
+        test.stopTaping();
+        game.tick();
+    }
+    EXPECT_LT(movement[false], 0);
+    EXPECT_GT(movement[true], movement[false]);
 }
 
 GAME_TEST(MM8PartyMovement, WalkingOntoDaggerWoundPadSendsThePartyAcrossTheIsland) {

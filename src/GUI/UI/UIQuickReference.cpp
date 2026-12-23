@@ -1,6 +1,9 @@
 #include <array>
+#include <cstdint>
 #include <string>
 #include <utility>
+
+#include "Application/GameConfig.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -65,10 +68,12 @@ static LstrId mm6ReputationLabel(int reputation) {
 std::string GUIWindow_QuickReference::reputationLine() {
     Color color;
     std::string label;
+    int64_t displayedReputation;
     if (engine->gameTitle() == GameTitle::MM6) {
         int reputation = mm6::effectiveReputation(pParty->mm6Reputation, &CheckHiredNPCSpeciality);
         color = reputation < 0 ? colorTable.Red : reputation < 200 ? colorTable.White : Color(0, 255, 0);
         label = localization->str(mm6ReputationLabel(reputation));
+        displayedReputation = reputation;
     } else {
         int reputation = pParty->GetPartyReputation();
         if (reputation >= 0) {
@@ -77,7 +82,10 @@ std::string GUIWindow_QuickReference::reputationLine() {
             color = ui_character_bonus_text_color;
         }
         label = GetReputationString(reputation);
+        displayedReputation = -static_cast<int64_t>(reputation);
     }
+    if (engine->config->gameplay.FixNumericReputation.value())
+        label = fmt::format("{} ({})", label, displayedReputation);
     return fmt::format("{}: {::}{}\f00000", localization->str(LSTR_REPUTATION), color.tag(), label);
 }
 

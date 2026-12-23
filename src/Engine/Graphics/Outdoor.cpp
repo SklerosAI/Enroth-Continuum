@@ -1571,7 +1571,8 @@ void ODM_ProcessPartyActions() {
             partyNewPos.z = currentGroundLevel;
             if (partyAtHighSlope) {
                 Vec3f v98 = pOutdoor->pTerrain.normalByPos(partyNewPos);
-                partyInputSpeed.z += (8 * -(gameTimer->dt().ticks() * (int)GetGravityStrength()));
+                const int slideGravity = engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSteepSlopeClimbing.value() ? 2 : 8;
+                partyInputSpeed.z -= slideGravity * gameTimer->dt().ticks() * static_cast<int>(GetGravityStrength());
                 float dotp = std::abs(dot(partyInputSpeed, v98));
                 partyInputSpeed += dotp * v98;
             }

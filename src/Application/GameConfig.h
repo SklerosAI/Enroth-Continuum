@@ -324,6 +324,9 @@ class GameConfig : public Config {
             "The floor is 60 units lower, or 20 units higher under Levitate. Water Walk suppresses the initial "
             "non-burning water adjustment. Off retains the port's unadjusted terrain floor."};
 
+        Bool FixSteepSlopeClimbing = {this, "fix_steep_slope_climbing", true,
+            "MM7 and MM8 only. Reduce the downhill push on steep outdoor terrain, as GrayFace's ClimbBetter does."};
+
         Bool FixMM8FeatherFall = {this, "fix_mm8_feather_fall", true,
             "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
             "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};
@@ -568,6 +571,12 @@ class GameConfig : public Config {
             "MM8 only. Clear already queued current-frame input after an accepted rest encounter before its one exit message, "
             "as the GrayFace patch does. Disable to retain native queued R/Escape input."};
 
+        Bool FixMM8RestOnWater = {this, "fix_mm8_rest_on_water", true,
+            "MM8 only. Allow opening Rest while safely supported over water. Airborne parties and active water or fire hazards still prevent rest."};
+
+        Bool FixNumericReputation = {this, "fix_numeric_reputation", true,
+            "Show the numeric reputation alongside its adjective in Quick Reference. Positive numbers indicate a good reputation in every title."};
+
         Bool FixMM8StolenItemRecovery = {this, "fix_mm8_stolen_item_recovery", true,
             "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
             "and prevent cursor recovery alone from enabling repeated corpse loot, as the GrayFace patch does."};
@@ -656,6 +665,12 @@ class GameConfig : public Config {
             "screen turns. In MM6, a chest whose items don't all fit on first opening also places the most valuable first and "
             "packs them into rows when that shows more of them, as the GrayFace patch does. In vanilla, an item that didn't fit "
             "was never shown."};
+
+        Bool FixChestPacking = {this, "fix_chest_packing", true,
+            "MM7 and MM8 only. When chest loot does not all fit, prioritize quest items and value and try compact placement."};
+
+        Bool FixChestVerticalPlacement = {this, "fix_chest_vertical_placement", true,
+            "MM8 only. Look down columns first when automatically placing a held item into a chest."};
 
         Bool FixMM8HeartDepartureRewards = {this, "fix_mm8_heart_departure_rewards", true,
             "MM8 only. Recognized original Castle of Air/Fire departures award the native Heart experience once, "

@@ -488,11 +488,11 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P6 | A Black Potion with no effect isn't used up | shared | A repeated Pure Might potion stays in the hand, `fix_wasted_black_potion` |
 | P7 | Harden, Recharge and similar potions aren't used up on improper items | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p7) |
 | P8 | Harden Item works on artifacts (`HardenArtifacts`) | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p8) |
-| P9 | Resting on shipyards | unchecked | |
+| P9 | Resting on shipyards | MM8 fix | Default-on `fix_mm8_rest_on_water` admits safe water support and keeps the airborne, drowning, burning, hostile and turn-based refusals. |
 | P10 | Identify Monster shows resistance numbers | bounded accepted | Actual held MM8 monster info shows permitted numeric/word resistance rows through the existing setting. |
-| P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | unchecked | |
-| P12 | Steep mountains climbable as at release (`ClimbBetter`) | unchecked | |
-| P13 | Chest filling by value, compacting and vertical stacking | gated | MM6 only, `Chest.cpp:64` |
+| P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | shared | Attack and Shoot already show recovery. Default-on `fix_numeric_reputation` adds the signed number in all three titles. |
+| P12 | Steep mountains climbable as at release (`ClimbBetter`) | MM7/MM8 fix | Default-on `fix_steep_slope_climbing` reduces the downhill push on steep outdoor terrain, from eight times gravity to twice gravity. |
+| P13 | Chest filling by value, compacting and vertical stacking | shared | Default-on `fix_chest_packing` tries value order and compact rows in MM7 and MM8. Default-on `fix_chest_vertical_placement` uses column order for MM8 auto-deposits. |
 | P14 | Horseman and boatman leave when their speech ends | shared | `Transport.cpp:188` |
 | P15 | Door action 3 switches a moving door | bounded accepted | MM8 default-on action3 reverses real moving door geometry continuously. Native-off comparator passes. |
 | P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only, `EvtEnums.h:81`, no MM8 script uses it |

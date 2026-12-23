@@ -1236,53 +1236,27 @@ void Game::processQueuedMessages() {
                 }
                 continue;
             }
-            case UIMSG_RestWindow:
+            case UIMSG_RestWindow: {
                 engine->_messageQueue->clear();
-                // toggle
-                //if (current_screen_type == SCREEN_REST) {
-                //    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-                //    continue;
-                //}
                 if (current_screen_type != SCREEN_GAME) continue;
                 closeTargetedSpellWindow();
 
-                if (engine->gameTitle() == GameTitle::MM6 ? mm6::hostileMonstersNearParty() : CheckActors_proximity()) {
-                    if (pParty->bTurnBasedModeOn) {
-                        engine->_statusBar->setEvent(LSTR_YOU_CANT_REST_IN_TURN_BASED_MODE);
-                        continue;
-                    }
-
-                    if (pParty->uFlags & (PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER)) { // airbourne or on water
-                        engine->_statusBar->setEvent(LSTR_YOU_CANT_REST_HERE);
-                    } else {
-                        engine->_statusBar->setEvent(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR);
-                    }
-
-                    if (!pParty->hasActiveCharacter()) continue;
-                    pParty->activeCharacter().playReaction(SPEECH_CANT_REST_HERE);
-                    continue;
-                }
                 if (pParty->bTurnBasedModeOn) {
                     engine->_statusBar->setEvent(LSTR_YOU_CANT_REST_IN_TURN_BASED_MODE);
                     continue;
                 }
 
-                if (!(pParty->uFlags & (PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER))) {
+                PartyFlags forbiddenSurface = PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER;
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RestOnWater.value())
+                    forbiddenSurface = PARTY_FLAG_AIRBORNE | PARTY_FLAG_WATER_DAMAGE | PARTY_FLAG_BURNING;
+
+                const bool hostile = engine->gameTitle() == GameTitle::MM6 ? mm6::hostileMonstersNearParty() : CheckActors_proximity();
+                if (!(pParty->uFlags & forbiddenSurface) && !hostile) {
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Rest>();
                     continue;
-                } else {
-                    if (pParty->uFlags & PARTY_FLAG_AIRBORNE)
-                        MM_TRACE("Party is airborne");
-                    if (pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER)
-                        MM_TRACE("Party on water");
                 }
 
-                if (pParty->bTurnBasedModeOn) {
-                    engine->_statusBar->setEvent(LSTR_YOU_CANT_REST_IN_TURN_BASED_MODE);
-                    continue;
-                }
-
-                if (pParty->uFlags & (PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER)) {
+                if (pParty->uFlags & forbiddenSurface) {
                     engine->_statusBar->setEvent(LSTR_YOU_CANT_REST_HERE);
                 } else {
                     engine->_statusBar->setEvent(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR);
@@ -1291,6 +1265,7 @@ void Game::processQueuedMessages() {
                 if (!pParty->hasActiveCharacter()) continue;
                 pParty->activeCharacter().playReaction(SPEECH_CANT_REST_HERE);
                 continue;
+            }
             case UIMSG_Rest8Hour:
                 if (currentRestType != REST_NONE) {
                     engine->_statusBar->setEvent(LSTR_YOU_ARE_ALREADY_RESTING);

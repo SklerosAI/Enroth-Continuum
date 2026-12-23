@@ -24,6 +24,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Evt/Processor.h"
@@ -37,6 +38,8 @@
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIStatusBar.h"
+
+#include "Library/Random/SequentialRandomEngine.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
@@ -384,23 +387,39 @@ GAME_TEST(MM8ChestTransactions, HeldItemGoesBackWhenAnotherChestItemIsClicked) {
 }
 
 GAME_TEST(MM8ChestTransactions, HeldItemDropsIntoTheFirstCellItFits) {
-    // A held item dropped into an MM8 chest landed under the cursor. MM8 puts it into the first cell it fits in
-    // row-major order, wherever the click was.
+    // Auto-placement searches down columns with the fix and along rows in native mode, wherever the click was.
     createClassProfileHero(game);
+    const bool previous = engine->config->gameplay.FixChestVerticalPlacement.value();
+    ScopeGuard restore([&] { engine->config->gameplay.FixChestVerticalPlacement.setValue(previous); });
     auto stoneTape = tapes.custom([] { return gridCellOf(0, kPowerStone); });
     auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto speechTape = tapes.speeches();
-    test.startTaping();
-    game.tick();
-
     openDaggerWoundChest(game);
-    clickChestCell(game, 0, vChests[0].inventory.find(kPowerStone).geometry().topLeft());
-    const std::vector<Pointi> fits = fittingCells(0, pParty->pPickedItem.inventorySize());
-    ASSERT_GE(fits.size(), 2);
-    clickChestCell(game, 0, fits.back());
 
-    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
-    EXPECT_EQ(stoneTape.back(), std::pair(fits.front().x, fits.front().y));
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixChestVerticalPlacement.setValue(fixed);
+        ChestInventory &inventory = vChests[0].inventory;
+        ASSERT_TRUE(inventory.find(kPowerStone));
+        const Item stone = *inventory.find(kPowerStone);
+        inventory.clear();
+        inventory.add({2, 2}, stone);
+        inventory.add({0, 0}, Item(kAmber));
+        test.startTaping();
+        game.tick();
+        clickChestCell(game, 0, {2, 2});
+        ASSERT_EQ(heldTape.back(), kPowerStone);
+        const auto fits = fittingCells(0, pParty->pPickedItem.inventorySize());
+        ASSERT_GE(fits.size(), 2);
+        const Pointi columnFirst = *std::ranges::min_element(fits, std::less(), [](Pointi point) { return std::pair(point.x, point.y); });
+        ASSERT_NE(columnFirst, fits.front());
+        clickChestCell(game, 0, fits.back());
+        const Pointi expected = fixed ? columnFirst : fits.front();
+        EXPECT_EQ(stoneTape.back(), std::pair(expected.x, expected.y));
+        EXPECT_EQ(heldTape.back(), ITEM_NULL);
+        test.stopTaping();
+    }
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL, kPowerStone, ITEM_NULL));
     EXPECT_MISSES(speechTape.flatten(), SPEECH_NO_ROOM);
 }
 
@@ -1003,6 +1022,92 @@ GAME_TEST(MM8ChestTransactions, QuestItemIsLaidOutBeforeTheItemsAheadOfIt) {
         EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
         EXPECT_EQ(packTape, tape(0));
     }
+}
+
+GAME_TEST(MM8ChestTransactions, CrowdedChestShowsTheMoreValuableGemFirst) {
+    // A more valuable gem went under the grid when cheaper gems were earlier in the chest record.
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixChestPacking.setValue(fixed);
+        createClassProfileHero(game);
+        auto &inventory = vChests[0].inventory;
+        const Sizei grid = inventory.gridSize();
+        inventory.clear();
+        for (int cell = 0; cell < grid.w * grid.h; ++cell)
+            inventory.stash(Item(kZircon));
+        inventory.stash(Item(kAmber));
+        auto amber = tapes.custom([] { return gridCellOf(0, kAmber); });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick();
+        openDaggerWoundChest(game);
+        ASSERT_EQ(chestWindow(), 0);
+        const auto [x, y] = amber.back();
+        if (fixed) {
+            ASSERT_GE(x, 0);
+            clickChestCell(game, 0, {x, y});
+            EXPECT_EQ(held, tape(ITEM_NULL, kAmber));
+        } else {
+            EXPECT_EQ(amber, tape(std::pair(-1, -1)));
+            EXPECT_EQ(held, tape(ITEM_NULL));
+        }
+        test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
+    // A shuffled gold pile could use the only slot for a valuable tall item, even though the pile fit elsewhere.
+    createClassProfileHero(game);
+    const bool previous = engine->config->gameplay.FixChestPacking.value();
+    ScopeGuard restore([&] { engine->config->gameplay.FixChestPacking.setValue(previous); });
+    engine->config->gameplay.FixChestPacking.setValue(true);
+    ChestInventory &inventory = vChests[0].inventory;
+    const Sizei grid = inventory.gridSize();
+    const Pointi bottom(grid.w - 1, grid.h - 1);
+    const Pointi tallAnchor = bottom - Pointi(0, 1);
+    ItemId tall = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].rarity == RARITY_COMMON && pItemTable->items[id].baseValue > 250 &&
+            pItemTable->items[id].baseValue < 10000 && Item(id).inventorySize() == Sizei(1, 2)) {
+            tall = id;
+            break;
+        }
+    ASSERT_NE(tall, ITEM_NULL);
+    inventory.clear();
+    for (int y = 0; y < grid.h; ++y)
+        for (int x = 0; x < grid.w; ++x) {
+            const Pointi cell(x, y);
+            if (cell != Pointi(0, 0) && cell != tallAnchor && cell != bottom)
+                inventory.add(cell, Item(kAmber));
+        }
+    Item gold(kMediumPile);
+    gold.goldAmount = 10000;
+    ASSERT_EQ(gold.inventorySize(), Sizei(1, 1));
+    inventory.stash(gold);
+    inventory.stash(Item(tall));
+    inventory.stash(Item(kZircon));
+
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
+    game.pointMouseAtFace(3391);
+    auto itemCell = tapes.custom([tall] { return gridCellOf(0, tall); });
+    auto goldCell = tapes.custom([] { return gridCellOf(0, kMediumPile); });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    test.startTaping();
+    game.tick();
+    SequentialRandomEngine sequential;
+    RandomEngine *previousRandom = grng;
+    {
+        ScopeGuard restoreRandom([&] { grng = previousRandom; });
+        grng = &sequential; // The first shuffled anchor is the last cell when draws begin at one.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+    }
+    ASSERT_EQ(chestWindow(), 0);
+    EXPECT_EQ(goldCell, tape(std::pair(-1, -1), std::pair(0, 0)));
+    ASSERT_EQ(itemCell, tape(std::pair(-1, -1), std::pair(tallAnchor.x, tallAnchor.y)));
+    clickChestCell(game, 0, tallAnchor);
+    EXPECT_EQ(held, tape(ITEM_NULL, tall));
 }
 
 GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill) {

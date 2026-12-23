@@ -1945,8 +1945,9 @@ MM8 spell table. Parsing native spell numbers into engine identities remains nec
 The pure parser keeps Acid Burst's original damage type unless its caller enables that correction.
 MM6 and MM7 retain their own existing parser and correction paths.
 
-The trilogy Arcomage ring reservation has a separate unresolved custom-definition collision policy. Its current
-unconditional item overlay must not be represented as a fingerprinted optional correction.
+The trilogy Arcomage ring overlay checks every reserved slot before installing any ring. A slot that contains a
+non-placeholder item blocks installation, even when the item uses the championship ring's icon. This rule applies
+to the fork's championship rewards in all three titles. [Ring installation](../src/Engine/Mods/ArcomageArtifacts.cpp)
 
 MM8 NPC record and type queries share the owned native-table admission boundary. A missing, foreign-sized or
 count-mismatched table refuses before lookup. Malformed links and unowned generated links have distinct refusals;

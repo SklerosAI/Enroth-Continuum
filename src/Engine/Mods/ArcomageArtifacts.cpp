@@ -104,7 +104,7 @@ void initializeArtifacts(ItemTable *table, GameTitle title) {
     for (int kind = 0; kind < 3; ++kind) {
         const ItemData &row = table->items[ringId(title, kind)];
         const bool placeholder = row.baseValue == 0 && (row.iconName.empty() || ascii::noCaseEquals(row.iconName, "null"));
-        if (!placeholder && row.iconName != icons[kind]) // A table the rings were already added to passes.
+        if (!placeholder)
             throw Exception("Item row {} is not the empty row the game ships there, so the Arcomage championship rings "
                             "can't be added. Move the modded item in that row to another row.",
                             std::to_underlying(ringId(title, kind)));

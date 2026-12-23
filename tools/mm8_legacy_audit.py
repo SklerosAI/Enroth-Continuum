@@ -7,6 +7,7 @@ The ledger has five sections:
     fonts       every font the engine loads, the same in icons.lod and EnglishT.lod or not, and the bytes MM8's text
                 tables use that a font has no glyph for
     maps        every source line that names a MapId, and whether its function checks the game title
+    siblings    explicit MM7 types, constants, providers and archives mentioned in shared engine code
     summary     counts only
 
 Each source site carries a title guess from its function: `mm8` when the function names GameTitle::MM8, `other` when
@@ -16,7 +17,11 @@ The ledger names game files and quotes game strings, so it is private. The tool 
 of a repository. Only the summary goes to stdout.
 
 Example:
-    tools/mm8_legacy_audit.py --mm8 "$MM8_DATA_PATH" --mm7 "$MM7_DATA_PATH" --out local-game-data/mm8/audit
+    ENROTH_MM8_LEDGER_DIR=<private directory> tools/mm8_legacy_audit.py --mm8 "$MM8_DATA_PATH" --mm7 "$MM7_DATA_PATH"
+
+The unclassified list holds requests without a provider, differing localization uses, map sites and explicit MM7
+references. Give reviewed rows an evidence-backed disposition in a private JSON object keyed by reviewKey and pass it
+with --review. A stale review key is reported separately.
 """
 
 from __future__ import annotations
@@ -24,12 +29,15 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
 from pathlib import Path
 import re
+from string import Formatter
 import struct
-import subprocess
 import sys
 import zlib
+
+from mm8_resource_ledger import ledger_output
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,6 +54,7 @@ LSTR_USE = re.compile(r'\bLSTR_[A-Z0-9_]+\b|static_cast<LstrId>\(\s*(\d+)\s*\)')
 MAP_USE = re.compile(r'\bMAP_[A-Z0-9_]+\b')
 MAP_NEUTRAL = {'MAP_INVALID', 'MAP_FIRST', 'MAP_LAST'}
 FUNCTION_START = re.compile(r'^[A-Za-z].*\)\s*(const\s*)?(override\s*)?(noexcept\s*)?\{\s*$|^[A-Za-z][^;]*\($')
+MM7_REFERENCE = re.compile(r'\b(?:\w*MM7\w*|mm7|events\.lod|audio\.snd|might7\.vid|magic7\.vid)\b')
 
 
 def read_lod(path: Path) -> dict[str, bytes]:
@@ -114,9 +123,15 @@ def audit_requests(src: Path, lods: dict[str, dict[str, bytes]]) -> list[dict]:
             for match in REQUEST.finditer(line):
                 api, name = match.groups()
                 pattern = '{' in name
-                regex = re.compile(re.sub(r'\\\{[^}]*\\\}', '.+', re.escape(name.lower())) + '$') if pattern else None
+                regex = None
+                if pattern:
+                    try:
+                        regex = re.compile(''.join(re.escape(literal) + ('.+' if field is not None else '')
+                                                   for literal, field, _, _ in Formatter().parse(name.lower())))
+                    except ValueError:
+                        pass
                 found = [a for a in ARCHIVES[api]
-                         if (any(regex.match(n) for n in lods[a]) if pattern else name.lower() in lods[a])]
+                         if (any(regex.fullmatch(n) for n in lods[a]) if regex else name.lower() in lods[a])]
                 rows.append({'site': f'{path.relative_to(src.parent)}:{number + 1}', 'api': api, 'name': name,
                              'pattern': pattern, 'found': found, 'title': title_guess(lines, number)})
     return rows
@@ -177,27 +192,59 @@ def audit_maps(src: Path) -> list[dict]:
     return rows
 
 
-def refuse_tracked_destination(out: Path) -> None:
-    probe = out if out.exists() else out.parent
-    while not probe.exists():
-        probe = probe.parent
-    result = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=probe, capture_output=True, text=True)
-    if result.returncode != 0:
-        return
-    top = Path(result.stdout.strip()).resolve()
-    relative = out.resolve().relative_to(top).as_posix() + '/'
-    if not relative.startswith('local-game-data/'):
-        raise SystemExit(f'{out}: refusing to write a private ledger into a tracked part of {top}')
+def audit_siblings(src: Path) -> list[dict]:
+    rows = []
+    for path in source_files(src):
+        if any(part in ('MM6', 'MM7') for part in path.relative_to(src).parts[:-1]):
+            continue
+        lines = path.read_text(errors='replace').splitlines()
+        for number, line in enumerate(lines):
+            names = sorted(set(MM7_REFERENCE.findall(line)))
+            if names:
+                rows.append({'site': f'{path.relative_to(src.parent)}:{number + 1}', 'names': names,
+                             'title': title_guess(lines, number)})
+    return rows
+
+
+def review_candidates(ledger: dict, reviews: dict[str, str]) -> tuple[list[dict], list[str]]:
+    candidates = [
+        ('request', row, f"{row['api']} {row['name']}") for row in ledger['requests'] if not row['found']
+    ] + [
+        ('string', use, str(row['id'])) for row in ledger['strings'] for use in row['uses']
+    ] + [
+        ('map', row, ' '.join(row['maps'])) for row in ledger['maps']
+    ] + [
+        ('sibling', row, ' '.join(row['names'])) for row in ledger['siblings']
+    ]
+    unclassified = []
+    unmatched = set(reviews)
+    for kind, row, name in candidates:
+        key = f"{kind} {row['site']} {name}"
+        row['reviewKey'] = key
+        disposition = reviews.get(key, '').strip()
+        if disposition:
+            row['disposition'] = disposition
+            unmatched.discard(key)
+        else:
+            unclassified.append({'reviewKey': key, 'title': row['title']})
+    return unclassified, sorted(unmatched)
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--mm8', type=Path, required=True, help='MM8 installation, read in place')
+    parser.add_argument('--mm8', type=Path, default=os.environ.get('OPENENROTH_MM8_PATH'), help='MM8 installation, read in place')
     parser.add_argument('--mm7', type=Path, required=True, help='MM7 installation, read in place, for global.txt')
     parser.add_argument('--src', type=Path, default=ROOT / 'src', help='source tree to audit')
-    parser.add_argument('--out', type=Path, required=True, help='private output folder')
+    parser.add_argument('--out', type=Path, help='private output folder, defaults to ENROTH_MM8_LEDGER_DIR')
+    parser.add_argument('--review', type=Path, help='private JSON object mapping review keys to evidence-backed dispositions')
     args = parser.parse_args(argv)
-    refuse_tracked_destination(args.out)
+    if not args.mm8:
+        parser.error('Pass --mm8 or set OPENENROTH_MM8_PATH')
+    name = 'private-mm8-legacy-audit.json'
+    output = ledger_output(name, args.out / name if args.out else None)
+    reviews = json.loads(args.review.read_text()) if args.review else {}
+    if not isinstance(reviews, dict) or not all(isinstance(value, str) and value.strip() for value in reviews.values()):
+        parser.error('--review must contain a JSON object with a nonempty explanation for each review key')
 
     lods = {key: read_lod(find_file(args.mm8, name)) for key, name in [
         ('icons', 'icons.lod'), ('englishd', 'EnglishD.lod'), ('englisht', 'EnglishT.lod'),
@@ -211,7 +258,9 @@ def main(argv: list[str]) -> int:
         'strings': audit_strings(args.src, mm7_global, mm8_global),
         'fonts': audit_fonts(args.src, lods['icons'], lods['englisht']),
         'maps': audit_maps(args.src),
+        'siblings': audit_siblings(args.src),
     }
+    ledger['unclassified'], ledger['staleReviews'] = review_candidates(ledger, reviews)
     absent = [r for r in ledger['requests'] if not r['found']]
     ledger['summary'] = {
         'requests': len(ledger['requests']),
@@ -225,9 +274,12 @@ def main(argv: list[str]) -> int:
         'fonts_missing_used_glyphs': sum(1 for f in ledger['fonts'] if f['missing_glyphs']),
         'map_sites': len(ledger['maps']),
         'map_sites_by_title_guess': dict(collections.Counter(r['title'] for r in ledger['maps'])),
+        'explicit_mm7_sites': len(ledger['siblings']),
+        'unclassified': len(ledger['unclassified']),
+        'stale_reviews': len(ledger['staleReviews']),
     }
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / 'private-mm8-legacy-audit.json').write_text(json.dumps(ledger, indent=1, ensure_ascii=False))
+    output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    output.write_text(json.dumps(ledger, indent=1, ensure_ascii=False))
     print(json.dumps(ledger['summary'], indent=1))
     return 0
 

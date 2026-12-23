@@ -180,6 +180,12 @@ def gap(item):
 
 # Dispositions of catalog entries the reference census can't reach by name.
 ENTRY_NOTES = {
+    'englisht.lod pcnames.txt': 'MM8 party creation uses the table to suggest names on entry, face change and Clear.',
+    'englisht.lod declist.txt, ift.txt, monlist.txt, objlist.txt, sft.txt, sounds.txt': 'Text sources of the .bin '
+        'tables. Neither the engine nor MM8-Rel.exe reads them.',
+    'englisht.lod intro.txt, launcher.txt, quest.txt': 'Neither the engine nor MM8-Rel.exe names them.',
+    'englisht.lod out09.str, out10.str': 'Strings of maps games.lod does not hold.',
+    'englisht.lod legal.fnt, calig.fnt': 'Fonts no engine code and no MM8-Rel.exe string names.',
     'dtft.bin flag 0x2': 'A bit FrameFlag does not name, on frames of texture animations no MM8 face or script uses.',
     'dift.bin torchA-C, wizeyeA-C': 'MM7 HUD animations. The MM8 HUD never draws the torch or the wizard eye.',
     'dsft.bin frames without images': 'Frames of sprite groups no decoration, object, overlay, monster or code '
@@ -255,6 +261,8 @@ class Lod:
         self.description = cstr(description)
         root, self.rootOffset, self.rootSize, _, count, _ = struct.unpack_from('<16sIIIHH', self.data, 256)
         self.rootName = cstr(root)
+        entry_size = 76 if self.version == MM8_LOD_VERSION else 32
+        self.directoryInBounds = count * entry_size <= self.rootSize <= len(self.data) - self.rootOffset
         self.entries = []
         for i in range(count):
             if self.version == MM8_LOD_VERSION:
@@ -263,7 +271,7 @@ class Lod:
             else:
                 raw, offset, size, unk, items, _ = struct.unpack_from('<16sIIIHH', self.data, self.rootOffset + i * 32)
             self.entries.append({'name': cstr(raw), 'offset': self.rootOffset + offset, 'size': size, 'unk': unk,
-                                 'items': items, 'inBounds': offset + size <= len(self.data) - self.rootOffset})
+                                 'items': items, 'inBounds': offset + size <= min(self.rootSize, len(self.data) - self.rootOffset)})
         self.byName = {}
         for entry in self.entries:
             self.byName.setdefault(entry['name'].lower(), entry)
@@ -518,6 +526,16 @@ def odm_references(blob):
             'tileTypes': tile_types}
 
 
+def actor_npc_ids(delta, indoor, face_count, decoration_count):
+    # LocationHeader, visible map, face flags, decoration flags, then the counted Actor_MM8 array.
+    pos = 40 + (875 if indoor else 2 * 88 * 11) + 4 * face_count + 2 * decoration_count
+    count, = struct.unpack_from('<I', delta, pos)
+    pos += 4
+    if pos + count * 0x3cc > len(delta):
+        raise ValueError('Truncated MM8 actor array')
+    return {struct.unpack_from('<h', delta, pos + i * 0x3cc + 32)[0] for i in range(count)} - {0}
+
+
 class Exe:
     def __init__(self, path):
         self.data = open(path, 'rb').read()
@@ -590,6 +608,7 @@ def write_private(path, write):
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
+
 
 
 def build(root, repo):
@@ -665,6 +684,7 @@ def build(root, repo):
         archives[name] = {
             'version': lod.version, 'rootName': lod.rootName, 'headerSize': lod.headerSize,
             'headerUnk': lod.headerUnk, 'entryCount': len(lod.entries),
+            'directoryInBounds': lod.directoryInBounds,
             'directoryEntrySize': 76 if lod.version == MM8_LOD_VERSION else 32,
             'longestName': max(len(e['name']) for e in lod.entries),
             'namesLongerThan15': sum(1 for e in lod.entries if len(e['name']) > 15),
@@ -902,9 +922,14 @@ def build(root, repo):
         ref('font', 'engine code reads icons.lod, MM8-Rel.exe 0x4121C9 reads EnglishD.lod then EnglishT.lod', name,
             'icons.lod', identical)
     decorations = set(d['internalName'].lower() for d in declist)
+    npc_sources = collections.defaultdict(list)
     for map_name in map_names:
         blob = games.payload(map_name)
-        found = blv_references(blob) if map_name.endswith('.blv') else odm_references(blob)
+        indoor = map_name.endswith('.blv')
+        found = blv_references(blob) if indoor else odm_references(blob)
+        delta_name = map_name[:-4] + ('.dlv' if indoor else '.ddm')
+        for npc in sorted(actor_npc_ids(games.payload(delta_name), indoor, len(found['faceTextures']), len(found['decorations']))):
+            npc_sources[npc].append(delta_name + ' placed actor')
         for texture in sorted(set(found['faceTextures'])):
             if texture:
                 if not bitmaps.exists(texture) and texture.lower() in texture_animations:
@@ -920,12 +945,15 @@ def build(root, repo):
             ref('music', 'mapstats.txt ' + map_name, track, 'Music folder', path(*track.split('/')) is not None)
     for name in CODE_TEXTURES:
         ref('texture', 'engine code', name, 'bitmaps.lod', bitmaps.exists(name), name not in UNREACHABLE_CODE_TEXTURES)
-    movie_names = set()
-    for vid in vids.values():
-        movie_names |= set(n.lower() for n in vid['names'])
+    movie_names = {provider: {name.lower() for name in vid['names']} for provider, vid in vids.items()}
 
-    def movie_ok(name):
-        return any(name.lower() + ext in movie_names for ext in ('.bik', '.smk'))
+    def movie_ref(source, name, reachable=True):
+        for provider, names in movie_names.items():
+            for ext in ('.bik', '.smk'):
+                if name.lower() + ext in names:
+                    ref('movie', source, name, provider, True, reachable)
+                    return
+        ref('movie', source, name, 'MM8 movie archives', False, reachable)
 
     _, house_rows, _ = text_rows(text.payload('2devents.txt'), 2)
     house_movies = collections.defaultdict(list)
@@ -934,12 +962,17 @@ def build(root, repo):
         if len(cells) > 4 and cells[0].strip().isdigit() and cells[4].strip().isdigit():
             house_movies[int(cells[4])].append(int(cells[0]))
     for i in range(HOUSE_MOVIE_COUNT):
-        name = exe.string(exe.u32(HOUSE_MOVIES_VA + i * 16))
+        address = HOUSE_MOVIES_VA + i * 16
+        name = exe.string(exe.u32(address))
         if name:
-            ref('movie', 'MM8-Rel.exe house movie %d, houses %s' % (i, house_movies.get(i, [])), name, 'VID',
-                movie_ok(name), i in house_movies)
+            movie_ref('MM8-Rel.exe house movie %d, houses %s' % (i, house_movies.get(i, [])), name, i in house_movies)
+        portrait = exe.u32(address + 8)
+        if portrait:
+            portrait_name = 'npc%04d' % portrait
+            ref('npcPortrait', 'MM8-Rel.exe house movie %d' % i, portrait_name, 'icons.lod',
+                icons.exists(portrait_name), i in house_movies)
     for name in CODE_MOVIES:
-        ref('movie', 'engine code', name, 'VID', movie_ok(name))
+        movie_ref('engine code', name)
 
     def texture_or_animation(name):
         if not bitmaps.exists(name) and name.lower() in texture_animations:
@@ -951,7 +984,7 @@ def build(root, repo):
             source = '%s:%d step %d' % (evt, event, step)
             if opcode == 12 and len(params) >= 2:
                 name = cstr(params[2:]).strip().strip('"').strip()
-                ref('movie', source, name, 'VID', movie_ok(name))
+                movie_ref(source, name)
             elif opcode == 11 and len(params) >= 4:
                 name = cstr(params[4:])
                 ref('texture', source, name, 'bitmaps.lod or dtft.bin', texture_or_animation(name))
@@ -966,6 +999,28 @@ def build(root, repo):
                 name = cstr(params[27:])
                 if name and name != '0':
                     ref('map', source, name, 'games.lod', games.exists(name))
+            elif opcode in (22, 39, 40) and len(params) >= 4:  # SpeakNPC, SetNPCTopic and MoveNPC.
+                npc, = struct.unpack_from('<I', params)
+                npc_sources[npc].append(source)
+
+    authored_houses = {house for houses in house_movies.values() for house in houses}
+    _, npc_rows, _ = text_rows(text.payload('npcdata.txt'), 2)
+    for row in npc_rows:
+        cells = row.split('\t')
+        if len(cells) < 7 or not cells[0].isdigit():
+            continue
+        npc, portrait, house = int(cells[0]), int(cells[2] or 0), int(cells[6] or 0)
+        name = 'npc%04d' % portrait
+        uses = npc_sources[npc]
+        if house in authored_houses:
+            uses.append('authored house %d' % house)
+        if not portrait and not uses:
+            continue
+        ref('npcPortrait', 'npcdata.txt row %d' % npc, name, 'icons.lod', icons.exists(name), bool(uses))
+        refs['npcPortrait'][-1]['uses'] = uses
+        if not uses:
+            refs['npcPortrait'][-1]['disposition'] = 'No authored house, placed actor or script dialogue/move/topic target'
+
     animation = None
     for i, frame in enumerate(dtft):
         if frame['flags'] & 0x4 or animation is None:

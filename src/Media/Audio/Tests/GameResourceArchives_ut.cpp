@@ -285,3 +285,35 @@ UNIT_TEST(MM8ResourceArchives, OwnedLocalizedImagesUseTheExplicitMediaSource) {
         }
     }
 }
+
+UNIT_TEST(MM8ResourceArchives, OwnedLanguageEntriesKeepTheirProviderAndFullName) {
+    // Language entries are keyed by their directory names, including voices that share a legacy-length prefix.
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    NativeFileSystem native{Path(path)};
+    LowercaseFileSystem files(&native);
+    GameSoundArchive sounds;
+    sounds.open(files, GameTitle::MM8);
+    for (auto [role, provider] : {std::pair{GameResourceRole::TABLES_AND_EVENTS, "data/englisht.lod"},
+                                 std::pair{GameResourceRole::LOCALIZED_MEDIA, "data/englishd.lod"}}) {
+        LodReader original(files.read(provider));
+        GameResourceArchive selected;
+        selected.open(files, GameTitle::MM8, role);
+        const std::vector<std::string> names = original.ls();
+        ASSERT_FALSE(names.empty());
+        for (const std::string &name : names) {
+            SCOPED_TRACE(name);
+            ASSERT_TRUE(selected.exists(name)) << provider;
+            const Blob expected = lod::convertLanguageEntry(original.read(name));
+            if (role == GameResourceRole::LOCALIZED_MEDIA && name.ends_with(".wav")) {
+                const Blob payload = lod::decodeMaybeCompressed(expected);
+                const Blob sample = sounds.read(std::string_view(name).substr(0, name.size() - 4));
+                EXPECT_TRUE(sample.str() == payload.str());
+            } else {
+                const Blob entry = selected.read(name);
+                EXPECT_TRUE(entry.str() == expected.str());
+            }
+        }
+    }
+}

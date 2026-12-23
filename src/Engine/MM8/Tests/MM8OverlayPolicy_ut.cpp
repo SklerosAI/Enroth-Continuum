@@ -39,18 +39,38 @@ QuestFixes only(QuestFix fix) {
 
 struct CorrectedScript {
     std::string_view name;
-    QuestFix fix; // One correction that recognizes the original script.
+    QuestFix fix;
 };
 
-constexpr std::array<CorrectedScript, 15> correctedScripts = {{
-    {"global.evt", QuestFix::CauriRescue}, {"d05.evt", QuestFix::TempleProphecies},
-    {"out07.evt", QuestFix::CauriRescue}, {"d07.evt", QuestFix::GuardReload}, {"d16.evt", QuestFix::DragonTopic},
-    {"d17.evt", QuestFix::GuardReload}, {"d19.evt", QuestFix::DysonRecruitment}, {"d22.evt", QuestFix::GuardCalm},
-    {"d27.evt", QuestFix::HeartDepartureRewards}, {"d29.evt", QuestFix::HeartDepartureRewards},
-    {"out01.evt", QuestFix::EntranceFacing}, {"out02.evt", QuestFix::RavenshoreEvents},
-    {"out03.evt", QuestFix::SecretPerception}, {"out04.evt", QuestFix::SecretPerception},
+constexpr CorrectedScript correctedScripts[] = {
+    {"d05.evt", QuestFix::TempleProphecies},
+    {"d07.evt", QuestFix::GuardReload},
+    {"d16.evt", QuestFix::DragonTopic},
+    {"d16.evt", QuestFix::GuardReload},
+    {"d17.evt", QuestFix::GuardReload},
+    {"d19.evt", QuestFix::DysonRecruitment},
+    {"d19.evt", QuestFix::GuardCalm},
+    {"d19.evt", QuestFix::GuardReload},
+    {"d22.evt", QuestFix::GuardCalm},
+    {"d22.evt", QuestFix::GuardReload},
+    {"d27.evt", QuestFix::HeartDepartureRewards},
+    {"d29.evt", QuestFix::HeartDepartureRewards},
+    {"global.evt", QuestFix::BlackmailWererats},
+    {"global.evt", QuestFix::CargoRefusal},
+    {"global.evt", QuestFix::CauriRescue},
+    {"global.evt", QuestFix::SilverDustCargo},
+    {"global.evt", QuestFix::WyvernHornPrice},
+    {"out01.evt", QuestFix::EntranceFacing},
+    {"out01.evt", QuestFix::SecretPerception},
+    {"out02.evt", QuestFix::RavenshoreEvents},
+    {"out02.evt", QuestFix::SecretPerception},
+    {"out03.evt", QuestFix::EntranceFacing},
+    {"out03.evt", QuestFix::SecretPerception},
+    {"out04.evt", QuestFix::SecretPerception},
     {"out06.evt", QuestFix::SecretPerception},
-}};
+    {"out07.evt", QuestFix::CauriRescue},
+    {"out07.evt", QuestFix::TrollHomeClearing},
+};
 
 std::optional<Palette> lodPalette(const LodReader &bitmaps, int paletteId) {
     const std::string name = fmt::format("pal{:03}", paletteId);
@@ -66,30 +86,33 @@ int framePalette(std::string_view table, int frame) {
 } // namespace
 
 UNIT_TEST(MM8OverlayPolicy, EveryCorrectedScriptIsRecognizedOnlyAsShipped) {
-    // Each of the fifteen corrected MM8 scripts is corrected when shipped and stays as supplied once any byte of it
-    // changes, under every single correction and under all of them together.
+    // Each enabled correction recognizes the original and leaves a script with a new event alone.
     const auto data = MM8TestData::open();
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
-    QuestFixes all;
-    all.fill(true);
     for (const CorrectedScript &script : correctedScripts) {
         SCOPED_TRACE(script.name);
+        SCOPED_TRACE(static_cast<int>(script.fix));
         const std::string original(data->textData(script.name).str());
         ASSERT_FALSE(original.empty());
-        EXPECT_TRUE(patch(script.name, original, only(script.fix)));
+        const QuestFixes enabled = only(script.fix);
+        const auto corrected = patch(script.name, original, enabled);
+        ASSERT_TRUE(corrected);
+        EXPECT_NE(*corrected, original);
         EXPECT_FALSE(patch(script.name, original, {}));
         for (size_t at : {size_t{0}, original.size() / 2, original.size() - 1}) {
-            SCOPED_TRACE(at);
             std::string modified = original;
             modified[at] ^= 1;
-            const std::string supplied = modified;
-            for (size_t fix = 0; fix < all.size(); ++fix)
-                EXPECT_FALSE(patch(script.name, modified, only(static_cast<QuestFix>(fix)))) << fix;
-            EXPECT_FALSE(patch(script.name, modified, all));
-            EXPECT_EQ(modified, supplied);
+            EXPECT_FALSE(patch(script.name, modified, enabled)) << at;
         }
+        const std::string modified = original + std::string("\x05\xfe\xff\x01\x01\x00", 6); // Exit in a separate event.
+        EXPECT_FALSE(patch(script.name, modified, enabled));
     }
+    QuestFixes all;
+    all.fill(true);
+    const std::string original(data->textData("global.evt").str());
+    const std::string modified = original + std::string("\x05\xfe\xff\x01\x01\x00", 6);
+    EXPECT_FALSE(patch("global.evt", modified, all));
 }
 
 UNIT_TEST(MM8OverlayPolicy, StandaloneCorrectionsLeaveChangedTablesAlone) {

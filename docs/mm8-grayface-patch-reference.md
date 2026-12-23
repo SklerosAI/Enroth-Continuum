@@ -265,7 +265,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O25 | Uncompressed sounds didn't load | data | replacement | actual stored/compressed MM8 localized-provider byte reads and malformed/source-switch controls |
 | O26 | "Invalid ID reached!" log spam | interface | replacement | Space dispatches only a selected object. The MM8 input regression covers empty Space and a valid chest. |
 | O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | shared | Default-on `fix_stationary_light_spam` keeps the 400-light limit and suppresses warnings for overflow in all three titles. |
-| O28 | A couple of index-out-of-bounds errors | crash | partial | See the known table, texture and facet hook dispositions below. |
+| O28 | A couple of index-out-of-bounds errors | crash | covered by owner decision | B74 covers the history row bound, texture wrap and facet closing edge. |
 | O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
 | O30 | Autosave was written after the transport fare was paid | engine | mm8 | `fix_travel_autosave`, the out01 boat autosave keeps the 200 gold held before the fare, the fare leaves with the departure, native-off control |
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Engine.cpp` |
@@ -312,12 +312,20 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
 
-O28's known table sites include H13. History rejects out-of-range row IDs before indexing. Spell and random-item
-parsers borrow bounded views during initialization and retain owned results. The GrayFace texture hooks wrap signed
-coordinates before the original texture lookup. World texture sampling uses OpenGL repeat, while billboard pixel picks
-check both dimension bounds before indexing. The original facet hooks wrap the closing edge in fixed native arrays.
-The pick ray uses the reconstructed vertex list with explicit last-to-first traversal, and MM8 indoor map admission
-validates the consumed vertex links. The broad readme entry does not identify any further sites.
+O28 covers the following hooks under owner decision B74.
+
+- The [history parser](../src/Engine/Tables/HistoryTable.cpp#L25-L28) rejects out-of-range row IDs before either write.
+  The [history bound test](../src/Engine/Tables/Tests/MM8CodexParserSafety_ut.cpp#L18-L28) checks malformed IDs and the
+  final valid row.
+- [Outdoor](../src/Engine/Graphics/Renderer/OpenGLRenderer.cpp#L2500-L2501) and
+  [indoor](../src/Engine/Graphics/Renderer/OpenGLRenderer.cpp#L2979-L2980) world textures repeat on both axes.
+  [Billboard picking](../src/Engine/Graphics/Vis.cpp#L304-L312) checks both pixel coordinates before indexing.
+- The [pick ray](../src/Engine/Graphics/Vis.cpp#L508-L516) checks the facet's
+  [last-to-first edge](../src/Engine/Graphics/Indoor.cpp#L765-L773). MM8 indoor map admission validates the consumed
+  vertex links, with an [owned-map control](../src/Engine/Snapshots/Tests/MM8IndoorGeometry_ut.cpp#L199-L214).
+
+For the other H13 sites, the spell and random-item parsers borrow bounded views during initialization and retain
+owned results.
 
 ### Accepted MM8 correction boundaries
 
@@ -503,15 +511,16 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P14 | Horseman and boatman leave when their speech ends | shared | `fix_travel_speech_delay`, [transport input coverage](../test/Bin/GameTest/GameTests_MM8Transport.cpp) |
 | P15 | Door action 3 switches a moving door | bounded accepted | MM8 default-on action3 reverses real moving door geometry continuously. Native-off comparator passes. |
 | P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only. [Title framing test](../src/Engine/Evt/Tests/MM6EventFraming_ut.cpp) |
-| P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | partial | [Right-click options](engine-architecture.md#right-click-options) |
+| P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | not ported by owner decision | B75. See the input disposition below. |
 
 P14 waits for the MM8 proprietor's farewell up to 2 seconds by stable or 3 seconds by boat. Missing audio or a disabled
 fix uses the original 1.5 second stable wait or 2.5 second boat wait.
 
 P16 stays gated to MM6. The installed MM8 event archive and GrayFace's MM8 script overlay contain no opcode 69.
 
-P17 retains the supported keyboard dialogs. [MM8 input tests](../test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp)
-exercise keyboard navigation and the right-click options. Attack Spell and Shooter Mode remain open.
+P17's Attack Spell and Shooter Mode are **not ported by owner decision**. None of MM6, MM7 or MM8 implements either
+feature, and the port keeps native controls. The [MM8 input tests](../test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp)
+exercise the supported keyboard dialogs and [right-click options](engine-architecture.md#right-click-options).
 
 Presentation and platform options, quick saves, double speed, MP3 music, mouse look, window and renderer settings,
 custom LODs, `DataFiles` and `ExeMods`, map onto the engine as the [MM6 QoL table](mm6-grayface-patch-reference.md#qol-and-platform-options)

@@ -58,7 +58,7 @@ GAME_TEST(MM6Transition, DISABLED_FirstMapEntranceDialogAndGuard) {
         engine->_pendingTransition = MapDestination(firstMap, MAP_START_POINT_PARTY);
         {
             mm6::ScopedChestMapLoadOptIn chestOptIn;
-            DoPrepareWorld(/* bLoading = */ false, /* fullscreen = */ 1);
+            DoPrepareWorld(/* bLoading = */ false, /* _1_fullscreen_loading_2_box = */ 1);
         }
         prepared = !mm6::chestMapLoadOptedIn();
     });

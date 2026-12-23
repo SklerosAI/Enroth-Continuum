@@ -594,7 +594,7 @@ GAME_TEST(MM6Headless, DISABLED_ScopedFirstOutdoorWorld) {
         engine->_pendingTransition = MapDestination(firstMap, MAP_START_POINT_PARTY);
         {
             mm6::ScopedChestMapLoadOptIn chestOptIn;
-            DoPrepareWorld(/* bLoading = */ false, /* fullscreen = */ 1);
+            DoPrepareWorld(/* bLoading = */ false, /* _1_fullscreen_loading_2_box = */ 1);
         }
         completed = !mm6::chestMapLoadOptedIn();
     });
@@ -642,7 +642,7 @@ GAME_TEST(MM6Headless, DISABLED_FirstOutdoorSubsystemStep) {
         engine->_pendingTransition = MapDestination(firstMap, MAP_START_POINT_PARTY);
         {
             mm6::ScopedChestMapLoadOptIn chestOptIn;
-            DoPrepareWorld(/* bLoading = */ false, /* fullscreen = */ 1);
+            DoPrepareWorld(/* bLoading = */ false, /* _1_fullscreen_loading_2_box = */ 1);
         }
         prepared = !mm6::chestMapLoadOptedIn();
     });

@@ -98,7 +98,7 @@ void exerciseFirstMapActorCapture(EngineController &game, bool allActors) {
             engine->_pendingTransition = MapDestination(firstMap, MAP_START_POINT_PARTY);
             {
                 mm6::ScopedChestMapLoadOptIn chestOptIn;
-                DoPrepareWorld(/* bLoading = */ false, /* fullscreen = */ 1);
+                DoPrepareWorld(/* bLoading = */ false, /* _1_fullscreen_loading_2_box = */ 1);
             }
             const auto sidecar = mm6::decodeOutdoorDelta(pOutdoor->mm6DeltaBytes);
             const std::vector<Actor> live(pActors.begin(), pActors.end());

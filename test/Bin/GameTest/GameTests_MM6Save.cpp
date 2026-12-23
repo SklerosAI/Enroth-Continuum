@@ -390,7 +390,7 @@ GAME_TEST(MM6ZSaveHeadless, DISABLED_ScopedSaveFeedsFirstOutdoorWorld) {
             engine->_pendingTransition = MapDestination(firstMap, MAP_START_POINT_PARTY);
             {
                 mm6::ScopedChestMapLoadOptIn chestOptIn;
-                DoPrepareWorld(/* bLoading = */ false, /* fullscreen = */ 1);
+                DoPrepareWorld(/* bLoading = */ false, /* _1_fullscreen_loading_2_box = */ 1);
             }
         } catch (const std::exception &exception) {
             error = exception.what();

@@ -594,11 +594,12 @@ GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
         test.prepareForNextTest(); // Leave the Arena before its tables are replaced.
         reopenArenaTorchTables(true, mm7.c_str());
     });
-    struct Case { bool fixed; bool mm7; };
-    for (const Case &c : {Case{false, true}, Case{true, true}, Case{true, false}}) {
-        SCOPED_TRACE(fmt::format("fixed {}, MM7 data {}", c.fixed, c.mm7));
+    struct Case { bool fixed; bool mm7; bool startup = false; };
+    for (const Case &c : {Case{true, true, true}, Case{false, true}, Case{true, false}}) { // Startup's tables last until the first reopen.
+        SCOPED_TRACE(fmt::format("fixed {}, MM7 data {}, startup tables {}", c.fixed, c.mm7, c.startup));
         test.prepareForNextTest();
-        reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);
+        if (!c.startup)
+            reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);
         createArenaHero(game);
         enterArenaByNativeTransport(game);
         const Vec3f arrival = pParty->pos;

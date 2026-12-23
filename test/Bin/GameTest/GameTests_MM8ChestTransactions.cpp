@@ -1067,6 +1067,50 @@ GAME_TEST(MM8ChestTransactions, CrowdedChestShowsTheMoreValuableGemFirst) {
     }
 }
 
+GAME_TEST(MM8ChestTransactions, QuestItemGetsTheFirstCellEvenWhenBothItemsFit) {
+    // A gem got the first slot in a chest with space for both it and the Power Stone.
+    auto &policy = engine->config->gameplay.FixChestQuestItemsFirst;
+    const bool previous = policy.value();
+    ScopeGuard restore([&] { policy.setValue(previous); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        policy.setValue(fixed);
+        createClassProfileHero(game);
+        auto &chest = vChests[0];
+        const auto stone = chest.inventory.find(kPowerStone);
+        ASSERT_TRUE(stone);
+        const Item authored = *stone;
+        chest.inventory.clear();
+        chest.inventory.stash(nativeChestItem(kAmber));
+        chest.inventory.stash(authored);
+
+        game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
+        game.pointMouseAtFace(3391);
+        auto stoneCell = tapes.custom([] { return gridCellOf(0, kPowerStone); });
+        auto amberCell = tapes.custom([] { return gridCellOf(0, kAmber); });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick();
+        SequentialRandomEngine sequential;
+        sequential.seed(255); // The shuffled anchor order is row-major.
+        {
+            ScopedRollback<RandomEngine *> rng(&grng, &sequential);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+        }
+        ASSERT_EQ(chestWindow(), 0);
+        const std::pair<int, int> expectedStone(fixed ? 0 : 1, 0);
+        const std::pair<int, int> expectedAmber(fixed ? authored.inventorySize().w : 0, 0);
+        ASSERT_EQ(stoneCell.back(), expectedStone);
+        clickChestCell(game, 0, Pointi(expectedStone.first, expectedStone.second));
+        test.stopTaping();
+        EXPECT_EQ(stoneCell, tape(std::pair(-1, -1), expectedStone, std::pair(-1, -1)));
+        EXPECT_EQ(amberCell, tape(std::pair(-1, -1), expectedAmber));
+        EXPECT_EQ(held, tape(ITEM_NULL, kPowerStone));
+    }
+}
+
 GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
     // A shuffled gold pile could use the only slot for a valuable tall item, even though the pile fit elsewhere.
     createClassProfileHero(game);

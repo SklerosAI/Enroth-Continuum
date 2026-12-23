@@ -143,6 +143,7 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         input.iconLookup = iconLookup;
         input.action = action;
         input.overflow = binding.overflow;
+        input.questItemsFirst = binding.questItemsFirst;
         input.page = page;
         input.gridPoint = gridPoint;
         input.partyGold = partyGold;

@@ -726,6 +726,9 @@ class GameConfig : public Config {
         Bool FixChestPacking = {this, "fix_chest_packing", true,
             "MM7 and MM8 only. When chest loot does not all fit, prioritize quest items and value and try compact placement."};
 
+        Bool FixChestQuestItemsFirst = {this, "fix_chest_quest_items_first", true,
+            "Lay out quest items before ordinary chest loot even when every item could fit. Applies in all three games independently of chest overflow."};
+
         Bool FixChestVerticalPlacement = {this, "fix_chest_vertical_placement", true,
             "MM8 only. Look down columns first when automatically placing a held item into a chest."};
 

@@ -77,6 +77,7 @@ bool bindMm6Chests(mm6::ChestLiveBinding *binding, MM6IndoorSnapshot *indoorBase
     binding->chests = &vChests;
     binding->titleState = &mm6::chestTitleState();
     binding->overflow = engine->config->gameplay.FixChestOverflow.value() ? mm6::ChestOverflow::Paged : mm6::ChestOverflow::Hidden;
+    binding->questItemsFirst = engine->config->gameplay.FixChestQuestItemsFirst.value();
     if (binding->levelType == LEVEL_OUTDOOR && pOutdoor) {
         binding->deltaBytes = &pOutdoor->mm6DeltaBytes;
     } else if (binding->levelType == LEVEL_INDOOR && pIndoor &&
@@ -648,7 +649,7 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     }
 
     const std::span<const char> cells(chest_cells_map, uChestArea);
-    if (!questItemsFitInOrder(chest.inventory, order, cells))
+    if (engine->config->gameplay.FixChestQuestItemsFirst.value() || !questItemsFitInOrder(chest.inventory, order, cells))
         std::ranges::stable_partition(order, [&](int index) { return isChestQuestItem(chest.inventory.entry(index)->itemId); });
 
     std::array<char, 144> compactCells;

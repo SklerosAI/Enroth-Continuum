@@ -41,6 +41,7 @@ struct ChestPlacementInput {
     std::array<ChestPlacementItem, 140> items = {};
     std::array<std::int16_t, 140> grid = {};
     ChestOverflow overflow = ChestOverflow::Hidden;
+    bool questItemsFirst = false;
 };
 
 struct ChestPlacementResult {
@@ -264,8 +265,10 @@ inline std::optional<ChestPlacementResult> placeChestItemsDetached(const ChestPl
     for (int itemIndex = 0; itemIndex < area; ++itemIndex)
         if (input.items[itemIndex].itemId != 0)
             slots.push_back(itemIndex);
+    if (input.questItemsFirst)
+        slots = detail::questChestItemsFirst(input, slots);
     detail::ChestLayout layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
-    if (!detail::placesEveryQuestItem(input, layout)) {
+    if (!input.questItemsFirst && !detail::placesEveryQuestItem(input, layout)) {
         slots = detail::questChestItemsFirst(input, slots);
         layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
     }

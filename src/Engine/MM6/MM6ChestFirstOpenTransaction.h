@@ -35,6 +35,7 @@ struct ChestFirstOpenInput {
     // The original MM6 gold-share/hireling result is not yet proved. The
     // caller must provide the exact nonnegative net credit for gold pickup.
     std::optional<int> netGoldCredit;
+    bool questItemsFirst = false;
 };
 
 struct ChestFirstOpenResult {
@@ -65,7 +66,7 @@ inline std::optional<ChestFirstOpenResult> stageChestFirstOpenInteraction(
     result.partyGold = input.partyGold;
     if (!(readChest16(result.record, 2) & 2u)) {
         const auto placed = stageFirstChestRecordPlacement(input.title, result.record, input.dchest,
-                                                           result.nextLcgState, input.iconLookup, input.overflow);
+                                                           result.nextLcgState, input.iconLookup, input.overflow, input.questItemsFirst);
         if (!placed)
             return std::nullopt;
         result.record = placed->record;

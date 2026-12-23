@@ -462,6 +462,27 @@ UNIT_TEST(MM6ChestGenerationGuard, PlacementPutsQuestItemFirstInEveryOverflowMod
     }
 }
 
+UNIT_TEST(MM6ChestGenerationGuard, QuestItemGetsFirstCellWhenBothItemsFit) {
+    mm6::ChestPlacementInput input;
+    input.title = GameTitle::MM6;
+    input.width = 2;
+    input.height = 1;
+    input.rngState = 4;
+    input.items[0] = {10, 16, 16, 0, 1000};
+    input.items[1] = {450, 16, 16, 0, 0};
+
+    const auto legacy = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(legacy);
+    input.questItemsFirst = true;
+    const auto fixed = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(fixed);
+    EXPECT_EQ(legacy->placedCount, 2);
+    EXPECT_EQ(fixed->placedCount, 2);
+    EXPECT_EQ(fixed->grid[0], legacy->grid[1]);
+    EXPECT_EQ(fixed->grid[1], legacy->grid[0]);
+    EXPECT_EQ(fixed->nextRngState, legacy->nextRngState);
+}
+
 UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementCompactsWhenScatterShowsLess) {
     // The shuffle puts the first two-cell item in the middle of a four-cell row, leaving no room for the second. Packed
     // from the left, both fit.

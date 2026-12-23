@@ -179,7 +179,7 @@ inline std::optional<ChestRerollCandidate> stageChestReroll(
         result.generatedArtifactFlags = generated->generatedArtifactFlags;
         if (placed) {
             const auto placement = stageFirstChestRecordPlacement(GameTitle::MM6, record, dchest, result.nextLcgState,
-                                                                  iconLookup, binding.overflow);
+                                                                  iconLookup, binding.overflow, binding.questItemsFirst);
             if (!placement)
                 return std::nullopt;
             record = placement->record;

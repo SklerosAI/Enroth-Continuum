@@ -319,7 +319,7 @@ struct ChestRecordPlacementResult {
 // past the first page, see `encodeChestPages`.
 inline std::optional<ChestRecordPlacementResult> stageFirstChestRecordPlacement(
     GameTitle title, const ChestRecord &record, std::span<const std::uint8_t> dchest,
-    std::uint32_t rngState, const ChestIconLookup &iconLookup, ChestOverflow overflow = ChestOverflow::Hidden) {
+    std::uint32_t rngState, const ChestIconLookup &iconLookup, ChestOverflow overflow = ChestOverflow::Hidden, bool questItemsFirst = false) {
     if (title != GameTitle::MM6 || !iconLookup || (overflow == ChestOverflow::Paged && !pItemTable))
         return std::nullopt;
     const auto layout = chestTypeLayout(title, readChest16(record, 0), dchest);
@@ -334,6 +334,7 @@ inline std::optional<ChestRecordPlacementResult> stageFirstChestRecordPlacement(
     input.rngState = rngState;
     input.grid = *grid;
     input.overflow = overflow;
+    input.questItemsFirst = questItemsFirst;
     for (int slot = 0; slot < 140; ++slot) {
         const auto item = std::span(record).subspan(4 + slot * 28, 28);
         const int id = readChest32(item, 0);

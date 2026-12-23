@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -276,10 +277,15 @@ void ask(EngineController &game, int slot) {
 }
 
 void waitUntilReady(EngineController &game) {
-    // Waits out the hero's recovery.
     for (int frame = 0; frame < 300 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
 }
 
 void arrive(EngineController &game, std::string_view map, Vec3f arrival) {
@@ -290,11 +296,32 @@ void arrive(EngineController &game, std::string_view map, Vec3f arrival) {
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo(map));
 }
 
-void takeFromChest(EngineController &game, int chestEvent, ItemId item) {
+struct ChestApproach {
+    Vec3f stand;
+    int yaw;
+    int face;
+};
+
+void takeFromChest(EngineController &game, int chestEvent, ItemId item, const std::optional<ChestApproach> &approach) {
     // Opens the chest that the event opens, checks that the item lies on its grid and moves it to the hero's pack.
     for (int attempt = 0; attempt < 2 && chestWindow() == -1; ++attempt) {
         ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
-        ASSERT_NO_FATAL_FAILURE(clickEvent(game, chestEvent));
+        if (approach) {
+            ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+            ASSERT_EQ(pIndoor->faces.at(approach->face).eventId, chestEvent);
+            int sector = 0;
+            ASSERT_EQ(GetApproximateIndoorFloorZ(approach->stand + Vec3f(0, 0, pParty->radius), &sector), approach->stand.z - 1);
+            ASSERT_NE(sector, 0);
+            pParty->velocity = Vec3f();
+            game.teleportTo(engine->_currentLoadedMapId, approach->stand, approach->yaw);
+            game.pointMouseAtFace(approach->face);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            if (chestWindow() == -1 && trapSprites() == 0)
+                game.tick();
+        } else {
+            ASSERT_NO_FATAL_FAILURE(clickEvent(game, chestEvent));
+        }
         if (chestWindow() == -1)
             ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game)); // A failed disarm springs the trap and leaves the chest shut.
     }
@@ -374,12 +401,13 @@ struct Find {
     std::string_view map;
     Vec3f arrival; // Where the map's shipped entrance puts the party.
     int chestEvent; // Event of the chest the item lies in, 0 when it lies on the ground.
+    std::optional<ChestApproach> chestApproach = std::nullopt;
 };
 
 void fetch(EngineController &game, const Find &find, ItemId item) {
     ASSERT_NO_FATAL_FAILURE(arrive(game, find.map, find.arrival));
     if (find.chestEvent)
-        ASSERT_NO_FATAL_FAILURE(takeFromChest(game, find.chestEvent, item));
+        ASSERT_NO_FATAL_FAILURE(takeFromChest(game, find.chestEvent, item, find.chestApproach));
     else
         ASSERT_NO_FATAL_FAILURE(pickUpFromGround(game, item));
 }
@@ -444,6 +472,7 @@ void fetchHerbPotion(EngineController &game) {
     // Takes Languid's quest and brings the Anointed Herb Potion from Smuggler's Cove to Ravenshore.
     ASSERT_NO_FATAL_FAILURE(visit(game, "out01.odm", 229, 79));
     ASSERT_NO_FATAL_FAILURE(ask(game, 0));
+    autoSave(); // teleportTo leaves the loaded map without parking it.
     ASSERT_NO_FATAL_FAILURE(fetch(game, {"d07.blv", Vec3f(-3800, 623, 1), 85}, static_cast<ItemId>(616)));
     autoSave(); // teleportTo changes maps without parking the map the party leaves.
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
@@ -522,40 +551,33 @@ void runErrand(EngineController &game, TestController &test, CommonTapeRecorder 
     EXPECT_EQ(text.back(), topicText(errand.thanksText));
 }
 
-void lootActor(EngineController &game, int actorId) {
-    // Swings at the monster until it falls, then clicks its corpse.
-    pActors[actorId].hp = 1; // One blow fells it.
-    for (int attack = 0; attack < 100 && !pActors[actorId].IsNotAlive(); ++attack) {
-        const Vec3f target = pActors[actorId].pos;
-        bool aimed = false;
-        for (int octant = 0; octant < 8 && !aimed; ++octant) {
-            const float angle = octant * std::numbers::pi_v<float> / 4;
-            const std::optional<Vec3f> stand = standingSpot(target, Vec2f(std::cos(angle), std::sin(angle)), 200);
-            if (!stand)
-                continue;
-            const Vec2f delta = target.xy() - stand->xy();
-            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            pParty->velocity = Vec3f();
-            game.teleportTo(engine->_currentLoadedMapId, *stand, yaw);
-            pParty->velocity = Vec3f();
-            try {
-                game.pointMouseAtActor(actorId);
-                aimed = true;
-            } catch (const Exception &) {
-                continue; // Something stands between the party and the monster on this side.
-            }
-        }
-        ASSERT_TRUE(aimed);
+void aimAtDropActor(EngineController &game, int actorId) {
+    const Actor &actor = pActors[actorId];
+    const Vec3f stand(actor.pos.x - 200, actor.pos.y, pOutdoor->pTerrain.heightByPos(actor.pos - Vec3f(200, 0, 0)));
+    const float dz = actor.pos.z + actor.height / 2.0f - stand.z - pParty->eyeLevel;
+    const int pitch = std::clamp<int>(std::lround(std::atan2(dz, 200.0f) * 180 / std::numbers::pi), -40, 40);
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, stand, 0, pitch);
+    game.pointMouseAtActor(actorId);
+    ASSERT_LT((actor.pos - pParty->pos).length(), 407.2f);
+}
+
+void lootActor(EngineController &game, int actorId, const TestTape<std::optional<AIState>> &state) {
+    for (int attack = 0; attack < 20 && !pActors[actorId].IsNotAlive(); ++attack) {
         ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
+        ASSERT_NO_FATAL_FAILURE(aimAtDropActor(game, actorId));
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
-    for (int frame = 0; frame < 100 && pActors[actorId].aiState != Dead; ++frame)
-        game.tick(); // The monster falls.
-    ASSERT_EQ(pActors[actorId].aiState, Dead);
-    game.pointMouseAtActor(actorId);
+    for (int frame = 0; frame < 100 && state.back() == Dying; ++frame)
+        game.tick();
+    ASSERT_EQ(state.back(), Dead);
+    ASSERT_NO_FATAL_FAILURE(aimAtDropActor(game, actorId));
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
+    if (state.back() == Dead)
+        game.tick();
+    ASSERT_EQ(state.back(), Removed);
 }
 
 struct Drop {
@@ -583,6 +605,8 @@ std::optional<Vec3f> openGround() {
                 continue;
             const Vec2i corner = gridToWorld(Pointi(x, y));
             Vec3f pos(corner.x + 256, corner.y - 256, 0);
+            if (std::abs(pos.x) > maxPartyAxisDistance - 1024 || std::abs(pos.y) > maxPartyAxisDistance - 1024)
+                continue;
             const bool built = std::ranges::any_of(pOutdoor->pBModels, [&pos](const BSPModel &model) {
                 const BBoxi &box = model.boundingBox;
                 return pos.x > box.x1 - 1024 && pos.x < box.x2 + 1024 && pos.y > box.y1 - 1024 && pos.y < box.y2 + 1024;
@@ -609,19 +633,34 @@ void runDrop(EngineController &game, TestController &test, CommonTapeRecorder &t
     ASSERT_NO_FATAL_FAILURE(begin(game));
     const ItemId item = static_cast<ItemId>(drop.item);
     game.teleportTo(pMapTable->GetMapInfo(drop.town), Vec3f(0, 0, 1000), 0);
+    quest_repairs_test::isolate();
     const std::optional<Vec3f> ground = openGround();
     ASSERT_TRUE(ground);
     auto items = tapes.totalItemCount(item);
+    auto groundItems = tapes.custom([item] { return seer_test::droppedCopies(item); });
     auto gold = tapes.gold();
     auto topic = tapes.custom([&drop] { return topicAt(drop.npc, drop.slot); });
+    int target = -1;
+    auto state = tapes.custom([&target]() -> std::optional<AIState> {
+        if (target < 0)
+            return std::nullopt;
+        return pActors[target].aiState;
+    });
     test.startTaping();
     game.tick();
 
     for (int fallen = 0; fallen < 40 && droppedSprite(item) == -1; ++fallen) {
         game.teleportTo(engine->_currentLoadedMapId, *ground, 0);
-        Actor *monster = game.spawnMonster(*ground + Vec3f(250, 0, 0), static_cast<MonsterId>(drop.monster), SPAWN_DUMMY);
+        Vec3f spawn = *ground + Vec3f(250, 0, 0);
+        spawn.z = pOutdoor->pTerrain.heightByPos(spawn);
+        Actor *monster = game.spawnMonster(spawn, static_cast<MonsterId>(drop.monster), SPAWN_DUMMY);
+        monster->hp = 1;
         monster->monsterInfo.ac = 0;
-        ASSERT_NO_FATAL_FAILURE(lootActor(game, monster->id));
+        monster->monsterInfo.goldDiceRolls = 0;
+        monster->monsterInfo.treasureDropChance = 0;
+        target = monster->id;
+        ASSERT_NO_FATAL_FAILURE(lootActor(game, target, state));
+        target = -1;
         for (int frame = 0; frame < 100 && std::ranges::any_of(pSpriteObjects, [item](const SpriteObject &sprite) {
                  return sprite.uObjectDescID && sprite.containing_item.itemId == item && sprite.vVelocity != Vec3f();
              }); ++frame)
@@ -634,6 +673,7 @@ void runDrop(EngineController &game, TestController &test, CommonTapeRecorder &t
     test.stopTaping();
 
     EXPECT_EQ(items, tape(0, 1, 0));
+    EXPECT_EQ(groundItems, tape(0, 1, 0));
     EXPECT_EQ(gold.adjacentDeltas(), tape(drop.gold));
     EXPECT_EQ(topic, tape(topicAt(drop.npc, drop.slot))); // The buyer keeps buying.
 }
@@ -712,8 +752,10 @@ GAME_TEST(MM8Round52QuestItems, AnointedHerbPotion) {
 
 GAME_TEST(MM8Round52QuestItems, IdolOfTheSnake) {
     // Hiss asks for the Idol of the Snake from the Abandoned Temple and pays for it once.
-    quest_items_test::runErrand(game, test, tapes, {"out01.odm", 224, 89, 0, 182, 183, 630, 746, 628, 2000, 7500, 111, 51, 0,
-                                                    {"d05.blv", Vec3f(-3008, -1696, 2464), 100}});
+    namespace qi = quest_items_test;
+    constexpr qi::ChestApproach approach{Vec3f(10368, 3500, -639), 90, 3867};
+    qi::runErrand(game, test, tapes, {"out01.odm", 224, 89, 0, 182, 183, 630, 746, 628, 2000, 7500, 111, 51, 0,
+                                     {"d05.blv", Vec3f(-3008, -1696, 2464), 100, approach}});
 }
 
 GAME_TEST(MM8Round52QuestItems, DrumOfVictory) {
@@ -759,7 +801,7 @@ GAME_TEST(MM8Round52QuestItems, FalseReport) {
     auto experience = tapes.totalExperience();
     auto quest = tapes.questBit(static_cast<QuestBit>(117));
     auto lost = tapes.questBit(static_cast<QuestBit>(282));
-    auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(61)]; });
+    auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits.test(static_cast<AwardId>(61)); });
     auto arion = tapes.custom([] { return qi::topicAt(4, 1); });
     auto stanley = tapes.custom([] { return pNPCStats->pNPCData[296].house; });
     auto text = tapes.custom([] { return current_npc_text; });
@@ -886,23 +928,31 @@ GAME_TEST(MM8Round52QuestItems, SeerReturnsALostHeart) {
     MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
     constexpr ItemId heart = static_cast<ItemId>(606);
     ASSERT_NO_FATAL_FAILURE(qr::begin(game));
-    ASSERT_NO_FATAL_FAILURE(qr::takeHeart(game, qr::hearts[1]));
-    ASSERT_NO_FATAL_FAILURE(qr::portalOut(game)); // Leaving with the Heart sets its "I lost it" bit.
-    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(205)]);
-    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, heart));
-    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
-    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
-
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    auto lost = tapes.questBit(static_cast<QuestBit>(205));
     auto text = tapes.custom([] { return current_npc_text; });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    auto copies = tapes.custom([heart] { return seer_test::carriedCopies(heart); });
+    auto copies = tapes.totalItemCount(heart);
     test.startTaping();
+    game.tick();
+    autoSave();
+    ASSERT_NO_FATAL_FAILURE(qr::takeHeart(game, qr::hearts[1]));
+    ASSERT_NO_FATAL_FAILURE(qr::portalOut(game)); // Leaving with the Heart sets its "I lost it" bit.
+    ASSERT_NO_FATAL_FAILURE(quest_items_test::waitUntilReady(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, heart));
+    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+    ASSERT_NO_FATAL_FAILURE(quest_items_test::waitUntilReady(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
     test.stopTaping();
-    EXPECT_EQ(text.back(), seer_test::recovered());
-    EXPECT_EQ(held, tape(ITEM_NULL, heart));
-    EXPECT_EQ(copies, tape(0, 1));
+    EXPECT_EQ(lost, tape(false, true));
+    EXPECT_CONTAINS(text, seer_test::recovered());
+    EXPECT_EQ(text.back(), seer_test::refused());
+    EXPECT_EQ(held, tape(ITEM_NULL, heart, ITEM_NULL, heart, ITEM_NULL));
+    EXPECT_EQ(copies, tape(0, 1, 0, 1));
 }
 
 GAME_TEST(MM8Round52QuestItems, SeerReturnsALostHerbPotion) {
@@ -966,9 +1016,11 @@ GAME_TEST(MM8Round52QuestItems, SeerGivesNothingForAHandedInHerbPotion) {
     auto quest = tapes.questBit(static_cast<QuestBit>(109));
     auto potions = tapes.totalItemCount(potion);
     auto text = tapes.custom([] { return current_npc_text; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(qi::fetchHerbPotion(game));
+    autoSave();
     ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out01.odm", 229, 79));
     ASSERT_NO_FATAL_FAILURE(qi::ask(game, 0));
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
@@ -979,6 +1031,7 @@ GAME_TEST(MM8Round52QuestItems, SeerGivesNothingForAHandedInHerbPotion) {
     EXPECT_EQ(quest, tape(false, true, false));
     EXPECT_EQ(potions, tape(0, 1, 0));
     EXPECT_EQ(text.back(), seer_test::refused());
+    EXPECT_EQ(held.back(), ITEM_NULL);
 }
 
 GAME_TEST(MM8EarnedPromotions, ClericEarnsPriestOfLightWithTheTempleIdol) {

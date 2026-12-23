@@ -3,11 +3,15 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <charconv>
+#include <cstdlib>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -454,17 +458,48 @@ static int requireMM8Class(Class classType) {
     return *native;
 }
 
+std::optional<int> customCreationPointBudget() {
+    if (!engine->config->gameplay.FixCreationPointBudget.value())
+        return std::nullopt;
+    const char *flag = std::getenv("ENROTH_CREATION_POINT_POOL");
+    if (!flag)
+        return std::nullopt;
+    const std::string_view value(flag);
+    const char *end = value.data() + value.size();
+    int points = 0;
+    const auto [parsedEnd, error] = std::from_chars(value.data(), end, points);
+    const int createdCharacters = engine->gameTitle() == GameTitle::MM8 ? 1 : static_cast<int>(pParty->pCharacters.size());
+    if (error != std::errc() || parsedEnd != end || points < 10 * createdCharacters || points > 200 * createdCharacters)
+        return std::nullopt;
+    return points;
+}
+
+bool canFinishCreationPointAllocation() {
+    const int remaining = CharacterCreation_GetUnspentAttributePointCount();
+    if (remaining == 0)
+        return true;
+    if (remaining < 0 || !customCreationPointBudget())
+        return false;
+
+    for (const Character &character : pParty->pCharacters)
+        for (Attribute stat : allStatAttributes())
+            if (character.increasedCreationAttribute(stat, remaining) != character._stats[stat])
+                return false;
+    return true;
+}
+
 //----- (00490913) --------------------------------------------------------
 int CharacterCreation_GetUnspentAttributePointCount() {
+    const auto customBudget = customCreationPointBudget();
     if (engine->gameTitle() == GameTitle::MM8) {
         const Character &hero = pParty->pCharacters.rosterAt(0);
         std::array<int, mm8::kStatCount> stats;
         for (Attribute stat : allStatAttributes())
             stats[std::to_underlying(stat)] = hero._stats[stat];
-        return mm8::creationPointsRemaining(mm8::characterClassForm(hero).rules.startingStats, stats);
+        return mm8::creationPointsRemaining(mm8::characterClassForm(hero).rules.startingStats, stats, customBudget.value_or(mm8::kCreationPointBudget));
     }
     if (engine->gameTitle() == GameTitle::MM6) {
-        int remaining = 50;
+        int remaining = customBudget.value_or(50); // MM6.exe 0x4848D8.
         const mm6::CreationRules &rules = mm6::creationRules();
         for (const Character &character : pParty->pCharacters) {
             const int classId = std::to_underlying(character.classType);
@@ -477,8 +512,8 @@ int CharacterCreation_GetUnspentAttributePointCount() {
         return remaining;
     }
 
-    int CurrentStatValue = 50;
-    int RemainingStatPoints = 50;
+    int CurrentStatValue;
+    int RemainingStatPoints = customBudget.value_or(50); // MM7-Rel.exe 0x490912.
     int StatBaseValue;
     int PenaltyMult;
     int BonusMult;
@@ -3726,39 +3761,23 @@ void Character::DecreaseAttribute(Attribute eAttribute) {
 
 //----- (004905F5) --------------------------------------------------------
 // signed int  PartyCreation_BtnPlusClick(Character *this, int eAttribute)
-void Character::IncreaseAttribute(Attribute eAttribute) {
-    if (engine->gameTitle() == GameTitle::MM8) {
-        const auto &rule = mm8::characterClassForm(*this).rules.startingStats[std::to_underlying(eAttribute)];
-        _stats[eAttribute] = mm8::increasedCreationStat(rule, _stats[eAttribute], CharacterCreation_GetUnspentAttributePointCount());
-        return;
-    }
-    if (engine->gameTitle() == GameTitle::MM6) {
-        if (_stats[eAttribute] < 25 && CharacterCreation_GetUnspentAttributePointCount() > 0)
-            ++_stats[eAttribute];
-        return;
-    }
-    int maxValue;            // ebx@1
-    signed int baseStep;     // edi@1
-    signed int tmp;          // eax@17
-    signed int result;       // eax@18
-    int baseValue;           // [sp+Ch] [bp-8h]@1
-    signed int droppedStep;  // [sp+10h] [bp-4h]@1
+void Character::IncreaseAttribute(Attribute attribute) {
+    _stats[attribute] = increasedCreationAttribute(attribute, CharacterCreation_GetUnspentAttributePointCount());
+}
 
-    maxValue = creationAttribute(*this, eAttribute).uMaxValue;
-    baseStep = creationAttribute(*this, eAttribute).uBaseStep;
-    baseValue = creationAttribute(*this, eAttribute).uBaseValue;
-    droppedStep = creationAttribute(*this, eAttribute).uDroppedStep;
-    CharacterCreation_GetUnspentAttributePointCount();
-    int *statToChange = &this->_stats[eAttribute];
-    if (*statToChange < baseValue) {
-        tmp = baseStep;
-        baseStep = droppedStep;
-        droppedStep = tmp;
+int Character::increasedCreationAttribute(Attribute attribute, int remaining) const {
+    const int current = _stats[attribute];
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto &rule = mm8::characterClassForm(*this).rules.startingStats[std::to_underlying(attribute)];
+        return mm8::increasedCreationStat(rule, current, remaining);
     }
-    result = CharacterCreation_GetUnspentAttributePointCount();
-    if (result >= droppedStep) {
-        if (baseStep + *statToChange <= maxValue) *statToChange += baseStep;
-    }
+    if (engine->gameTitle() == GameTitle::MM6)
+        return current < 25 && remaining > 0 ? current + 1 : current;
+
+    const auto rule = creationAttribute(*this, attribute);
+    const int gain = current < rule.uBaseValue ? rule.uDroppedStep : rule.uBaseStep;
+    const int cost = current < rule.uBaseValue ? rule.uBaseStep : rule.uDroppedStep;
+    return remaining >= cost && current + gain <= rule.uMaxValue ? current + gain : current;
 }
 
 //----- (0049070F) --------------------------------------------------------

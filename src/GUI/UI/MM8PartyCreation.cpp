@@ -308,7 +308,8 @@ void GUIWindow_MM8PartyCreation::Update() {
     }
     if (_showIncomplete) {
         Recti popup(203, 188, 245, 94);
-        DrawMessageBox(popup, "Choose two optional skills, and spend all bonus points.");
+        DrawMessageBox(popup, customCreationPointBudget() ? "Choose two optional skills and spend the points your attributes can still use." :
+                       "Choose two optional skills, and spend all bonus points.");
     }
 }
 
@@ -458,7 +459,7 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             break;
         }
         case UIMSG_PlayerCreationClickOK:
-            if (CharacterCreation_GetUnspentAttributePointCount() == 0 && hero.GetSkillIdxByOrder(3) != SKILL_INVALID) {
+            if (canFinishCreationPointAllocation() && hero.GetSkillIdxByOrder(3) != SKILL_INVALID) {
                 hero.health = hero.GetMaxHealth();
                 hero.mana = hero.GetMaxMana();
                 uGameState = GAME_STATE_STARTING_NEW_GAME;
@@ -478,7 +479,7 @@ bool GUIWindow_MM8PartyCreation::completeCreation() {
         return false;
     const auto &hero = pParty->pCharacters.rosterAt(0);
     if (mm8::characterClassIdentity(hero) != selectedClass(hero.uCurrentFace) ||
-        CharacterCreation_GetUnspentAttributePointCount() != 0)
+        !canFinishCreationPointAllocation())
         return false;
     const auto &identity = _appearances.at(_appearanceIndex);
     if (hero.uCurrentFace != identity.nativeShadow || (hero.mm8Appearance ?

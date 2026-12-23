@@ -191,6 +191,7 @@ class Character {
     Skill GetSkillIdxByOrder(signed int order);
     void DecreaseAttribute(Attribute eAttribute);
     void IncreaseAttribute(Attribute eAttribute);
+    int increasedCreationAttribute(Attribute attribute, int remaining) const;
     void resetTempBonuses();
     Color GetStatColor(Attribute uStat) const;
     bool DiscardConditionIfLastsLongerThan(Condition uCondition, Time time);
@@ -448,6 +449,8 @@ class Character {
 void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int a4);
 bool IsDwarfPresentInParty(bool b);
 bool isBodyTypeInParty(BodyType bodyType);
+std::optional<int> customCreationPointBudget();
+bool canFinishCreationPointAllocation();
 int CharacterCreation_GetUnspentAttributePointCount();
 
 /**

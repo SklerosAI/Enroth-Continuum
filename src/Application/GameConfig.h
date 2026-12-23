@@ -169,6 +169,9 @@ class GameConfig : public Config {
         Bool FixMutedMusicResume = {this, "fix_muted_music_resume", true,
             "MM6, MM7 and MM8. Keep a muted music track paused when focus returns or a dialog closes."};
 
+        Bool FixCreationPointBudget = {this, "fix_creation_point_budget", true,
+            "Honor the optional Atlas creation point pool for new characters in MM6, MM7 and MM8."};
+
         Int ArtifactLimit = {this, "artifact_limit", 13, &ValidateArtifactLimit,
             "Max number of artifacts that the game can generate as loot in any one playthrough. Use 0 for unlimited."};
 

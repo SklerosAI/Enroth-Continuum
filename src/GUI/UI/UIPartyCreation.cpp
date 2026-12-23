@@ -292,7 +292,7 @@ void CreateParty_EventLoop() {
         case UIMSG_PlayerCreationClickOK:
             new OnButtonClick(engine->gameTitle() == GameTitle::MM6 ? mm6::party_creation::kOkPressed : Pointi(580, 431),
                               {0, 0}, pPlayerCreationUI_BtnOK);
-            if (CharacterCreation_GetUnspentAttributePointCount() || !PlayerCreation_Choose4Skills()) {
+            if (!canFinishCreationPointAllocation() || !PlayerCreation_Choose4Skills()) {
                 errorMessageExpireTime = animTimer->time() + Duration::fromRealtimeSeconds(4); // show message for 4 seconds
             } else {
                 uGameState = GAME_STATE_STARTING_NEW_GAME;
@@ -370,8 +370,13 @@ bool PartyCreationUI_Loop() {
     pTurnEngine->End(false);
 
     pParty->Reset();
-    if (engine->gameTitle() != GameTitle::MM8)
+    if (engine->gameTitle() != GameTitle::MM8) {
         pParty->createDefaultParty();
+        if (engine->gameTitle() == GameTitle::MM7 && customCreationPointBudget()) {
+            for (Character &character : pParty->pCharacters)
+                character.SetInitialStats();
+        }
+    }
 
     pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
     pNPCStats->pGroups = pNPCStats->pOriginalGroups;
@@ -740,9 +745,11 @@ void GUIWindow_PartyCreation::Update() {
              colorTable.White, unspent_attribute_bonus_label, pGUIWindow_CurrentMenu->frameRect);
 
     if (errorMessageExpireTime > animTimer->time()) {
-        auto& sHint = pBonusNum < 0 ? localization->str(LSTR_YOU_CANT_SPEND_MORE_THAN_50_POINTS) : localization->str(LSTR_CREATE_PARTY_CANNOT_BE_COMPLETED_UNLESS);
+        const std::string hint = customCreationPointBudget() ?
+            "Choose the remaining skills and spend the points your attributes can still use." :
+            localization->str(pBonusNum < 0 ? LSTR_YOU_CANT_SPEND_MORE_THAN_50_POINTS : LSTR_CREATE_PARTY_CANNOT_BE_COMPLETED_UNLESS);
         Recti popupRect(170, 140, 300, 100);
-        DrawMessageBox(popupRect, sHint);
+        DrawMessageBox(popupRect, hint);
     }
 
     // force draw so overlays dont get muddled

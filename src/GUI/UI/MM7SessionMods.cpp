@@ -11,6 +11,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Mods/MM8PrivateMods.h"
+#include "Engine/Objects/Character.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/ItemTable.h"
@@ -81,6 +82,8 @@ GUIWindow_MM7SessionMods::GUIWindow_MM7SessionMods()
 }
 
 void GUIWindow_MM7SessionMods::Update() {
+    const auto budget = customCreationPointBudget();
+    const std::string creationBudget = "Creation point pool: " + (budget ? std::to_string(*budget) : "Native");
     if (engine->gameTitle() == GameTitle::MM8) {
         render->FillRect({0, 0, 640, 480}, colorTable.Tacha);
         render->FillRect({12, 12, 616, 456}, colorTable.CarnabyTan);
@@ -110,7 +113,8 @@ void GUIWindow_MM7SessionMods::Update() {
             "Custom recruits: " + customRecruitStatus(catalog),
             "Fresh vendor stock: " + onOff(mm8::mods::vendorRefreshEnabled(GameTitle::MM8)),
             "Horseshoe choices: " + onOff(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8)),
-            "Arena torches: " + arenaTorchStatus()
+            "Arena torches: " + arenaTorchStatus(),
+            creationBudget
         };
         int y = 136;
         for (const auto &row : rows) {
@@ -142,19 +146,20 @@ void GUIWindow_MM7SessionMods::Update() {
     DrawText(assets->pFontLucida.get(), {38, 66}, colorTable.White, "Active in this MM7 session", frameRect);
 
     const GameTitle title = engine->gameTitle();
-    const std::array<std::string, 7> rows = {
+    const std::array rows = {
         "Custom portraits: " + std::to_string(assets->customPortraitCount()) + " of 4 loaded",
         "Armor AC overrides: " + std::to_string(pItemTable->privateArmorOverrideCount()) + " loaded",
         "Fresh vendor stock: " + onOff(mm7::mods::vendorRefreshEnabled(title)),
         "All Artifacts + Storage: " + onOff(mm7::mods::allArtifactsStorageEnabled(title)),
         "Monster loot rerolls: " + onOff(fortunesTurnSwitchedOn()),
         "Chests & other loot: " + onOff(mm7::mods::chestRerollEnabled(title) && engine->config->gameplay.OtherLootRerollInGame.value()),
-        "Dragoon class: " + onOff(mm7::mods::dragoonClassEnabled(title))
+        "Dragoon class: " + onOff(mm7::mods::dragoonClassEnabled(title)),
+        creationBudget
     };
     int y = 101;
     for (const std::string &row : rows) {
         DrawText(assets->pFontLucida.get(), {38, y}, colorTable.PaleCanary, row, frameRect);
-        y += 25;
+        y += 22;
     }
     DrawText(assets->pFontLucida.get(), {38, 279}, colorTable.White, "Change launch options in Atlas.", frameRect);
     drawButton({172, 305, 132, 28}, "Back");

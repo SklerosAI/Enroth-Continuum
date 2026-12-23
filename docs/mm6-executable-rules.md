@@ -106,6 +106,7 @@ source with a comment naming the original address:
 
 | Rule | Value | Source | Original |
 |---|---|---|---|
+| Character creation | 50 points shared across four characters | `CharacterCreation_GetUnspentAttributePointCount` in `Character.cpp` | `0x4848D8`, party loop `0x484946–0x484952` |
 | First Aid heal | 5, 7, 10 by mastery | `MM6FirstAidRules.cpp` | `0x427E25` |
 | Power Cure heal | 10 + 2 × skill, every mastery | `MM6PowerCureRules.cpp` | `0x428591` |
 | Condition cure window | Seconds per skill point, see below | `MM6TimedCureRules.cpp` | `0x426355`, `0x426B01`, `0x427534`, `0x427741`, `0x4279FC`, `0x427D8C` |

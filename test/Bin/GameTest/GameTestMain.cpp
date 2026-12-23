@@ -1457,7 +1457,9 @@ int platformMain(int argc, char **argv) {
         const bool originalSaveRun = originalMm8Save && GTEST_FLAG_GET(also_run_disabled_tests) && originalSaveDir && *originalSaveDir;
         const bool mm8SaveLoadCapture = opts.gameTitle == GameTitle::MM8 && filter == "MM8FrameComposition.DISABLED_CaptureSaveLoad" &&
             GTEST_FLAG_GET(also_run_disabled_tests);
-        const bool usesAutomaticMm8Profile = (originalSaveRun || mm8SaveSchema || mm8SaveLoadCapture) && !opts.listRequested;
+        const bool mm8CreationBudgetSave = opts.gameTitle == GameTitle::MM8 && GTEST_FLAG_GET(also_run_disabled_tests) &&
+            filter == "MM8CreationPointBudget.DISABLED_SurplusCanStartAndRecruitAndReloadKeepStats";
+        const bool usesAutomaticMm8Profile = (originalSaveRun || mm8SaveSchema || mm8SaveLoadCapture || mm8CreationBudgetSave) && !opts.listRequested;
         if (usesAutomaticMm8Profile) {
             const bool requiredRenderMode = mm8SaveLoadCapture ? opts.offscreenCapture && !opts.headless : opts.headless && !opts.offscreenCapture;
             if (!requiredRenderMode || opts.dataPath.isEmpty() || !opts.mm8DisposableProfile.isEmpty())

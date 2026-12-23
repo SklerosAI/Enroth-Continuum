@@ -19,8 +19,8 @@ inline void requireCreationStat(const StartingStat &rule) {
 
 /** Native creation points use the class's stat exchange rates, not MM7's race table. */
 inline int creationPointsRemaining(const std::array<StartingStat, kStatCount> &rules,
-                                   const std::array<int, kStatCount> &stats) {
-    int remaining = kCreationPointBudget;
+                                   const std::array<int, kStatCount> &stats, int budget = kCreationPointBudget) {
+    int remaining = budget;
     for (int i = 0; i < kStatCount; ++i) {
         const StartingStat &rule = rules[i];
         requireCreationStat(rule);

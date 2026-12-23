@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <set>
 #include <string>
@@ -54,6 +55,40 @@ static AccessibleVector<int> fireballBurstHeights() {
         if (object.uObjectDescID != 0 && object.spriteId == SPRITE_SPELL_FIRE_FIREBALL_IMPACT)
             result.push_back(std::lround(object.vPosition.z));
     return result;
+}
+
+static void killMonsterWithKinAcrossTheMap(EngineController &game, TestController &test, ActorTapeRecorder &actorTapes, MonsterId id) {
+    // The party fights a monster at 1 HP in one corner of the map, with one of its kin close by and another in the
+    // opposite corner, about 65600 units away.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(true); // The corner may be water.
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-23600, -23200, 0), 0);
+    game.tick();
+    const Vec3f target = pParty->pos + Vec3f(400, 0, 0);
+    Actor *victim = game.spawnMonster(target, id, SPAWN_DUMMY);
+    victim->hp = 1;
+    const int monster = victim->id;
+    std::array<int, 2> kin;
+    for (int i = 0; const Vec3f &offset : {Vec3f(1600, 0, 0), Vec3f(46400, 46400, 0)}) {
+        Actor *actor = game.spawnMonster(target + offset, id, SPAWN_STATIONARY | SPAWN_FRIENDLY);
+        actor->hostilityGroup = pActors[monster].hostilityGroup; // Friendly kin, still of the monster's faction.
+        kin[i++] = actor->id;
+    }
+
+    auto monsterTape = actorTapes.aiState(monster);
+    auto kinTape = actorTapes.custom({kin[0], kin[1]}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+    test.startTaping();
+    game.pointMouseAtActor(monster);
+    for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    test.stopTaping();
+
+    EXPECT_CONTAINS(monsterTape, Dying);
+    EXPECT_EQ(kinTape.frontBack(), tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY}, {HOSTILITY_LONG, HOSTILITY_FRIENDLY}));
 }
 
 GAME_TEST(MM7Combat, DragoonVitalsAdvanceAtEachPromotion) {
@@ -630,4 +665,16 @@ GAME_TEST(MM7Combat, LosingMovieOnEmeraldIslandGivesTheMusicBack) {
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_VIDEO, SCREEN_GAME));
     EXPECT_EQ(timerTape, tape(false, true, false));
     EXPECT_EQ(musicTape, tape(false, true, false));
+}
+
+GAME_TEST(MM7Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
+    // Kin of a monster the party killed turned hostile from across the map, their distance overflowed and counted as
+    // near.
+    killMonsterWithKinAcrossTheMap(game, test, actorTapes, MONSTER_GOBLIN_A);
+}
+
+GAME_TEST(MM6Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
+    // Kin of a monster the party killed turned hostile from across the map, their distance overflowed and counted as
+    // near.
+    killMonsterWithKinAcrossTheMap(game, test, actorTapes, static_cast<MonsterId>(39));
 }

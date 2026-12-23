@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
@@ -43,14 +44,14 @@ inline int aiDistanceToParty(const Actor &actor, const Vec3f &partyPosition) {
 inline int attackDistanceToParty(const Actor &actor, const Vec3f &partyPosition) {
     const Vec3f delta = partyPosition - actor.pos;
     const Vec3i integerDelta(static_cast<int>(delta.x), static_cast<int>(delta.y), static_cast<int>(delta.z));
-    const int squared = integerDelta.lengthSqr();
-    int distance = squared;
+    const int64_t squared = integerDelta.lengthSqr();
+    int64_t distance = squared;
     if (squared > 1) {
-        distance = static_cast<int>(std::sqrt(squared));
+        distance = static_cast<int64_t>(std::sqrt(squared));
         if (squared - distance * distance >= distance - 1) // MM6.exe 0x445343.
             ++distance;
     }
-    return std::max(0, distance - actor.radius);
+    return static_cast<int>(std::max<int64_t>(0, distance - actor.radius));
 }
 
 /**

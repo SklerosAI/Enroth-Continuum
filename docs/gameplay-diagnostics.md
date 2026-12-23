@@ -148,13 +148,18 @@ modification time are checked instead. A refused move leaves no folder behind. F
 process.
 
 Writing an autosave, quicksave or crash save retains the slot's unreadable primary or backup once the new save is
-durable. Writing any slot retains an unreadable backup behind a valid primary. A valid backup is never retained.
+durable. Writing any slot retains an unreadable backup behind a valid primary. A valid backup is never retained. An
+MM8 save that loads with the standby Dragoon resources while the Dragoon option is off counts as valid.
 
-Opening MM8's Load menu also moves fully read files with a malformed native envelope or header out of the active saves
-folder, when `gameplay.fix_mm8_quarantine_damaged_saves` is enabled (the default). A valid backup stays usable.
+Each write and each retention holds an exclusive lock on the profile's `saves` folder, so two game processes that share
+a profile take turns. A process waits about five seconds for the other one and then refuses its save without changing
+any file.
+
+Opening MM8's Load menu also moves fully read files with a malformed native envelope or header, unterminated header
+text included, out of the active saves folder, when `gameplay.fix_mm8_quarantine_damaged_saves` is enabled (the default). A valid backup stays usable.
 Compatibility refusals, missing runtime resources, unreadable files and unclassified semantic failures are not
 quarantined there. The Save menu does not initiate quarantine. Atlas reports retained files of all three games when it
-starts or returns from MM6, MM7 or MM8 and offers Show File. Acknowledging that notice retains the save. The optional Fix with Claude scaffold
+starts or returns from MM6, MM7 or MM8 and offers Show File. It does not report a retained file larger than 64 MiB yet. Acknowledging that notice retains the save. The optional Fix with Claude scaffold
 requires a new per-save review and explicit Send this save action. Without a configured CLI/destination it remains
 disabled. Returned candidates stay separate and unvalidated. See [the launcher](../launcher/README.md#optional-per-save-mm8-repair-scaffold).
 

@@ -908,3 +908,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   copied-owner save/reload and native startup checks. Protected owner state and MM7 are preserved. Ordinary owner retest remains open.
 - 2026-12-23: MM6, MM7 and MM8 share one save slot rule and retain unreadable saves in `quarantined-saves` with a
   notice. Valid backups load and are never hidden. Atlas reports retained saves of all three games.
+- 2026-12-23: Save writes that share a profile take turns on a folder lock, oversized saves are retained instead of
+  blocking their slot, and the Load menu and F9 use the file loadGame loads.

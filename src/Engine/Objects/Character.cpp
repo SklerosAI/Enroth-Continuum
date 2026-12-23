@@ -2053,7 +2053,7 @@ static int hiredWeaponSkillBonus() {
 }
 
 static int hiredWeaponSkillRecoveryBonus() {
-    return engine->config->gameplay.FixWeaponSkillHirelings.value() ? hiredWeaponSkillBonus() : 0;
+    return engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixWeaponSkillHirelings.value() ? hiredWeaponSkillBonus() : 0;
 }
 
 //----- (0048E1B5) --------------------------------------------------------

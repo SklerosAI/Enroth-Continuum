@@ -1118,14 +1118,18 @@ void ODM_UpdateUserInputAndOther() {
     if (pParty->pos.x < -maxPartyAxisDistance || pParty->pos.x > maxPartyAxisDistance ||
         pParty->pos.y < -maxPartyAxisDistance || pParty->pos.y > maxPartyAxisDistance) {
         MapDestination destination = pOutdoor->getTravelDestination(pParty->pos.x, pParty->pos.y);
-        const bool mm6PartyStatePermits = engine->config->gameplay.FixFlyingBorderOffer.value()
-            ? mm6::borderOfferPartyStatePermits(GameTitle::MM6, pParty->uFlags, pParty->bFlying)
-            : mm6::borderOfferPartyFlagsPermit(GameTitle::MM6, pParty->uFlags);
-        const bool mm6PartyKnockedOut = engine->config->gameplay.FixKnockedOutBorderOffer.value() && pParty->canActCount() == 0; // The open dialog would hold off the party death check.
-        const bool partyStateBlocks = engine->gameTitle() == GameTitle::MM6
-            ? !mm6PartyStatePermits || mm6PartyKnockedOut
-            : !engine->IsUnderwater() && (pParty->isAirborne() || (pParty->uFlags & (PARTY_FLAG_STANDING_ON_WATER | PARTY_FLAG_WATER_DAMAGE)) ||
-                                          pParty->uFlags & PARTY_FLAG_BURNING || pParty->bFlying);
+        bool partyStateBlocks;
+        if (engine->gameTitle() == GameTitle::MM6) {
+            const bool permits = engine->config->gameplay.FixFlyingBorderOffer.value()
+                ? mm6::borderOfferPartyStatePermits(GameTitle::MM6, pParty->uFlags, pParty->bFlying)
+                : mm6::borderOfferPartyFlagsPermit(GameTitle::MM6, pParty->uFlags);
+            const bool knockedOut = engine->config->gameplay.FixKnockedOutBorderOffer.value() && pParty->canActCount() == 0;
+            partyStateBlocks = !permits || knockedOut;
+        } else {
+            partyStateBlocks = !engine->IsUnderwater() &&
+                (pParty->isAirborne() || (pParty->uFlags & (PARTY_FLAG_STANDING_ON_WATER | PARTY_FLAG_WATER_DAMAGE)) ||
+                 pParty->uFlags & PARTY_FLAG_BURNING || pParty->bFlying);
+        }
         if (partyStateBlocks || destination.map() == MAP_INVALID) {
             pParty->pos.x = std::clamp(pParty->pos.x, -maxPartyAxisDistance, maxPartyAxisDistance);
             pParty->pos.y = std::clamp(pParty->pos.y, -maxPartyAxisDistance, maxPartyAxisDistance);

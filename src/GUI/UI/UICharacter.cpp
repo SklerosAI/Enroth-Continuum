@@ -2114,7 +2114,9 @@ static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage
         // TODO(pskelton): #time check tickcount usage here
         render->BlendTextures(x, y, item_texture, enchantment_texture, platform->tickCount() / 10, 0, 255);
     } else {
-        const auto tint = mm8::inventoryItemTint(engine->gameTitle(), engine->config->gameplay.FixMM8BrokenItemTint.value(),
+        const GameTitle title = engine->gameTitle();
+        const bool fixedTint = title == GameTitle::MM8 && engine->config->gameplay.FixMM8BrokenItemTint.value();
+        const auto tint = mm8::inventoryItemTint(title, fixedTint,
             current_screen_type == SCREEN_HOUSE, item->IsBroken(), item->IsIdentified(),
             engine->config->gameplay.ShowUndentifiedItem.value() || id);
         render->DrawQuad2D(item_texture, {x, y}, tint.value_or(colorTable.White));

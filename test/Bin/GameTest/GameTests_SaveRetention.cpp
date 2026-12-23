@@ -171,25 +171,28 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
     EXPECT_EQ(loadMenuRefusal("quicksave0.mm8"), std::string());
 }
 
-GAME_TEST(MM8SaveRetention, SavingIntoASlotLeftWithItsBackupKeepsTheBackup) {
-    // A numbered slot that had only its backup left refused every save into it.
+GAME_TEST(MM8SaveRetention, SlotTheLoadMenuRetainedCanBeSavedAgain) {
+    // After the Load menu moved a slot's malformed save aside, the slot kept only its backup and refused every save.
     createClassProfileHero(game);
     NativeSaveProfileForTest profile;
     saveClassProfile(game, true);
     game.tick(100); // Five game minutes pass, so the next save differs.
     saveClassProfile(game, false);
-    ASSERT_EQ(saveNames(profile), (std::set<std::string>{"save000.mm8", "save000.mm8.bak"}));
-    std::filesystem::remove(profile.root() / "saves/save000.mm8");
     const std::string backup = profile.read("saves/save000.mm8.bak");
+    profile.write("saves/save000.mm8", "save cut short");
     auto names = tapes.custom([&] { return saveNames(profile); });
     auto kept = tapes.custom([&] { return profile.read("saves/save000.mm8.bak") == backup; });
-    auto retained = tapes.custom([&] { return profile.retained().size(); });
+    auto retained = tapes.custom([&] { return profile.retained(); });
     test.startTaping();
+    game.tick(); // Record the slot before the Load menu opens.
 
+    loadClassProfile(game, "save000.mm8");
     saveClassProfile(game, false);
 
-    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm8.bak"}, std::set<std::string>{"save000.mm8", "save000.mm8.bak"}));
+    using Names = std::set<std::string>;
+    EXPECT_EQ(names, tape(Names{"save000.mm8", "save000.mm8.bak"}, Names{"save000.mm8.bak"}, Names{"save000.mm8", "save000.mm8.bak"}));
     EXPECT_EQ(kept, tape(true));
-    EXPECT_EQ(retained, tape(0));
+    using Retained = std::map<std::string, std::pair<std::string, std::string>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"save000.mm8", {"mm8", "save cut short"}}}));
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), std::string());
 }

@@ -49,7 +49,7 @@ GAME_TEST(MM8WindowInput, ResizedFullscreenAndRestoredWindowReachTheRecordTabs) 
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
     game.tick(2); // The action opens the record from the next frame's message queue.
     EXPECT_EQ(screen.back(), SCREEN_CHARACTERS);
-    clickWindow(game, {48, 352});
+    clickWindow(game, {60, 440}); // Stats at (48, 352) on the record's 640x480 canvas.
     EXPECT_EQ(tabs.back(), WINDOW_CHARACTER_STATS);
     game.pressAndReleaseKey(PlatformKey::KEY_F11);
     game.tick();
@@ -57,17 +57,17 @@ GAME_TEST(MM8WindowInput, ResizedFullscreenAndRestoredWindowReachTheRecordTabs) 
     game.tick();
     game.resizeWindow(1200, 720); // NullWindow has no desktop to supply the fullscreen size.
     game.tick();
-    clickWindow(game, {20, 422});
+    clickWindow(game, {20, 528});
     EXPECT_EQ(tabs.back(), WINDOW_CHARACTER_STATS);
-    clickWindow(game, {286, 422}); // Skills at (138, 352) on the 800x600 canvas inside the 960x720 content area.
+    clickWindow(game, {327, 528}); // Skills at (138, 352) on the 640x480 canvas inside the 960x720 content area.
     EXPECT_EQ(tabs.back(), WINDOW_CHARACTER_SKILLS);
     game.pressAndReleaseKey(PlatformKey::KEY_F11);
     game.tick();
-    clickWindow(game, {228, 352});
+    clickWindow(game, {285, 440});
     EXPECT_EQ(tabs.back(), WINDOW_CHARACTER_INVENTORY);
     EXPECT_EQ(modes, tape(WINDOW_MODE_WINDOWED, WINDOW_MODE_BORDERLESS, WINDOW_MODE_FULLSCREEN_BORDERLESS, WINDOW_MODE_WINDOWED));
     EXPECT_EQ(presented, tape(Sizei(800, 600), Sizei(1200, 720), Sizei(800, 600)));
-    EXPECT_EQ(internal, tape(Sizei(800, 600)));
+    EXPECT_EQ(internal, tape(Sizei(800, 600), Sizei(640, 480))); // The record draws on the native canvas.
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS));
     test.stopTaping();
     graphics.RenderWidth.setValue(originalRender.w);

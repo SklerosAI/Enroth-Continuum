@@ -369,9 +369,7 @@ static bool variantAsShipped(const MonsterPaletteVariant &variant, const std::fu
     const auto pos = groupPalettes.find(variant.targetId);
     if (pos == groupPalettes.end())
         return true;
-    if (variant.targetId != variant.frameId)
-        return !pos->second.contains(variant.targetId); // A mod pointed these frames at its own palette.
-    return variant.targetId == variant.sourceId || std::ranges::all_of(pos->second, [&](int id) { return id == variant.targetId; });
+    return std::ranges::all_of(pos->second, [&](int id) { return id == variant.frameId; }); // Every frame of every variant's group names its frameId in MM8.
 }
 
 Palette mm8::recolourPalette(const Palette &palette, std::span<const PaletteRecolourRule> rules) {

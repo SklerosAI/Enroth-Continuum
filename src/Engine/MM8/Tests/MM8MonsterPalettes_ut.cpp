@@ -5,6 +5,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
@@ -311,6 +312,25 @@ UNIT_TEST(MM8MonsterPalettes, AModPaletteAtARecolouredIdKeepsItsFamilyAsSupplied
     }
 }
 
+static std::string repointGroups(std::string_view original, std::initializer_list<std::pair<std::string_view, int>> groups) {
+    // Points every frame of each named sprite group at the given palette.
+    std::string result(original);
+    const int frameCount = static_cast<unsigned char>(original[0]) | (static_cast<unsigned char>(original[1]) << 8);
+    std::string_view group;
+    for (int frame = 0; frame < frameCount; frame++) {
+        const size_t offset = 8 + frame * 60;
+        if (result[offset] != '\0')
+            group = std::string_view(result).substr(offset, 4);
+        for (const auto &[prefix, paletteId] : groups) {
+            if (group != prefix)
+                continue;
+            result[offset + 50] = static_cast<char>(paletteId & 0xFF);
+            result[offset + 51] = static_cast<char>(paletteId >> 8);
+        }
+    }
+    return result;
+}
+
 UNIT_TEST(MM8MonsterPalettes, FramesAModRepointedKeepTheirFamilyAsSupplied) {
     // A frame table that already swaps the Water Elemental A and B palettes, or points the Wererat B frames at pal454,
     // is not recoloured on top.
@@ -320,29 +340,33 @@ UNIT_TEST(MM8MonsterPalettes, FramesAModRepointedKeepTheirFamilyAsSupplied) {
     LodReader bitmaps;
     bitmaps.open(data->read("data/bitmaps.lod"));
     const std::string original(data->textData("dsft.bin").str());
-    const int frameCount = static_cast<unsigned char>(original[0]) | (static_cast<unsigned char>(original[1]) << 8);
-    auto repointed = [&](std::initializer_list<std::pair<std::string_view, int>> groups) {
-        std::string result = original;
-        std::string_view group;
-        for (int frame = 0; frame < frameCount; frame++) {
-            const size_t offset = 8 + frame * 60;
-            if (result[offset] != '\0')
-                group = std::string_view(result).substr(offset, 4);
-            for (const auto &[prefix, paletteId] : groups) {
-                if (group != prefix)
-                    continue;
-                result[offset + 50] = static_cast<char>(paletteId & 0xFF);
-                result[offset + 51] = static_cast<char>(paletteId >> 8);
-            }
-        }
-        return result;
-    };
-    for (const auto &[table, family] : {std::pair{repointed({{"m501", 502}, {"m502", 501}}), std::array{501, 502, 503}},
-                                        std::pair{repointed({{"m454", 454}}), std::array{453, 454, 455}}}) {
+    for (const auto &[table, family] : {std::pair{repointGroups(original, {{"m501", 502}, {"m502", 501}}), std::array{501, 502, 503}},
+                                        std::pair{repointGroups(original, {{"m454", 454}}), std::array{453, 454, 455}}}) {
         SCOPED_TRACE(family[0]);
         const std::unordered_map<int, Palette> palettes =
             mm8::monsterPalettes(GameTitle::MM8, table, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
         EXPECT_EQ(palettes.size(), recolouredHashes.size() - 3);
+        for (int paletteId : family)
+            EXPECT_FALSE(palettes.contains(paletteId)) << "pal" << paletteId;
+    }
+}
+
+UNIT_TEST(MM8MonsterPalettes, FramesAModPointedAtAnotherPaletteKeepTheirFamilyAsSupplied) {
+    // Wererat A frames a mod pointed at the Dragon palette left the rest of the Wererats recoloured, and Thunderbird A
+    // frames pointed elsewhere left Thunderbird C recoloured.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    LodReader bitmaps;
+    bitmaps.open(data->read("data/bitmaps.lod"));
+    const std::string original(data->textData("dsft.bin").str());
+    for (const auto &[group, family] : {std::pair{std::string_view("m453"), std::vector{453, 454, 455}},
+                                        std::pair{std::string_view("m553"), std::vector{553, 555}}}) {
+        SCOPED_TRACE(group);
+        const std::string table = repointGroups(original, {{group, 492}});
+        const std::unordered_map<int, Palette> palettes =
+            mm8::monsterPalettes(GameTitle::MM8, table, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
+        EXPECT_EQ(palettes.size(), recolouredHashes.size() - family.size());
         for (int paletteId : family)
             EXPECT_FALSE(palettes.contains(paletteId)) << "pal" << paletteId;
     }

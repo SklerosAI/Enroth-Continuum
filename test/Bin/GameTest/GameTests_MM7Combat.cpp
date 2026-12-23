@@ -133,8 +133,7 @@ static void killMonsterWithKinAcrossTheMap(EngineController &game, TestControlle
     const float eyeToTarget = victim->pos.z + victim->height / 2 - stand.z - pParty->eyeLevel;
     const int pitch = std::lround(std::atan2(eyeToTarget, 180 + pParty->_yawGranularity) * 180 / std::numbers::pi);
     game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
     pParty->pCharacters[0].inventory.clear();

@@ -32,7 +32,7 @@
 static constexpr std::string_view mm8DisposableMarker = ".codex-mm8-disposable-profile";
 static constexpr std::string_view mm8NativeProfileMarker = ".enroth-mm8-profile";
 static constexpr std::array<std::string_view, 3> mm8OriginalSaveFilters = {
-    "MM8OriginalSaves.Autosave", "MM8OriginalSaves.FirstManualSave", "MM8OriginalSaves.SecondManualSave",
+    "MM8OriginalSaves.DISABLED_Autosave", "MM8OriginalSaves.DISABLED_FirstManualSave", "MM8OriginalSaves.DISABLED_SecondManualSave",
 };
 static constexpr std::string_view mm8SaveSchemaFilter = "MM8SaveSchema.OldNeutralMigratesAndFutureRngRefusesBackup";
 static constexpr std::string_view mm8ProfileWriteFilter = "MM8SessionPersistence.DISABLED_WriteNativeProfile";
@@ -1424,7 +1424,8 @@ int platformMain(int argc, char **argv) {
             }
         );
         const bool mm8SaveSchema = opts.gameTitle == GameTitle::MM8 && filter == mm8SaveSchemaFilter;
-        const bool usesAutomaticMm8Profile = ((originalMm8Save && originalSaveDir && *originalSaveDir) || mm8SaveSchema) && !opts.listRequested;
+        const bool originalSaveRun = originalMm8Save && GTEST_FLAG_GET(also_run_disabled_tests) && originalSaveDir && *originalSaveDir;
+        const bool usesAutomaticMm8Profile = (originalSaveRun || mm8SaveSchema) && !opts.listRequested;
         if (usesAutomaticMm8Profile) {
             if (!opts.headless || opts.offscreenCapture || opts.dataPath.isEmpty() || !opts.mm8DisposableProfile.isEmpty())
                 throw Exception("MM8 save compatibility tests require headless mode, explicit game data and a fresh automatic profile.");

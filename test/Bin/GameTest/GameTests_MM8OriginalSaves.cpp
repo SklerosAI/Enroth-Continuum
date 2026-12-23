@@ -284,7 +284,7 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
         GTEST_SKIP() << "Set " << setting << " to the private directory containing the original saves";
     ASSERT_EQ(engine->gameTitle(), title);
     if (title == GameTitle::MM8)
-        ASSERT_TRUE(mm8::startupSessionProfile()) << "Use the exact case filter to create an isolated MM8 profile";
+        ASSERT_TRUE(mm8::startupSessionProfile()) << "Use the exact case filter with --gtest_also_run_disabled_tests to create an isolated MM8 profile";
     const std::filesystem::path root(directory);
     ASSERT_TRUE(root.is_absolute());
     const auto source = root / name;
@@ -378,17 +378,17 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     EXPECT_TRUE(ufs->read(staged).str() == original.str()) << "The original slot changed during import or round-trip";
 }
 
-GAME_TEST(MM8OriginalSaves, Autosave) {
+GAME_TEST(MM8OriginalSaves, DISABLED_Autosave) {
     // An original autosave restores its own world and party through the Load menu.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "autosave.dod");
 }
 
-GAME_TEST(MM8OriginalSaves, FirstManualSave) {
+GAME_TEST(MM8OriginalSaves, DISABLED_FirstManualSave) {
     // An original manual slot can be continued in a separate Enroth Continuum slot.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "save000.dod");
 }
 
-GAME_TEST(MM8OriginalSaves, SecondManualSave) {
+GAME_TEST(MM8OriginalSaves, DISABLED_SecondManualSave) {
     // A second original manual slot restores its own occupied party order and balances.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "save002.dod");
 }

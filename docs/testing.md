@@ -1434,7 +1434,7 @@ The harness helpers (`driveMovementInput`, `fightActorWithAttackInput`) are in
 | `ENROTH_MM6_*_ENABLE` | Individual `DISABLED_` MM6 tests | Admits one gate child, with the exact value the runner sets. |
 | `ENROTH_MM6_MAP_SWEEP_*`, `ENROTH_MM6_COMBAT_SWEEP_*` | `MM6MapSweep` tests | Set by the sweep runners. |
 | `MM6_OFFSCREEN_*`, `MM7_OFFSCREEN_*` | Capture tests | See [Hidden frame captures](#hidden-frame-captures). |
-| `ENROTH_MM8_NATIVE_SAVE_DIR` | `MM8OriginalSaves` | Absolute read-only fixture folder. Run each exact MM8 case as a separate headless selection to create its owner-only temporary profile. |
+| `ENROTH_MM8_NATIVE_SAVE_DIR` | `MM8OriginalSaves` | Absolute read-only fixture folder. Run each exact case separately with `--headless` and `--gtest_also_run_disabled_tests`. |
 | `ENROTH_MM7_NATIVE_SAVE_DIR` | `MM7OriginalSaves.ManualSaveControl` | Absolute read-only fixture folder. The control uses the ordinary RAM test profile. |
 
 `MM8SaveSchema.OldNeutralMigratesAndFutureRngRefusesBackup` uses an automatic disposable profile without

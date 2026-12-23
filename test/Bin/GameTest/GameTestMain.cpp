@@ -591,9 +591,10 @@ static constexpr std::array<std::string_view, 18> mm8FreshCampaignProfileFilters
 };
 static constexpr std::string_view mm8ImportedLetterProfileWriteFilter = "MM8EarlyQuestProfile.DISABLED_ImportAndDeliverLetter";
 static constexpr std::string_view mm8ImportedLetterOfferFilter = "MM8EarlyQuestProfile.DISABLED_ImportAndAcceptLetter";
-static constexpr std::array<std::string_view, 8> mm8EarlyQuestProfileFilters = {
+static constexpr std::array<std::string_view, 10> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
     "MM8EarlyQuestProfile.DISABLED_TrainProgress", "MM8EarlyQuestProfile.DISABLED_VerifyProgress",
+    "MM8EarlyQuestProfile.DISABLED_WriteRegionalCheckpoint", "MM8EarlyQuestProfile.DISABLED_ResumeRegionalCheckpoint",
     mm8ImportedLetterProfileWriteFilter, "MM8EarlyQuestProfile.DISABLED_ContinueImportedLetterReward",
     mm8ImportedLetterOfferFilter,
     "MM8EarlyQuestProfile.DISABLED_VerifyImportedAssignment",

@@ -12,6 +12,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8CampaignCheckpointTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8DungeonFaceTestHelpers.h"
@@ -46,6 +47,8 @@
 
 namespace fresh_campaign {
 
+namespace cp = campaign_checkpoint_test;
+
 constexpr ItemId brazier = static_cast<ItemId>(604);
 constexpr ItemId egg = static_cast<ItemId>(605);
 constexpr std::array<ItemId, 4> hearts = {static_cast<ItemId>(606), static_cast<ItemId>(607), static_cast<ItemId>(608), static_cast<ItemId>(609)};
@@ -54,9 +57,28 @@ constexpr ItemId pirateKey = static_cast<ItemId>(619);
 constexpr ItemId ringOfKeys = static_cast<ItemId>(629);
 constexpr ItemId cannonball = static_cast<ItemId>(662);
 constexpr size_t dyson = 34; // Roster index of Dyson Leland.
+constexpr size_t witness = 4;
 
 bool has(int quest) {
     return pParty->_questBits[static_cast<QuestBit>(quest)];
+}
+
+std::vector<size_t> councilRoster(bool templeAlliance) {
+    return {0, 2, 1, 7, templeAlliance ? dyson : witness};
+}
+
+std::array<bool, 4> lordsFreed() {
+    return {has(49), has(51), has(53), has(55)};
+}
+
+void expectCoalition(const TestTape<cp::Alliances> &alliances, const TestTape<std::vector<size_t>> &roster) {
+    ASSERT_GT(alliances.size(), 0u);
+    const auto &choice = alliances.front();
+    EXPECT_TRUE(choice.minotaurs);
+    EXPECT_NE(choice.temple, choice.necromancers);
+    EXPECT_NE(choice.dragons, choice.dragonHunters);
+    EXPECT_EQ(alliances, tape(choice));
+    EXPECT_EQ(roster, tape(councilRoster(choice.temple)));
 }
 
 int count(ItemId item) {
@@ -109,11 +131,10 @@ void checkpoint(EngineController &game, std::string_view label) {
     const auto saved = journey_test::saved("save000.mm8");
     EXPECT_EQ(pMapTable->GetMapInfo(saved->header().mapName()), engine->_currentLoadedMapId);
     EXPECT_EQ(saved->party()._questBits, pParty->_questBits);
+    EXPECT_EQ(cp::activeRoster(saved->party()), cp::activeRoster(*pParty));
     EXPECT_EQ(saved->party().GetGold(), pParty->GetGold());
     EXPECT_EQ(saved->party().uNumDeaths, 0);
-    const auto files = profileSaveFiles();
-    game.goToMainMenu();
-    EXPECT_TRUE(profileSaveFiles() == files);
+    ASSERT_NO_FATAL_FAILURE(cp::quitWithSaves(game));
 }
 
 void warp(EngineController &game, std::string_view map) {
@@ -126,21 +147,21 @@ void warp(EngineController &game, std::string_view map) {
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
 }
 
-void settle(EngineController &game, MapId destination) {
+void settle(EngineController &game, MapId destination, ScreenType arrivalScreen = SCREEN_GAME) {
     for (int frame = 0; frame < 200; ++frame) {
         if (pGameLoadingUI_ProgressBar->IsActive())
             game.skipLoadingScreen();
         if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_NPC_DIALOGUE)
             game.goToGame();
-        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
-            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+        if (engine->_currentLoadedMapId == destination && current_screen_type == arrivalScreen &&
+            (arrivalScreen != SCREEN_GAME || !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT)))
             return;
         game.tick();
     }
     FAIL() << "The trip to " << pMapTable->pInfos[destination].fileName << " did not settle";
 }
 
-void go(EngineController &game, int event, std::string_view destination) {
+void go(EngineController &game, int event, std::string_view destination, ScreenType arrivalScreen = SCREEN_GAME) {
     // Uses the map's own door or exit that runs the event and confirms the trip.
     const MapId target = pMapTable->GetMapInfo(destination);
     const MapId source = engine->_currentLoadedMapId;
@@ -157,7 +178,7 @@ void go(EngineController &game, int event, std::string_view destination) {
         game.pressGuiButton("Transition_Yes");
         game.tick();
     }
-    ASSERT_NO_FATAL_FAILURE(settle(game, target));
+    ASSERT_NO_FATAL_FAILURE(settle(game, target, arrivalScreen));
 }
 
 void indoorHouse(EngineController &game, int event, int house, int npc) {
@@ -525,9 +546,10 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_03S_SunOfferAndDyson) {
     EXPECT_FALSE(fc::has(20));
     journey_test::closeToGame(game);
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out07.odm"));
-    ASSERT_EQ(pParty->pCharacters.size(), 5u);
-    const size_t leaving = pParty->pCharacters.rosterIdAt(4);
-    ASSERT_NO_FATAL_FAILURE(fc::dismiss(game, leaving));
+    auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(fc::dismiss(game, fc::witness));
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out06.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "d19.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::indoorHouse(game, 203, 181, 11));
@@ -538,7 +560,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_03S_SunOfferAndDyson) {
     ASSERT_EQ(pNPCStats->pNPCData[11].dialogue_4_evt_id, 634u);
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 11, 634));
     ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_MM8_RECRUIT_JOIN));
-    ASSERT_TRUE(pParty->pCharacters.activeIndexForRoster(fc::dyson));
+    test.stopTaping();
+    EXPECT_EQ(roster, tape(fc::councilRoster(false), std::vector<size_t>{0, 2, 1, 7}, fc::councilRoster(true)));
     EXPECT_TRUE(pNPCStats->pNPCData[11].Hired());
     EXPECT_TRUE(fc::has(434));
     journey_test::closeToGame(game);
@@ -596,15 +619,20 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_05D_DragonAlliance) {
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 21, 48));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 21, 49));
     EXPECT_TRUE(fc::has(33));
-    auto alliance = tapes.questBit(static_cast<QuestBit>(22));
+    auto alliances = tapes.custom(fc::cp::alliances);
+    auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
+    auto parley = tapes.questBit(static_cast<QuestBit>(33));
     auto carried = tapes.totalItemCount(fc::egg);
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 21, 49));
     test.stopTaping();
-    EXPECT_EQ(alliance, tape(false, true));
+    ASSERT_GT(alliances.size(), 0u);
+    const bool temple = alliances.front().temple;
+    EXPECT_EQ(alliances, tape(fc::cp::Alliances{!temple, temple, false, false, true}, fc::cp::Alliances{!temple, temple, false, true, true}));
+    EXPECT_EQ(roster, tape(fc::councilRoster(temple)));
+    EXPECT_EQ(parley, tape(true, false));
     EXPECT_EQ(carried, tape(1, 0));
-    EXPECT_FALSE(fc::has(21));
     journey_test::closeToGame(game);
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out05.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-dragon-alliance"));
@@ -640,19 +668,21 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
     // The three alliances form the council, and Elgar sends the party against the Regnan fleet.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
-    ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
-    ASSERT_FALSE(fc::has(34));
+    auto alliances = tapes.custom(fc::cp::alliances);
+    auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     auto formed = tapes.questBit(static_cast<QuestBit>(34));
+    auto fleet = tapes.questBit(static_cast<QuestBit>(36));
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::council(game));
-    test.stopTaping();
-    EXPECT_EQ(formed, tape(false, true));
     EXPECT_FALSE(fc::has(13));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 106));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 107));
-    EXPECT_TRUE(fc::has(36));
     journey_test::closeToGame(game);
+    test.stopTaping();
+    EXPECT_EQ(formed, tape(false, true));
+    EXPECT_EQ(fleet, tape(false, true));
+    ASSERT_NO_FATAL_FAILURE(fc::expectCoalition(alliances, roster));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-council-formed"));
 }
 
@@ -844,6 +874,9 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_14_FourLords) {
     ASSERT_NO_FATAL_FAILURE(fc::ready(game));
     ASSERT_TRUE(pParty->pCharacters[0].inventory.find(fc::ringOfKeys));
     auto ended = tapes.questBit(static_cast<QuestBit>(56));
+    auto lords = tapes.custom(fc::lordsFreed);
+    auto alliances = tapes.custom(fc::cp::alliances);
+    auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::lord(game, 502, "d36.blv", 439, 30, 167));
@@ -853,8 +886,10 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_14_FourLords) {
     ASSERT_NO_FATAL_FAILURE(fc::lord(game, 505, "d39.blv", 441, 29, 169));
     test.stopTaping();
     EXPECT_EQ(ended, tape(false, true));
-    for (int quest : {49, 51, 53, 55})
-        EXPECT_TRUE(fc::has(quest));
+    using Lords = std::array<bool, 4>;
+    EXPECT_EQ(lords, tape(Lords{false, false, false, false}, Lords{false, false, false, true}, Lords{true, false, false, true},
+        Lords{true, false, true, true}, Lords{true, true, true, true}));
+    ASSERT_NO_FATAL_FAILURE(fc::expectCoalition(alliances, roster));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-four-lords"));
 }
 
@@ -863,18 +898,21 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
     // party's alliances say.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
-    ASSERT_TRUE(fc::has(56));
-    ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("pbp.odm"));
     const auto expectedHouses = fc::epilogueHouses(fc::councilHouses());
     auto houses = tapes.custom(fc::councilHouses);
     auto ending = tapes.questBit(static_cast<QuestBit>(228));
+    auto ended = tapes.questBit(static_cast<QuestBit>(56));
+    auto lords = tapes.custom(fc::lordsFreed);
+    auto alliances = tapes.custom(fc::cp::alliances);
+    auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     auto total = tapes.totalExperience();
     auto screens = tapes.screen();
+    auto maps = tapes.map();
     test.startTaping();
     game.tick();
-    autoSave();
-    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(12894, -12153, 257), 270); // Declared warp to the council guild's door.
+    ASSERT_NO_FATAL_FAILURE(fc::go(game, 506, "d10.blv"));
+    ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out02.odm", SCREEN_GAMEOVER_WINDOW));
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
     ASSERT_TRUE(ufs->exists("MM8_Win.Pcx"));
     game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -890,6 +928,10 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
     game.tick();
     test.stopTaping();
     EXPECT_EQ(ending, tape(false, true));
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("pbp.odm"), pMapTable->GetMapInfo("d10.blv"), pMapTable->GetMapInfo("out02.odm")));
+    EXPECT_EQ(ended, tape(true));
+    EXPECT_EQ(lords, tape(std::array{true, true, true, true}));
+    ASSERT_NO_FATAL_FAILURE(fc::expectCoalition(alliances, roster));
     EXPECT_EQ(houses.back(), expectedHouses);
     EXPECT_EQ(total.delta(), 100000 * static_cast<int64_t>(pParty->pCharacters.size()));
     EXPECT_CONTAINS(screens, SCREEN_GAMEOVER_WINDOW);

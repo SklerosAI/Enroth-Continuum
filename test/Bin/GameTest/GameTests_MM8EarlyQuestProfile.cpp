@@ -9,9 +9,11 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BankTempleTestHelpers.h"
+#include "MM8CampaignCheckpointTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8DungeonJourneyTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8MinotaurRecruitTestHelpers.h"
 
 namespace early_quest_test {
 
@@ -146,6 +148,11 @@ static void load(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::expectLoaded(*saved));
 }
 
+static void regionalCheckpoint(EngineController &game, std::string_view label) {
+    ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::checkpoint(game, label));
+    ASSERT_NO_FATAL_FAILURE(campaign_checkpoint_test::quitWithSaves(game));
+}
+
 } // namespace early_quest_test
 
 GAME_TEST(MM8EarlyQuest, MissingLetterRefusesReward) {
@@ -195,6 +202,54 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_VerifyProgress) {
     EXPECT_EQ(early_quest_test::experience(), xp);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), retained.str());
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::requireOrdinaryWorld());
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_WriteRegionalCheckpoint) {
+    // The Dagger Wound party can save its changed roster and the letter to Ravenshore after the temple quest.
+    namespace cp = campaign_checkpoint_test;
+    namespace eq = early_quest_test;
+    namespace inn = minotaur_recruit_test;
+    ASSERT_NO_FATAL_FAILURE(eq::load(game));
+    ASSERT_NO_FATAL_FAILURE(inn::enterInn(game, "out01.odm"));
+    auto roster = tapes.custom([] { return cp::activeRoster(*pParty); });
+    auto alliances = tapes.custom(cp::alliances);
+    auto temple = tapes.questBit(dungeon_journey_test::acquiredQuest);
+    auto letterOffered = tapes.questBit(eq::offered);
+    test.startTaping();
+    game.tick();
+    const auto leaving = pParty->pCharacters.activeIndexForRoster(3);
+    ASSERT_TRUE(leaving);
+    ASSERT_NO_FATAL_FAILURE(inn::dismissAtInn(game, *leaving));
+    journey_test::closeToGame(game);
+    test.stopTaping();
+    ASSERT_NO_FATAL_FAILURE(eq::offerLetter(game, test, tapes));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0, 2, 1, 7, 3}, std::vector<size_t>{0, 2, 1, 7}));
+    EXPECT_EQ(alliances, tape(cp::Alliances{}));
+    EXPECT_EQ(temple, tape(true));
+    EXPECT_EQ(letterOffered, tape(false, true));
+    ASSERT_NO_FATAL_FAILURE(eq::regionalCheckpoint(game, "regional-letter-and-roster"));
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_ResumeRegionalCheckpoint) {
+    // The retained party can hand the letter to Elgar and keep the result in its manual slot.
+    namespace cp = campaign_checkpoint_test;
+    namespace eq = early_quest_test;
+    ASSERT_NO_FATAL_FAILURE(eq::load(game));
+    auto roster = tapes.custom([] { return cp::activeRoster(*pParty); });
+    auto alliances = tapes.custom(cp::alliances);
+    auto temple = tapes.questBit(dungeon_journey_test::acquiredQuest);
+    auto letterOffered = tapes.questBit(eq::offered);
+    auto letterDelivered = tapes.questBit(eq::delivered);
+    test.startTaping();
+    game.tick();
+    test.stopTaping();
+    ASSERT_NO_FATAL_FAILURE(eq::deliverLetter(game, test, tapes, true));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0, 2, 1, 7}));
+    EXPECT_EQ(alliances, tape(cp::Alliances{}));
+    EXPECT_EQ(temple, tape(true));
+    EXPECT_EQ(letterOffered, tape(true, false));
+    EXPECT_EQ(letterDelivered, tape(false, true));
+    ASSERT_NO_FATAL_FAILURE(eq::regionalCheckpoint(game, "regional-letter-delivered"));
 }
 
 GAME_TEST(MM8EarlyQuestProfile, DISABLED_ImportAndAcceptLetter) {

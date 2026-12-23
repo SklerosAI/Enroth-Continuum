@@ -37,7 +37,7 @@ import struct
 import sys
 import zlib
 
-from mm8_resource_ledger import ledger_output
+from mm8_resource_ledger import refuse_tracked_output, write_private
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -235,13 +235,16 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--mm8', type=Path, default=os.environ.get('OPENENROTH_MM8_PATH'), help='MM8 installation, read in place')
     parser.add_argument('--mm7', type=Path, required=True, help='MM7 installation, read in place, for global.txt')
     parser.add_argument('--src', type=Path, default=ROOT / 'src', help='source tree to audit')
-    parser.add_argument('--out', type=Path, help='private output folder, defaults to ENROTH_MM8_LEDGER_DIR')
+    parser.add_argument('--out', type=Path, default=os.environ.get('ENROTH_MM8_LEDGER_DIR') or None,
+                        help='private output folder, defaults to ENROTH_MM8_LEDGER_DIR')
     parser.add_argument('--review', type=Path, help='private JSON object mapping review keys to evidence-backed dispositions')
     args = parser.parse_args(argv)
     if not args.mm8:
         parser.error('Pass --mm8 or set OPENENROTH_MM8_PATH')
-    name = 'private-mm8-legacy-audit.json'
-    output = ledger_output(name, args.out / name if args.out else None)
+    if not args.out:
+        parser.error('Pass --out or set ENROTH_MM8_LEDGER_DIR')
+    output = (args.out / 'private-mm8-legacy-audit.json').resolve()
+    refuse_tracked_output(output)
     reviews = json.loads(args.review.read_text()) if args.review else {}
     if not isinstance(reviews, dict) or not all(isinstance(value, str) and value.strip() for value in reviews.values()):
         parser.error('--review must contain a JSON object with a nonempty explanation for each review key')
@@ -279,7 +282,7 @@ def main(argv: list[str]) -> int:
         'stale_reviews': len(ledger['staleReviews']),
     }
     output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    output.write_text(json.dumps(ledger, indent=1, ensure_ascii=False))
+    write_private(output, lambda stream: json.dump(ledger, stream, indent=1, ensure_ascii=False))
     print(json.dumps(ledger['summary'], indent=1))
     return 0
 

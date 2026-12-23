@@ -775,6 +775,10 @@ class GameConfig : public Config {
             "MM8 only. Run map-leave events on cross-map defeat after revival and placement, as the GrayFace patch does. "
             "Keep their valid source-map changes with the original pre-week visit timestamp. Same-map defeat does not leave."};
 
+        Bool FixMM8NotesPageFit = {this, "fix_mm8_notes_page_fit", true,
+            "MM8 only. Move a note paragraph that would cross the paper edge intact to the next page. "
+            "Off preserves the native draw-before-fit overflow."};
+
         Bool FixMM8BookTabs = {this, "fix_mm8_book_tabs", true,
             "Display MM8's four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
 

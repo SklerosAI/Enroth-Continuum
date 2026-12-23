@@ -5,6 +5,8 @@
 #include <string_view>
 #include <utility>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
@@ -385,10 +387,13 @@ void GUIWindow_AutonotesBook::Update() {
     _currentPageNotes = 0;
 
     for (int i = _startingNotesIdx; i < _activeNotesIdx.size(); ++i) {
+        pTextHeight = assets->pFontBookOnlyShadow->CalcTextHeight(pAutonoteTxt[_activeNotesIdx[i]].pText, autonotes_frameRect.w, 1);
+        const int glyphHeight = pTextHeight + 6; // CalcTextHeight excludes six pixels of the rendered glyph height.
+        if (isMM8 && engine->config->gameplay.FixMM8NotesPageFit.value() && _currentPageNotes && autonotes_frameRect.y + glyphHeight > 390)
+            break;
         _currentPageNotes++;
 
         DrawText(assets->pFontBookOnlyShadow.get(), {1, 0}, ui_book_autonotes_text_color, pAutonoteTxt[_activeNotesIdx[i]].pText, autonotes_frameRect);
-        pTextHeight = assets->pFontBookOnlyShadow->CalcTextHeight(pAutonoteTxt[_activeNotesIdx[i]].pText, autonotes_frameRect.w, 1);
         if ((autonotes_frameRect.y + pTextHeight) > autonotes_frameRect.h) {
             break;
         }

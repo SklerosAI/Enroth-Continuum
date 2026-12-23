@@ -323,6 +323,13 @@ History and notes keep their native centered title frame (80,0,400,480) at y55 a
 History cuts its 300-unit height to whole `autonote.fnt` lines. The map title uses (185,45,300,60), with the native
 264-square map canvas at (151,128) and coordinate text at (220,460). The title/body fonts remain native.
 
+The original Notes loop can draw a long paragraph past the paper edge before it checks page fit. The default-on
+`gameplay.fix_mm8_notes_page_fit` checks a paragraph's full glyph height before drawing or counting it. If the next
+paragraph would cross y390, it moves intact to the next page. No text is clipped or removed. Off retains the native
+overflow route. Original native paragraphs fit individually on an empty page. This correction does not split a
+custom paragraph longer than a full page. The populated input matrix covers all native paragraphs in all six
+categories, in both modes, preserving exact wording, order and duplicate occurrences across page turns.
+
 `MM8CodexBooks.NativeQuestTextUsesItsOwnScrollCoordinatesAndHeader` checks actual book input, independently pinned
 native coordinates and glyph bounds, the header/divider artwork and page return. The exact hidden book capture
 uses one initialized game with declared native quest bits, history dates and note visibility, then reviews populated

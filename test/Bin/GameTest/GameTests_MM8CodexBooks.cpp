@@ -10,6 +10,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Arcomage/Arcomage.h"
+#include "Application/GameConfig.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
@@ -24,6 +25,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 constexpr std::array<std::string_view, 4> tabIds = {"MM8Book_Maps", "MM8Book_Quests", "MM8Book_History", "MM8Book_Notes"};
@@ -184,6 +186,85 @@ GAME_TEST(MM8CodexBooks, NativeQuestTextUsesItsOwnScrollCoordinatesAndHeader) {
     testing::Test::RecordProperty("declared_native_book_visibility_not_earned_progress", true);
 }
 
+GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHistoryAndNotesPage) {
+    // A late long paragraph could cross the paper edge when it was drawn before the page-fit check.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_FALSE(populateNativeBookFixture().empty());
+    auto bounds = tapes.textBounds();
+    test.startTaping();
+    game.tick();
+    const auto reviewPages = [&](std::string_view next) {
+        AccessibleVector<std::string> previous;
+        for (int page = 0; page < 301; ++page) {
+            AccessibleVector<std::string> shown;
+            for (const auto &entry : bounds.back()) {
+                if (entry.frame.x != 90 || entry.frame.w != 360)
+                    continue;
+                shown.push_back(entry.text);
+                EXPECT_TRUE(nativeQuestBody.contains(entry.bounds)) << "page " << page << " glyph bottom " << entry.bounds.y + entry.bounds.h;
+            }
+            ASSERT_FALSE(shown.empty());
+            if (shown == previous)
+                return;
+            previous = shown;
+            game.pressGuiButton(next);
+            game.tick();
+        }
+        FAIL() << "Native populated book paging did not reach its final page";
+    };
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(reviewPages("QuestBook_NextPage"));
+    game.pressGuiButton("MM8Book_History");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(reviewPages("HistoryBook_NextPage"));
+    const bool previousFit = engine->config->gameplay.FixMM8NotesPageFit.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8NotesPageFit.setValue(previousFit));
+    int legacyOverflows = 0;
+    for (bool fixed : {false, true}) {
+        engine->config->gameplay.FixMM8NotesPageFit.setValue(fixed);
+        game.pressGuiButton("MM8Book_Notes");
+        game.tick();
+        for (size_t category = 0; category < noteTabs.size(); ++category) {
+            SCOPED_TRACE(category);
+            SCOPED_TRACE(fixed);
+            std::vector<std::string> expected;
+            for (int note : pParty->autonoteIndices())
+                if (pAutonoteTxt[note].eType == static_cast<AutonoteType>(category) && !pAutonoteTxt[note].pText.empty())
+                    expected.push_back(pAutonoteTxt[note].pText);
+            ASSERT_FALSE(expected.empty());
+            game.pressGuiButton(noteTabs[category]);
+            game.tick();
+            std::vector<std::string> shown;
+            for (int page = 0; page < 301 && shown.size() < expected.size(); ++page) {
+                const size_t before = shown.size();
+                for (const auto &entry : bounds.back()) {
+                    if (entry.frame.x != 90 || entry.frame.w != 360)
+                        continue;
+                    shown.push_back(entry.text);
+                    if (fixed) {
+                        EXPECT_TRUE(nativeQuestBody.contains(entry.bounds)) << "category " << category << " page " << page;
+                    } else if (!nativeQuestBody.contains(entry.bounds)) {
+                        ++legacyOverflows;
+                        EXPECT_EQ(entry.text, pAutonoteTxt[283].pText);
+                        EXPECT_EQ(entry.bounds.y + entry.bounds.h, 405);
+                    }
+                }
+                ASSERT_GT(shown.size(), before);
+                if (shown.size() < expected.size()) {
+                    game.pressGuiButton("NotesBook_NextPage");
+                    game.tick();
+                }
+            }
+            EXPECT_EQ(shown, expected); // Every original paragraph and duplicate occurrence retains source order and words.
+        }
+        game.pressGuiButton("MM8Book_Maps");
+        game.tick();
+    }
+    EXPECT_GT(legacyOverflows, 0);
+    testing::Test::RecordProperty("declared_native_book_visibility_not_earned_progress", true);
+}
+
 GAME_TEST(MM8CodexBooks, DISABLED_CaptureAnimatedBookTabs) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
@@ -229,4 +310,11 @@ GAME_TEST(MM8CodexBooks, DISABLED_CaptureAnimatedBookTabs) {
     game.pressGuiButton("NotesBook_NextPage");
     game.tick();
     capture("notes-1-page2");
+    game.pressGuiButton("NotesBook_Seer");
+    game.tick();
+    for (int page = 2; page <= 5; ++page) {
+        game.pressGuiButton("NotesBook_NextPage");
+        game.tick();
+        capture(fmt::format("notes-4-page{}", page));
+    }
 }

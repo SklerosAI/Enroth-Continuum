@@ -20,8 +20,8 @@ UNIT_TEST(NativeTableParserSafety, HistoryRejectsOutOfRangeRows) {
     for (int row : {-1, 29})
         EXPECT_THROW(history.Initialize(Blob::fromString(fmt::format("header\r\n{}\ttext\tnote\ttitle\r\n", row))), Exception);
 
-    history.Initialize(Blob::fromString("header\r\n28\ttext\tnote\ttitle\r\n"));
-    EXPECT_EQ(history.historyLines[28].pText, "text");
+    history.Initialize(Blob::fromString("header\r\n28\t\"text\nmore\"\tnote\t\"title\""));
+    EXPECT_EQ(history.historyLines[28].pText, "text\nmore");
     EXPECT_EQ(history.historyLines[28].pPageTitle, "title");
 }
 
@@ -56,7 +56,9 @@ UNIT_TEST(NativeTableParserSafety, OriginalMM8TablesKeepTheirFinalRowsAfterSourc
         data->textData("stditems.txt"), data->textData("spcitems.txt"), data->textData("items.txt"), data->textData("rnditems.txt"));
 
     EXPECT_FALSE(history.historyLines[1].pText.empty());
-    EXPECT_FALSE(history.historyLines[28].pText.empty());
+    EXPECT_FALSE(history.historyLines[18].pText.empty());
+    EXPECT_TRUE(history.historyLines[28].pText.empty());
+    EXPECT_FALSE(history.historyLines[28].pPageTitle.empty());
     EXPECT_FALSE(spells.pInfos[SPELL_FIRE_TORCH_LIGHT].name.empty());
     EXPECT_FALSE(spells.pInfos[SPELL_DRAGON_WING_BUFFET].name.empty());
     EXPECT_EQ(items->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1], 446);

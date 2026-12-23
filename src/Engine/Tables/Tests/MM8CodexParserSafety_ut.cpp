@@ -42,7 +42,9 @@ UNIT_TEST(MM8CodexParserSafety, OriginalTablesOwnTheirResultsAfterAllSourceBlobs
         data->textData("stditems.txt"), data->textData("spcitems.txt"), data->textData("items.txt"), data->textData("rnditems.txt"));
     const std::vector<std::string> releasedSourceChurn(64, std::string(8192, '#'));
     EXPECT_FALSE(history.historyLines[1].pText.empty());
-    EXPECT_FALSE(history.historyLines[28].pText.empty());
+    EXPECT_FALSE(history.historyLines[18].pText.empty());
+    EXPECT_TRUE(history.historyLines[28].pText.empty());
+    EXPECT_FALSE(history.historyLines[28].pPageTitle.empty());
     EXPECT_FALSE(spells.pInfos[SPELL_FIRE_TORCH_LIGHT].name.empty());
     EXPECT_FALSE(spells.pInfos[SPELL_DRAGON_FEAR].name.empty());
     EXPECT_FALSE(spells.pInfos[SPELL_DRAGON_WING_BUFFET].name.empty());

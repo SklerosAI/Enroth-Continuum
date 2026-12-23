@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'tools/check_private_data.py'
 
 LINES = [f'Line number {i} of the made-up global table, long enough to count.' for i in range(20)]
+NAMES = [f'Made-up Widget {i}' for i in range(16)]
 
 
 def lod(entries: dict[str, bytes]) -> bytes:
@@ -28,7 +29,7 @@ def lod(entries: dict[str, bytes]) -> bytes:
     offset = 32 * len(entries)
     for name, payload in entries.items():
         packed = zlib.compress(payload)
-        entry = struct.pack('<16sII16sI4x', name.encode(), 0, len(packed), b'', len(payload)) + packed
+        entry = struct.pack('<16sII16sII', name.encode(), 0, len(packed), b'', len(payload), 0x100) + packed
         records += struct.pack('<16sIII4x', name.encode(), offset + len(payloads), len(entry), 0)
         payloads += entry
     header = b'LOD\0MMVII'.ljust(0x100, b'\0') + struct.pack('<16sIIII', b'icons', directory, 0, 0, len(entries))
@@ -44,7 +45,8 @@ class CheckPrivateDataTest(unittest.TestCase):
         (self.data / 'data').mkdir(parents=True)
         self.table = ('Global Text\r\n\r\n' + ''.join(f'{i}\t{line}\r\n' for i, line in enumerate(LINES))).encode()
         self.sprite = bytes(range(256)) * 4
-        (self.data / 'data/events.lod').write_bytes(lod({'global.txt': self.table, 'sprite01': self.sprite}))
+        catalog = '\n'.join(f'{i}\t{name}\t0' for i, name in enumerate(NAMES)).encode()
+        (self.data / 'data/events.lod').write_bytes(lod({'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog}))
         self.repo.mkdir()
         self.git('init', '-q')
         self.git('config', 'user.email', 'test@example.invalid')
@@ -93,6 +95,29 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.assertIn('test/Data/issue_2.mm7: new file in the upstream test/Data fixtures', out)
         self.assertNotIn('issue_1', out)
         self.assertEqual(self.run_tool('--tree', data=False)[0], 0)
+
+    def test_named_ledger_and_renamed_record_table_fail_without_data(self) -> None:
+        rows = '\n'.join(f'| {i} | Invented {i} | label |' for i in range(12))
+        table = '| Item ID | Name | Type |\n| --- | --- | --- |\n' + rows
+        self.commit({'docs/renamed.md': table.encode(), 'docs/catalog-ledger/stray.md': b'private',
+                     'docs/private-report.json': b'{}', 'docs/catalog.json': b'{"catalogDispositions": [], "entryDispositions": {}}'})
+        code, out = self.run_tool('--tree', data=False)
+        self.assertEqual(code, 1)
+        self.assertIn('docs/renamed.md: decoded per-record table structure', out)
+        self.assertIn('docs/catalog-ledger/stray.md: tracked private ledger path', out)
+        self.assertIn('docs/private-report.json: tracked private ledger path', out)
+        self.assertIn('docs/catalog.json: decoded inventory structure', out)
+        self.assertNotIn('Invented 0', out)
+
+    def test_cluster_of_short_native_names_is_refused_without_echoing_names(self) -> None:
+        self.commit({'docs/labels.md': '\n'.join(f'- {name}' for name in NAMES).encode(),
+                     'src/small.cpp': ('{"' + '", "'.join(NAMES[:3]) + '"}').encode()})
+        self.assertEqual(self.run_tool('--tree', data=False), (0, ''))
+        code, out = self.run_tool('--tree')
+        self.assertEqual(code, 1)
+        self.assertIn('docs/labels.md: cluster of native record names', out)
+        self.assertNotIn('small.cpp', out)
+        self.assertNotIn(NAMES[0], out)
 
     def test_byte_copies_of_entries_and_payloads_are_refused(self) -> None:
         self.commit({'resources/sprite.bin': self.sprite, 'docs/global.txt': self.table})

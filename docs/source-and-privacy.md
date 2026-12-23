@@ -60,6 +60,11 @@ use `git add -f` on anything inside it.
 The main checkout's `local-game-data/` is the canonical one. Linked worktrees have their own empty copy, so tools and
 agents in a worktree point at the main checkout's folder through environment variables or explicit paths.
 
+For the unified MM8 catalog, set `ENROTH_MM8_LEDGER_DIR` to an owner-only directory outside the installation.
+Use a directory outside Git or a Git-ignored directory in the vault. Run
+`python3 tools/mm8_catalog_ledger.py --data "$MM8_DATA_PATH"`. The JSON holds the private archive, event, campaign
+and world records. The Markdown table gives separate source-format, field-meaning and runtime dispositions.
+
 Per-task MM6 captures go under `local-game-data/mm6/task-captures-<date>/<lane>/`. Tools that write research output,
 such as `tools/run_mm6_map_sweep.py` and `tools/run_mm6_combat_sweep.py`, default to a dated folder under
 `local-game-data/mm6/`. `tools/mm7_playtest_capture.sh` refuses a destination in a tracked part of the repository.
@@ -109,7 +114,9 @@ whether a private file is covered.
 Run [the private-data scanner](../tools/check_private_data.py) with `--tree` and a `--data` argument for each
 available owned installation to check current tracked files. Use `--text` with the same data roots to check an
 unpublished issue, pull request or message draft. Review the draft for inventories and paraphrased game text as well.
-The scanner looks for game-file paths, exact copies and clusters of quoted strings.
+The `check_style` target checks tracked private paths and inventory structures without game data. Adding `--data`
+enables fingerprints and checks for clusters of native record names and decoded strings. Review those matches
+privately because a list of legitimate source references can match the same names as an inventory.
 
 At the next release tag, repeat the current-tree check and add a full reachable-history scan with `--range=HEAD`
 from the candidate checkout and the same owned data roots. Review history findings and merge-only additions privately
@@ -139,6 +146,8 @@ private page by name and give the aggregate conclusion, but never copy its rows,
 - [test/Bin/GameTest/GameTestOptions.cpp](../test/Bin/GameTest/GameTestOptions.cpp)
 - [tools/run_mm6_firstmap_gate.py](../tools/run_mm6_firstmap_gate.py)
 - [tools/mm7_playtest_capture.sh](../tools/mm7_playtest_capture.sh)
+- [MM8 catalog ledger](../tools/mm8_catalog_ledger.py)
+- [Private-data scanner](../tools/check_private_data.py)
 
 See also: [Upstream relationship](upstream.md), [Agent workflow](agent-workflow.md), [Testing](testing.md),
 [MM6 executable rules](mm6-executable-rules.md), [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md)

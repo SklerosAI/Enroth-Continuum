@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Finds proprietary game data in tracked files, commits and drafted messages.
 
-The checks follow docs/source-and-privacy.md. Without --data the tool checks paths only: nothing tracked under
+The checks follow docs/source-and-privacy.md. Without --data the tool checks paths and inventory structure: nothing tracked under
 local-game-data/ but its README, no game container or save format outside the upstream test/Data fixtures, and no new
 file in test/Data. With --data it also reads each named MM6, MM7 or MM8 installation in place and flags a tracked file
-that is a byte copy of a game file or an archive entry, and text that quotes too many decoded game strings.
+that is a byte copy of a game file or an archive entry, text that quotes too many decoded game strings, and
+clusters of native record names.
 
 Findings name the file and the rule, never the matched bytes or strings, so the report itself is safe to share.
 
@@ -17,8 +18,10 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import collections
 import dataclasses
 import hashlib
+import json
 from pathlib import Path
 import re
 import struct
@@ -32,6 +35,8 @@ VAULT = 'local-game-data/'
 VAULT_README = 'local-game-data/README.md'
 FIXTURES = 'test/Data/'
 FIXTURE_SUFFIXES = ('.mm7', '.json')
+LEDGER_FILE = re.compile(r'^(?:mm[678]-.+-ledger(?:[-_.][^/]*)?|private-.+\.(?:md|json))$', re.IGNORECASE)
+LEDGER_DIRS = {'private-ledger', 'private-ledgers', 'catalog-ledger', 'mm8-ledger', 'mm8-ledgers'}
 
 # Game containers, game file formats and native saves. Generic media formats are left to the fingerprint check.
 GAME_SUFFIXES = (
@@ -42,6 +47,13 @@ GAME_SUFFIXES = (
 MIN_STRING_LENGTH = 30 # Decoded game strings shorter than this are names and labels that source may quote.
 DEFAULT_QUOTE_LIMIT = 12 # Source labels a few string ids with their text. A longer list is an inventory.
 MAX_TEXT_SIZE = 8 << 20
+MIN_RECORDS = 12
+NAME_WINDOW = 32
+RECORD_KEY = re.compile(r'^(?:native[_ -]?)?(?:item|monster|npc|house|map|sprite|sound|spell|record|asset)[_ -]?(?:id|index|name|file)$')
+LEDGER_KEYS = (
+    {'catalogDispositions', 'entryDispositions'}, {'evtRecords', 'opcodeDispositions'}, {'event_index', 'prerequisites'},
+    {'classifiedExceptions', 'scriptResources'},
+)
 
 # Upstream OpenEnroth files that label every string or item id with its English text. The tree check skips their
 # quotes, and the range check still counts any quote a new commit adds to them.
@@ -74,6 +86,9 @@ def path_findings(path: str, *, new: bool) -> list[Finding]:
     lower = path.lower()
     if lower.startswith(VAULT) and path != VAULT_README:
         return [Finding(path, 'tracked inside the local-game-data vault')]
+    parts = lower.split('/')
+    if LEDGER_DIRS.intersection(parts[:-1]) or LEDGER_FILE.fullmatch(parts[-1]):
+        return [Finding(path, 'tracked private ledger path')]
     if path.startswith(FIXTURES):
         if new:
             return [Finding(path, 'new file in the upstream test/Data fixtures')]
@@ -92,7 +107,7 @@ def read_lod(data: bytes) -> list[tuple[str, bytes]]:
     if len(data) < 0x120 or data[:4] != b'LOD\0':
         return []
     language = data[4:10] == b'MMVIII'
-    _, directory, _, _, count = struct.unpack_from('<16sIIII', data, 0x100)
+    _, directory, _, _, count, _ = struct.unpack_from('<16sIIIHH', data, 0x100)
     record = 76 if language else 32
     result = []
     for i in range(count):
@@ -117,11 +132,10 @@ def unpack_entry(entry: bytes) -> bytes:
         header = name_size + 32
         if len(entry) < header:
             continue
-        (stored,) = struct.unpack_from('<I', entry, name_size + 4)
-        (unpacked,) = struct.unpack_from('<I', entry, name_size + 24)
-        if stored and header + stored <= len(entry) and unpacked and entry[header:header + 1] == b'x':
+        size, stored, fields, unpacked, flags = struct.unpack_from('<II16sII', entry, name_size)
+        if size == 0 and stored and header + stored == len(entry) and fields == bytes(16) and flags & 0x100:
             try:
-                return zlib.decompress(entry[header:header + stored])
+                return zlib.decompress(entry[header:]) if unpacked else entry[header:]
             except zlib.error:
                 pass
     if len(entry) >= 16 and entry[4:8] == b'mvii':
@@ -147,6 +161,7 @@ def game_strings(text: bytes) -> set[str]:
 class GameIndex:
     hashes: set[str] = dataclasses.field(default_factory=set)
     prefixes: set[str] = dataclasses.field(default_factory=set)
+    names: dict[str, set[tuple[int, str]]] = dataclasses.field(default_factory=lambda: collections.defaultdict(set))
 
     def add_bytes(self, data: bytes) -> None:
         if len(data) >= 64: # Tiny entries collide with ordinary files.
@@ -155,6 +170,11 @@ class GameIndex:
     def add_strings(self, strings: set[str]) -> None:
         self.prefixes.update(value[:MIN_STRING_LENGTH] for value in strings)
 
+    def add_name(self, value: str, catalog: tuple[int, str]) -> None:
+        value = value.strip().strip('"').strip().casefold()
+        if 5 <= len(value) <= 64 and any(c.isalpha() for c in value) and len(value.split()) <= 8:
+            self.names[value].add(catalog)
+
 
 def index_data(roots: list[Path]) -> GameIndex:
     """
@@ -162,19 +182,24 @@ def index_data(roots: list[Path]) -> GameIndex:
     @return                             Hashes of every file and archive entry, and the long strings of every table.
     """
     index = GameIndex()
-    for root in roots:
+    for title_index, root in enumerate(roots):
         if not root.is_dir():
             raise SystemExit(f'{root}: not a directory')
         for path in sorted(p for p in root.rglob('*') if p.is_file()):
             data = path.read_bytes()
             index.add_bytes(data)
             for name, entry in read_lod(data):
+                index.add_name(name, (title_index, path.relative_to(root).as_posix()))
                 index.add_bytes(entry)
                 payload = unpack_entry(entry)
                 if payload is not entry:
                     index.add_bytes(payload)
                 if name.lower().endswith(('.txt', '.str')):
                     index.add_strings(game_strings(payload))
+                    for line in payload.decode('latin-1').splitlines():
+                        cells = line.split('\t', 3)
+                        if len(cells) > 1 and cells[0].strip().isdigit():
+                            index.add_name(cells[1], (title_index, name))
     return index
 
 
@@ -196,12 +221,83 @@ def copy_findings(where: str, data: bytes, index: GameIndex) -> list[Finding]:
     return []
 
 
-def quote_findings(where: str, data: bytes, index: GameIndex, quote_limit: int) -> list[Finding]:
+def record_key(value: str) -> bool:
+    return bool(RECORD_KEY.fullmatch(value.strip().casefold()))
+
+
+def json_inventory(value: object) -> bool:
+    if isinstance(value, dict):
+        return any(keys <= value.keys() for keys in LEDGER_KEYS) or any(json_inventory(item) for item in value.values())
+    if isinstance(value, list):
+        rows = sum(isinstance(row, dict) and any(record_key(key) for key in row) and
+                   any(key in row for key in ('id', 'name', 'source', 'provider', 'disposition')) for row in value)
+        return rows >= MIN_RECORDS or any(json_inventory(item) for item in value)
+    return False
+
+
+def inventory_findings(where: str, data: bytes, index: GameIndex | None, quote_limit: int) -> list[Finding]:
+    if data.lstrip().startswith(b'{') and any(all(f'"{key}"'.encode() in data for key in keys) for keys in LEDGER_KEYS):
+        return [Finding(where, 'decoded inventory structure')]
     if len(data) > MAX_TEXT_SIZE or b'\0' in data[:8192]:
         return []
-    quotes = quoted_strings(data.decode('utf-8', errors='replace'), index)
+    try:
+        text = data.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        text = data.decode('cp1252', errors='replace')
+    if text.lstrip().startswith(('{', '[')):
+        try:
+            value = json.loads(text)
+        except (ValueError, RecursionError):
+            pass
+        else:
+            if json_inventory(value):
+                return [Finding(where, 'decoded inventory structure')]
+    if re.search(r'(?m)^\s*\|?.*(?:\||\t).*$', text):
+        table_rows = 0
+        key_column = None
+        for line in text.splitlines():
+            cells = [cell.strip() for cell in re.split(r'[|\t]', line.strip().strip('|'))]
+            if len(cells) < 3:
+                key_column = None
+                table_rows = 0
+                continue
+            if key_column is None:
+                key_column = next((i for i, cell in enumerate(cells) if record_key(cell)), None)
+            elif len(cells) > key_column and re.search(r'\w', cells[key_column]):
+                table_rows += 1
+                if table_rows >= MIN_RECORDS:
+                    return [Finding(where, 'decoded per-record table structure')]
+    quotes = quoted_strings(text, index) if index else 0
     if quotes > quote_limit:
         return [Finding(where, f'quotes {quotes} decoded game strings, more than {quote_limit}')]
+    if index and index.names:
+        recent = collections.deque()
+        seen = collections.Counter()
+        counts = collections.Counter()
+        for number, line in enumerate(text.splitlines()):
+            quoted = re.findall(r'"([^"\\\n]{5,64})"|`([^`\n]{5,64})`', line)
+            list_line = re.sub(r'^\s*(?:[-*]|\d+[.)])\s+', '', line).strip()
+            cells = re.split(r'[|,\t]', list_line)
+            names = {cell.strip().strip('"`').casefold() for cell in cells}
+            quoted_names = {(a or b).casefold() for a, b in quoted}
+            inventory_row = line.lstrip().startswith(('|', '-', '*', '"', '`', '[')) or '\t' in line
+            for name in (names | quoted_names) & index.names.keys():
+                for catalog in index.names[name]:
+                    if name not in names and not inventory_row and catalog[1].lower().endswith('.lod'):
+                        continue
+                    key = (catalog, name)
+                    if not seen[key]:
+                        counts[catalog] += 1
+                    seen[key] += 1
+                    recent.append((number, key))
+            while recent and recent[0][0] <= number - NAME_WINDOW:
+                _, key = recent.popleft()
+                seen[key] -= 1
+                if not seen[key]:
+                    del seen[key]
+                    counts[key[0]] -= 1
+            if max(counts.values(), default=0) >= MIN_RECORDS:
+                return [Finding(where, 'cluster of native record names')]
     return []
 
 
@@ -217,16 +313,16 @@ def tracked_paths(repo: Path) -> list[str]:
 def check_tree(repo: Path, index: GameIndex | None, quote_limit: int, include_thirdparty: bool) -> list[Finding]:
     findings = []
     for path in tracked_paths(repo):
+        findings += path_findings(path, new=False)
         if path.startswith('thirdparty/') and not include_thirdparty:
             continue
-        findings += path_findings(path, new=False)
         file = repo / path
-        if index is None or not file.is_file() or file.is_symlink():
+        if not file.is_file() or file.is_symlink():
             continue
         data = file.read_bytes()
-        findings += copy_findings(path, data, index)
-        if path not in UPSTREAM_QUOTING:
-            findings += quote_findings(path, data, index, quote_limit)
+        if index:
+            findings += copy_findings(path, data, index)
+        findings += inventory_findings(path, data, None if path in UPSTREAM_QUOTING else index, quote_limit)
     return findings
 
 
@@ -234,9 +330,8 @@ def check_range(repo: Path, revisions: str, index: GameIndex | None, quote_limit
     findings = []
     for commit in git('rev-list', '--reverse', revisions, cwd=repo).decode().split():
         short = commit[:12]
-        if index is not None:
-            message = git('log', '-1', '--format=%B', commit, cwd=repo)
-            findings += quote_findings(f'{short} message', message, index, quote_limit)
+        message = git('log', '-1', '--format=%B', commit, cwd=repo)
+        findings += inventory_findings(f'{short} message', message, index, quote_limit)
         changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--name-status', '--root', commit, cwd=repo)
         fields = [f for f in changes.decode().split('\0') if f]
         while fields:
@@ -247,9 +342,9 @@ def check_range(repo: Path, revisions: str, index: GameIndex | None, quote_limit
             if status[0] == 'D':
                 continue
             findings += [Finding(f'{short} {f.where}', f.rule) for f in path_findings(path, new=status[0] in 'ACR')]
-            if index is not None:
+            if index:
                 findings += copy_findings(f'{short} {path}', git('show', f'{commit}:{path}', cwd=repo), index)
-                findings += quote_findings(f'{short} {path}', added_lines(repo, commit, path), index, quote_limit)
+            findings += inventory_findings(f'{short} {path}', added_lines(repo, commit, path), index, quote_limit)
     return findings
 
 
@@ -269,12 +364,12 @@ def main(argv: list[str]) -> int:
 
     index = index_data(args.data) if args.data else None
     if args.text:
-        if index is None:
-            parser.error('--text needs --data')
         findings = []
         for name in args.text:
             data = Path(name).read_bytes()
-            findings += copy_findings(name, data, index) + quote_findings(name, data, index, args.quote_limit)
+            if index:
+                findings += copy_findings(name, data, index)
+            findings += inventory_findings(name, data, index, args.quote_limit)
     elif args.range:
         findings = check_range(args.repo, args.range, index, args.quote_limit)
     else:
@@ -282,7 +377,7 @@ def main(argv: list[str]) -> int:
 
     for finding in findings:
         print(finding)
-    checked = 'paths and fingerprints' if index else 'paths only'
+    checked = 'paths, structure and native fingerprints' if index else 'paths and structure'
     print(f'{len(findings)} finding(s), {checked}', file=sys.stderr)
     return 1 if findings else 0
 

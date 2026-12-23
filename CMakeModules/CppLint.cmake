@@ -4,7 +4,11 @@ function(init_check_style)
         set(OE_CPPLINT_COMMAND "${PROJECT_SOURCE_DIR}/thirdparty/cpplint/cpplint.py" CACHE FILEPATH "CppLint command")
         add_custom_target(check_style)
         add_custom_target(check_cpp_style)
-        add_dependencies(check_style check_cpp_style)
+        add_custom_target(check_private_data
+                COMMAND Python::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_private_data.py" --tree
+                WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                VERBATIM)
+        add_dependencies(check_style check_cpp_style check_private_data)
     endif()
 endfunction()
 

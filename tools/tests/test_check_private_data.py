@@ -22,6 +22,7 @@ NAMES = [f'Made-up Widget {i}' for i in range(16)]
 LABELS = [f'Made-up Label {i}' for i in range(16)]
 PICTURES = [f'picture{i:02}' for i in range(16)]
 GADGETS = [f'Made-up Gadget {i}' for i in range(16)]
+SPELLS = [f'Made-up Spell {i}' for i in range(16)]
 
 
 def lod(entries: dict[str, bytes]) -> bytes:
@@ -52,8 +53,9 @@ class CheckPrivateDataTest(unittest.TestCase):
         catalog = '\n'.join(f'{i}\t{name}\t0' for i, name in enumerate(NAMES)).encode()
         items = '\n'.join(f'{i}\t{picture}\t{gadget}\t0' for i, (picture, gadget) in enumerate(zip(PICTURES, GADGETS)))
         pictures = '\n'.join(f'{i}\t{picture}' for i, picture in enumerate(PICTURES))
+        spells = '\n'.join(f'{i}\t{i}\t{spell}\tschool' for i, spell in enumerate(SPELLS))
         entries = {'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog, 'items.txt': items.encode(),
-                   'gadget.txt': pictures.encode()}
+                   'gadget.txt': pictures.encode(), 'spells.txt': spells.encode()}
         entries.update((picture, self.sprite[:i + 1]) for i, picture in enumerate(PICTURES))
         (self.data / 'data/events.lod').write_bytes(lod(entries))
         self.repo.mkdir()
@@ -149,6 +151,15 @@ class CheckPrivateDataTest(unittest.TestCase):
         code, out = self.run_tool('--range', f'{self.base}..{upstream}')
         self.assertEqual(code, 1)
         self.assertIn('src/Engine/Objects/MonsterEnums.h: cluster of native record names', out)
+
+    def test_row_comments_and_spell_names_count(self) -> None:
+        self.commit({'src/rows.cpp': '\n'.join(f'    {{{i}, 0}}, // {name}.' for i, name in enumerate(NAMES)).encode(),
+                     'docs/spells.md': '\n'.join(f'- {spell}' for spell in SPELLS).encode(),
+                     'src/one.cpp': f'int bonus = 20; // {NAMES[0]}.\n'.encode()})
+        code, out = self.run_tool('--tree')
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(out.splitlines()), ['docs/spells.md: cluster of native record names',
+                                                    'src/rows.cpp: cluster of native record names'])
 
     def test_byte_copies_of_entries_and_payloads_are_refused(self) -> None:
         self.commit({'resources/sprite.bin': self.sprite, 'docs/global.txt': self.table})

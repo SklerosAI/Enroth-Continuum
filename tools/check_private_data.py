@@ -47,13 +47,15 @@ GAME_SUFFIXES = (
 MIN_STRING_LENGTH = 30 # Decoded game strings shorter than this are names and labels that source may quote.
 DEFAULT_QUOTE_LIMIT = 12 # Source labels a few string ids with their text. A longer list is an inventory.
 MAX_TEXT_SIZE = 8 << 20
+COMMENT_LABEL = re.compile(r'^(?://+|#+|/?\*+)\s*') # A table row's trailing comment can label it with a record name.
 MIN_RECORDS = 12
 NAME_WINDOW = 32
 RECORD_KEY = re.compile(r'^(?:native[_ -]?)?(?:item|monster|npc|house|map|sprite|sound|spell|record|asset)[_ -]?(?:id|index|name|file)$')
 # Text tables of interface labels rather than records. Upstream LocalizationEnums.h names every one of their rows, and
 # their long strings still count as quotes.
 LABEL_TABLES = frozenset({'global.txt'})
-NAME_COLUMNS = {'items.txt': 2} # Column 1 of items.txt is the picture. Other tables name their rows in column 1.
+# Column 1 of items.txt is the picture and of spells.txt a number. Other tables name their rows in column 1.
+NAME_COLUMNS = {'items.txt': 2, 'spells.txt': 2}
 LEDGER_KEYS = (
     {'catalogDispositions', 'entryDispositions'}, {'evtRecords', 'opcodeDispositions'}, {'event_index', 'prerequisites'},
     {'classifiedExceptions', 'scriptResources'},
@@ -295,6 +297,7 @@ def inventory_findings(where: str, data: bytes, index: GameIndex | None, quote_l
             cells = re.split(r'[|,\t]', list_line)
             bare_names = {cell.strip().casefold() for cell in cells}
             names = {cell.strip().strip('"`').casefold() for cell in cells}
+            names |= {COMMENT_LABEL.sub('', cell.strip()).rstrip('.').strip().casefold() for cell in cells}
             quoted_names = {(a or b).casefold() for a, b in quoted}
             for name in (names | quoted_names) & index.names.keys():
                 for catalog in index.names[name]:

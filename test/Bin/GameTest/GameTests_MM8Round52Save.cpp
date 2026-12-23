@@ -230,6 +230,19 @@ static void expectSameStory(const Party &actual, const Party &expected) {
     }
 }
 
+static void quitWithSavesIntact(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    const auto before = profileSaveFiles();
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    auto screen = tapes.screen();
+    test.startTaping();
+    game.tick();
+    game.goToMainMenu();
+    game.tick();
+    EXPECT_EQ(menu, tape(MENU_NONE, MENU_MAIN));
+    EXPECT_CONTAINS(screen, SCREEN_MENU);
+    EXPECT_EQ(profileSaveFiles(), before);
+}
+
 } // namespace long_session_test
 
 GAME_TEST(MM8SaveStateProfile, DISABLED_WriteProfile) {
@@ -301,6 +314,7 @@ GAME_TEST(MM8LongSessionProfile, DISABLED_StayNights) {
     EXPECT_EQ(stayed->party().playing_time.toCivilTime().hour, 6);
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), primaryBytes);
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes);
+    long_session_test::quitWithSavesIntact(game, test, tapes);
 }
 
 GAME_TEST(MM8LongSessionProfile, DISABLED_ContinueStay) {
@@ -338,6 +352,7 @@ GAME_TEST(MM8LongSessionProfile, DISABLED_ContinueStay) {
     EXPECT_EQ(quick->party().GetBankGold(), stayed->party().GetBankGold() - 1);
     EXPECT_GT(quick->party().playing_time, stayed->party().playing_time);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.at("save000.mm8"));
+    long_session_test::quitWithSavesIntact(game, test, tapes);
 }
 
 GAME_TEST(MM8LongSessionProfile, DISABLED_VerifyStay) {

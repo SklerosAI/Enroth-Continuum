@@ -215,6 +215,23 @@ letter checkpoint covers early quest continuation. Later original imports and th
 [required mod combinations](mm8-validation-plan.md#p4-attach-required-mods-to-proven-native-owners) need their own
 applicable campaign checkpoints.
 
+#### MM8 save policy and long-session continuation
+
+Run [the save policy audit](../tools/mm8_save_policy_ledger.py) with `--data-path` pointing to the MM8 installation and
+`ENROTH_MM8_LEDGER_DIR` set to a fresh private directory outside Git. The audit checks the native executable version
+and maps the live save guard predicates to refusal and retry cases or explicit dispositions. A clean private ledger
+has zero unclassified rows. Game behavior is checked separately by the disposable-profile steps.
+
+Run `MM8SaveStateProfile.DISABLED_WriteProfile`, `MM8SaveStateProfile.DISABLED_ContinueProfile` and
+`MM8SaveStateProfile.DISABLED_VerifyRetainedProfile` in order. The writer checks file preservation on refusal and
+retries after each state ends. The readers load and continue the retained saves in fresh processes.
+
+Use a different profile for the long-session chain. Run the writer, continuation and reader of `MM8JourneyProfile`,
+then the begin, continuation and reader of `MM8RegionalJourneyProfile`, then `MM8LongSessionProfile.DISABLED_StayNights`,
+`MM8LongSessionProfile.DISABLED_ContinueStay` and `MM8LongSessionProfile.DISABLED_VerifyStay`. Run each exact filter in
+its own process with the same disposable profile. The two long-session writers return to the main menu through Quit
+and check that all save files survive before the harness exits the process.
+
 ### Required regular-suite guard
 
 Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.

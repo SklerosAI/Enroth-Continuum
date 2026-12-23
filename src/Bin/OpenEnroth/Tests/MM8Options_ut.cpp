@@ -86,6 +86,18 @@ UNIT_TEST_FIXTURE(MM8Options, ExplicitUserPathSelectsSeparateProfile) {
     EXPECT_EQ(options.dataPath, _data);
 }
 
+UNIT_TEST_FIXTURE(MM8Options, UnfinishedRuntimeRequiresPreviewAdmission) {
+    // Ordinary MM8 startup stays refused until the campaign runtime is approved.
+    for (bool ramOnly : {true, false}) {
+        OpenEnrothOptions options = ramOnly ? parse({"--data-path", _data.str()}) :
+            parse({"--data-path", _data.str(), "--user-path", _profile.str()});
+        ASSERT_TRUE(options.mm8SessionPreview);
+        EXPECT_NO_THROW(validateGameStarterOptions(options));
+        options.mm8SessionPreview = false;
+        EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "MM8 runtime is not implemented yet");
+    }
+}
+
 UNIT_TEST_FIXTURE(MM8Options, PortableFlagWithExternalDataUsesCurrentFolderAsProfile) {
     // Regression: RAM mode used to be fixed before --portable filled in the user path, so validation refused this.
     const OpenEnrothOptions options = parse({"--portable", "--data-path", _data.str()});

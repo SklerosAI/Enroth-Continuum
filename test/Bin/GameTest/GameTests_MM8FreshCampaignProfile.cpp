@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -13,6 +14,7 @@
 #include "MM8BountyTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8DungeonJourneyTestHelpers.h"
 #include "MM8JourneyTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
@@ -80,6 +82,24 @@ void load(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(journey_test::alive());
 }
 
+void ready(EngineController &game) {
+    // Makes a member who is ready to act the active one, waiting out recovery while nobody is.
+    game.goToGame();
+    for (int frame = 0; frame < 1200; ++frame) {
+        if (pParty->hasActiveCharacter() && pParty->activeCharacter().CanAct() && pParty->activeCharacter().timeToRecovery == 0_ticks)
+            return;
+        const auto member = std::ranges::find_if(pParty->pCharacters, [](const Character &character) {
+            return character.CanAct() && character.timeToRecovery == 0_ticks;
+        });
+        if (member != pParty->pCharacters.end()) {
+            const int slot = static_cast<int>(member - pParty->pCharacters.begin());
+            game.pressAndReleaseKey(static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + slot));
+        }
+        game.tick();
+    }
+    FAIL() << "No member got ready to act";
+}
+
 void checkpoint(EngineController &game, std::string_view label) {
     journey_test::closeToGame(game);
     journey_test::phase(label);
@@ -123,8 +143,16 @@ void settle(EngineController &game, MapId destination) {
 void go(EngineController &game, int event, std::string_view destination) {
     // Uses the map's own door or exit that runs the event and confirms the trip.
     const MapId target = pMapTable->GetMapInfo(destination);
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
-    clickEvent(game, event);
+    const MapId source = engine->_currentLoadedMapId;
+    ASSERT_NO_FATAL_FAILURE(ready(game));
+    const bool wall = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || std::ranges::any_of(pIndoor->faces, [event](const BLVFace &face) {
+        return face.eventId == event && face.Clickable() && face.facePlane.normal.xy().length() >= 0.5f;
+    });
+    if (wall) {
+        clickEvent(game, event);
+    } else {
+        useEventFace(game, event, [=] { return current_screen_type == SCREEN_INPUT_BLV || leavesMap(source); }); // An entrance lying in the floor.
+    }
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
         game.pressGuiButton("Transition_Yes");
         game.tick();
@@ -133,7 +161,8 @@ void go(EngineController &game, int event, std::string_view destination) {
 }
 
 void indoorHouse(EngineController &game, int event, int house, int npc) {
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::clickIndoorEvent(game, event));
+    ASSERT_NO_FATAL_FAILURE(ready(game));
+    clickEvent(game, event);
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(house));
     ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
@@ -164,7 +193,7 @@ void stash(EngineController &game) {
 
 void pickUp(EngineController &game, ItemId item) {
     // Clicks the world item lying in the loaded map. Placement and camera are fixtures, the pickup is input.
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    ASSERT_NO_FATAL_FAILURE(ready(game));
     const auto found = std::ranges::find_if(pSpriteObjects, [item](const SpriteObject &object) {
         return object.uObjectDescID && object.containing_item.itemId == item;
     });
@@ -208,9 +237,14 @@ void pickUp(EngineController &game, ItemId item) {
 
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     // Opens the chest through its own face and takes the item off its grid.
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::clickIndoorEvent(game, event));
-    for (int frame = 0; frame < 64 && current_screen_type != SCREEN_CHEST; ++frame)
-        game.tick(); // A trapped chest's blast goes off before the chest opens.
+    const bool trapped = vChests[chest].Trapped();
+    ASSERT_NO_FATAL_FAILURE(ready(game));
+    clickEvent(game, event);
+    if (trapped && current_screen_type != SCREEN_CHEST) { // A trap that goes off leaves the chest shut until the next click.
+        ASSERT_FALSE(vChests[chest].Trapped());
+        ASSERT_NO_FATAL_FAILURE(ready(game));
+        clickEvent(game, event);
+    }
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_EQ(chestWindow(), chest);
     std::optional<Pointi> cell;
@@ -280,9 +314,10 @@ void typeAnswer(EngineController &game, std::string_view text) {
     }
 }
 
-void strafeOntoPlate(EngineController &game, int event) {
-    // Strafes across the narrow side of a pressure plate that runs the event. A plate fires only for the floor face
-    // under the party at the start of a frame, and a strafe frame is shorter than the plate is wide.
+void strafeOntoPlate(EngineController &game, int event, const std::function<bool()> &fired) {
+    // Strafes across the narrow side of a pressure plate that runs the event, and returns once fired holds. A plate
+    // fires only for the floor face under the party at the start of a frame, and a strafe frame is shorter than the
+    // plate is wide.
     const PlatformKey strafe = keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_RIGHT);
     for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
         const BLVFace &face = pIndoor->faces[i];
@@ -312,11 +347,11 @@ void strafeOntoPlate(EngineController &game, int event) {
             game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
             pParty->velocity = Vec3f();
             game.pressKey(strafe);
-            for (int frame = 0; frame < 16 && current_screen_type == SCREEN_GAME; ++frame)
+            for (int frame = 0; frame < 16 && current_screen_type == SCREEN_GAME && !fired(); ++frame)
                 game.tick();
             game.releaseKey(strafe);
             game.tick();
-            if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION)
+            if (fired())
                 return;
         }
     }
@@ -396,10 +431,10 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_01_MinotaurAlliance) {
     EXPECT_TRUE(fc::has(30));
     journey_test::closeToGame(game);
     auto rescue = tapes.questBit(static_cast<QuestBit>(30));
-    auto pulled = tapes.custom([=] { return mapVariable(lair, 11); });
+    auto pulled = tapes.custom([=] { return mapVariable(lair, 9); });
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
     clickEvent(game, 22);
     test.stopTaping();
     EXPECT_EQ(rescue, tape(true, false));
@@ -521,14 +556,13 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_04S_SunAlliance) {
     EXPECT_TRUE(fc::has(434));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d19.blv"));
     for (int lever : {20, 22, 21, 24, 23, 19, 25}) { // Each lever steps the guild's counter up by one, 25 sets it to 15.
-        ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+        ASSERT_NO_FATAL_FAILURE(fc::ready(game));
         clickEvent(game, lever);
     }
     auto destroyed = tapes.questBit(static_cast<QuestBit>(27));
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
-    clickEvent(game, 131);
+    ASSERT_NO_FATAL_FAILURE(fc::strafeOntoPlate(game, 131, [] { return fc::has(27); }));
     test.stopTaping();
     EXPECT_EQ(destroyed, tape(false, true));
     journey_test::closeToGame(game);
@@ -662,7 +696,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_08_RegnanFleetSunk) {
     auto sunk = tapes.questBit(static_cast<QuestBit>(37));
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
     clickEvent(game, 451);
     EXPECT_EQ(fc::count(fc::cannonball), 0);
     for (int frame = 0; frame < 6000 && !fc::has(37); ++frame)
@@ -724,7 +758,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_10_FireAndAirHearts) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_11_WaterAndEarthHearts) {
-    // The Heart of Water lies on its plane's ground, the Heart of Earth sits in a chest on its plane.
+    // The Hearts of Water and Earth lie on the ground of their planes.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_EQ(fc::count(fc::hearts[0]), 1);
@@ -734,7 +768,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_11_WaterAndEarthHearts) {
     ASSERT_NO_FATAL_FAILURE(fc::pickUp(game, fc::hearts[1]));
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 505, "eleme.blv"));
-    ASSERT_NO_FATAL_FAILURE(fc::takeFromChest(game, 100, 19, fc::hearts[3]));
+    ASSERT_NO_FATAL_FAILURE(fc::pickUp(game, fc::hearts[3]));
     for (ItemId heart : fc::hearts)
         EXPECT_EQ(fc::count(heart), 1);
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-four-hearts"));
@@ -759,11 +793,13 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_12_ConfluxKeyAndCrystal) {
         EXPECT_EQ(fc::count(heart), 0);
     journey_test::closeToGame(game);
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 504, "d10.blv"));
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
     for (int event : {152, 153, 154, 155, 153, 155, 154, 153, 154, 153})
         clickEvent(game, event);
-    EXPECT_EQ(engine->_persistentVariables.mapVars[12], 10); // The exit plate compares this variable.
-    ASSERT_NO_FATAL_FAILURE(fc::strafeOntoPlate(game, 502));
+    EXPECT_EQ(engine->_persistentVariables.mapVars[10], 10); // The exit plate compares this variable.
+    ASSERT_NO_FATAL_FAILURE(fc::strafeOntoPlate(game, 502, [] {
+        return current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION;
+    }));
     ASSERT_NO_FATAL_FAILURE(fc::travelOutOfPlate(game, "pbp.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-plane-between-planes"));
 }
@@ -805,7 +841,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_14_FourLords) {
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_EQ(fc::count(fc::ringOfKeys), 1);
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
     ASSERT_TRUE(pParty->pCharacters[0].inventory.find(fc::ringOfKeys));
     auto ended = tapes.questBit(static_cast<QuestBit>(56));
     test.startTaping();

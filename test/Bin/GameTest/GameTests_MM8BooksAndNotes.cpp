@@ -39,6 +39,8 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/Books/AutonotesBook.h"
 
+#include "Library/Color/ColorTable.h"
+
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/ScopedRollback.h"
@@ -652,7 +654,7 @@ GAME_TEST(MM8BooksAndNotes, WorldMapMarksThePartysIsland) {
             EXPECT_TRUE(layers.empty());
         }
     }
-    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {350, 296}})); // The arrow at the center of the island's art.
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {350, 296}, colorTable.Red}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"irt05b", {483, 192}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"c_close_up", {555, 445}}));
     EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"irt05r", {483, 192}})); // The button at rest on the local map.
@@ -663,7 +665,7 @@ GAME_TEST(MM8BooksAndNotes, WorldMapMarksThePartysIsland) {
     game.tick();
     game.pressGuiButton("MapBook_WorldMap");
     game.tick();
-    EXPECT_TRUE(quads.back().containsAll(DrawnQuad{"townport", {0, 0}}, DrawnQuad{"tphell", {460, 303}}, DrawnQuad{"mapdir8", {487, 324}}));
+    EXPECT_TRUE(quads.back().containsAll(DrawnQuad{"townport", {0, 0}}, DrawnQuad{"tphell", {460, 303}}, DrawnQuad{"mapdir8", {487, 324}, colorTable.Red}));
     EXPECT_FALSE(drawsTexture(quads.back(), "wormap"));
 }
 
@@ -681,7 +683,7 @@ GAME_TEST(MM8BooksAndNotes, WorldMapMarksTheIslandADungeonOpensOnto) {
 
     EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "-lw");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tpelf", {264, 236}})); // Ravenshore's town.
-    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {273, 242}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {273, 242}, colorTable.Red}));
     EXPECT_FALSE(quads.flatten().contains([](const DrawnQuad &quad) { return quad.texture.starts_with("tp") && quad.texture != "tpelf"; }));
 }
 

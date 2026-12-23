@@ -1291,9 +1291,10 @@ The executable still requests several MM7 HUD names that neither MM8 archive has
 [MM8HudLayout.h](../src/GUI/MM8HudLayout.h) holds MM8's names and positions, and its tests pin each position to the
 executable.
 
-With `gameplay.fix_mm8_minimap_hint_center` enabled by default, minimap clicks use the drawn center
-at (566, 425). Disabling it restores MM8's origin at (564, 425). A click hint displays for two seconds
-before the date line returns.
+With `gameplay.fix_mm8_minimap_hint_center` enabled by default, minimap clicks use the drawn center at (560, 425)
+with the default `gameplay.fix_mm8_minimap_centering`. Disabling minimap centering puts the drawn center at (566, 425).
+Disabling hint centering restores MM8's hint origin at (564, 425). A click hint displays for two seconds before the
+date line returns.
 
 ## Shared code audit
 

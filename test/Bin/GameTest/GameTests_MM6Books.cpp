@@ -23,6 +23,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/Books/AutonotesBook.h"
 
+#include "Library/Color/ColorTable.h"
+
 static void completeEditableMM6Party() {
     for (Character &character : pParty->pCharacters) {
         for (int order = 4; order <= 12 && character.GetSkillIdxByOrder(3) == SKILL_INVALID; ++order) {
@@ -228,7 +230,7 @@ GAME_TEST(MM6BooksHeadless, WorldMapPlacesThePartyOnItsMap) {
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {8, 8}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tabexit", {360, 332}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"anot3on", {415, 258}}));
-    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {395, 261}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {395, 261}, colorTable.Red}));
     EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"anot3off", {418, 258}})); // The tab at rest on the local map.
 }
 

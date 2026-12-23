@@ -7,6 +7,8 @@
 
 #include "GUI/GUIButton.h"
 
+#include "Library/Color/ColorTable.h"
+
 static void clickZoomIn(EngineController &game) {
     game.pressAndReleaseButton(BUTTON_LEFT, pBtn_ZoomIn->rect.center());
     game.tick();
@@ -48,7 +50,7 @@ GAME_TEST(MM7MapBook, WorldMapMarksEmeraldIsland) {
     EXPECT_EQ(mapBookPages(quads, "sbmap"), "lwl-");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {8, 8}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tab-an-3a", {416, 84}}));
-    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {35, 138}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {35, 138}, colorTable.Red}));
     EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"tab-an-3b", {405, 84}})); // The tab at rest on the local map.
     EXPECT_FALSE(quads.flatten().contains([](const DrawnQuad &quad) { return quad.texture.starts_with("tp"); }));
 }
@@ -66,5 +68,5 @@ GAME_TEST(MM7MapBook, WorldMapMarksTheRegionCastleHarmondaleOpensOnto) {
 
     EXPECT_EQ(mapBookPages(quads, "sbmap"), "lw");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tpharmndy", {260, 206}}));
-    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {297, 230}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {297, 230}, colorTable.Red}));
 }

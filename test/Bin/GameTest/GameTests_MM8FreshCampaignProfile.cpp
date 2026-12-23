@@ -91,6 +91,9 @@ void checkpoint(EngineController &game, std::string_view label) {
     EXPECT_EQ(saved->party()._questBits, pParty->_questBits);
     EXPECT_EQ(saved->party().GetGold(), pParty->GetGold());
     EXPECT_EQ(saved->party().uNumDeaths, 0);
+    const auto files = profileSaveFiles();
+    game.goToMainMenu();
+    EXPECT_TRUE(profileSaveFiles() == files);
 }
 
 void warp(EngineController &game, std::string_view map) {
@@ -514,6 +517,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_04S_SunAlliance) {
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_TRUE(fc::has(26));
     ASSERT_TRUE(pParty->pCharacters.activeIndexForRoster(fc::dyson));
+    EXPECT_TRUE(pNPCStats->pNPCData[11].Hired());
+    EXPECT_TRUE(fc::has(434));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d19.blv"));
     for (int lever : {20, 22, 21, 24, 23, 19, 25}) { // Each lever steps the guild's counter up by one, 25 sets it to 15.
         ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
@@ -627,14 +632,21 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
     const auto carrier = std::ranges::find(pActors, fc::pirateKey, &Actor::carriedItemId);
     ASSERT_NE(carrier, pActors.end());
     const int leader = static_cast<int>(carrier - pActors.begin());
+    auto key = tapes.totalItemCount(fc::pirateKey);
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, leader)); // Declared strength fixture, real attack input.
-    game.pointMouseAtActor(leader);
+    journey_test::aimAtActor(game, leader);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::stash(game));
     ASSERT_EQ(fc::count(fc::pirateKey), 1);
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 451, "d34.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out13.odm"));
+    test.stopTaping();
+    EXPECT_EQ(key, tape(0, 1));
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("d06.blv"), pMapTable->GetMapInfo("d34.blv"), pMapTable->GetMapInfo("out13.odm")));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-regna-reached"));
 }
 
@@ -828,6 +840,10 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
     autoSave();
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(12894, -12153, 257), 270); // Declared warp to the council guild's door.
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+    ASSERT_TRUE(ufs->exists("MM8_Win.Pcx"));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    EXPECT_EQ(total.delta(), 0);
     game.tick(51); // The certificate ignores input for its first five seconds.
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
@@ -847,7 +863,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_16_VerifyEnding) {
-    // A relaunch after the ending keeps the epilogue, and coming back into Ravenshore doesn't play the ending again.
+    // The epilogue survives relaunch and a return to Ravenshore. Quitting to the credits preserves the save.
     namespace fc = fresh_campaign;
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
@@ -867,5 +883,23 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_16_VerifyEnding) {
     EXPECT_MISSES(screens, SCREEN_GAMEOVER_WINDOW);
     EXPECT_EQ(fc::experience(), xp);
     EXPECT_EQ(fc::councilHouses(), houses);
-    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == primary.str());
+
+    const auto files = profileSaveFiles();
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    test.startTaping();
+    game.tick();
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_Credits");
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+        game.tick();
+    test.stopTaping();
+    EXPECT_EQ(menu.front(), MENU_NONE);
+    EXPECT_CONTAINS(menu, MENU_CREDITSPROC);
+    EXPECT_EQ(menu.back(), MENU_MAIN);
+    EXPECT_TRUE(profileSaveFiles() == files);
 }

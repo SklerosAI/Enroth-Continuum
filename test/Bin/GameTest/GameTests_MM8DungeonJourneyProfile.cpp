@@ -418,9 +418,13 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
     ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
     ASSERT_EQ(dj::count(dj::book), 1);
     const auto inside = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto previousQuick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    engine->config->gameplay.QuickSavesCount.setValue(4);
     journey_test::tap(game, PlatformKey::KEY_F5);
-    for (int frame = 0; frame < 24 && !ufs->exists("saves/quicksave0.mm8.bak"); ++frame)
+    for (int frame = 0; frame < 24 && engine->config->gameplay.QuickSavesCount.value() != 0; ++frame)
         game.tick();
+    ASSERT_EQ(engine->config->gameplay.QuickSavesCount.value(), 0);
+    EXPECT_TRUE(ufs->read("saves/quicksave0.mm8.bak").str() == previousQuick.str());
     const auto outside = journey_test::saved("quicksave0.mm8");
     ASSERT_FALSE(outside->indoors());
     ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*outside));

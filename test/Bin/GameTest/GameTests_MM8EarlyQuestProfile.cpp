@@ -16,8 +16,11 @@
 namespace early_quest_test {
 
 constexpr ItemId letter = static_cast<ItemId>(741);
+constexpr ItemId nextLetter = static_cast<ItemId>(742);
 constexpr QuestBit offered = static_cast<QuestBit>(3);
 constexpr QuestBit delivered = static_cast<QuestBit>(4);
+constexpr QuestBit nextAssignment = static_cast<QuestBit>(9);
+constexpr QuestBit nextJournalEntry = static_cast<QuestBit>(222);
 
 static std::vector<uint64_t> experience() {
     std::vector<uint64_t> result;
@@ -242,6 +245,9 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_ImportAndDeliverLetter) {
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::expectLoaded(*saved));
     EXPECT_TRUE(ufs->read(staged).str() == original.str());
     ufs->remove(staged);
+    const auto files = profileSaveFiles();
+    game.goToMainMenu();
+    EXPECT_TRUE(profileSaveFiles() == files);
 }
 
 GAME_TEST(MM8EarlyQuestProfile, DISABLED_ContinueImportedLetterReward) {
@@ -250,21 +256,55 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_ContinueImportedLetterReward) {
     ASSERT_NO_FATAL_FAILURE(early_quest_test::recipient(game));
     ASSERT_EQ(pNPCStats->pNPCData[3].dialogue_1_evt_id, 29);
 
-    const auto retained = ufs->read("saves/save000.mm8");
+    const auto retained = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto delivered = tapes.questBit(early_quest_test::delivered);
-    const auto nextOffer = tapes.questBit(static_cast<QuestBit>(9));
-    const auto nextItem = tapes.custom([] { return dungeon_journey_test::count(static_cast<ItemId>(742)); });
+    const auto nextOffer = tapes.questBit(early_quest_test::nextAssignment);
+    const auto journal = tapes.questBit(early_quest_test::nextJournalEntry);
+    const auto nextItem = tapes.totalItemCount(early_quest_test::nextLetter);
     const auto letter = tapes.custom([] { return dungeon_journey_test::count(early_quest_test::letter); });
     const auto gold = tapes.custom([] { return pParty->GetGold(); });
     const auto xp = tapes.custom(early_quest_test::experience);
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+    test.stopTaping();
     EXPECT_EQ(delivered, tape(true));
     EXPECT_EQ(nextOffer, tape(false, true));
+    EXPECT_EQ(journal, tape(false, true));
     EXPECT_EQ(letter, tape(0));
     EXPECT_EQ(nextItem, tape(0, 1));
     EXPECT_EQ(gold, tape(gold.front()));
     EXPECT_EQ(xp, tape(xp.front()));
     EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == retained.str());
+    journey_test::closeToGame(game);
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    EXPECT_TRUE(ufs->read("saves/save000.mm8.bak").str() == retained.str());
+    const auto files = profileSaveFiles();
+    game.goToMainMenu();
+    EXPECT_TRUE(profileSaveFiles() == files);
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_VerifyImportedAssignment) {
+    // Elgar's next assignment stays open after a relaunch and his repeat topic gives no second letter.
+    const auto files = profileSaveFiles();
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::load(game));
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::recipient(game));
+    ASSERT_EQ(pNPCStats->pNPCData[3].dialogue_1_evt_id, 29);
+    const auto delivered = tapes.questBit(early_quest_test::delivered);
+    const auto assignment = tapes.questBit(early_quest_test::nextAssignment);
+    const auto journal = tapes.questBit(early_quest_test::nextJournalEntry);
+    const auto nextItem = tapes.totalItemCount(early_quest_test::nextLetter);
+    const auto gold = tapes.goldWord();
+    const auto xp = tapes.custom(early_quest_test::experience);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+    test.stopTaping();
+    EXPECT_EQ(delivered, tape(true));
+    EXPECT_EQ(assignment, tape(true));
+    EXPECT_EQ(journal, tape(true));
+    EXPECT_EQ(nextItem, tape(1));
+    EXPECT_EQ(gold, tape(gold.front()));
+    EXPECT_EQ(xp, tape(xp.front()));
+    EXPECT_TRUE(profileSaveFiles() == files);
 }

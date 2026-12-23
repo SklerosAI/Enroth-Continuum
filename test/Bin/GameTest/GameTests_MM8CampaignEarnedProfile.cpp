@@ -7,6 +7,7 @@
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8DungeonJourneyTestHelpers.h"
+#include "MM8QuestRepairsTestHelpers.h"
 #include "Testing/Game/GameTest.h"
 namespace earned250 {
 inline std::vector<uint64_t> xp() {
@@ -49,10 +50,16 @@ inline void house(EngineController &game, const char *map, int h, int door, int 
 }
 inline void arion(EngineController &game) {
     journey_test::closeToGame(game);
-    game.teleportTo(pMapTable->GetMapInfo("d07.blv"), {0, 0, 0}, 0);
-    game.goToGame();
-    ASSERT_NO_FATAL_FAILURE(standAtEventFace(game, 201));
-    pressSpace(game);
+    const MapId cove = pMapTable->GetMapInfo("d07.blv");
+    if (engine->_currentLoadedMapId != cove) {
+        ASSERT_NO_FATAL_FAILURE(quest_repairs_test::enterCove(game));
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+        game.skipLoadingScreen();
+        game.goToGame();
+        ASSERT_EQ(engine->_currentLoadedMapId, cove);
+    }
+    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::clickIndoorEvent(game, 201));
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 4));
 }

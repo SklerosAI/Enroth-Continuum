@@ -6,6 +6,7 @@
 #include <string>
 
 #include "MM8ClassPackTestHelpers.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/MM8/MM8BountyRules.h"
 #include "Engine/Objects/Actor.h"
 #include "GUI/UI/UIHouses.h"
@@ -82,8 +83,16 @@ inline void defeatActor(EngineController &game, int actorId) {
     pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
     bool visible = false;
     for (const Vec3f offset : {Vec3f(-240, 0, 0), Vec3f(0, -240, 0), Vec3f(240, 0, 0), Vec3f(0, 240, 0)}) {
+        Vec3f stand = target.pos + offset;
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+            int sector = 0;
+            const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector);
+            if (sector == 0 || std::abs(floor - target.pos.z) > 128)
+                continue;
+            stand.z = floor + 1;
+        }
         const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
-        game.teleportTo(engine->_currentLoadedMapId, target.pos + offset, yaw);
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
         const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
         const Vec3f delta = target.pos + Vec3f(0, 0, target.height / 2.0f) - eye;
         const int aimedYaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);

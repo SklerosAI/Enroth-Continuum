@@ -199,17 +199,19 @@ capture can inspect their saves. These names add no broader arbitrary-profile or
 
 #### MM8 original campaign continuation
 
-Run `MM8EarlyQuestProfile.DISABLED_ImportAndDeliverLetter` followed by
-`MM8EarlyQuestProfile.DISABLED_ContinueImportedLetterReward` in the same fresh MM8 disposable profile and in separate
-headless processes. Set `ENROTH_MM8_NATIVE_SAVE_DIR` for the writer. Its original-game fixture is a manual save with
+Run `MM8EarlyQuestProfile.DISABLED_ImportAndDeliverLetter`,
+`MM8EarlyQuestProfile.DISABLED_ContinueImportedLetterReward` and
+`MM8EarlyQuestProfile.DISABLED_VerifyImportedAssignment` in that order in the same fresh MM8 disposable profile, one
+headless process per filter. Set `ENROTH_MM8_NATIVE_SAVE_DIR` for the writer. Its original-game fixture is a manual save with
 the letter already acquired and the hand-in still open. The writer loads it through the menu, approaches the
-recipient from a declared placement, turns in the letter and saves the reward in a new port slot. The reader checks
-the retained reward and accepts the next assignment through the native topic while preserving the saved checkpoint.
+recipient from a declared placement, turns in the letter and saves the reward in a new port slot before quitting.
+The second process reloads the reward, accepts and saves the next assignment, and quits with the reward save as the
+exact overwrite backup. The third reloads the assignment and confirms the repeat topic gives no second letter or reward.
 
 Use a new disposable profile for each configuration. Run a baseline with the optional mods off, including
 `ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE=0`, then repeat
-with `ENROTH_MM8_MONSTER_LOOT_REROLL=1`, `ENROTH_MM8_ALL_ARTIFACTS=1` and `ENROTH_MM8_STORAGE=1` in both
-children. Combine the latter with the separate `MM8FortuneStorageProfile` chain for direct mod transaction and
+with `ENROTH_MM8_MONSTER_LOOT_REROLL=1`, `ENROTH_MM8_ALL_ARTIFACTS=1` and `ENROTH_MM8_STORAGE=1` in all
+three processes. Combine the latter with the separate `MM8FortuneStorageProfile` chain for direct mod transaction and
 persistence coverage. Record the fixture provenance, effective flags, and exact checkpoint filters per run. The
 letter checkpoint covers early quest continuation. Later original imports and the
 [required mod combinations](mm8-validation-plan.md#p4-attach-required-mods-to-proven-native-owners) need their own

@@ -117,11 +117,14 @@ GAME_TEST(MM8GrayFaceEvents, FifthCanActStandInKeepsCompareAndTwoRewardsTogether
 
 GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachCommand) {
     const bool oldFix = engine->config->gameplay.FixInactivePartyEvents.value();
+    const bool oldRandomTargets = engine->config->gameplay.FixMM8RandomEventTargets.value();
     const bool oldActors = engine->config->debug.NoActors.value();
     auto *random = application->component<EngineRandomComponent>();
     const auto oldRandom = random->captureGameplayState();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix); engine->config->debug.NoActors.setValue(oldActors);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandomTargets);
         random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
+    engine->config->gameplay.FixMM8RandomEventTargets.setValue(false); // Native-off commands draw a member, the fix hands the leader.
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     // Complete native loading precedes declared AI isolation. NoActors alone does not stop original ambient AI draws.
     ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));

@@ -969,6 +969,8 @@ static EvtInstruction partyVariableInstruction(EvtOpcode opcode, EvtVariable var
 }
 
 GAME_TEST(MM8Events, EmptyFixedSlotsStillExecutePartyOwnedQuestAndCurrencyOperationsExactlyOnce) {
+    const bool oldRandom = engine->config->gameplay.FixMM8RandomEventTargets.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandom));
     game.goToMainMenu();
     createHero(game);
     game.goToGame();
@@ -1034,6 +1036,7 @@ GAME_TEST(MM8Events, EmptyFixedSlotsStillExecutePartyOwnedQuestAndCurrencyOperat
         EXPECT_EQ(pParty->pCharacters.size(), 1u);
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 4u);
         EXPECT_EQ(random->captureGameplayState(), rng);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(false); // The fix hands an able leader the step without a draw.
         const auto beforeRandom = random->captureGameplayState();
         (void)grng->random(1);
         const auto afterOneRandomChoice = random->captureGameplayState();

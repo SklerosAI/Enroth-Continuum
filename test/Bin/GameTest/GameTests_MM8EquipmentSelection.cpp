@@ -378,6 +378,7 @@ GAME_TEST(MM8EquipmentSelection, DecorationIdAloneDoesNotSelectButNativeEventsAn
         createClassProfileHero(game);
         engine->config->debug.NoDamage.setValue(true); // Isolate the declared standing fixture from unrelated hazards.
         engine->config->debug.NoActors.setValue(true); // This contract selects native decoration geometry, not combatants.
+        engine->config->gameplay.FixDecorationInteractionObstruction.setValue(false); // That fix drops every ID-only decoration.
         int selected = -1;
         int attempted = 0;
         for (int id = 0; id < static_cast<int>(pLevelDecorations.size()) && attempted < 16; ++id) {

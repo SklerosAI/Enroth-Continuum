@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,6 +20,7 @@
 #include "Library/Json/Json.h"
 #include "Library/Image/Png.h"
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 
@@ -941,4 +944,23 @@ UNIT_TEST(MM8PromotionManifest, RepairedCauriSitesRequireTheSelectedCanonicalPro
         if (fault == 3) changed["bindings"][2]["scope"]["topicSlot"] = 2;
         EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(changed.dump()), GameTitle::MM8, &program), Exception);
     }
+}
+
+UNIT_TEST(MM8SessionPack, EnhancedMinotaurOnAProgramWithoutTheOriginalPromotionEventsStartsWithoutTheMod) {
+    // A global.evt whose promotion events differ from MM8's made the enhanced Minotaur abort the game at startup.
+    const char *saved = std::getenv("ENROTH_MM8_ENHANCED_MINOTAUR");
+    const std::optional<std::string> original = saved ? std::optional<std::string>(saved) : std::nullopt;
+    MM_AT_SCOPE_EXIT(original ? ::setenv("ENROTH_MM8_ENHANCED_MINOTAUR", original->c_str(), 1) : ::unsetenv("ENROTH_MM8_ENHANCED_MINOTAUR"));
+    auto fixture = std::make_unique<PackFixture>();
+    ::setenv("ENROTH_MM8_ENHANCED_MINOTAUR", "1", 1);
+    const auto refused = fixture->load();
+    ::unsetenv("ENROTH_MM8_ENHANCED_MINOTAUR");
+    const auto plain = fixture->load();
+    ASSERT_TRUE(refused);
+    EXPECT_FALSE(refused->view().enhancedMinotaurDefaultPath);
+    ASSERT_TRUE(refused->view().classForms);
+    EXPECT_EQ(refused->view().classForms->registeredForms().size(), plain->view().classForms->registeredForms().size());
+    EXPECT_EQ(refused->view().classForms->nativeForms().size(), plain->view().classForms->nativeForms().size());
+    ASSERT_TRUE(refused->promotionQuestBindings());
+    ASSERT_TRUE(plain->promotionQuestBindings());
 }

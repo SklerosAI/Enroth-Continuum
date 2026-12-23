@@ -537,7 +537,10 @@ The opt-in `ENROTH_MM8_ENHANCED_MINOTAUR=1` startup foundation adds version-1 re
 Lord forms through the ordinary selected-profile class provider. The option defaults off. Authored classes coexist
 with the built-ins. The exact `enroth:minotaur-light`, `enroth:minotaur-lord-light`, `enroth:minotaur-dark` and
 `enroth:minotaur-lord-dark` identities are reserved, including when the option is disabled. Other authored names
-retain their previous grammar and availability.
+retain their previous grammar and availability. The option checks the original promotion events in `global.evt` for
+all eight promotion families. When an installed `global.evt` differs there, the game logs "Ignoring the enhanced
+Minotaur mod" with the reason, starts with the native Minotaur classes, and the Session mods screen shows the option
+as Refused.
 
 The forms preserve native Minotaur HP, attributes and species traits, use Cleric/Priest SP growth and Personality,
 and retain independent chosen-school promotion edges. The ordinary creation picker exposes the two base forms.

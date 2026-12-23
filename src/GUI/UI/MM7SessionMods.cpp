@@ -61,6 +61,12 @@ static std::string missingRecruitClasses(const mm8::CustomRecruitDependencies &m
     return {};
 }
 
+static std::string enhancedMinotaurStatus() {
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8))
+        return "Off";
+    return engine->_mm8SessionResources && engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath ? "On" : "Refused";
+}
+
 static std::string arenaTorchStatus() {
     if (!engine->config->gameplay.FixMM8ArenaTorches.value())
         return "Off";
@@ -109,7 +115,7 @@ void GUIWindow_MM7SessionMods::Update() {
         };
         const std::array classRows = {
             "Dragoon class: " + onOff(mm8::mods::dragoonClassEnabled(GameTitle::MM8)),
-            "Enhanced Minotaur: " + onOff(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)),
+            "Enhanced Minotaur: " + enhancedMinotaurStatus(),
             "Custom recruits: " + customRecruitStatus(catalog),
             "Fresh vendor stock: " + onOff(mm8::mods::vendorRefreshEnabled(GameTitle::MM8)),
             "Horseshoe choices: " + onOff(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8)),

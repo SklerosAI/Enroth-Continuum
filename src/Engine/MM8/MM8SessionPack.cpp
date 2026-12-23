@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -22,6 +23,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Snapshots/MM8NpcState.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Library/Logger/Logger.h"
 #include "Utility/Exception.h"
 
 namespace mm8 {
@@ -108,15 +110,9 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
     }
 }
 
-} // namespace
-
-std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, const MM8SessionResourceInputs &base,
-    const FileSystem &files, const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram,
-    std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements, DragoonProvider dragoonProvider) {
-    requirePack(title == GameTitle::MM8, "title");
-    requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
-                !base.promotionQuestProgram && !base.appearances, "single startup definition source");
-    const bool enhancedMinotaur = mods::enhancedMinotaurEnabled(title);
+std::unique_ptr<MM8SessionResourceBundle> loadPack(GameTitle title, const MM8SessionResourceInputs &base, const FileSystem &files,
+    const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram, std::span<const NPCTopic> authoredTopics,
+    const AppearanceRequirementsProvider &appearanceRequirements, DragoonProvider dragoonProvider, bool enhancedMinotaur) {
     const auto minotaurPath = enhancedMinotaur ? std::optional(enhancedMinotaurDefaultPath()) : std::nullopt;
     const bool dragoon = dragoonProvider == DRAGOON_PROVIDER_INCLUDED || mods::dragoonClassEnabled(title);
     std::vector<ClassFormDefinition> builtins;
@@ -155,6 +151,26 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     if (dragoon)
         recruits = valkyrieRecruit();
     return loadMM8SessionResourceBundle(title, inputs, files, rules, recruits);
+}
+
+} // namespace
+
+std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, const MM8SessionResourceInputs &base,
+    const FileSystem &files, const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram,
+    std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements, DragoonProvider dragoonProvider) {
+    requirePack(title == GameTitle::MM8, "title");
+    requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
+                !base.promotionQuestProgram && !base.appearances, "single startup definition source");
+    if (mods::enhancedMinotaurEnabled(title)) {
+        try {
+            return loadPack(title, base, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, true);
+        } catch (const std::exception &error) {
+            auto result = loadPack(title, base, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, false);
+            MM_WARNING("Ignoring the enhanced Minotaur mod: {}. Original Minotaur classes remain in use.", error.what());
+            return result;
+        }
+    }
+    return loadPack(title, base, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, false);
 }
 
 } // namespace mm8

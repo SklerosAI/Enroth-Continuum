@@ -1143,8 +1143,9 @@ accepts either equidistant source pixel at an exact boundary. Linear sampling pe
 `MM8_CREATION_WINDOW_CAPTURE_STEM` selects the normalized output prefix, with `native`, `double`, `wide`, `tall`,
 `linear`, `high-resolution`, `wide-render` and `unfiltered` PNG suffixes. Reserve the complete eight-frame batch.
 Regular controls verify cancellation, reentry and first-map completion restore the configured gameplay resolution
-without editing video settings. These checks do not establish fullscreen, Retina, higher-resolution gameplay
-rendering, physical input or installed acceptance.
+without editing video settings. `MM8WindowInput` exercises the engine's window-mode cycle, coordinate mapping for
+record tabs at 800x600 internal resolution and the handling of synthetic focus events. Native fullscreen, Retina
+backing, physical input and higher-resolution gameplay composition still use installed acceptance.
 
 `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` writes five native-canvas frames selected by
 `MM8_BORDER_CAPTURE_STEM`: `offer`, `confirm-hover`, `cancel-hover`, `cancelled` and `arrived`. Reserve the complete

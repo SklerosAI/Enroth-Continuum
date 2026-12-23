@@ -707,6 +707,7 @@ GAME_TEST(MM8RegisteredClassRules, PromotionPublishesOnlyIdentityAndPreservesLiv
         const std::array requests = {mm8::CharacterClassTransitionRequest{instance, registeredBaseIdentity(), registeredPromotedIdentity()}};
         auto queued = mm8::prepareCharacterClassPromotions(requests);
         auto promotion = std::move(queued);
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         EXPECT_FALSE(queued.commit());
         EXPECT_TRUE(promotion.stillCurrent());
         // Edits while a confirmation is queued must survive, rather than being overwritten by a staged body copy.

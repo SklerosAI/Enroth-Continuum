@@ -403,9 +403,9 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedItemNamesFitTheHoverAndItemTitle) {
                 EXPECT_TRUE(title != bounds.back().end());
                 if (title != bounds.back().end()) {
                     EXPECT_EQ(title->bounds.w, 257);
-                    EXPECT_EQ(title->frame.x, fixed ? 12 : -60);
+                    EXPECT_EQ(title->frame.topLeft(), fixed ? Pointi(12, 40) : Pointi(12, 78)); // The message box moves a popup it clamps below the cursor.
                     EXPECT_TRUE(title->frame.contains(title->bounds));
-                    EXPECT_EQ(nativeCanvas.contains(title->frame), fixed);
+                    EXPECT_TRUE(nativeCanvas.contains(title->frame));
                 }
                 game.releaseButton(BUTTON_RIGHT);
                 game.tick();

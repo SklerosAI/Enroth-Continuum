@@ -200,8 +200,16 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
         if (present.contains(item.itemId))
             continue;
         ChestInventory &inventory = vChests[chestId].inventory;
-        if (!inventory.tryAdd(item) && !inventory.tryStash(item))
+        if (inventory.tryAdd(item) || inventory.tryStash(item))
+            continue;
+        InventoryEntry ordinary;
+        for (InventoryEntry entry : inventory.entries())
+            if (!ordinary && !isArtifactOrRelicItem(entry->itemId))
+                ordinary = entry;
+        if (!ordinary)
             throw Exception("The refilled chest {} has no record left for item {}", chestId, std::to_underlying(item.itemId));
+        inventory.take(ordinary); // A freshly rolled item gives way to the kept artifact.
+        inventory.stash(item);
     }
     for (const SpriteObject &sprite : kept.groundItems)
         if (!present.contains(sprite.containing_item.itemId))

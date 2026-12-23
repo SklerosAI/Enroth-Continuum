@@ -524,6 +524,7 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   or relics through map refills, even with All Artifacts off. The corpse of a monster with a chance to drop an
   artifact stays through saves and refills until the party loots it. Its item is rolled when the party opens the
   corpse, so Fortune's Turn can still reroll it.
+  A refilled chest too full for a kept artifact gives up one of its fresh non-artifact items to make room.
   Fixed locations in shipped maps are reserved from random rolls before the party visits them.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
   it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). The Dragon

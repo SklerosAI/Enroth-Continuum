@@ -29,10 +29,11 @@ struct ChestApproach {
     int chestId;
     Vec3f forward;
     Vec3f sideways;
+    float treeCanopyOffset;
 };
 
-static constexpr ChestApproach kBracadaApproach = {kBracadaChestFace, 4, Vec3f(0, 1, 0), Vec3f(1, 0, 0)};
-static constexpr ChestApproach kDaggerWoundApproach = {kDaggerWoundChestFace, 0, Vec3f(-1, 0, 0), Vec3f(0, 1, 0)};
+static constexpr ChestApproach kBracadaApproach = {kBracadaChestFace, 4, Vec3f(0, 1, 0), Vec3f(1, 0, 0), 72};
+static constexpr ChestApproach kDaggerWoundApproach = {kDaggerWoundChestFace, 0, Vec3f(-1, 0, 0), Vec3f(0, 1, 0), 512};
 
 static void startAtBracadaChest(EngineController &game) {
     engine->config->debug.NoActors.setValue(true);
@@ -120,7 +121,7 @@ static void useChestThroughScenery(EngineController &game, TestController &test,
     tree.uDecorationDescID = pDecorationTable->decorationId("tree01");
     ASSERT_NE(tree.uDecorationDescID, DECORATION_NULL);
     ASSERT_FALSE(tree.IsInteractive());
-    tree.vPosition = (cameraPosition() + center) * 0.5f - Vec3f(0, 0, 72);
+    tree.vPosition = (cameraPosition() + center) * 0.5f - Vec3f(0, 0, approach.treeCanopyOffset);
     tree.uCog = 1;
     const Pid treePid = Pid::decoration(pLevelDecorations.size());
     pLevelDecorations.push_back(tree);
@@ -143,9 +144,8 @@ static void useChestThroughScenery(EngineController &game, TestController &test,
 static OutdoorTerrain daggerWoundWithRidge() {
     OutdoorLocation_MM8 map;
     decodeMM8OutdoorBase(pGames_LOD->read("out01.odm"), &map);
-    const Pointi crest = worldToGrid(Vec3f(-19456, 4872, 0));
-    for (int y : {crest.y, crest.y + 1})
-        map.heightMap[y * 128 + crest.x] += 6;
+    const Pointi crest(60, 63);
+    map.heightMap[crest.y * 128 + crest.x] += 40;
     OutdoorTerrain terrain;
     reconstruct(map, &terrain, GameTitle::MM8);
     return terrain;
@@ -210,6 +210,9 @@ GAME_TEST(MM8InteractionOcclusion, GoldPileBehindRidgeKeepsItsReach) {
     // Space and a click can pick up a gold pile within reach on the far side of the ridge.
     ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
     const ScopedRollback ridge(&pOutdoor->pTerrain, daggerWoundWithRidge());
-    game.teleportTo(engine->_currentLoadedMapId, onGround(Vec3f(-19212, 4872, 0)), 180, -29);
-    useGoldPileBehindRidge(game, test, tapes, Vec3f(-19660, 4750, 0));
+    game.teleportTo(engine->_currentLoadedMapId, onGround(Vec3f(-2593, 912, 0)), 23, -21);
+    const Vec3f pile = onGround(Vec3f(-2243, 1062, 0));
+    const Vec3f sightline = (cameraPosition() * 5 + (pile + Vec3f(0, 0, 16)) * 3) / 8;
+    ASSERT_GT(pOutdoor->pTerrain.heightByPos(sightline), sightline.z);
+    useGoldPileBehindRidge(game, test, tapes, pile);
 }

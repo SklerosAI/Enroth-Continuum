@@ -678,3 +678,54 @@ GAME_TEST(MM6Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
     // near.
     killMonsterWithKinAcrossTheMap(game, test, actorTapes, static_cast<MonsterId>(39));
 }
+
+GAME_TEST(MM7Combat, TreasureSeenWithTelepathyDropsFromTheCorpse) {
+    // Telepathy rolled a monster's treasure early, and looting its corpse gave the gold but never the item.
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.AllMagic.setValue(true);
+    game.startNewGame();
+    engine->config->debug.NoActors.setValue(false);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *hydra = game.spawnMonster(pParty->pos + ahead * 400, MONSTER_HYDRA_A, SPAWN_DUMMY); // Always carries an item.
+    hydra->hp = 1;
+    const int monster = hydra->id;
+
+    auto treasureTape = actorTapes.custom(monster, [](const Actor &actor) { return actor.items[2].itemId; });
+    auto itemsTape = tapes.custom([] {
+        AccessibleVector<ItemId> result;
+        for (const Character &character : pParty->pCharacters)
+            for (InventoryConstEntry entry : character.inventory.entries())
+                result.push_back(entry->itemId);
+        if (pParty->pPickedItem.itemId != ITEM_NULL)
+            result.push_back(pParty->pPickedItem.itemId);
+        std::ranges::sort(result);
+        return result;
+    });
+    auto goldTape = tapes.gold();
+    test.startTaping();
+    game.castSpell(0, SPELL_MIND_TELEPATHY);
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    game.pointMouseAtActor(monster);
+    for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    for (int frame = 0; frame < 100 && pActors[monster].aiState != Dead; ++frame)
+        game.tick(); // The hydra falls.
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    test.stopTaping();
+
+    ASSERT_EQ(treasureTape.size(), 3);
+    const ItemId treasure = treasureTape[1];
+    EXPECT_NE(treasure, ITEM_NULL);
+    EXPECT_EQ(treasureTape.back(), ITEM_NULL);
+    auto looted = itemsTape.back();
+    auto before = itemsTape.front();
+    EXPECT_EQ(std::ranges::count(looted, treasure), std::ranges::count(before, treasure) + 1);
+    EXPECT_EQ(looted.size(), before.size() + 1);
+    EXPECT_GT(goldTape.delta(), 0);
+}

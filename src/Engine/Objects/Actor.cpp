@@ -4106,6 +4106,16 @@ void Actor::LootActor() {
             }
             itemFound = true;
         }
+        // Telepathy and stealing roll the treasure into slot 2 before death. MM8 defers that roll, see FixMM8TelepathyLoot.
+        if (engine->gameTitle() != GameTitle::MM8 && this->items[2].itemId != ITEM_NULL) {
+            StatusBarItemFound(foundGold, pItemTable->items[this->items[2].itemId].unidentifiedName);
+            if (!pParty->addItemToParty(&this->items[2])) {
+                pParty->placeHeldItemInInventoryOrDrop();
+                pParty->setHoldingItem(this->items[2]);
+            }
+            this->items[2].Reset();
+            itemFound = true;
+        }
     } else {
         if (grng->random(100) < this->monsterInfo.treasureDropChance && this->monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
             if (engine->gameTitle() == GameTitle::MM6) {

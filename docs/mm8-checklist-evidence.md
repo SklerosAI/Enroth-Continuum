@@ -1881,6 +1881,65 @@ Executed witnesses:
 Policy: Audit process applies default/enabled/native-off distinctions per entry. It grants no blanket implementation
 acceptance or gameplay-setting change.
 
+### GF-02
+
+The flag-policy review found individual controls in [Gameplay configuration](../src/Application/GameConfig.h).
+The owner chose opt-in for GF-M2. The review found missing or unconfirmed vanilla comparisons for 51 MM8 flags.
+Comparison routes count as verified only once their outcomes have been checked.
+
+### GF-03
+
+Shared reads are reviewed against title gates and owner decisions. The flag-policy package identified 19 MM7
+changes that still need a documented authorization or an MM8-only scope. The checklist stays open for those findings.
+
+### GF-04
+
+Every catalogue row explicitly classified as a port bug must omit a `fix_*` key. The
+[ledger](../tools/mm8_gf_ledger.py) finds this class in the canonical table and checks its evidence for flag keys.
+The pinned native catalogue currently labels no entry as a port bug. Synthetic fixtures exercise both outcomes.
+
+### GF-05
+
+The reference binds each audited rewrite to its exact-original guard and modified-input control. Script transforms
+share the loader's original-file gate. Maps, bitmaps and numeric spell rules have separate original-only adapters.
+`MM8OverlayPolicy.EveryCorrectedScriptIsRecognizedOnlyAsShipped` checks changed scripts and
+`MM8MapFixes.RecognizedMapsMatchTheOfficialPatchExactly` checks changed maps. D18 recognizes the original palettes,
+but its frame-table pass still changes eligible records in some modified inputs. This remains a policy gap.
+[Quest loader](../src/Engine/MM8/MM8QuestDataFixes.cpp) and [map loader](../src/Engine/MM8/MM8MapFixes.cpp).
+
+### GF-06
+
+The ledger resolves named witnesses against declarations in `test/` and `src/**/Tests` and checks production
+source links. A declared test establishes where to reproduce the behavior. The round evidence records whether it
+was exercised, and missing or unresolved bindings remain open. Explicit non-applicability still needs a source
+disposition. [Canonical reference](mm8-grayface-patch-reference.md).
+
+### GF-07
+
+The flag-policy review tracks title gates and enabled and disabled comparisons. Seven shared reads still need
+scope resolved. Event Skills has a fresh-process write, continue and verify chain. The Perception script checks
+exercise the native Repair condition with Event Skills off. [Profile admission](../test/Bin/GameTest/GameTestMain.cpp)
+and [dependency reads](../src/Engine/Resources/ResourceManager.cpp).
+
+### GF-08
+
+All 189 unique entries in the [pinned catalogue](mm8-grayface-patch-reference.md) carry a disposition.
+D19 and D20 mirror E6 and M31 as file aliases. The historical patch-only entries excluded by the pinned catalogue
+remain outside the denominator.
+
+### GF-09
+
+The flag-policy package records the selected defaults and dependencies for P1 through P17. The owner declined
+Attack Spell and Shooter Mode under B75. Trash and secret Perception depend on Event Skills under B26.
+[Feature dispositions](mm8-grayface-patch-reference.md#patch-features) and
+[dependency reads](../src/Engine/Resources/ResourceManager.cpp).
+
+### GF-10
+
+The [ledger](../tools/mm8_gf_ledger.py) joins the pinned catalogue and checklist with the round's batch red receipt,
+red plan and evidence bodies. It prints a state and blockers for every unique entry. Draft bodies and red receipts
+carry their own status until the checklist accepts the entry. E16, E17, O4 and P4 remain unchecked in the reference.
+
 ## 19. Additional custom characters and class registration
 
 ### CUSTOM-01

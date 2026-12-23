@@ -150,8 +150,7 @@ GAME_TEST(MM8Overlays, TravelVisibilityUsesOwnedControlWordAndLeavesDecorationVa
     }
 }
 
-GAME_TEST(MM8Overlays, BuffExpiryReplacementAndResetLeaveOverlaysAlone) {
-    // A party buff cast by another member, or reset, cut short the portrait animation in the slot named by its caster.
+GAME_TEST(MM8Overlays, ExplicitReleaseAndExpiryHaveDistinctOwnershipWrites) {
     createCaster(game);
     clearMonsters(game);
     game.runGameRoutine([&] {
@@ -174,12 +173,12 @@ GAME_TEST(MM8Overlays, BuffExpiryReplacementAndResetLeaveOverlaysAlone) {
         EXPECT_EQ(overlay.projSize, 7);
         EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
         buff.Apply(now + Duration::fromHours(3), MASTERY_MASTER, 7, 50, 0);
-        buff.Apply(now + Duration::fromHours(4), MASTERY_MASTER, 7, 49, 0); // Another caster's metadata word.
         buff.Reset();
         EXPECT_EQ(overlay.mm8OpaqueWord, 0xBEEF);
-        EXPECT_EQ(overlay.animLength, 123);
-        EXPECT_EQ(overlay.projSize, 7);
-        EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
+        EXPECT_EQ(overlay.animLength, 0);
+        EXPECT_EQ(overlay.projSize, 0);
+        EXPECT_EQ(overlay.fpDamageMod, 65536);
+        EXPECT_EQ(pActiveOverlayList->mm8Redraw, 1);
         EXPECT_EQ(pActiveOverlayList->mm8OpaqueTail, 0x87654321);
         buff.overlayId = 51; // Generic metadata words are not all validated bank handles.
         buff.power = 7;

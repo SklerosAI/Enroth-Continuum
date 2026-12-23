@@ -124,3 +124,10 @@ void mm8::validateOverlayHandle(int handle) {
         throw Exception("MM8 overlay handle is outside its owned native bank");
 }
 
+void mm8::releaseBuffOverlay(ActiveOverlayList *overlays, uint16_t handle) {
+    // Hammerhands stores a skill level in this word, which can exceed the overlay bank.
+    if (handle == 0 || handle > overlays->pOverlays.size())
+        return;
+    overlays->pOverlays[handle - 1].Reset();
+    overlays->mm8Redraw = 1;
+}

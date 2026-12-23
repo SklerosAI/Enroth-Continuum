@@ -1,6 +1,7 @@
 #include "MM8PersonalBuffs.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/Spells/SpellBuff.h"
 
 #include "Utility/Exception.h"
@@ -16,6 +17,11 @@ bool applyPersonalBuff(SpellBuff *buff, Time expiry, Mastery mastery, uint16_t p
         return false;
     if (mastery < MASTERY_NONE || mastery > MASTERY_GRANDMASTER || overlayId < 0 || overlayId > UINT16_MAX)
         throw Exception("MM8 personal Set has unsupported mastery or overlay metadata");
+    if (buff->overlayId && buff->overlayId != overlayId) {
+        if (!pActiveOverlayList)
+            throw Exception("MM8 personal replacement requires its live overlay owner");
+        releaseBuffOverlay(pActiveOverlayList, buff->overlayId);
+    }
     buff->expireTime = expiry;
     buff->skillMastery = mastery;
     buff->power = power;

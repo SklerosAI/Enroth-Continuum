@@ -494,7 +494,9 @@ void SpellBuff::Reset() {
     caster = -1;
     isGM = false;
     if (overlayId) {
-        if (!engine || engine->gameTitle() != GameTitle::MM8) // MM8 buffs keep metadata such as the caster in this word.
+        if (engine && engine->gameTitle() == GameTitle::MM8)
+            mm8::releaseBuffOverlay(pActiveOverlayList, overlayId);
+        else
             pActiveOverlayList->pOverlays[overlayId - 1].Reset();
         overlayId = 0;
     }
@@ -531,7 +533,9 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     this->power = uPower;
     this->expireTime = expire_time;
     if (this->overlayId && this->overlayId != uOverlayID) {
-        if (!engine || engine->gameTitle() != GameTitle::MM8)
+        if (engine && engine->gameTitle() == GameTitle::MM8)
+            mm8::releaseBuffOverlay(pActiveOverlayList, this->overlayId);
+        else
             pActiveOverlayList->pOverlays[this->overlayId - 1].Reset();
         this->overlayId = 0;
     }

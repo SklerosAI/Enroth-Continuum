@@ -76,6 +76,17 @@ GAME_TEST(MM8Fixture, {member}) {{
         off_routes = [key for clause, key, status, _ in self.run_audit() if clause == "GF-02" and status == "SOURCE"]
         self.assertEqual(len(off_routes), 4)
 
+    def test_required_scope_catches_a_retargeted_flag(self):
+        self.policy["required_scopes"] = {"fix_example": ["MM8"]}
+        self.assertEqual(self.findings(), [])
+        self.write(audit.CONFIG, self.config.replace('"MM8 only. "', '"MM6 only. "'))
+        self.write("src/Shared.cpp", """
+void useFeature() {
+    if (engine->gameTitle() == GameTitle::MM6 && gameplay.FixExample.value()) use();
+}
+""")
+        self.assertIn(("GF-07", "fix_example/scope"), self.findings())
+
     def test_config_scope_comments_strings_and_duplicate_keys(self):
         parsed = audit.parse_config(self.config)
         self.assertEqual(parsed[0].description, "MM8 only. Keep the sample available.")

@@ -17,19 +17,21 @@
   "inherited_mm7_flags": {
     "fix_water_walk_mana_drain": "Upstream OpenEnroth 32481a880, existing default before the MM8 GrayFace round"
   },
+  "required_scopes": {
+    "fix_chest_packing": ["MM8"],
+    "fix_credits_scroll_rate": ["MM8"],
+    "fix_numeric_reputation": ["MM8"],
+    "fix_right_click_dialog_exit": ["MM8"],
+    "fix_right_click_hints": ["MM8"],
+    "fix_right_click_inventory_tint": ["MM8"]
+  },
   "mm7_pending": {
-    "fix_chest_packing": "OWNER-DECISIONS-2026-12-22.md B15 authorizes quest items first. MM7 value sorting and compact placement have no separate decision located",
     "fix_steep_slope_climbing": "OWNER-DECISIONS-2026-12-22.md #12 and B46 authorize standing-party slide and ramp contact. Reduced uphill resistance in MM7 has no separate decision located",
     "fix_stationary_light_spam": "Diagnostics only. Review the shared logging scope",
     "fix_standing_run_recovery": "a5d1eaa24 cites intended recovery and MM8 as reference. The separate MM7 default change lacks an owner decision",
     "fix_unimplemented_monster_spells": "4f8208a58 documents native cases and a shared patch policy. The MM7 authored or modded spell choice still needs a separate decision",
-    "fix_credits_scroll_rate": "O23 and 3fce3bf87 state the MM7 and MM8 scope. No separate MM7 decision located",
     "fix_muted_music_resume": "1f85b4b08 describes the shared correction. No separate MM7 decision located",
-    "fix_numeric_reputation": "P11 and 98b641e21 place it in all three Quick Reference screens. No separate MM7 decision located",
-    "fix_outdoor_model_walk_sound": "49bc47b9c applies to all three games. No separate MM7 decision located",
-    "fix_right_click_dialog_exit": "11b0cc692 also requires the opt-in ExitDialogsWithRightButton. No separate MM7 decision located",
-    "fix_right_click_hints": "P17 and 11b0cc692 implemented shared hints. B75 declines only the two combat modes",
-    "fix_right_click_inventory_tint": "P17 and 11b0cc692 implemented shared tint. B75 declines only the two combat modes"
+    "fix_outdoor_model_walk_sound": "49bc47b9c applies to all three games. No separate MM7 decision located"
   },
   "reviewed_gates": [
     {
@@ -72,21 +74,6 @@
       "gate": {
         "path": "src/Engine/Spells/CastSpellInfo.cpp",
         "code": "if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))"
-      }
-    },
-    {
-      "flag": "fix_credits_scroll_rate",
-      "titles": [
-        "MM7",
-        "MM8"
-      ],
-      "read": {
-        "path": "src/GUI/UI/UICredits.cpp",
-        "code": "const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value();"
-      },
-      "gate": {
-        "path": "src/GUI/UI/UICredits.cpp",
-        "code": "frameRect); return; } const bool fixedRate"
       }
     },
     {
@@ -574,7 +561,7 @@
         "code": "engine->config->gameplay.FixCreditsScrollRate.setValue(fixed);"
       },
       "checks": [
-        "checkCreditsScrollRate(game, test, tapes);"
+        "checkCreditsScrollRate(game, test, tapes, true);"
       ]
     },
     "fix_decoration_interaction_obstruction": {
@@ -1206,7 +1193,7 @@
         "code": "engine->config->gameplay.FixNumericReputation.setValue(fixed);"
       },
       "checks": [
-        "checkNumericReputation(game, test, tapes)"
+        "checkNumericReputation(game, test, tapes, true)"
       ]
     },
     "fix_outdoor_model_walk_sound": {
@@ -1219,11 +1206,23 @@
         "witnessOutdoorModelFootsteps(game, test, tapes,"
       ]
     },
+    "fix_right_click_dialog_exit": {
+      "test": "MM8InputSurfaces.OptionalRightClickExitUsesTheHouseEscapeAction",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
+        "code": "fix.setValue(fixed); option.setValue(enabled);"
+      },
+      "checks": [
+        "std::pair{false, true}",
+        "fix.setValue(fixed);",
+        "EXPECT_EQ(screen.back(), fixed && enabled ? SCREEN_GAME : SCREEN_HOUSE);"
+      ]
+    },
     "fix_right_click_hints": {
       "test": "MM8InputSurfaces.HeldRightClickShowsLiveHintsAndRestoresAnUnexpiredMessage",
       "setup": {
         "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
-        "code": "auto &option = engine->config->gameplay.FixRightClickHints;"
+        "code": "option.setValue(fixed); game.hoverGuiButton(\"Game_MapBook\");"
       },
       "checks": [
         "for (bool fixed : {false, true})",
@@ -1235,7 +1234,7 @@
       "test": "MM8InputSurfaces.HeldRightClickTintsAnUnidentifiedBackpackItem",
       "setup": {
         "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
-        "code": "auto &heldTint = engine->config->gameplay.FixRightClickInventoryTint;"
+        "code": "heldTint.setValue(fixed);"
       },
       "checks": [
         "for (bool fixed : {false, true})",

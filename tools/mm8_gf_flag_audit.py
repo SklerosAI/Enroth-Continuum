@@ -341,6 +341,9 @@ class Audit:
             tests.update({case[0]: case for case in test_cases(path, source)})
         mm8_tests = {name: case for name, case in tests.items() if name.startswith("MM8")}
         approvals = self.policy.get("mm7_flags", {})
+        required_scopes = self.policy.get("required_scopes", {})
+        for key in sorted(required_scopes.keys() - {flag.key for flag in flags.values()}):
+            self.finding("GF-07", f"{key}/scope", "Required scoped flag is missing")
         for entry in sorted(flags.values(), key=lambda flag: flag.key):
             key = entry.key
             scope_records = read_scopes[key]
@@ -371,6 +374,11 @@ class Audit:
                     status = "REVIEWED" if " via " in site else "OK"
                     self.row("GF-07", key, status, f"{site} supports {'/'.join(sorted(scope))}")
             possible = frozenset().union(*(scope for scope, _, _ in scope_records))
+            if key in required_scopes:
+                required = frozenset(required_scopes[key])
+                if possible != required or entry.titles != required:
+                    self.finding("GF-07", f"{key}/scope",
+                                 f"Expected {'/'.join(sorted(required))} scope in both config and production reads")
             if "MM7" in possible:
                 approval = approvals.get(key)
                 if approval:

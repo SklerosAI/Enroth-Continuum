@@ -111,9 +111,14 @@ UNIT_TEST(MM7AtomicSaveFile, StartupRootRequiresNativeMm7Directory) {
   mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, "relative-profile");
   EXPECT_FALSE(mm7::startupNativeProfileRoot());
 
+  // A profile folder linked to another drive wrote its saves without the atomic writer.
   const auto symlink = profile.root() / "linked-profile";
   std::filesystem::create_directory_symlink(profile.root(), symlink);
   mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, symlink);
+  EXPECT_EQ(mm7::startupNativeProfileRoot(), canonical);
+  const auto file = profile.root() / "profile-file";
+  std::ofstream(file) << "not a folder";
+  mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, file);
   EXPECT_FALSE(mm7::startupNativeProfileRoot());
 
   const auto nested = profile.root() / "nested";

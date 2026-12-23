@@ -1,31 +1,42 @@
 #include "MM7AtomicSaveFile.h"
 
+#include <string>
 #include <system_error>
+
+#include "Library/Logger/Logger.h"
 
 namespace mm7 {
 
 static std::optional<std::filesystem::path> startupRoot;
 static constexpr atomic_save::SlotPolicy slotPolicy = {".mm7", 64 * 1024 * 1024, "mm7"};
 
+/**
+ * @param userPath                      User path resolved at startup.
+ * @return                              Canonical native directory it names, following a link to another folder.
+ *                                      Nothing for a relative or non-normal path or one that names a file.
+ */
+static std::optional<std::filesystem::path> nativeProfileRoot(const std::filesystem::path &userPath) {
+  if (userPath.empty() || !userPath.is_absolute() || userPath != userPath.lexically_normal())
+    return std::nullopt;
+  std::error_code error;
+  const std::filesystem::file_status status = std::filesystem::status(userPath, error);
+  if ((error && error != std::errc::no_such_file_or_directory) ||
+      (std::filesystem::exists(status) && !std::filesystem::is_directory(status)))
+    return std::nullopt;
+  const std::filesystem::path canonical = std::filesystem::weakly_canonical(userPath, error);
+  if (error || !canonical.is_absolute())
+    return std::nullopt;
+  return canonical;
+}
+
 void setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
                                  const std::filesystem::path &userPath) {
   startupRoot.reset();
-  if (title != GameTitle::MM7 || ramFsUserData || userPath.empty() ||
-      !userPath.is_absolute() || userPath != userPath.lexically_normal())
+  if (title != GameTitle::MM7 || ramFsUserData)
     return;
-
-  std::error_code error;
-  const std::filesystem::file_status status =
-      std::filesystem::symlink_status(userPath, error);
-  if ((error && error != std::errc::no_such_file_or_directory) ||
-      std::filesystem::is_symlink(status) ||
-      (std::filesystem::exists(status) && !std::filesystem::is_directory(status)))
-    return;
-
-  const std::filesystem::path canonical =
-      std::filesystem::weakly_canonical(userPath, error);
-  if (!error && canonical.is_absolute())
-    startupRoot = canonical;
+  startupRoot = nativeProfileRoot(userPath);
+  if (!startupRoot)
+    MM_WARNING("MM7 profile '{}' is not a native folder, saves are written without the atomic writer", userPath.string());
 }
 
 std::optional<std::filesystem::path> startupNativeProfileRoot() {

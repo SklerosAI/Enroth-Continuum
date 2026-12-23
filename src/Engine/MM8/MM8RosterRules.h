@@ -39,6 +39,8 @@ bool canWear(int face, Class classType, ItemType type, int nativeItem);
 /** Native face/body equipment restrictions, independent of class artifact eligibility. */
 bool canWearByAppearance(int face, ItemType type);
 
+bool isPlateArmorOnTrollBody(int face, ItemType type, Skill skill);
+
 /**
  * @param type                          Equip type of an item.
  * @return                              The slot MM8-Rel.exe equips that type in, the first ring slot for a ring, or

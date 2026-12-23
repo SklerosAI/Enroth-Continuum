@@ -157,6 +157,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8NativePromotions.cpp
         GameTests_MM8PromotionConservation.cpp
         GameTests_MM8ClericPromotions.cpp
+        GameTests_MM8TrollPlate.cpp
         GameTests_MM8TrollPromotions.cpp
         GameTests_MM8TrollProfile.cpp
         GameTests_MM8MinotaurPromotions.cpp

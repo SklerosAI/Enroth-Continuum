@@ -576,6 +576,12 @@ while adding an offhand weapon. A sword or dagger may replace a low-mastery spea
 still needs Master Spear and that weapon's dual-wield mastery. Disabling the switch retains MM8's original
 replacement refusal. MM7 keeps its existing correction and MM6 keeps its existing equipment rules.
 
+Default-on `gameplay.fix_mm8_troll_plate_armor` refuses body armor with the Plate skill on Troll faces 22 and 23,
+including characters with a different class. Native roster equipment uses the same restriction. Custom recruit kits
+and character creation grants start in the backpack. Loading an older save moves equipped Troll plate into the
+wearer's backpack at the same physical record index. If the armor cannot fit, load with the setting disabled and
+make room before enabling it again.
+
 MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527 are real NPCs, and the runtime NPC
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC

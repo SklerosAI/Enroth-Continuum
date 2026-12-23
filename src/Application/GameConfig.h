@@ -402,6 +402,9 @@ class GameConfig : public Config {
             "MM8 only. Let a sword or dagger replace a low-mastery spear in the main hand, as the GrayFace patch does. "
             "Offhand additions still need Master Spear. Disable to retain the original replacement refusal."};
 
+        Bool FixMM8TrollPlateArmor = {this, "fix_mm8_troll_plate_armor", true,
+            "MM8 only. Troll bodies cannot equip plate armor. Loading moves previously equipped plate to the wearer's backpack."};
+
         Bool FixMM8DecorationIdInteraction = {this, "fix_mm8_decoration_id_interaction", true,
             "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
             "Native events and interactive decorations still work. Disable to restore ID-only selection."};

@@ -8,6 +8,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Tables/ObjectTable.h"
@@ -58,8 +59,34 @@ void mm8::testing::setRestoreCompletionCheckpoint(std::function<void()> callback
     restoreCompletionCheckpoint = std::move(callback);
 }
 
+static void moveTrollPlateToBackpacks(Party &party, const MM8InventoryContext &context) {
+    for (Character &character : party.pCharacters.roster()) {
+        CharacterInventory &inventory = character.inventory;
+        const auto equipped = inventory.entry(ITEM_SLOT_ARMOUR);
+        if (!equipped)
+            continue;
+        const auto &definition = context.definition(equipped->itemId);
+        if (!mm8::isPlateArmorOnTrollBody(character.uCurrentFace, definition.fields.type, equipped->skill()))
+            continue;
+        const int index = equipped.index();
+        Item plate = inventory.take(equipped);
+        plate.mm8RawRecord->setRawByte(MM8ItemByte::BODY_SLOT, 0);
+        const InventoryItemGeometry geometry{plate.itemId, definition.footprint};
+        for (int x = 0; x <= inventory.gridSize().w - geometry.size.w; ++x) {
+            for (int y = 0; y <= inventory.gridSize().h - geometry.size.h; ++y)
+                if (inventory.tryRestoreAt(index, Pointi(x, y), plate, geometry))
+                    break;
+            if (inventory.entry(index))
+                break;
+        }
+        if (!inventory.entry(index))
+            throw Exception("Make room in {}'s backpack before enabling the MM8 Troll plate armor fix.", character.name);
+    }
+}
+
 struct mm8::SessionRestore::State {
     MM8StagedSession session;
+    std::unique_ptr<Party> party;
     MM8InventoryContext inventory;
     std::vector<Sizei> chestSizes;
     TileTable tiles;
@@ -69,7 +96,7 @@ struct mm8::SessionRestore::State {
     bool worldBuilt = false;
 
     State(const Blob &bytes, const MM8SessionResources &resources, std::string_view selectedSlot) :
-        session(bytes, resources), inventory(resources.inventory), chestSizes(resources.chestSizes),
+        session(bytes, resources), party(std::make_unique<Party>(session.party())), inventory(resources.inventory), chestSizes(resources.chestSizes),
         map(pMapTable->GetMapInfo(session.header().mapName())), slotName(selectedSlot) {}
 };
 
@@ -78,7 +105,9 @@ mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources
         engine->config->debug.NoActors.value() || engine->config->debug.NoDecorations.value())
         throw Exception("MM8 restore requires matching live resources without destructive debug filters");
     auto staged = std::make_unique<State>(bytes, resources, slotName);
-    validateMM8AppearanceParty(staged->session.party(), resources);
+    if (engine->config->gameplay.FixMM8TrollPlateArmor.value())
+        moveTrollPlateToBackpacks(*staged->party, staged->inventory);
+    validateMM8AppearanceParty(*staged->party, resources);
     if (application->component<EngineRandomComponent>()->type() != staged->session.rng().type)
         throw Exception("MM8 restored gameplay RNG differs from the selected engine");
     if (staged->map == MAP_INVALID || isMapIndoor(GameTitle::MM8, staged->map) != staged->session.indoors())
@@ -105,7 +134,6 @@ void mm8::SessionRestore::publishParty() {
     if (_state->partyPublished)
         throw Exception("MM8 restore party was already published");
     // Allocate every copy before the first live owner changes.
-    auto party = std::make_unique<Party>(_state->session.party());
     auto npcs = _state->session.npcs().records;
     std::unordered_map<std::string, Blob> maps;
     for (const auto &[name, bytes] : _state->session.mapDeltas())
@@ -116,7 +144,8 @@ void mm8::SessionRestore::publishParty() {
     windowManager.DeleteAllVisibleWindows(); // Retire old character/NPC views before replacing their owners.
     pPartyActionQueue->uNumActions = 0;
     clearMM8SessionBacking();
-    *pParty = std::move(*party);
+    *pParty = std::move(*_state->party);
+    _state->party.reset();
     *gameTimer = _state->session.clock();
     *pActiveOverlayList = _state->session.overlays();
     pNPCStats->pNPCData = std::move(npcs);

@@ -644,7 +644,10 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
         const auto &form = mm8::characterClassForm(*this);
         if (!mm8::classFormAllowsArtifact(form, std::to_underlying(uItemID)))
             return false;
-        const ItemType type = pItemTable->items[uItemID].type;
+        const ItemData &definition = pItemTable->items[uItemID];
+        const ItemType type = definition.type;
+        if (engine->config->gameplay.FixMM8TrollPlateArmor.value() && mm8::isPlateArmorOnTrollBody(uCurrentFace, type, definition.skill))
+            return false;
         if (!mm8::enhancedMinotaurAllowsItemType(form.identity, type))
             return false;
         const auto appearance = mm8DisplayedAppearance();

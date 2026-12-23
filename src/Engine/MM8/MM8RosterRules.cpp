@@ -36,6 +36,10 @@ bool canWearByAppearance(int face, ItemType type) {
     return true;
 }
 
+bool isPlateArmorOnTrollBody(int face, ItemType type, Skill skill) {
+    return (face == 22 || face == 23) && type == ITEM_TYPE_ARMOUR && skill == SKILL_PLATE;
+}
+
 bool canWear(int face, Class classType, ItemType type, int nativeItem) {
     if (!canWearByAppearance(face, type))
         return false;

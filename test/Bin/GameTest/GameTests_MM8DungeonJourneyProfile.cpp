@@ -41,6 +41,15 @@ static constexpr std::array<Vec2f, 21> templeInterior = {{
     {-1280, -1664}, {-1088, -1728}, {-896, -1728}, {-768, -1728}, {-400, -1440}, {64, -768},
 }};
 
+/**
+ * From the foot of the entrance tower back up to its door. Reach each landing before turning. The descent permits
+ * drops that a reversed centerline cannot climb.
+ */
+static constexpr std::array<Vec2f, 12> ascendingTower = {{
+    {-2752, -1344}, {-2752, -1900}, {-4080, -1900}, {-4080, -224}, {-2800, -224}, {-2800, -1536},
+    {-3264, -1536}, {-3264, -1088}, {-2752, -1088}, {-2752, -1536}, {-3008, -1536}, {-3008, -1696},
+}};
+
 static constexpr std::array<Vec2f, 9> bookAlcoveRoute = {{
     {-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344}, {-224, 1344}, {-160, 1344},
     {64, 1344}, {64, 1536}, {64, 1792},
@@ -128,7 +137,7 @@ static void raiseBookStairs(EngineController &game) {
     ASSERT_LE(counter, 4);
     if (pParty->pos.y > 1200) {
         const std::array<Vec2f, 2> toHall = {{{-448, 1152}, {64, 1152}}};
-        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "stair-base-to-controls", toHall));
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "stair-base-to-controls", toHall, 70, true));
     }
     const std::array<std::pair<int, Vec2f>, 4> controls = {{{513, {-600, 896}}, {514, {724, 896}},
         {515, {-600, 0}}, {516, {724, 0}}}};
@@ -137,7 +146,7 @@ static void raiseBookStairs(EngineController &game) {
             continue;
         const auto &[event, approach] = controls[step];
         const std::array<Vec2f, 3> points = {Vec2f(64, pParty->pos.y), Vec2f(64, approach.y), approach};
-        ASSERT_NO_FATAL_FAILURE(walkLeg(game, fmt::format("stair-control-{}", event), points));
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, fmt::format("stair-control-{}", event), points, 70, true));
         const auto face = std::ranges::find_if(pIndoor->faces, [event](const BLVFace &candidate) {
             return candidate.eventId == event && candidate.Clickable() && std::abs(candidate.facePlane.normal.x) > 0.5f;
         });
@@ -164,7 +173,7 @@ static void raiseBookStairs(EngineController &game) {
 
 static void enterBookAlcove(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(raiseBookStairs(game));
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "raised-book-stairs", bookAlcoveRoute));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "raised-book-stairs", bookAlcoveRoute, 70, true));
     const auto door = std::ranges::find(pIndoor->doors, 3, &BLVDoor::doorId);
     ASSERT_NE(door, pIndoor->doors.end());
     if (door->state == DOOR_CLOSED) {
@@ -179,7 +188,7 @@ static void enterBookAlcove(EngineController &game) {
     for (int frame = 0; frame < 120 && door->state != DOOR_OPEN; ++frame)
         game.tick();
     ASSERT_EQ(door->state, DOOR_OPEN);
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "native-book-alcove-door", std::array<Vec2f, 1>{{{-120, 1792}}}));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "native-book-alcove-door", std::array<Vec2f, 1>{{{-120, 1792}}}, 70, true));
 }
 
 static void pointAtBookChest(EngineController &game) {
@@ -195,9 +204,47 @@ static void pointAtBookChest(EngineController &game) {
     game.pointMouseAtFace(1784); // Visible rim. The central face 1790 is explicitly invisible in the original map.
 }
 
+static bool needsRest() {
+    return std::ranges::any_of(pParty->pCharacters, [](const Character &member) { return member.health < member.GetMaxHealth() / 2; });
+}
+
+static void climbToEntrance(EngineController &game) {
+    // From where the book route enters the hall.
+    const std::array<Vec2f, 8> curve = {{{64, -768}, {64, -896}, {0, -1024}, {-128, -1152},
+        {-288, -1280}, {-400, -1440}, {-576, -1600}, {-768, -1728}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-winding-ramp", curve, 70, true));
+    auto reverse = templeInterior;
+    std::ranges::reverse(reverse);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-stair-approach", std::span(reverse).subspan(2, 8), 70, true));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-ascending-tower", ascendingTower, 25, true));
+}
+
+static void restOutsideTheTemple(EngineController &game) {
+    // Leaves by the entrance door the party stands at, camps on the island and comes back in.
+    ASSERT_FALSE(std::ranges::any_of(pParty->pCharacters, [](const Character &member) { return member.IsDead() || member.IsEradicated(); }))
+        << "A member died in the temple. Rest doesn't raise the dead";
+    ASSERT_NO_FATAL_FAILURE(templeDoor(game, false));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-rested-save"));
+    ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
+}
+
 static void acquireBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     ASSERT_EQ(count(book), 0);
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", templeInterior));
+    // The temple's first defenders meet the party at the foot of the entrance tower.
+    const auto descent = std::span(templeInterior).first(10);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-entrance", descent, 70, true));
+    if (needsRest()) {
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-entrance-retreat", std::span(ascendingTower).subspan(1), 25, true));
+        ASSERT_NO_FATAL_FAILURE(restOutsideTheTemple(game));
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-entrance", descent, 70, true));
+    }
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", std::span(templeInterior).subspan(10), 70, true));
+    if (needsRest()) { // The hall's guards are still ahead.
+        ASSERT_NO_FATAL_FAILURE(climbToEntrance(game));
+        ASSERT_NO_FATAL_FAILURE(restOutsideTheTemple(game));
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", templeInterior, 70, true));
+    }
     ASSERT_NO_FATAL_FAILURE(enterBookAlcove(game));
     ASSERT_NO_FATAL_FAILURE(pointAtBookChest(game));
     game.pressAndReleaseButton(BUTTON_LEFT);
@@ -248,18 +295,8 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
 static void returnToEntrance(EngineController &game) {
     // The hall's center platform has a 160-unit north edge. Ascend its real western side ramp first.
     const std::array<Vec2f, 5> hallRamp = {{{-448, -256}, {-448, -512}, {-256, -512}, {-64, -512}, {64, -512}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-hall-side-ramp", hallRamp));
-    const std::array<Vec2f, 8> curve = {{{64, -768}, {64, -896}, {0, -1024}, {-128, -1152},
-        {-288, -1280}, {-400, -1440}, {-576, -1600}, {-768, -1728}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-winding-ramp", curve));
-    auto reverse = templeInterior;
-    std::ranges::reverse(reverse);
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-stair-approach", std::span(reverse).subspan(2, 8)));
-    // Reach each landing before turning. The descent permits drops that a reversed centerline cannot climb.
-    const std::array<Vec2f, 12> tower = {{{-2752, -1344}, {-2752, -1900}, {-4080, -1900}, {-4080, -224},
-        {-2800, -224}, {-2800, -1536}, {-3264, -1536}, {-3264, -1088}, {-2752, -1088},
-        {-2752, -1536}, {-3008, -1536}, {-3008, -1696}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-ascending-tower", tower, 25));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-hall-side-ramp", hallRamp, 70, true));
+    ASSERT_NO_FATAL_FAILURE(climbToEntrance(game));
 }
 
 static void returnToTown(EngineController &game) {

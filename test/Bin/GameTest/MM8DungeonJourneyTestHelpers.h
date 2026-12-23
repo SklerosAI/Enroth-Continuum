@@ -300,6 +300,8 @@ inline void camp(EngineController &game) {
     const auto before = pParty->GetPlayingTime();
     const auto food = pParty->GetFood();
     const int meal = foodRequiredToRest;
+    std::printf("Camp food=%d meal=%d\n", food, meal);
+    std::fflush(stdout);
     ASSERT_GE(food, meal);
     game.pressGuiButton("Rest_RestAndHeal");
     game.tick();

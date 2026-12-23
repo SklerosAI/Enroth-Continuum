@@ -1431,7 +1431,8 @@ int platformMain(int argc, char **argv) {
             std::ofstream marker(originalSaveProfile / mm8DisposableMarker);
             marker << "disposable-mm8-session-profile-v1\n";
             marker.close();
-            opts.userPath = Path(validateMm8DisposableProfile(originalSaveProfile, true, false, false, false, false, false, false, false).string());
+            opts.userPath = Path(validateMm8DisposableProfile(originalSaveProfile, true, false, false, false, false, false, false, false,
+                false).string());
             opts.ramFsUserData = false;
             opts.mm8FoundationTest = false;
             opts.mm8SessionPreview = true;

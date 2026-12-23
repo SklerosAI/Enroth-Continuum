@@ -295,6 +295,10 @@ class GameConfig : public Config {
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
+        Bool FixMM6RandomEventTargets = {this, "fix_mm6_random_event_targets", true,
+            "MM6 only. An event step for a random party member picks one who can act, or any member when nobody can. "
+            "Disable to draw from all occupied members every time."};
+
         Bool FixMM8ArtifactDamageRanges = {this, "fix_mm8_artifact_damage_ranges", true,
             "MM8 only. Include the intended upper endpoint of artifact bonus-damage rolls, as GrayFace does. "
             "Disable to restore native 10..19, 6..11 and 4..9 ranges."};
@@ -360,8 +364,9 @@ class GameConfig : public Config {
             "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};
 
         Bool FixMM8RandomEventTargets = {this, "fix_mm8_random_event_targets", true,
-            "MM8 only. An event step for a random party member picks one who can act, or any member when nobody can. "
-            "In vanilla it could pick a dead, unconscious or sleeping member."};
+            "MM8 only. An event step for a random party member prefers the first occupied party member if able to act. "
+            "Otherwise pick among members who can act, or all occupied members when nobody can. "
+            "Disable to draw from all occupied members every time."};
 
         Bool FixStandingRunRecovery = {this, "fix_standing_run_recovery", true,
             "MM6 and MM7 only. Recovery is halved only while the party runs, as MM8 does. "

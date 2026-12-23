@@ -1554,11 +1554,15 @@ and keeps that choice for the run; if none can act it uses the first occupied po
 Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
 All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
 
-The random member selector, raw target 6, draws once among all five occupied positions in MM8.exe, dead, asleep or
-unconscious members included. No shipped MM8 or MM7 script uses it, while 31 MM6 records do. Default-on
-`gameplay.fix_mm8_random_event_targets` makes every MM8 random pick, an explicit selector or the per-command fallback
-with `gameplay.fix_inactive_party_events` off, draw once among the members who can act, and among all occupied
-positions when nobody can. MM6 and MM7 keep their draw over the whole party. See
+The random member selector, raw target 6, draws once among occupied positions in MM8-Rel.exe, including members
+who cannot act. The random branches for comparison at `0x445516` and damage at `0x445CFB` divide the draw by the occupied count
+and use the remainder to index the occupied roster IDs. No shipped MM8 or MM7 script uses an explicit random operand, while
+31 MM6 records do. Default-on `gameplay.fix_mm8_random_event_targets` gives a random pick to the first occupied
+party member if they can act. That is the position protected from dismissal and normally occupied by the
+protagonist in roster record 0. It remains the leader position when another portrait is selected or a restored
+roster has a different character first. If the leader cannot act, the interpreter draws from other members who can
+act, or from every occupied position when nobody can act. The option covers explicit selectors and the per-command
+random fallback with `gameplay.fix_inactive_party_events` off. Disabling it restores the draw across the occupied party. See
 [the pick](../src/Engine/Evt/EvtInterpreter.cpp) and
 [the recipients](../test/Bin/GameTest/GameTests_MM8EventRecipients.cpp).
 

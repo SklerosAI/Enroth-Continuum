@@ -130,6 +130,11 @@ member before the other backpacks are tried. MM6.exe's release routine reads Cur
 first inventory attempt. With the flag off and nobody active, a displaced item tries the backpacks from member 1.
 A run that resumes after a dialogue picks again.
 
+Default-on `gameplay.fix_mm6_random_event_targets` draws from occupied members who can act whenever the interpreter
+uses the random selector. This includes authored selectors and the per-command random fallback with
+`fix_inactive_party_events` off. Recovery does not affect eligibility. When nobody can act, or when the random
+target fix is off, the draw uses all occupied members.
+
 ## Event variables
 
 MM6 variable ids are one byte and are not MM7's `EvtVariable` values, even where numbers collide.

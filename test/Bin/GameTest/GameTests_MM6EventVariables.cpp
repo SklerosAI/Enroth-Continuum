@@ -5,6 +5,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtEnums.h"
@@ -15,12 +17,17 @@
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
+
+#include "MM6CampaignChain.h"
+#include "MM6SideQuests.h"
 
 static constexpr int sorpigalWellFace = 921;
 static constexpr Vec3f sorpigalWellFront(-13820, -5832, 161); // East of the New Sorpigal well, facing it from yaw 180.
@@ -35,6 +42,14 @@ static int wellWater() {
 }
 
 namespace {
+
+class FirstEventDraw final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.0f; }
+    int random(int) override { return 0; }
+    int peek(int) const override { return 0; }
+    void seed(int) override {}
+};
 
 struct ScopedPartyAndNpcs {
     Party party = *pParty;
@@ -259,4 +274,34 @@ GAME_TEST(MM6EventMember, SpaceAtMightFaceWithNobodyActive) {
     EXPECT_EQ(activeTape, tape(1, 2, 3, -1));
     EXPECT_EQ(mightTape, tape({16, 9, 9, 9}, {16, 9, 9, 19}));
     EXPECT_EQ(statusTape, tape("Rest", "+10 Might temporary.")); // The mouse rests on the Rest button.
+}
+
+GAME_TEST(MM6EventMember, DiseaseTrapSkipsMembersWhoCannotAct) {
+    // The dungeon trap could give severe disease to a paralyzed member while others could act.
+    ASSERT_NO_FATAL_FAILURE(startMM6SideQuestGame(game));
+    auto &fix = engine->config->gameplay.FixMM6RandomEventTargets;
+    auto &noActors = engine->config->debug.NoActors;
+    const bool oldFix = fix.value();
+    const bool oldNoActors = noActors.value();
+    MM_AT_SCOPE_EXIT(fix.setValue(oldFix); noActors.setValue(oldNoActors));
+    noActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(enterMM6SideQuestDungeon(game, "outc2.odm", 151, "d14.blv"));
+    pParty->pCharacters[0].conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime());
+
+    auto disease = charTapes.custom([](const Character &member) { return member.conditions.has(CONDITION_DISEASE_SEVERE); });
+    auto paralyzed = charTapes.custom([](const Character &member) { return member.conditions.has(CONDITION_PARALYZED); });
+    test.startTaping();
+    game.tick();
+    FirstEventDraw draw;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &draw;
+    for (bool fixed : {true, false}) {
+        fix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(clickMM6CampaignChainIndoorEventFace(game, 21));
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(disease, tape({false, false, false, false}, {false, true, false, false}, {true, true, false, false}));
+    EXPECT_EQ(paralyzed, tape({true, false, false, false}));
 }

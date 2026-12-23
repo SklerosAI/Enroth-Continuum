@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8GrayFaceOwnerTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
@@ -20,6 +21,7 @@
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIProgressBar.h"
@@ -29,14 +31,16 @@
 
 namespace owner = mm8_owner_test;
 
+void MM7_LoadLods();
+
 constexpr std::array<size_t, 5> occupiedRoster = {0, 7, 12, 28, 49};
 constexpr size_t retainedRoster = 2; // A roster character waiting outside the party.
 
-static void occupyFiveRosterBodies(EngineController &game) {
+static void occupyFiveRosterBodies(EngineController &game, const std::array<size_t, 5> &roster = occupiedRoster) {
     // Fills the party with five roster characters, all ready to act, with the first one selected. Another roster
     // character stays outside the party, healthy.
-    game.runGameRoutine([] {
-        pParty->pCharacters.setActiveRosterIds(occupiedRoster);
+    game.runGameRoutine([&] {
+        pParty->pCharacters.setActiveRosterIds(roster);
         for (int slot = 0; slot < 5; ++slot) {
             Character &member = pParty->pCharacters[slot];
             member.conditions.resetAll();
@@ -212,22 +216,21 @@ GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharact
     EXPECT_EQ(retainedHealthTape, tape(retainedHealth));
 }
 
-GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberWhoCanActDrawnByTheGameRng) {
-    // A step after the random selector went to whichever member the game's random draw named, even a dead or unconscious
-    // one. The draw picks among the members who can act, the same member for the same draw, and a character waiting in
-    // the roster is never drawn.
+GAME_TEST(MM8EventRecipients, ExplicitRandomSelectorPrefersFirstOccupiedMember) {
+    // A random script reward could pass over the party leader while they were able to act.
     const bool oldActors = engine->config->debug.NoActors.value();
+    const bool oldFix = engine->config->gameplay.FixMM8RandomEventTargets.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors);
-        engine->config->gameplay.FixMM8RandomEventTargets.setValue(true));
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldFix));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
-    occupyFiveRosterBodies(game);
+    occupyFiveRosterBodies(game, {7, 0, 12, 28, 49});
+    ASSERT_NO_FATAL_FAILURE(selectMember(game, 2));
     game.runGameRoutine([] {
         for (int slot = 0; slot < 5; ++slot)
             pParty->pCharacters[slot]._stats[ATTRIBUTE_MIGHT] = 20;
         pParty->pCharacters.rosterAt(retainedRoster)._stats[ATTRIBUTE_MIGHT] = 20;
-        pParty->pCharacters[1].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
-        pParty->pCharacters[1].health = 0;
+        pParty->pCharacters[0].timeToRecovery = Duration::fromMinutes(10);
         pParty->pCharacters[3].conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
         pParty->pCharacters[3].health = 0;
     });
@@ -238,27 +241,92 @@ GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberWhoCanActDrawnByTheGam
     auto mightTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_MIGHT]; });
     auto retainedTape = tapes.custom([] { return pParty->pCharacters.rosterAt(retainedRoster)._stats[ATTRIBUTE_MIGHT]; });
     auto conditionsTape = charTapes.conditions();
-    auto activeTape = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto activeTape = tapes.activeCharacterIndex();
     test.startTaping();
     game.tick();
-    for (bool fixed : {true, false}) {
-        SCOPED_TRACE(fixed);
-        engine->config->gameplay.FixMM8RandomEventTargets.setValue(fixed);
-        const int among = fixed ? 3 : 5; // Members 0, 2 and 4 can act.
-        for (int member : fixed ? std::array{2, 2, 1, 0} : std::array{3, 3, 1, 0}) {
-            FixedDraw draw(member, among);
-            RandomEngine *gameRng = grng;
-            ScopeGuard restore([&] { grng = gameRng; });
-            grng = &draw;
-            clickEventFace(game, 501);
-        }
-    }
+    const auto clickWithDraw = [&](int member, int among) {
+        FixedDraw draw(member, among);
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &draw;
+        clickEventFace(game, 501);
+    };
+    engine->config->gameplay.FixMM8RandomEventTargets.setValue(true);
+    clickWithDraw(3, 4);
+    pParty->pCharacters[0].conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime());
+    clickWithDraw(2, 3);
+    engine->config->gameplay.FixMM8RandomEventTargets.setValue(false);
+    clickWithDraw(3, 5);
     test.stopTaping();
 
-    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 20, 21}, {20, 20, 20, 20, 22}, {20, 20, 21, 20, 22},
-                              {21, 20, 21, 20, 22}, {21, 20, 21, 21, 22}, {21, 20, 21, 22, 22}, {21, 21, 21, 22, 22},
-                              {22, 21, 21, 22, 22}));
+    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {21, 20, 20, 20, 20}, {21, 20, 20, 20, 21}, {21, 20, 20, 21, 21}));
     EXPECT_EQ(retainedTape, tape(20));
-    EXPECT_EQ(conditionsTape, tape({CONDITION_GOOD, CONDITION_DEAD, CONDITION_GOOD, CONDITION_UNCONSCIOUS, CONDITION_GOOD}));
-    EXPECT_EQ(activeTape, tape(0));
+    EXPECT_EQ(conditionsTape, tape({CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD, CONDITION_UNCONSCIOUS, CONDITION_GOOD},
+                                   {CONDITION_PARALYZED, CONDITION_GOOD, CONDITION_GOOD, CONDITION_UNCONSCIOUS, CONDITION_GOOD}));
+    EXPECT_EQ(activeTape, tape(2));
+}
+
+GAME_TEST(MM8EventRecipients, TempleLeaveRandomCheckPrefersRecoveringLeader) {
+    // The original temple exit could miss the Prophecies in the leader's pack while everyone was recovering.
+    auto &config = engine->config->gameplay;
+    const bool oldProphecies = config.FixMM8TempleProphecies.value();
+    const bool oldInactive = config.FixInactivePartyEvents.value();
+    const bool oldRandom = config.FixMM8RandomEventTargets.value();
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8TempleProphecies.setValue(oldProphecies);
+        config.FixInactivePartyEvents.setValue(oldInactive);
+        config.FixMM8RandomEventTargets.setValue(oldRandom);
+        MM7_LoadLods();
+    });
+    config.FixMM8TempleProphecies.setValue(false);
+    config.FixInactivePartyEvents.setValue(false);
+    MM7_LoadLods();
+    ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    occupyFiveRosterBodies(game);
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    constexpr ItemId prophecies = static_cast<ItemId>(652);
+    constexpr QuestBit asked = static_cast<QuestBit>(135);
+    constexpr QuestBit found = static_cast<QuestBit>(136);
+    pParty->_questBits.set(asked);
+    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.front().inventory, prophecies));
+
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        config.FixMM8RandomEventTargets.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
+        useDungeonFace(game, 501);
+        for (Character &member : pParty->pCharacters)
+            member.timeToRecovery = Duration::fromMinutes(10);
+        pParty->setActiveCharacterIndex(-1);
+
+        auto maps = tapes.map();
+        auto books = tapes.totalItemCount(prophecies);
+        auto askedTape = tapes.questBit(asked);
+        auto foundTape = tapes.questBit(found);
+        auto selection = tapes.activeCharacterIndex();
+        test.startTaping();
+        game.tick();
+        ASSERT_EQ(selection.back(), -1);
+
+        {
+            FixedDraw draw(4);
+            RandomEngine *previous = grng;
+            ScopeGuard restore([&] { grng = previous; });
+            grng = &draw;
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+            finishDungeonTransition(game, island);
+        }
+        test.stopTaping();
+
+        EXPECT_EQ(maps, tape(temple, island));
+        EXPECT_EQ(books, tape(1));
+        EXPECT_EQ(askedTape, fixed ? tape(true, false) : tape(true));
+        EXPECT_EQ(foundTape, fixed ? tape(false, true) : tape(false));
+        if (!fixed) {
+            for (Character &member : pParty->pCharacters)
+                member.timeToRecovery = 0_ticks;
+            game.tick();
+        }
+    }
 }

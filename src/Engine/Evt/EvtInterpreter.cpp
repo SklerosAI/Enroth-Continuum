@@ -2667,7 +2667,12 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
         assert(who == CHOOSE_RANDOM);
         if (pParty->pCharacters.empty())
             throw Exception("Evt script cannot select a random member from an empty party");
-        if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RandomEventTargets.value()) {
+        const bool fixedMM8 = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RandomEventTargets.value();
+        if (fixedMM8 && pParty->pCharacters.front().CanAct()) {
+            co_yield pParty->pCharacters.front();
+            co_return;
+        }
+        if (fixedMM8 || (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixMM6RandomEventTargets.value())) {
             std::vector<Character *> able;
             for (Character &member : pParty->pCharacters)
                 if (member.CanAct())

@@ -589,7 +589,7 @@ GAME_TEST(MM8Round52UI, SavePanelDrawsNativeButtonStatesAndScrollsTenRows) {
     // Save panel controls stayed in their normal state under the mouse.
     createHeroOfClass(game, CLASS_MM8_KNIGHT);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
     game.runGameRoutine([] {
         current_screen_type = SCREEN_SAVEGAME;
@@ -624,24 +624,23 @@ GAME_TEST(MM8Round52UI, SavePanelDrawsNativeButtonStatesAndScrollsTenRows) {
         EXPECT_CONTAINS(quads.back(), (DrawnQuad{art, artPosition}));
     }
     game.pressButton(BUTTON_LEFT);
-    game.tick();
+    game.tick(2); // The pause menu dispatches clicks after presenting the frame.
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"ar_dn_dn", {283, 418}}));
     rows(1);
     game.releaseButton(BUTTON_LEFT);
     game.pressAndReleaseButton(BUTTON_LEFT, {291, 417});
-    game.tick();
+    game.tick(2);
     rows(3);
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but_thum", {283, 401}}));
     game.pressAndReleaseButton(BUTTON_LEFT, {160, 425});
-    game.tick();
+    game.tick(2);
     EXPECT_EQ(selected, tape(std::string(), std::string("Slot 12")));
     game.pressAndReleaseButton(BUTTON_LEFT, {291, 225});
-    game.tick();
+    game.tick(2);
     rows(0);
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but_thum", {283, 225}}));
-    game.moveMouse({510, 400});
-    game.pressButton(BUTTON_LEFT);
-    game.tick();
+    game.pressButton(BUTTON_LEFT, {510, 400});
+    game.tick(2);
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"bt_cncld", {459, 384}}));
     game.releaseButton(BUTTON_LEFT);
     game.tick();

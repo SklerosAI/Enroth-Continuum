@@ -527,8 +527,7 @@ GAME_TEST(MM8InputSurfaces, TitleButtonsHoverAndNewGameDrawsPressedArt) {
         game.tick();
         EXPECT_CONTAINS(quads.back(), (DrawnQuad{art(fmt::format("{}_ht", stems[i])), {515, rows[i]}}));
     }
-    game.moveMouse({515, 202});
-    game.pressButton(BUTTON_LEFT);
+    game.pressButton(BUTTON_LEFT, {515, 202});
     game.tick();
     EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{art("t_new_dn"), {515, 202}}));
     game.releaseButton(BUTTON_LEFT);

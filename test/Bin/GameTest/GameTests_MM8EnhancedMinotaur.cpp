@@ -256,6 +256,8 @@ GAME_TEST(MM8EnhancedMinotaur, NativeMinotaurRecruitJoinsWithFullSpellPointsAndK
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
         GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath)
+        << engine->_mm8SessionResources->enhancedMinotaurRefusalReason().value_or("no refusal was recorded");
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     enhanced_minotaur_test::begin(game, std::nullopt);
     enhanced_minotaur_test::finish(game);
@@ -284,6 +286,8 @@ GAME_TEST(MM8EnhancedMinotaur, NativeClassCustomRecruitJoinsWithFullSpellPointsA
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
         GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath)
+        << engine->_mm8SessionResources->enhancedMinotaurRefusalReason().value_or("no refusal was recorded");
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     game.goToMainMenu();
     auto replacement = nativeMinotaurRecruitResources();

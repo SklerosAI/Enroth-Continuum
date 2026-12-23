@@ -76,7 +76,8 @@ GAME_TEST(MM8EnhancedMinotaurProfile, DISABLED_WriteNativeBaseline) {
 GAME_TEST(MM8EnhancedMinotaurProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
-    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath)
+        << engine->_mm8SessionResources->enhancedMinotaurRefusalReason().value_or("no refusal was recorded");
     const auto native = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto expected = saved("save000.mm8"); // Detached native-source adoption already validates every retained body.
     loadClassProfile(game, "save000.mm8"); // Actual existing/native save continuation, not a class setter fixture.

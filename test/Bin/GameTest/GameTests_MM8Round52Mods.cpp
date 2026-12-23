@@ -321,6 +321,8 @@ GAME_TEST(MM8ModCombination, MinotaursDragoonsAndCustomRecruitsKeepTheirEquipmen
     // keeps its own class equipment rules, portrait art and horseshoe skill points, through a session round trip.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8) || !mm8::mods::dragoonClassEnabled(GameTitle::MM8))
         GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 and ENROTH_MM8_DRAGOON_CLASS=1 at startup";
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath)
+        << engine->_mm8SessionResources->enhancedMinotaurRefusalReason().value_or("no refusal was recorded");
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     game.goToMainMenu();
     auto previous = std::exchange(engine->_mm8SessionResources, mixedRecruitResources());

@@ -14,6 +14,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/mm7_data.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -51,6 +52,15 @@ GraphicsImage *dialogueBackground(PartyAlignment alignment) {
     if (engine->gameTitle() == GameTitle::MM8)
         return nullptr;
     return assets->getIcon(dialogueBackgroundResourceByAlignment[alignment]);
+}
+
+GraphicsImage *npcDialoguePortrait(int portraitId) {
+    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+    const std::string name = fmt::format("npc{:0{}}", portraitId, mm8 ? 4 : 3);
+    if (mm8 && engine->config->gameplay.FixMM8MissingPortraitFallbacks.value() && portraitId <= 1 &&
+        !engine->resources()->hasArchiveIcon(name))
+        return assets->getIcon("pending");
+    return assets->getIcon(name);
 }
 
 static bool isMm6StreetNpc(int npcId) {
@@ -95,7 +105,7 @@ void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
     HouseNpcDesc desc;
     desc.type = HOUSE_NPC;
     desc.label = localization->format(LSTR_CONVERSE_WITH_S, pNPCInfo->name);
-    desc.icon = assets->getIcon(fmt::format("npc{:0{}}", pNPCInfo->portraitId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
+    desc.icon = npcDialoguePortrait(pNPCInfo->portraitId);
     desc.npc = pNPCInfo;
 
     if (engine->gameTitle() == GameTitle::MM8)

@@ -97,9 +97,13 @@ class ResourceManager {
      */
     Sizei iconSize(std::string_view filename);
 
+    bool hasArchiveIcon(std::string_view name) const { return _iconsLodReader.exists(name); }
+
     /** Explicit MM8 EnglishD image source. Never searches icons.lod for a missing localized image. */
     RgbaImage localizedIcon(std::string_view filename);
     Sizei localizedIconSize(std::string_view filename);
+    bool hasLocalizedIcon(std::string_view name) const { return _gameTitle == GameTitle::MM8 && _localizedLodReader.exists(name); }
+
     /** Whether the explicitly supplied vanilla MM8 archive has both optional MM6 Minotaur appearances. */
     bool hasMinotaurArt() const { return _minotaurIcons.isOpen(); }
 
@@ -129,6 +133,7 @@ class ResourceManager {
      *                                  such bitmap.
      */
     Sizei bitmapSize(std::string_view filename);
+    bool hasArchiveBitmap(std::string_view name) const { return _bitmapsLodReader.exists(name); }
 
     /**
      * @param filename                  Name of a generated transition tile, as `addGeneratedTiles()` put it into the

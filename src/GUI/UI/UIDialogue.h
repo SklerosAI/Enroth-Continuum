@@ -61,3 +61,5 @@ extern int speakingNpcId;
  *                                      frame is opaque, and MM8 ships no `evt02` art and MM8-Rel.exe never asks for it.
  */
 GraphicsImage *dialogueBackground(PartyAlignment alignment);
+
+GraphicsImage *npcDialoguePortrait(int portraitId);

@@ -1305,6 +1305,8 @@ represents January 1 at 09:00 in each title's year.
 NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
 code needs a title width. The house proprietor/resident path now selects four digits for MM8.
 MM8 has no image for most MM7 portrait numbers.
+Default-on `gameplay.fix_mm8_missing_portrait_fallbacks` selects the shipped placeholder for absent MM8 NPC portrait
+slots 0 and 1 and for the two empty party face sets. The paperdoll keeps its equipment visible for those face sets.
 
 House animation lookup reads MM8's native 161-record movie table, including proprietor portraits and room sound sets,
 for house entry and movie restoration. Native house type 14 translates to Spell Shop. MM6/MM7 retain their existing
@@ -1584,11 +1586,11 @@ MM8 clubs request the mace swing sound under default-on `gameplay.fix_mm8_club_s
 silent club branch. This changes the request, not an assertion about audible playback or the club's recovery.
 
 Default-on `gameplay.fix_mm8_break_and_steal_sound` plays star2 (155) when a monster breaks or steals a party item.
+MM8-Rel.exe dispatches the break kinds to `0x48F072` and Steal to `0x48F08F`. Both successful branches reach the
+sound operand at `0x48F0E8`. Turning the flag off restores the metal clash (47).
 
 Default-on `gameplay.fix_mm8_volume_preview_sounds` uses MM8's Controls preview cues for music (150), effects (151)
 and voice (5782). The music and voice sliders skip their preview at zero volume.
-MM8-Rel.exe dispatches the break kinds to `0x48F072` and Steal to `0x48F08F`. Both successful branches reach the
-sound operand at `0x48F0E8`. Turning the flag off restores the metal clash (47).
 
 MM6, MM7 and MM8 use the walking-wood cue when the party walks on a visible outdoor model floor under default-on
 `gameplay.fix_outdoor_model_walk_sound`. Running uses the running-wood cue. Turning the fix off selects the

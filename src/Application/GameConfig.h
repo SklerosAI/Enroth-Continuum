@@ -873,6 +873,9 @@ class GameConfig : public Config {
         Bool FixMM8CalendarResources = {this, "fix_mm8_calendar_resources", true,
             "MM8 only. Use the MM8 book background, Calendar title and localized close button for the calendar."};
 
+        Bool FixMM8MissingPortraitFallbacks = {this, "fix_mm8_missing_portrait_fallbacks", true,
+            "MM8 only. Use the native placeholder directly for NPCs with no portrait and the two empty party face sets."};
+
         Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
             "Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
 

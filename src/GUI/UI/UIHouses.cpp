@@ -485,7 +485,7 @@ void prepareHouse(HouseId house) {
         HouseNpcDesc desc;
         desc.type = HOUSE_PROPRIETOR;
         desc.label = localization->format(LSTR_CONVERSE_WITH_S, houseTable[house].pProprieterName);
-        desc.icon = assets->getIcon(fmt::format("npc{:0{}}", proprietorId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
+        desc.icon = npcDialoguePortrait(proprietorId);
 
         houseNpcs.push_back(desc);
     }
@@ -497,7 +497,7 @@ void prepareHouse(HouseId house) {
                 HouseNpcDesc desc;
                 desc.type = HOUSE_NPC;
                 desc.label = localization->format(LSTR_CONVERSE_WITH_S, pNPCStats->pNPCData[i].name);
-                desc.icon = assets->getIcon(fmt::format("npc{:0{}}", pNPCStats->pNPCData[i].portraitId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
+                desc.icon = npcDialoguePortrait(pNPCStats->pNPCData[i].portraitId);
                 desc.npc = &pNPCStats->pNPCData[i];
 
                 houseNpcs.push_back(desc);

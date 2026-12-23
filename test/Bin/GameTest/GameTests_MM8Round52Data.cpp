@@ -37,8 +37,8 @@ static bool shipsArt(const std::string &name) {
     else if (source.empty() || source.contains('/'))
         return true; // Art the engine composes itself.
     ResourceManager *resources = engine->resources();
-    return resources->iconSize(source) != Sizei() || resources->localizedIconSize(source) != Sizei() ||
-        resources->bitmapSize(source) != Sizei() || resources->hasSprite(source);
+    return resources->hasArchiveIcon(source) || resources->hasLocalizedIcon(source) ||
+        resources->hasArchiveBitmap(source) || resources->hasSprite(source);
 }
 
 static std::vector<std::string> missingArt(const TestMultiTape<std::string> &textures) {
@@ -126,6 +126,8 @@ GAME_TEST(MM8Round52Data, CharacterScreensAndHouseDialogueDrawOnlyArtMM8Ships) {
     EXPECT_EQ(tab, tape(WINDOW_NULL, WINDOW_CHARACTER_INVENTORY, WINDOW_CHARACTER_STATS, WINDOW_CHARACTER_SKILLS,
                         WINDOW_CHARACTER_AWARDS, WINDOW_NULL));
     EXPECT_TRUE(textures.flatten().contains("fr_inven")); // The inventory backdrop, so the inventory tab was drawn.
+    EXPECT_CONTAINS(textures.flatten(), "but22d");
+    EXPECT_CONTAINS(textures.flatten(), "but24u");
     EXPECT_TRUE(textures.flatten().contains("npc2109"));
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
 }

@@ -42,6 +42,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
@@ -326,18 +327,10 @@ static std::string playerPortraitStem(int face) {
 }
 
 void GameUI_LoadPlayerPortraitsAndVoices() {
-    const unsigned frameCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFrameCount : 56;
     if (pParty->pCharacters.size() > game_ui_player_faces.size())
         throw Exception("Party has {} members, the HUD has {} portrait slots", pParty->pCharacters.size(), game_ui_player_faces.size());
-    for (unsigned i = 0; i < pParty->pCharacters.size(); ++i) {
-        const std::string stem = playerPortraitStem(pParty->pCharacters[i].uCurrentFace);
-        for (unsigned j = 0; j < frameCount; ++j) {
-            game_ui_player_faces[i][j] = assets->getIcon(
-                fmt::format("{}{:02}", stem, stem.starts_with("mm8-minotaur/") ? std::min(j + 1, 53u) : j + 1));
-        }
-        for (unsigned j = frameCount; j < game_ui_player_faces[i].size(); ++j)
-            game_ui_player_faces[i][j] = game_ui_player_faces[i][0];
-    }
+    for (unsigned i = 0; i < pParty->pCharacters.size(); ++i)
+        GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
 
     game_ui_player_face_eradicated =
         assets->getIcon("ERADCATE");
@@ -359,6 +352,11 @@ void GameUI_LoadPlayerPortraitsAndVoices() {
 void GameUI_ReloadPlayerPortraits(int player_id, int face_id) {  // the transition from the zombies to the normal state
     const unsigned frameCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFrameCount : 56;
     const std::string stem = playerPortraitStem(face_id);
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8MissingPortraitFallbacks.value() &&
+        face_id >= mm8::kClassFaceCount && !engine->resources()->hasArchiveIcon(stem + "01")) {
+        game_ui_player_faces.at(player_id).fill(assets->getIcon("pending"));
+        return;
+    }
     for (unsigned i = 0; i < frameCount; ++i) {
         auto filename =
             fmt::format("{}{:02}", stem, stem.starts_with("mm8-minotaur/") ? std::min(i + 1, 53u) : i + 1);

@@ -1302,8 +1302,12 @@ GAME_TEST(MM8Paperdoll, UnavailableBodyArtPreservesFaceAndExposesEveryEquippedOw
     const int ringIndex = ring.index();
     const ItemId ringId = ring->itemId;
     hero.uCurrentFace = 28;
+    GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);
+    auto quads = tapes.hudQuads();
     auto text = tapes.drawnTexts();
     test.startTaping();
+    game.tick();
+    EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"pending", mm8HudPortraitPosition(0)}));
     openPaperdollInventory(game);
     for (int face : {28, 29}) {
         hero.uCurrentFace = face;

@@ -1254,6 +1254,12 @@ The save must hold Shadowspire's refill day, reputation and dead actor. The seco
 across the border, well inside the refill interval. Shadowspire must hold what the save holds without a refill, and
 `save000.mm8` must not change.
 
+`MM8WorldConnections.DISABLED_WriteConnectionLedger` uses a fresh disposable profile and writes
+`connections.tsv` to the existing absolute directory in `ENROTH_MM8_LEDGER_DIR`. Keep that directory private and
+outside the repository. The report classifies authored border, script and transport entries and spell destinations.
+A clean run passes the graph checks and reports zero unclassified rows. The map sequences show graph reachability.
+The ordinary world-connection and travel tests exercise the routes through input.
+
 `MM8AutosaveBoundaryProfile.DISABLED_WriteProfile`, `MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile` and
 `MM8AutosaveBoundaryProfile.DISABLED_VerifyProfile` run in that order through the same guard, with no damage. The
 writer checks the new party's autosave against the start of the game, then walks the island temple's door in and out

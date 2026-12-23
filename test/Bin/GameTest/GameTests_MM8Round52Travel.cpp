@@ -2,10 +2,13 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,6 +36,15 @@ namespace world_connections_test {
 
 using Connection = std::pair<MapId, MapId>;
 using NamedConnections = std::set<std::pair<std::string, std::string>>;
+using ConnectionGraph = std::map<MapId, std::set<MapId>>;
+
+struct ConnectionRow {
+    MapId source;
+    MapId target;
+    std::string_view mechanism;
+    std::string trigger;
+    std::string_view classification;
+};
 
 constexpr Pointi confirmTravel = {550, 405}; // Native confirmation art of the border dialog.
 
@@ -41,7 +53,7 @@ static MapId outdoorMap(int number) {
 }
 
 static std::string mapFile(MapId map) {
-    return ascii::toLower(pMapTable->pInfos[map].fileName);
+    return map == MAP_INVALID ? "" : ascii::toLower(pMapTable->pInfos[map].fileName);
 }
 
 static std::set<Connection> pairs(const std::vector<Connection> &connections) {
@@ -57,20 +69,55 @@ static NamedConnections withoutWayBack(const std::set<Connection> &connections) 
     return result;
 }
 
-static std::set<MapId> reachableFrom(const std::map<MapId, std::set<MapId>> &graph, MapId start) {
-    std::set<MapId> result = {start};
+static std::map<MapId, MapId> predecessorsFrom(const ConnectionGraph &graph, MapId start) {
+    std::map<MapId, MapId> result = {{start, start}};
     std::vector<MapId> pending = {start};
-    while (!pending.empty()) {
-        const MapId map = pending.back();
-        pending.pop_back();
+    for (size_t i = 0; i < pending.size(); ++i) {
+        const MapId map = pending[i];
         const auto found = graph.find(map);
         if (found == graph.end())
             continue;
         for (MapId next : found->second)
-            if (result.insert(next).second)
+            if (result.try_emplace(next, map).second)
                 pending.push_back(next);
     }
     return result;
+}
+
+static std::string returnByMap(const ConnectionGraph &graph, MapId source, MapId target) {
+    const auto fromTarget = predecessorsFrom(graph, target);
+    if (!fromTarget.contains(source))
+        return {};
+    std::string path = mapFile(source);
+    for (MapId previous = source; previous != target;) {
+        previous = fromTarget.at(previous);
+        path = mapFile(previous) + " -> " + path;
+    }
+    return path;
+}
+
+static std::string_view moveMechanism(std::string_view source, std::string_view target) {
+    if (source.ends_with(".blv"))
+        return target.ends_with(".blv") ? "dungeon-to-dungeon" : "dungeon exit";
+    return target.ends_with(".blv") ? "dungeon entrance" : "outdoor portal";
+}
+
+static void writeConnectionLedger(std::ostream &output, const std::vector<ConnectionRow> &rows, const ConnectionGraph &graph, MapId start) {
+    const auto reachable = predecessorsFrom(graph, start);
+    int unclassified = 0;
+    output << "kind\tsource\tdestination\ttrigger\tclassification\treturn map sequence\n";
+    for (const auto &row : rows) {
+        const bool needsReturn = row.classification == "cross-map";
+        const std::string path = needsReturn ? returnByMap(graph, row.source, row.target) : "";
+        const bool classified = row.classification != "unclassified" && (!needsReturn || (reachable.contains(row.source) && !path.empty()));
+        unclassified += !classified;
+        output << fmt::format("{}\t{}\t{}\t{}\t{}\t{}\n", row.mechanism, mapFile(row.source),
+            mapFile(row.target), row.trigger, classified ? row.classification : "unclassified", path);
+    }
+    output << "lloyd's beacon\toutdoor\tindoor\tset indoors and recall from outdoors\tplayer-set endpoint\t\n"
+           << "lloyd's beacon\tindoor\toutdoor\tset outdoors and recall from indoors\tplayer-set endpoint\t\n"
+           << "unclassified rows\t" << unclassified << '\n';
+    EXPECT_EQ(unclassified, 0);
 }
 
 static std::optional<LevelDecoration> startPoint(int arrival) {
@@ -284,27 +331,43 @@ static void openLearnedLloyd(EngineController &game) {
 
 namespace wc = world_connections_test;
 
-GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanComeBackFrom) {
-    // Every border, door, stable, ship and Town Portal town of MM8 belongs to one world that a new party can reach all
-    // of and leave again. Only the routes the data makes one-way lack a way back of their own kind.
-    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
-    const MapId start = engine->_currentLoadedMapId;
+static void checkWorldConnections(MapId start, std::ostream *ledger) {
     const auto &rules = mm8::travelRules();
+    std::vector<wc::ConnectionRow> rows;
     std::vector<wc::Connection> borders;
     std::vector<wc::Connection> doors;
     std::vector<wc::Connection> transport;
     int moves = 0;
     int sameMap = 0;
     int dormant = 0;
-    for (int map = 1; map <= mm8::kBorderMapCount; ++map)
-        for (const auto &route : rules.borders[map - 1])
-            if (route.map)
-                borders.emplace_back(wc::outdoorMap(map), wc::outdoorMap(route.map));
-    std::set<int> listedHouses;
+    constexpr int outside = mm8::kBorderAxisLimit + 1;
+    constexpr std::array<Pointi, mm8::kBorderDirectionCount> probes = {{{0, outside}, {0, -outside}, {outside, 0}, {-outside, 0}}};
+    constexpr std::array<std::string_view, mm8::kBorderDirectionCount> directions = {"north", "south", "east", "west"};
+    for (int map = 1; map <= mm8::kBorderMapCount; ++map) {
+        for (int direction = 0; direction < mm8::kBorderDirectionCount; ++direction) {
+            const auto &route = rules.borders[map - 1][direction];
+            const std::string sourceFile = fmt::format("out{:02}.odm", map);
+            const auto point = probes[direction];
+            EXPECT_EQ(mm8::borderRoute(rules, sourceFile, point.x, point.y), route.map ? &route : nullptr);
+            if (!route.map)
+                continue;
+            const MapId source = wc::outdoorMap(map);
+            const MapId target = wc::outdoorMap(route.map);
+            borders.emplace_back(source, target);
+            rows.push_back({source, target, "border", fmt::format("{} days={} arrival={}", directions[direction], route.travelDays, route.arrival), "cross-map"});
+        }
+    }
+    std::map<int, MapId> listedHouses;
+    std::map<std::string, MapId> knownMaps;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string file = wc::mapFile(map);
+        if (file.ends_with(".odm") || file.ends_with(".blv"))
+            knownMaps.emplace(file, map);
+    }
     for (MapId map : pMapTable->pInfos.indices()) {
         const std::string &name = pMapTable->pInfos[map].fileName;
         const std::string file = wc::mapFile(map);
-        if (!file.ends_with(".odm") && !file.ends_with(".blv"))
+        if (!knownMaps.contains(file))
             continue;
         auto program = EvtProgram::load(engine->resources()->eventsData(name.substr(0, name.size() - 4) + ".evt"), GameTitle::MM8);
         std::set<int> events;
@@ -316,31 +379,61 @@ GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanC
             for (const EvtInstruction &ir : program.function(event)) {
                 if (ir.opcode == EVENT_MoveToMap) {
                     ++moves;
+                    const auto &move = ir.data.move_map_descr;
+                    std::string trigger = fmt::format("event={} step={} house={} picture={}", event, ir.step, std::to_underlying(move.house_id), move.exit_pic_id);
                     if (ir.str.starts_with('0')) {
                         ++sameMap;
+                        rows.push_back({map, map, "teleport", std::move(trigger), "same map"});
                         continue;
                     }
-                    const MapId target = pMapTable->GetMapInfo(ir.str);
-                    EXPECT_NE(target, MAP_INVALID) << file << " event " << event;
-                    doors.emplace_back(map, target);
+                    const auto target = knownMaps.find(ascii::toLower(ir.str));
+                    if (target == knownMaps.end()) {
+                        ADD_FAILURE() << file << " event " << event << " has no destination map";
+                        rows.push_back({map, MAP_INVALID, "scripted move", std::move(trigger), "unclassified"});
+                    } else {
+                        EXPECT_EQ(pMapTable->GetMapInfo(ir.str), target->second);
+                        doors.emplace_back(map, target->second);
+                        rows.push_back({map, target->second, wc::moveMechanism(file, target->first), std::move(trigger), "cross-map"});
+                    }
                 } else if (ir.opcode == EVENT_SpeakInHouse) {
                     const int index = std::to_underlying(ir.data.house_id) - mm8::kFirstTransportHouse;
-                    if (index < 0 || index >= mm8::kTransportHouseCount || !listedHouses.insert(index).second)
+                    if (index < 0 || index >= mm8::kTransportHouseCount)
+                        continue;
+                    const auto [owner, inserted] = listedHouses.try_emplace(index, map);
+                    EXPECT_EQ(owner->second, map);
+                    if (!inserted)
                         continue;
                     const auto &choices = rules.houseRoutes[index];
+                    const int house = index + mm8::kFirstTransportHouse;
+                    const std::string_view mechanism = house < mm8::kFirstBoatHouse ? "stable" : "boat";
                     for (int choice = 0; choice < mm8::kTransportChoiceCount; ++choice) {
-                        if (choices[choice] == mm8::kNoTransportRoute || (choice > 0 && choices[choice] == choices[choice - 1]))
-                            continue; // An empty choice, or the one above it again.
-                        const auto &route = rules.routes[choices[choice]];
-                        if (std::ranges::find(route.days, true) == route.days.end()) {
-                            ++dormant;
+                        if (choices[choice] == mm8::kNoTransportRoute)
                             continue;
-                        }
-                        transport.emplace_back(map, static_cast<MapId>(route.map));
+                        const auto &route = rules.routes[choices[choice]];
+                        const MapId target = static_cast<MapId>(route.map);
+                        std::string trigger = fmt::format("house={} choice={} route={} days={} quest={}", house, choice, choices[choice], route.travelDays, route.questBit);
+                        const bool repeated = choice > 0 && choices[choice] == choices[choice - 1];
+                        const bool scheduled = std::ranges::contains(route.days, true);
+                        const std::string_view availability = scheduled ? "cross-map" : "unscheduled";
+                        rows.push_back({map, target, mechanism, std::move(trigger), repeated ? "duplicate choice" : availability});
+                        if (repeated)
+                            continue;
+                        if (scheduled)
+                            transport.emplace_back(map, target);
+                        else
+                            ++dormant;
                     }
                 }
             }
         }
+    }
+
+    for (int house = 0; house < mm8::kTransportHouseCount; ++house) {
+        const bool unused = std::ranges::count(rules.houseRoutes[house], mm8::kNoTransportRoute) == mm8::kTransportChoiceCount;
+        if (listedHouses.contains(house) || unused)
+            continue;
+        ADD_FAILURE() << "No source map for transport house " << mm8::kFirstTransportHouse + house;
+        rows.push_back({MAP_INVALID, MAP_INVALID, "transport", fmt::format("house={}", mm8::kFirstTransportHouse + house), "unclassified"});
     }
 
     EXPECT_EQ(borders.size(), 28);
@@ -361,7 +454,7 @@ GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanC
     EXPECT_EQ(wc::withoutWayBack(transportPairs), wc::NamedConnections({{"out02.odm", "d42.blv"}, {"out03.odm", "out06.odm"},
         {"out04.odm", "out02.odm"}, {"out04.odm", "out03.odm"}, {"out05.odm", "d42.blv"}, {"out13.odm", "out01.odm"}}));
 
-    std::map<MapId, std::set<MapId>> world;
+    wc::ConnectionGraph world;
     for (const auto *kind : {&borderPairs, &doorPairs, &transportPairs})
         for (const auto &[source, target] : *kind)
             world[source].insert(target);
@@ -369,14 +462,45 @@ GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanC
     for (const auto *kind : {&borderPairs, &doorPairs, &transportPairs})
         all.insert(kind->begin(), kind->end());
     EXPECT_EQ(all.size(), 140);
-    const auto reached = wc::reachableFrom(world, start);
+    const auto reached = wc::predecessorsFrom(world, start);
     EXPECT_EQ(reached.size(), 60);
     for (const auto &[source, target] : all) {
         EXPECT_TRUE(reached.contains(source)) << wc::mapFile(source);
-        EXPECT_TRUE(wc::reachableFrom(world, target).contains(source)) << wc::mapFile(source) << " to " << wc::mapFile(target);
+        EXPECT_TRUE(wc::predecessorsFrom(world, target).contains(source)) << wc::mapFile(source) << " to " << wc::mapFile(target);
     }
-    for (const auto &town : rules.townPortal)
-        EXPECT_TRUE(reached.contains(static_cast<MapId>(town.map))) << town.map;
+    for (int i = 0; i < mm8::kTownPortalTownCount; ++i) {
+        const auto &town = rules.townPortal[i];
+        const MapId target = static_cast<MapId>(town.map);
+        EXPECT_TRUE(reached.contains(target)) << town.map;
+        rows.push_back({MAP_INVALID, target, "town portal", fmt::format("town={} quest={}", i, town.questBit),
+            reached.contains(target) ? "unlocked spell destination" : "unclassified"});
+    }
+    if (ledger)
+        wc::writeConnectionLedger(*ledger, rows, world, start);
+}
+
+GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanComeBackFrom) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    checkWorldConnections(engine->_currentLoadedMapId, nullptr);
+}
+
+GAME_TEST(MM8WorldConnections, DISABLED_WriteConnectionLedger) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const char *directory = std::getenv("ENROTH_MM8_LEDGER_DIR");
+    ASSERT_TRUE(directory && *directory);
+    const std::filesystem::path path(directory);
+    ASSERT_TRUE(path.is_absolute() && std::filesystem::is_directory(path));
+    const auto root = std::filesystem::canonical(path);
+    for (auto parent = root; parent != parent.root_path(); parent = parent.parent_path())
+        ASSERT_FALSE(std::filesystem::exists(parent / ".git")) << "Write the private ledger outside the repository";
+    const auto output = root / "connections.tsv";
+    ASSERT_FALSE(std::filesystem::is_symlink(output));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    std::ofstream ledger(output);
+    ASSERT_TRUE(ledger.is_open());
+    checkWorldConnections(engine->_currentLoadedMapId, &ledger);
+    ledger.close();
+    EXPECT_TRUE(ledger.good());
 }
 
 GAME_TEST(MM8WorldConnections, BorderToASideWithoutAStartMarkerArrivesInsideThatEdge) {
@@ -497,6 +621,69 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
     EXPECT_EQ(deaths, tape(0));
     EXPECT_EQ(walked, 26);
     EXPECT_EQ(elsewhere, 2); // Murmurwoods' long ways north and west lead on to Ironsand Desert and Ravage Roaming.
+}
+
+GAME_TEST(MM8WorldConnections, MurmurwoodsLongWayBordersHaveWalkableDetoursHome) {
+    // Turning around at either long-way arrival leads to a third map, from which the party can still walk home.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(bounty_test::recruitDeliveryCleric(game));
+    const auto &rules = mm8::travelRules();
+    struct Detour {
+        std::array<int, 5> maps;
+        std::array<int, 4> edges;
+        std::array<int, 4> days;
+    };
+    const std::array<Detour, 2> detours = {{
+        {{7, 3, 4, 3, 7}, {0, 0, 0, 3}, {10, 10, 10, 5}},
+        {{7, 5, 8, 5, 7}, {3, 3, 0, 0}, {10, 10, 5, 5}},
+    }};
+    for (const auto &detour : detours) {
+        SCOPED_TRACE(detour.maps[1]);
+        engine->config->debug.NoDamage.setValue(true);
+        wc::openBorder(game, wc::outdoorMap(detour.maps.front()), detour.edges.front());
+        pParty->SetFood(detour.days.front());
+        auto maps = tapes.map();
+        auto food = tapes.food();
+        auto deaths = tapes.deaths();
+        test.startTaping();
+        game.tick();
+        AccessibleVector<MapId> expectedMaps = {wc::outdoorMap(detour.maps.front())};
+        AccessibleVector<int> expectedFood = {detour.days.front()};
+        for (size_t i = 0; i < detour.edges.size(); ++i) {
+            const auto &route = rules.borders[detour.maps[i] - 1][detour.edges[i]];
+            ASSERT_EQ(route.map, detour.maps[i + 1]);
+            if (i == 1) {
+                engine->config->debug.NoDamage.setValue(false);
+                ASSERT_EQ(wc::nearestBorder(pParty->pos.xy()), detour.edges[i]);
+                const auto path = wc::wayOver(detour.edges[i]);
+                ASSERT_FALSE(path.empty());
+                pParty->SetFood(detour.days[i]);
+                wc::walkOver(game, path);
+            } else if (i > 1) {
+                // Later legs start at declared dry edge fixtures on the maps reached by the earlier crossings.
+                engine->config->debug.NoDamage.setValue(true);
+                wc::openBorder(game, wc::outdoorMap(detour.maps[i]), detour.edges[i]);
+                pParty->SetFood(detour.days[i]);
+                game.tick();
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT, wc::confirmTravel);
+            const MapId destination = wc::outdoorMap(detour.maps[i + 1]);
+            wc::finishBorder(game, destination);
+            if (i == 0)
+                settleOnArrivalFloor(game);
+            expectedMaps.push_back(destination);
+            if (i > 0)
+                expectedFood.push_back(detour.days[i]);
+            expectedFood.push_back(0);
+        }
+        test.stopTaping();
+        EXPECT_EQ(maps, expectedMaps);
+        EXPECT_EQ(food, expectedFood);
+        EXPECT_EQ(deaths, tape(0));
+        const auto home = wc::startPoint(rules.borders[detour.maps[3] - 1][detour.edges.back()].arrival);
+        ASSERT_TRUE(home);
+        wc::expectAtStartPoint(*home);
+    }
 }
 
 GAME_TEST(MM8WorldConnections, TownPortalReachesEveryNativeTownFromAnotherMap) {

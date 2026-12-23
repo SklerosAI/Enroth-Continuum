@@ -196,6 +196,7 @@ static constexpr std::string_view mm8WorldSweepProfileWriteFilter = "MM8WorldSwe
 static constexpr std::array<std::string_view, 2> mm8WorldSweepProfileFilters = {
     mm8WorldSweepProfileWriteFilter, "MM8WorldSweepProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8ConnectionLedgerFilter = "MM8WorldConnections.DISABLED_WriteConnectionLedger";
 static constexpr std::string_view mm8AutosaveBoundaryProfileWriteFilter = "MM8AutosaveBoundaryProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8AutosaveBoundaryProfileFilters = {
     mm8AutosaveBoundaryProfileWriteFilter, "MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile",
@@ -1325,6 +1326,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
             filter == mm8WorldSweepProfileWriteFilter ||
+            filter == mm8ConnectionLedgerFilter ||
             filter == mm8SeerProfileWriteFilter ||
             filter == mm8MapMusicProfileWriteFilter ||
             filter == mm8AutomapProfileWriteFilter ||

@@ -29,13 +29,6 @@ static int64_t wrappedAdd(int64_t ticks, int64_t amount) {
     return std::bit_cast<int64_t>(static_cast<uint64_t>(ticks) + static_cast<uint64_t>(amount));
 }
 
-static uint64_t passedCalendarClock(int64_t ticks) {
-    requireClock(ticks);
-    // Official DLL033090D8..033090E2 sign-extends the passed low dword before adding high<<32.
-    const uint64_t bits = static_cast<uint64_t>(ticks);
-    return bits - ((bits & (uint64_t{1} << 31)) ? epochTicks : 0);
-}
-
 MapTimerKind mapTimerKind(const MapTimerSpec &spec) {
     if (spec.eachYear)
         return MapTimerKind::Year;
@@ -145,13 +138,13 @@ static int64_t originalPeriodTicks(MapTimerKind kind) {
 }
 
 static int64_t nextDailyAlarm(const MapTimerSpec &spec, int64_t nowTicks) {
-    const uint64_t passedTime = passedCalendarClock(nowTicks);
+    requireClock(nowTicks);
+    const uint64_t passedTime = static_cast<uint64_t>(nowTicks);
     // Exact official integer formula. Hour values above23 remain meaningful authored inputs.
     const int64_t offset = (int64_t(spec.hour) * 60 + spec.minute) * 256 + int64_t(spec.second) * 256 / 60;
     const uint64_t period = mapTimerPeriod(MapTimerKind::Day);
     uint64_t alarm = passedTime - passedTime % period + static_cast<uint64_t>(offset);
-    // Compiled official DLL03309165 uses unsigned remainder, but03309185..03309192 compares signed carriers.
-    if (std::bit_cast<int64_t>(alarm) <= std::bit_cast<int64_t>(passedTime))
+    if (alarm <= passedTime)
         alarm += period;
     return std::bit_cast<int64_t>(alarm);
 }

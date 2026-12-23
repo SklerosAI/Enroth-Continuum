@@ -170,15 +170,17 @@ UNIT_TEST(MM8MapTimerRules, AlternateCountdownsAndInvalidConsumedClocksRefuseWit
     EXPECT_THROW(mm8::fixedMapTimerFirstAlarm(spec, original, 1, -1), std::invalid_argument);
 }
 
-UNIT_TEST(MM8MapTimerRules, PassedClockBorrowMatchesIndependentCompiledDllVectorsWithoutRefusal) {
+UNIT_TEST(MM8MapTimerRules, DailyAlarmFollowsTheClockPastItsLowWord) {
+    // A daily timer read the clock's low word as signed, so past 2^31 ticks its alarm landed in the past and fired
+    // every frame.
     mm8::MapTimerSpec spec;
     spec.hour = 10;
     EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x7FFFFFFF), 2147850240);
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x80000000), -2147239936LL);
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0xFFFFFFFF), 88064);
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x80000000), 2147850240);
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0xFFFFFFFF), 4295178240LL);
     EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x100000000LL), 4295178240LL);
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x180000000LL), 2147850240);
-    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 0, 0x80000000), -2147239936LL);
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x180000000LL), 6442506240LL);
+    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 0, 0x80000000), 2147850240);
 }
 
 UNIT_TEST(MM8MapTimerRules, OrdinaryYearMonthWeekDoNotUseTheDailySignedLowWordBorrow) {

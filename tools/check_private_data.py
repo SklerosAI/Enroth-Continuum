@@ -61,8 +61,8 @@ LEDGER_KEYS = (
     {'classifiedExceptions', 'scriptResources'},
 )
 
-# Upstream OpenEnroth files that label ids with their English text. The tree check skips their quotes and names, and
-# the range check still counts any a new commit adds to them. The upstream test/Data traces are skipped the same way.
+# Upstream OpenEnroth files, and the MM6 twin of upstream's monster spell parser, that label ids with their English
+# text. The tree check skips their quotes and names, and the range check still counts any a new commit adds to them. The upstream test/Data traces are skipped the same way.
 UPSTREAM_QUOTING = frozenset({
     'src/Engine/Data/SoundEnums.h', # Music ids name the maps that play them.
     'src/Engine/Localization.cpp',
@@ -70,6 +70,7 @@ UPSTREAM_QUOTING = frozenset({
     'src/Engine/Objects/ItemEnums.h',
     'src/Engine/Objects/MonsterEnums.h', # Monster ids name their monsters.
     'src/Engine/Objects/Monsters.cpp', # ParseSpellType reads the spell names monsters.txt uses.
+    'src/Engine/MM6/MM6MonsterSpells.h', # Reads the spell names MM6's monsters.txt uses.
     'src/Scripting/GameBindings.cpp', # Lua names for the class, skill and monster enums.
 })
 

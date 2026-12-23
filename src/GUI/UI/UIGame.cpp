@@ -1741,28 +1741,22 @@ void GameUI_DrawPortraits() {
 }
 
 /**
- * @return                              Whether a dead monster still holds an artifact or a relic.
+ * @param showPotential                 Whether unresolved artifact markers appear on the minimap.
+ * @return                              Positions and colors of artifact chest dots. Decoration events can locate
+ *                                      a chest that has no usable face position.
  */
-static bool corpseHoldsArtifact(const Actor &actor) {
-    if (actor.carriedItemId != ITEM_NULL && isArtifactOrRelicItem(actor.carriedItemId))
-        return true;
-    return std::ranges::any_of(actor.items, [](const Item &item) { return isArtifactOrRelicItem(item.itemId); });
-}
-
-/**
- * @return                              Minimap positions of the loaded map's chests that hold an artifact or a relic.
- *                                      A chest shows at `Chest::position`, or at the first decoration that opens it
- *                                      when no face does. A chest whose faces lie apart shows nowhere.
- */
-static std::vector<Vec3f> artifactChestPositions() {
-    std::vector<Vec3f> result;
+static std::vector<std::pair<Vec3f, Color>> artifactChestDots(bool showPotential) {
+    std::vector<std::pair<Vec3f, Color>> result;
     for (int chestId = 0; chestId < static_cast<int>(vChests.size()); ++chestId) {
         const Chest &chest = vChests[chestId];
         auto isArtifact = [](auto entry) { return isArtifactOrRelicItem(entry->itemId); };
-        if (!std::ranges::any_of(chest.inventory.entries(), isArtifact))
+        const ChestArtifactMarkers markers = showPotential ? unresolvedChestArtifactMarkers(chest) : ChestArtifactMarkers{};
+        const bool known = std::ranges::any_of(chest.inventory.entries(), isArtifact) || markers.guaranteed;
+        if (!known && !markers.possible)
             continue;
+        const Color color = known ? ui_game_minimap_artifact_color : colorTable.Lilac;
         if (chest.position) {
-            result.push_back(*chest.position);
+            result.emplace_back(*chest.position, color);
             continue;
         }
         for (const LevelDecoration &decoration : pLevelDecorations) {
@@ -1772,7 +1766,7 @@ static std::vector<Vec3f> artifactChestPositions() {
             if (std::ranges::any_of(script, [=](const EvtInstruction &event) {
                     return event.opcode == EVENT_OpenChest && event.data.chest_id == chestId;
                 })) {
-                result.push_back(decoration.vPosition);
+                result.emplace_back(decoration.vPosition, color);
                 break;
             }
         }
@@ -1918,6 +1912,7 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
     // draw objects on the minimap
     if (bWizardEyeActive) {
         const bool showArtifacts = allArtifactsModEnabled();
+        const bool showPotential = showArtifacts && engine->config->gameplay.FixPotentialArtifactMinimap.value();
         auto drawTreasureDot = [&](Pointi point, Color color) {
             if (zoom > 512) {
                 constexpr int tops[] = {0, -1, -2, -1, 0}; // A diamond five pixels wide.
@@ -1956,10 +1951,10 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
             }
         }
         if (showArtifacts) {
-            for (const Vec3f &position : artifactChestPositions()) {
+            for (const auto &[position, color] : artifactChestDots(showPotential)) {
                 pPoint_X = center.x + (position.x - pParty->pos.x) * zoom / 65536.0f;
                 pPoint_Y = center.y - (position.y - pParty->pos.y) * zoom / 65536.0f;
-                drawTreasureDot(Pointi(pPoint_X, pPoint_Y), ui_game_minimap_artifact_color);
+                drawTreasureDot(Pointi(pPoint_X, pPoint_Y), color);
             }
         }
         for (const Actor &actor : pActors) {
@@ -1976,8 +1971,14 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
                     pColor = ui_game_minimap_actor_friendly_color;
                     if (actor.attributes & ACTOR_HOSTILE)
                         pColor = ui_game_minimap_actor_hostile_color;
-                    if (actor.aiState == Dead)
-                        pColor = showArtifacts && corpseHoldsArtifact(actor) ? ui_game_minimap_artifact_color : ui_game_minimap_actor_corpse_color;
+                    if (actor.aiState == Dead) {
+                        pColor = ui_game_minimap_actor_corpse_color;
+                        if (showArtifacts && actor.carriesArtifact()) {
+                            pColor = ui_game_minimap_artifact_color;
+                        } else if (showPotential && actor.mayRollArtifactLoot() && !(actor.attributes & ACTOR_CORPSE_LOOT_ROLLED)) {
+                            pColor = colorTable.Lilac;
+                        }
+                    }
                     if (zoom > 1024) {
                         render->RasterLine2D(Pointi(pPoint_X - 2, pPoint_Y - 1), Pointi(pPoint_X - 2, pPoint_Y + 1 + lineadj),
                                              pColor);

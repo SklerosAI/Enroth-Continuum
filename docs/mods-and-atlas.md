@@ -457,6 +457,10 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   a corpse (instead of its yellow dot) and in a chest. A chest's dot sits at `Chest::position`, the center of the faces
   that open it, or at the first decoration that opens it when no face does. A chest whose faces lie apart shows none.
   Monsters that still carry an artifact show none. This minimap rule is the same in all three titles.
+- With `gameplay.fix_potential_artifact_minimap` enabled by default, Wizard Eye also shows unlooted
+  artifact-capable corpses and unresolved chests that can roll tier-six loot in lilac. Those chests roll their
+  random slots on the first opening attempt. A known artifact or a direct artifact marker takes precedence in
+  deeper purple. The setting applies in all three titles while All Artifacts is on.
 
 The collected ledger is saved in 39 previously unused bytes of `Party_MM7::field_7d7` in
 `src/Engine/Snapshots/EntitySnapshots.{h,cpp}`, with a version marker, so `party.bin` keeps its native size and layout.
@@ -711,7 +715,7 @@ rolls. Either picker still skips every generated artifact. With the mod on:
 - A timed refill keeps every artifact and relic on the map, indoors and outdoors. One in a chest goes back into the
   refilled chest record (`mm6::keepRespawnedChestItems`) and one on the ground stays where it lay. Corpse retention
   follows the shared persistent loot fix in either mode.
-- Wizard Eye shows the artifacts and relics of the map as purple minimap dots, as in MM7.
+- Wizard Eye uses the same purple and lilac artifact markers as MM7.
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).
 - Once all 30 are collected, rolls fall back to ordinary loot.

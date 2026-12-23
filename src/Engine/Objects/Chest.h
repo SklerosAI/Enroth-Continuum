@@ -60,6 +60,19 @@ void GenerateItemsInChest();
 void GenerateMM8ItemsInChest();
 void UpdateChestPositions();
 
+bool deferPotentialArtifactChestLoot();
+
+struct ChestArtifactMarkers {
+    bool possible = false;
+    bool guaranteed = false;
+};
+
+/**
+ * @param chest                         Live chest on the current map.
+ * @return                              Whether unresolved loot can roll tier six or has a direct artifact draw.
+ */
+ChestArtifactMarkers unresolvedChestArtifactMarkers(const Chest &chest);
+
 namespace mm6 {
 
 // Publish supported right-click identification/repair changes to both the chest and its native map record.

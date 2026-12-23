@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <exception>
@@ -30,11 +31,17 @@ struct ChestOpenOwnerCandidate {
     std::vector<Chest> chests;
     std::vector<std::uint8_t> deltaBytes;
     std::uint32_t nextLcgState = 0;
+    std::array<std::uint8_t, 30> generatedArtifactFlags = {};
     bool placed = false;
     Item heldItem; // Cursor after a pickup or deposit.
     int partyGold = 0; // With the gold pile taken out of the chest, if one was.
     std::optional<ChestTrapDecision> trap; // The disarm attempt, if the opening made one.
     bool trapFired = false; // The trap went off instead of the chest opening.
+};
+
+struct DeferredChestLoot {
+    MapTreasureLevel mapLevel;
+    std::array<std::uint8_t, 30> partyOwnedArtifacts;
 };
 
 // The live chest can have a world position after load. Everything else must
@@ -76,6 +83,7 @@ inline bool chestMatchesOpenRecord(const Chest &chest, const ChestRecord &record
  * @param inspection                    Optional slot and inspected copy; only native identification/repair flags
  *                                      may change, without taking the item or triggering another trap attempt.
  * @param heldItem                      Cursor item to deposit, empty for other actions.
+ * @param deferredLoot                  Generation inputs when this chest still has unresolved random markers.
  * @return                              The chests, sidecar, chest RNG, taken item, party gold and trap outcome after
  *                                      the action, or empty if anything refuses.
  */
@@ -84,7 +92,7 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
     const ChestIconLookup &iconLookup, ChestInteractionAction action = ChestInteractionAction::OpenOnly,
     Pointi gridPoint = {}, const std::optional<ChestTrapCheck> &trapCheck = std::nullopt, int page = 0, int partyGold = 0,
     std::optional<int> netGoldCredit = std::nullopt, const std::optional<std::pair<int, Item>> &inspection = std::nullopt,
-    const Item &heldItem = {}) {
+    const Item &heldItem = {}, const std::optional<DeferredChestLoot> &deferredLoot = std::nullopt) {
     if (binding.title != GameTitle::MM6 || !binding.chests || binding.chests->size() != 20 ||
         !binding.deltaBytes || binding.deltaBytes->empty() || !binding.titleState ||
         !binding.titleState->ready || chestIndex < 0 || chestIndex >= 20 ||
@@ -149,11 +157,29 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         input.partyGold = partyGold;
         input.netGoldCredit = netGoldCredit;
         input.heldItem = heldItem;
+        ChestOpenOwnerCandidate result;
+        result.generatedArtifactFlags = binding.titleState->generatedArtifactFlags;
+        if (deferredLoot) {
+            ChestRecordGenerationInput generation;
+            generation.title = binding.title;
+            generation.mapTreasureLevel = deferredLoot->mapLevel;
+            generation.records[chestIndex] = input.record;
+            generation.rngState = input.lcgState;
+            generation.partyOwnedArtifactFlags = deferredLoot->partyOwnedArtifacts;
+            generation.generatedArtifactFlags = result.generatedArtifactFlags;
+            if (binding.collectedArtifactFlags)
+                generation.collectedArtifactFlags = *binding.collectedArtifactFlags;
+            const auto generated = stageChestRecordGeneration(generation, *pItemTable);
+            if (!generated)
+                return std::nullopt;
+            input.record = generated->records[chestIndex];
+            input.lcgState = generated->nextRngState;
+            result.generatedArtifactFlags = generated->generatedArtifactFlags;
+        }
         const auto opened = stageChestFirstOpenInteraction(input);
         if (!opened || opened->itemTaken != (action == ChestInteractionAction::TakeGridItem))
             return std::nullopt;
 
-        ChestOpenOwnerCandidate result;
         ChestRecord record = opened->record;
         result.nextLcgState = opened->nextLcgState;
         if (!inspection && action == ChestInteractionAction::OpenOnly && (readChest16(record, 2) & 1u)) {

@@ -12,6 +12,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "ArtifactMinimapTestHelpers.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
@@ -135,8 +137,11 @@ static void restDays(EngineController &game, int days) {
 
 static void openHiveChest4(EngineController &game) {
     // The party arrives next to the hive's chest 4 with the chest luck that rolls artifact 415 there, and opens it.
+    const bool defer = engine->config->gameplay.FixPotentialArtifactMinimap.value();
+    engine->config->gameplay.FixPotentialArtifactMinimap.setValue(false);
     mm6::chestTitleState().lcgState = hiveArtifactLuck;
     game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4, looking down at it.
+    engine->config->gameplay.FixPotentialArtifactMinimap.setValue(defer);
     game.pointMouseAtFace(2960);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
@@ -367,7 +372,9 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         const MapId hive = pMapTable->GetMapInfo("hive.blv");
         const Vec3f nextToChest(-3000, 4182, -1777); // West of chest 4, on a ledge above a ramp that runs south.
         mm6::chestTitleState().lcgState = hiveArtifactLuck;
-        game.teleportTo(hive, nextToChest, 0); // Facing chest 4. The hive's load rolls artifact 415 into it.
+        engine->config->gameplay.FixPotentialArtifactMinimap.setValue(false);
+        game.teleportTo(hive, nextToChest, 0);
+        engine->config->gameplay.FixPotentialArtifactMinimap.setValue(true);
         pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
         auto segments = tapes.lineSegments();
         auto purple = [&] { // Purple lines in each distinct frame.
@@ -405,6 +412,48 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         } else {
             EXPECT_EQ(purple(), tape(0));
         }
+    }
+}
+
+GAME_TEST(MM6AllArtifacts, WizardEyeShowsPotentialArtifactsInLilac) {
+    // Wizard Eye shows the Hive chest's unresolved treasure and tier-six corpses in lilac with All Artifacts enabled.
+    using artifact_minimap_test::artifactDotAt;
+    using artifact_minimap_test::checkCorpse;
+    using artifact_minimap_test::grantWizardEye;
+    using artifact_minimap_test::hasArtifact;
+    using artifact_minimap_test::hasTierSixMarker;
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(modOn);
+        test.prepareForNextTest();
+        ScopedAllArtifacts mod(modOn);
+        startNewGameThroughInput(game);
+        engine->config->debug.NoDamage.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, static_cast<MonsterId>(39), static_cast<ItemId>(420), modOn));
+
+        const MapId hive = pMapTable->GetMapInfo("hive.blv");
+        game.teleportTo(hive, Vec3f(-3000, 4182, -1777), 0, -20);
+        pParty->activeCharacter().setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(10, MASTERY_MASTER));
+        ASSERT_TRUE(vChests[4].position);
+        const Vec3f position = *vChests[4].position;
+        grantWizardEye();
+        const auto lines = tapes.lineSegments();
+        const auto marker = tapes.custom([] { return hasTierSixMarker(vChests[4]); });
+        const auto artifact = tapes.custom([] { return hasArtifact(vChests[4]); });
+        const auto screen = tapes.screen();
+        test.startTaping();
+        game.tick();
+        EXPECT_EQ(marker.back(), modOn);
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn ? std::optional(colorTable.Lilac) : std::nullopt);
+
+        game.pointMouseAtFace(2960);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_EQ(screen.back(), SCREEN_CHEST);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
+        EXPECT_EQ(marker, modOn ? tape(true, false) : tape(false));
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);
     }
 }
 

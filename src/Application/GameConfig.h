@@ -720,6 +720,9 @@ class GameConfig : public Config {
             "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "
             "as the GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest "
             "after them rolled something else."};
+        Bool FixPotentialArtifactMinimap = {this, "fix_potential_artifact_minimap", true,
+            "With All Artifacts on, defer chest loot that can roll a tier-six artifact until first open. "
+            "Wizard Eye marks unresolved artifact-capable chests and unlooted artifact-capable corpses in lilac."};
         Bool FixChestOverflow = {this, "fix_chest_overflow", true,
             "MM6 and MM8 only. Show the items that don't fit on a chest's grid on further pages, which a button on the chest "
             "screen turns. In MM6, a chest whose items don't all fit on first opening also places the most valuable first and "

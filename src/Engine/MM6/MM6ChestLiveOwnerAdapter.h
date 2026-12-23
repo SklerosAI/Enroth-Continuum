@@ -36,6 +36,7 @@ struct ChestLiveBinding {
     ChestOverflow overflow = ChestOverflow::Hidden;
     const std::array<std::uint8_t, 30> *collectedArtifactFlags = nullptr; // See `collectedArtifactExclusion`.
     bool questItemsFirst = false;
+    bool deferArtifactChests = false;
 };
 
 struct ChestLiveCandidate {
@@ -114,6 +115,10 @@ inline std::optional<ChestLiveCandidate> stageChestLiveOwnerHandoff(
         }
         if (!liveChestsMatchSidecar(binding.title, *binding.chests, owners.records))
             return std::nullopt;
+        if (binding.deferArtifactChests) {
+            for (int index = 0; index < 20; ++index)
+                owners.deferredChests[index] = unresolvedChestArtifactMarkers((*binding.chests)[index]).possible;
+        }
         auto staged = stageChestMapLoadHandoff(owners, mapLevel, table, partyOwnedArtifactFlags);
         if (!staged)
             return std::nullopt;
@@ -196,6 +201,7 @@ inline bool applyActiveChestLiveOwnerHandoff(
     binding.chests = &vChests;
     binding.titleState = &chestTitleState();
     binding.collectedArtifactFlags = collectedArtifactExclusion();
+    binding.deferArtifactChests = deferPotentialArtifactChestLoot();
     if (binding.levelType == LEVEL_OUTDOOR && pOutdoor) {
         binding.deltaBytes = &pOutdoor->mm6DeltaBytes;
     } else if (binding.levelType == LEVEL_INDOOR && pIndoor &&

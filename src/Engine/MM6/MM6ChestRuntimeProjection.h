@@ -152,7 +152,7 @@ struct ChestRuntimeProjection {
 // the active grid and the supported first 24 item bytes exactly. Each occupied
 // Item also carries its complete source record for later item-value moves.
 inline std::optional<ChestRuntimeProjection> stageChestRuntimeProjection(
-    GameTitle title, const ChestRecord &record, int chestIndex) {
+    GameTitle title, const ChestRecord &record, int chestIndex, bool allowMarkers = false) {
     if (title != GameTitle::MM6 || chestIndex < 0 || chestIndex >= 20 || !pItemTable ||
         readChest16(record, 0) >= 8)
         return std::nullopt;
@@ -167,7 +167,7 @@ inline std::optional<ChestRuntimeProjection> stageChestRuntimeProjection(
         const auto bytes = std::span(record).subspan(4 + slot * 28, 28);
         std::memcpy(&source.items[slot], bytes.data(), 28);
         const int id = source.items[slot].itemId;
-        if (id < 0 || id > 580)
+        if (id < (allowMarkers ? -7 : 0) || id > 580)
             return std::nullopt;
         if (id > 0) {
             const Sizei size = pItemTable->itemSizes[static_cast<ItemId>(id)];
@@ -226,13 +226,12 @@ inline std::optional<ChestRecord> stageChestRuntimeRecord(
     if (std::any_of(live.inventoryMatrix.begin() + 81, live.inventoryMatrix.end(),
                     [](std::int16_t cell) { return cell != 0; }))
         return std::nullopt;
-    for (const Item_MM7 &item : live.items)
-        if (item.itemId < 0)
-            return std::nullopt;
     ChestRecord result = projection.wireSidecar;
     writeChest16(result, 2, live.flags);
     for (int slot = 0; slot < 140; ++slot) {
         auto bytes = std::span(result).subspan(4 + slot * 28, 28);
+        if (live.items[slot].itemId < 0 && std::memcmp(&live.items[slot], bytes.data(), 24) != 0)
+            return std::nullopt;
         if (live.items[slot].itemId > 0) {
             InventoryConstEntry entry = projection.chest.inventory.entry(slot);
             if (!entry || !entry->mm6RawRecord ||

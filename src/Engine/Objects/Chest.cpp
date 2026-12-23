@@ -34,6 +34,7 @@
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Item.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Graphics/Sprites.h"
@@ -76,6 +77,7 @@ bool bindMm6Chests(mm6::ChestLiveBinding *binding, MM6IndoorSnapshot *indoorBase
     binding->levelType = uCurrentlyLoadedLevelType;
     binding->chests = &vChests;
     binding->titleState = &mm6::chestTitleState();
+    binding->collectedArtifactFlags = mm6::collectedArtifactExclusion();
     binding->overflow = engine->config->gameplay.FixChestOverflow.value() ? mm6::ChestOverflow::Paged : mm6::ChestOverflow::Hidden;
     binding->questItemsFirst = engine->config->gameplay.FixChestQuestItemsFirst.value();
     if (binding->levelType == LEVEL_OUTDOOR && pOutdoor) {
@@ -155,7 +157,18 @@ bool openMm6Chest(int chestId, Pid objectPid) {
     if (trapCheck.activeCharacter)
         trapCheck.disarmScore = mm6::chestDisarmScore(pParty->activeCharacter());
     trapCheck.clickedObject = objectPid.type() == OBJECT_Decoration || objectPid.type() == OBJECT_Face;
-    auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize, mm6::ChestInteractionAction::OpenOnly, {}, trapCheck);
+    std::optional<mm6::DeferredChestLoot> deferredLoot;
+    const bool hasMarkers = std::ranges::any_of(vChests[chestId].inventory.entries(), [](auto entry) { return isRandomItem(entry->itemId); });
+    if (hasMarkers) {
+        if (!trapCheck.activeCharacter)
+            return false;
+        const auto owned = mm6::scanPartyOwnedChestArtifacts(GameTitle::MM6, *pParty);
+        if (!owned)
+            return false;
+        deferredLoot = mm6::DeferredChestLoot{pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel, *owned};
+    }
+    auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize,
+                                           mm6::ChestInteractionAction::OpenOnly, {}, trapCheck, 0, 0, {}, {}, {}, deferredLoot);
     if (!staged)
         return false;
 
@@ -167,6 +180,7 @@ bool openMm6Chest(int chestId, Pid objectPid) {
     binding.chests->swap(staged->chests);
     binding.deltaBytes->swap(staged->deltaBytes);
     binding.titleState->lcgState = staged->nextLcgState;
+    binding.titleState->generatedArtifactFlags = staged->generatedArtifactFlags;
     if (staged->trapFired) {
         fireMm6ChestTrap(static_cast<SpriteId>(staged->trap->spriteId), objectPid);
         pParty->setDelayedReaction(SPEECH_TRAP_EXPLODED, pParty->activeCharacterIndex());
@@ -317,6 +331,10 @@ bool rerollMm6Chest(int chestId) {
 
 constexpr uint8_t kRerollMarker = 255;
 
+bool unresolvedChestMarker(InventoryConstEntry entry) {
+    return isRandomItem(entry->itemId) && entry->chestRerollSource != kRerollMarker;
+}
+
 void generateMarkerLoot(Chest &chest, InventoryEntry marker, ItemTreasureLevel level, uint8_t source) {
     auto place = [&](Item item) {
         if (item.itemId == ITEM_NULL)
@@ -353,6 +371,22 @@ void generateMarkerLoot(Chest &chest, InventoryEntry marker, ItemTreasureLevel l
     }
     if (marker && source == 0)
         chest.inventory.take(marker);
+}
+
+void generateMM7ChestItems(Chest &chest, MapTreasureLevel mapLevel) {
+    for (InventoryEntry entry : chest.inventory.entries()) {
+        if (!unresolvedChestMarker(entry))
+            continue;
+
+        const bool reroll = mm7::mods::chestRerollEnabled(GameTitle::MM7);
+        if (reroll) {
+            Item source = chest.inventory.take(entry);
+            source.chestRerollSource = kRerollMarker;
+            entry = chest.inventory.stash(source);
+        }
+        const ItemTreasureLevel level = grng->randomSample(RemapTreasureLevel(randomItemTreasureLevel(entry->itemId), mapLevel));
+        generateMarkerLoot(chest, entry, level, reroll ? static_cast<uint8_t>(entry.index() + 1) : 0);
+    }
 }
 
 void claimChestReroll(Chest &chest) {
@@ -410,6 +444,8 @@ static void unmarkSeenMM8ChestArtifacts(Chest &chest) {
         chest.inventory.entry(index)->flags &= ~ITEM_UNSEEN_CHEST_ARTIFACT;
 }
 
+static bool resolveChestLootOnOpen(int chestId);
+
 bool Chest::open(int uChestID, Pid objectPid) {
     double dir_x;
     double dir_y;
@@ -428,6 +464,8 @@ bool Chest::open(int uChestID, Pid objectPid) {
         return openMm6Chest(uChestID, objectPid);
     Chest *chest = &vChests[uChestID];
 
+    if (!resolveChestLootOnOpen(uChestID))
+        return false;
     if (!chest->Initialized() || engine->config->gameplay.ChestTryPlaceItems.value() == 1)
         Chest::PlaceItems(uChestID);
     arcomage::prepareArchitectReward(uChestID);
@@ -893,28 +931,42 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
     }
 }
 
-void GenerateItemsInChest() {
-    MapData *mapData = &pMapTable->pInfos[engine->_currentLoadedMapId];
-    for (int i = 0; i < 20; ++i) {
-        for (InventoryEntry entry : vChests[i].inventory.entries()) {
-            if (!isRandomItem(entry->itemId))
-                continue;
-            if (entry->chestRerollSource == kRerollMarker)
-                continue;
+bool deferPotentialArtifactChestLoot() {
+    return engine->config->gameplay.FixPotentialArtifactMinimap.value() && allArtifactsModEnabled();
+}
 
-            const bool reroll = mm7::mods::chestRerollEnabled(engine->gameTitle());
-            if (reroll) {
-                Item source = vChests[i].inventory.take(entry);
-                source.chestRerollSource = kRerollMarker;
-                entry = vChests[i].inventory.stash(source);
-            }
-
-            ItemTreasureLevel resultTreasureLevel = grng->randomSample(
-                RemapTreasureLevel(randomItemTreasureLevel(entry->itemId), mapData->mapTreasureLevel));
-            generateMarkerLoot(vChests[i], entry, resultTreasureLevel,
-                               reroll ? static_cast<uint8_t>(entry.index() + 1) : 0);
+ChestArtifactMarkers unresolvedChestArtifactMarkers(const Chest &chest) {
+    if (engine->_currentLoadedMapId == MAP_INVALID)
+        return {};
+    const GameTitle title = engine->gameTitle();
+    const MapTreasureLevel mapLevel = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+    ChestArtifactMarkers result;
+    for (InventoryConstEntry entry : chest.inventory.entries()) {
+        if (!unresolvedChestMarker(entry) || (entry->itemId != ITEM_RANDOM_LEVEL_6 && entry->itemId != ITEM_RANDOM_LEVEL_7))
+            continue;
+        ItemTreasureLevel tier;
+        if (title == GameTitle::MM6) {
+            const auto range = mm6::chestTreasureLevelRangeForMarker(std::to_underlying(entry->itemId), mapLevel);
+            if (!range)
+                continue;
+            tier = range->back();
+        } else if (title == GameTitle::MM8) {
+            tier = static_cast<ItemTreasureLevel>(mm8::chestTreasureRange(std::to_underlying(entry->itemId), std::to_underlying(mapLevel)).back());
+        } else {
+            tier = RemapTreasureLevel(randomItemTreasureLevel(entry->itemId), mapLevel).back();
         }
+        result.possible |= tier == ITEM_TREASURE_LEVEL_6;
+        result.guaranteed |= tier == ITEM_TREASURE_LEVEL_7;
     }
+    return result;
+}
+
+void GenerateItemsInChest() {
+    const MapTreasureLevel mapLevel = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+    const bool defer = deferPotentialArtifactChestLoot();
+    for (Chest &chest : vChests)
+        if (!defer || !unresolvedChestArtifactMarkers(chest).possible)
+            generateMM7ChestItems(chest, mapLevel);
 }
 
 /**
@@ -988,31 +1040,54 @@ static std::string mm8ChestFortuneKey(int chestId) {
     return fmt::format("{}:chest:{}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId);
 }
 
+static void generateMM8ChestAndReceipt(int chestId, int *lastLootChoice) {
+    const MapTreasureLevel mapLevel = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+    Chest &chest = vChests[chestId];
+    mm8::FortuneChest receipt;
+    receipt.mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    receipt.chest = chestId;
+    receipt.identifiesLoot = chest.flags & CHEST_OPENED;
+    for (InventoryConstEntry entry : chest.inventory.entries()) {
+        if (isRandomItem(entry->itemId))
+            receipt.markers.push_back({static_cast<uint32_t>(entry.index()), captureMM8WorldItem(*entry, MM8InventoryContext({}))});
+        else
+            receipt.fixedSlots.push_back(entry.index());
+    }
+    if (!receipt.markers.empty()) {
+        const auto key = mm8ChestFortuneKey(chestId);
+        pParty->mm8Fortune.chests.erase(key);
+        if (mm8::mods::chestRerollEnabled(GameTitle::MM8))
+            pParty->mm8Fortune.chests.emplace(key, std::move(receipt));
+    }
+    generateMM8ChestItems(chest, std::to_underlying(mapLevel), lastLootChoice);
+}
+
 void GenerateMM8ItemsInChest() {
     // Native 0x44EC9D carries the latest extra choice across subsequent markers and chests.
     int lastLootChoice = grng->random(100);
-    const int mapLevel = std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
+    const bool defer = deferPotentialArtifactChestLoot();
     for (int chestId = 0; chestId < static_cast<int>(vChests.size()); ++chestId) {
-        Chest &chest = vChests[chestId];
-        mm8::FortuneChest receipt;
-        receipt.mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
-        receipt.chest = chestId;
-        receipt.identifiesLoot = chest.flags & CHEST_OPENED;
-        for (InventoryConstEntry entry : chest.inventory.entries()) {
-            if (isRandomItem(entry->itemId))
-                receipt.markers.push_back({static_cast<uint32_t>(entry.index()), captureMM8WorldItem(*entry, MM8InventoryContext({}))});
-            else
-                receipt.fixedSlots.push_back(entry.index());
+        if (defer && unresolvedChestArtifactMarkers(vChests[chestId]).possible) {
+            pParty->mm8Fortune.chests.erase(mm8ChestFortuneKey(chestId));
+            continue;
         }
-        // Fresh native markers denote new generation/refill, never a parked preview replay.
-        if (!receipt.markers.empty()) {
-            const auto key = mm8ChestFortuneKey(chestId);
-            pParty->mm8Fortune.chests.erase(key);
-            if (mm8::mods::chestRerollEnabled(GameTitle::MM8))
-                pParty->mm8Fortune.chests.emplace(key, std::move(receipt));
-        }
-        generateMM8ChestItems(chest, mapLevel, &lastLootChoice);
+        generateMM8ChestAndReceipt(chestId, &lastLootChoice);
     }
+}
+
+static bool resolveChestLootOnOpen(int chestId) {
+    Chest &chest = vChests[chestId];
+    if (!std::ranges::any_of(std::as_const(chest.inventory).entries(), unresolvedChestMarker))
+        return true;
+    if (!pParty->hasActiveCharacter())
+        return false;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        int lastLootChoice = grng->random(100);
+        generateMM8ChestAndReceipt(chestId, &lastLootChoice);
+    } else {
+        generateMM7ChestItems(chest, pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
+    }
+    return true;
 }
 
 static bool rerollMM8Chest(int chestId) {

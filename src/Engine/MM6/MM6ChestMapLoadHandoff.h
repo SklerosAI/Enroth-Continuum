@@ -20,6 +20,7 @@ struct ChestMapLoadOwners {
     std::uint32_t rngState = 0;
     std::array<std::uint8_t, 30> generatedArtifactFlags = {};
     std::optional<std::array<std::uint8_t, 30>> collectedArtifactFlags; // See `collectedArtifactExclusion`.
+    std::array<bool, 20> deferredChests = {};
 };
 
 struct ChestMapLoadCandidate {
@@ -52,6 +53,7 @@ inline std::optional<ChestMapLoadCandidate> stageChestMapLoadHandoff(
     input.partyOwnedArtifactFlags = partyOwnedArtifactFlags;
     input.generatedArtifactFlags = owners.generatedArtifactFlags;
     input.collectedArtifactFlags = owners.collectedArtifactFlags;
+    input.deferredChests = owners.deferredChests;
     const auto generated = stageChestRecordGeneration(input, table);
     if (!generated)
         return std::nullopt;
@@ -64,7 +66,7 @@ inline std::optional<ChestMapLoadCandidate> stageChestMapLoadHandoff(
     candidate.rewardsGenerated = generated->rewardsGenerated;
     candidate.chests.reserve(20);
     for (int index = 0; index < 20; ++index) {
-        auto projected = stageChestRuntimeProjection(owners.title, candidate.records[index], index);
+        auto projected = stageChestRuntimeProjection(owners.title, candidate.records[index], index, owners.deferredChests[index]);
         if (!projected)
             return std::nullopt;
         candidate.chests.push_back(std::move(projected->chest));

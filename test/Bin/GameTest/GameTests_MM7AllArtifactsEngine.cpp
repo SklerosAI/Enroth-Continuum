@@ -14,6 +14,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "ArtifactCorpseTestHelpers.h"
+#include "ArtifactMinimapTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -1024,6 +1025,58 @@ GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsArtifactsInPurple) {
         } else {
             EXPECT_EQ(purple(), tape(0));
         }
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsPotentialArtifactsInLilac) {
+    // A chest with unresolved tier-six treasure shows lilac until opened. A direct artifact marker takes precedence.
+    using artifact_minimap_test::artifactDotAt;
+    using artifact_minimap_test::checkCorpse;
+    using artifact_minimap_test::hasArtifact;
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(modOn);
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", modOn ? "1" : "0");
+        ScopedEnv chestReroll("ENROTH_MM7_CHEST_REROLL", "1");
+        engine->config->debug.NoDamage.setValue(true);
+        game.startNewGame();
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, MONSTER_DRAGON_C, ITEM_RELIC_OLD_NICK, modOn));
+
+        pParty->pos = Vec3f(8600, 5200, 1);
+        game.tick();
+        const int chestId = chestNearestTheParty();
+        ASSERT_GE(chestId, 0);
+        const Vec3f position = *vChests[chestId].position;
+        ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+        game.runGameRoutine([&] {
+            Chest &chest = vChests[chestId];
+            chest.inventory.clear();
+            chest.SetInitialized(false);
+            chest.flags &= ~CHEST_TRAPPED;
+            chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_6));
+            GenerateItemsInChest();
+        });
+        const auto lines = tapes.lineSegments();
+        const auto artifact = tapes.custom([=] { return hasArtifact(vChests[chestId]); });
+        const auto screen = tapes.screen();
+        test.startTaping();
+        game.tick();
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn ? std::optional(colorTable.Lilac) : std::nullopt);
+        if (modOn) {
+            const InventoryEntry direct = vChests[chestId].inventory.stash(Item(ITEM_RANDOM_LEVEL_7));
+            game.tick();
+            EXPECT_EQ(artifactDotAt(lines.back(), position), std::optional(ui_game_minimap_artifact_color));
+            EXPECT_EQ(artifact, tape(false));
+            vChests[chestId].inventory.take(direct);
+        }
+
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(screen.back(), SCREEN_CHEST);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);
     }
 }
 

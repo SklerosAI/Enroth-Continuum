@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "ArtifactMinimapTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -34,6 +35,7 @@
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
@@ -908,6 +910,57 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsArtifactsInPurple) {
         } else {
             EXPECT_EQ(purple(), tape(0));
         }
+    }
+}
+
+GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
+    // Wizard Eye shows the unopened chest's tier-six treasure and unlooted tier-six corpses with All Artifacts enabled.
+    using artifact_minimap_test::artifactDotAt;
+    using artifact_minimap_test::checkCorpse;
+    using artifact_minimap_test::hasArtifact;
+    using artifact_minimap_test::hasTierSixMarker;
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(modOn);
+        test.prepareForNextTest();
+        MM8AllArtifactsFlag mod(modOn);
+        engine->config->debug.NoDamage.setValue(true);
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, static_cast<MonsterId>(4), ITEM_RELIC_PHYNAXIAN_CROWN, modOn));
+
+        ASSERT_TRUE(vChests[0].position);
+        const Vec3f position = *vChests[0].position;
+        game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19212, 4872, 640), 180);
+        ScopedRollback level(&pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+        game.runGameRoutine([&] {
+            Chest &chest = vChests[0];
+            chest.flags &= ~CHEST_TRAPPED;
+            chest.SetInitialized(false);
+            Item marker;
+            MM8ItemRecord rawMarker;
+            rawMarker.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(ITEM_RANDOM_LEVEL_6));
+            applyMM8WorldItem(rawMarker, MM8InventoryContext({}), &marker);
+            chest.inventory.stash(marker);
+            GenerateMM8ItemsInChest();
+        });
+        const auto lines = tapes.lineSegments();
+        const auto marker = tapes.custom([] { return hasTierSixMarker(vChests[0]); });
+        const auto artifact = tapes.custom([] { return hasArtifact(vChests[0]); });
+        const auto window = tapes.custom(chestWindow);
+        test.startTaping();
+        game.tick();
+        EXPECT_EQ(marker.back(), modOn);
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn ? std::optional(colorTable.Lilac) : std::nullopt);
+
+        game.pointMouseAtFace(3391);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_EQ(window.back(), 0);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        EXPECT_EQ(window, tape(-1, 0, -1));
+        EXPECT_EQ(marker, modOn ? tape(true, false) : tape(false));
+        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);
     }
 }
 

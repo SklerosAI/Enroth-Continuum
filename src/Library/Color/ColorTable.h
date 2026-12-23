@@ -75,6 +75,7 @@ class ColorTable {
     const Color Topaz = Color(16, 194, 153);            // #10C299
     const Color Eucalyptus = Color(33, 142, 90);        // #2E8B57
     const Color ElectricViolet = Color(150, 50, 220);   // #9632DC
+    const Color Lilac = Color(216, 168, 255);           // #D8A8FF
 };
 
 inline constexpr ColorTable colorTable;

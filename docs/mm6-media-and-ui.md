@@ -202,7 +202,7 @@ is null for MM6.
   doesn't flag it, and that hole is where the minimap shows through.
 - `GameUI_DrawMinimap` draws into a 152x115 rectangle at (480, 25), then draws the hour panel over it. Indoors MM6 draws
   a `mapback` background first instead of MM7's flat fill. With the All Artifacts mod, Wizard Eye adds purple dots for
-  artifacts and relics, the same in all three titles (see [Mods and the Atlas launcher](mods-and-atlas.md)).
+  artifacts and relics and lilac dots for possible artifact loot (see [Mods and the Atlas launcher](mods-and-atlas.md)).
 - The direction arrow is one of the eight `MAPDIR` icons, indexed by `mm6HudMinimapArrowIndex`.
 - The compass strip scrolls behind a 42-pixel slot in the top panel (`mm6HudCompassPosition`, `mm6HudCompassClipRect`).
 - Zoom in and out are two circular hit areas on the panel's plus and minus marks. A click shows `buttplus` or

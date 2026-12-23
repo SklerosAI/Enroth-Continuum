@@ -31,6 +31,7 @@ struct ChestRecordGenerationInput {
     std::array<std::uint8_t, 30> partyOwnedArtifactFlags = {};
     std::array<std::uint8_t, 30> generatedArtifactFlags = {};
     std::optional<std::array<std::uint8_t, 30>> collectedArtifactFlags; // See `collectedArtifactExclusion`.
+    std::array<bool, 20> deferredChests = {};
 };
 
 struct ChestRecordGenerationResult {
@@ -218,7 +219,9 @@ inline std::optional<ChestRecordGenerationResult> stageChestRecordGeneration(
         for (int slot = 0; slot < 140; ++slot) {
             const auto item = std::span(record).subspan(4 + slot * 28, 28);
             const int id = readChest32(item, 0);
-            outerInput.itemIds[chestIndex][slot] = id;
+            outerInput.itemIds[chestIndex][slot] = input.deferredChests[chestIndex] ? 0 : id;
+            if (id < -7 || id > 580)
+                return std::nullopt;
             if (id <= 0 && std::any_of(item.begin() + 4, item.end(), [](std::uint8_t byte) {
                     return byte != 0;
                 }))

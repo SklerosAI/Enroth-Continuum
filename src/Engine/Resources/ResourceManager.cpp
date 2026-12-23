@@ -628,10 +628,11 @@ RgbaImage ResourceManager::sprite(std::string_view filename) {
 }
 
 GrayscaleImage ResourceManager::spriteIndices(std::string_view filename) {
-    std::string name = ascii::toLower(filename);
-    if (!_spritesLodReader.exists(name))
+    std::string name(filename);
+    const LodReader &archive = spriteArchive(&name);
+    if (!archive.exists(name))
         return {};
-    return lod::decodeSprite(_spritesLodReader.read(name)).image;
+    return lod::decodeSprite(archive.read(name)).image;
 }
 
 Sizei ResourceManager::spriteSize(std::string_view filename) {

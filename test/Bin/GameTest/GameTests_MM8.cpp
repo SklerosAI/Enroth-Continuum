@@ -159,8 +159,9 @@ GAME_TEST(MM8Headless, EventTargetsUseOccupiedRosterSlots) {
 GAME_TEST(MM8Headless, NativeLootUsesMm8GoldAndArtifactIdentities) {
     auto party = std::make_unique<Party>();
     ScopedRollback restoreParty(&pParty, party.get());
+    constexpr std::array preplaced = {510, 512, 532};
     std::array<bool, 43> seen = {};
-    for (int i = 0; i < 43; ++i) {
+    for (size_t i = 0; i < seen.size() - preplaced.size(); ++i) {
         Item item;
         ASSERT_TRUE(item.GenerateArtifact());
         const int index = std::to_underlying(item.itemId) - 500;
@@ -173,6 +174,10 @@ GAME_TEST(MM8Headless, NativeLootUsesMm8GoldAndArtifactIdentities) {
     Item exhausted;
     EXPECT_FALSE(exhausted.GenerateArtifact());
     EXPECT_EQ(exhausted.itemId, ITEM_NULL);
+    for (int id : preplaced) {
+        EXPECT_FALSE(seen[id - 500]);
+        EXPECT_FALSE(party->mm8GeneratedArtifacts[id - 500]);
+    }
     for (bool legacy : party->isArtifactGenerated)
         EXPECT_FALSE(legacy);
     for (int level = 1; level <= 6; ++level) {

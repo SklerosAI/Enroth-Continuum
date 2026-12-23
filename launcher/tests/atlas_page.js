@@ -13,6 +13,7 @@ function element(id) {
   return {
     id, textContent: '', disabled: html.includes(`id="${id}" disabled`), hidden: false, value: '', open: false,
     dataset: {}, listeners: {},
+    setAttribute(name, value) { this[name] = value; },
     classList: {toggle() {}},
     append() {}, replaceChildren() {}, querySelectorAll() { return []; },
     addEventListener(type, handler) { this.listeners[type] = handler; },
@@ -40,6 +41,11 @@ function state(overrides) {
     mm6AllArtifacts: false, mm6ChestReroll: false, mm6MonsterLootReroll: false,
     dragoonClass: false,
     portraits: [false, false, false, false], portraitMoods: [{}, {}, {}, {}],
+    creationBudgets: {
+      mm6: {enabled: false, pool: 50, partySize: 4, minimumPool: 40, maximumPool: 800},
+      mm7: {enabled: true, pool: 50, partySize: 4, minimumPool: 40, maximumPool: 800},
+      mm8: {enabled: true, pool: 15, partySize: 1, minimumPool: 10, maximumPool: 200},
+    },
     armor: {saved: false}, ...overrides,
   };
 }
@@ -307,3 +313,23 @@ window.Atlas.receive(state({mm8PrivateAssetsStatus:'Local files: missing. Last M
 assert.match(document.getElementById('mm8-private-assets-status').textContent, /native values kept/);
 document.getElementById('open-mm8-mods').click();
 assert.strictEqual(sent.at(-1), 'open-mm8-mods');
+
+for (const [title, size, value, enabled] of [['mm6', 4, 12.5, false], ['mm7', 4, 12.5, true], ['mm8', 1, 15, true]]) {
+  window.Atlas.receive(state({}));
+  const id = title + '-creation-budget';
+  const slider = document.getElementById(id);
+  assert.strictEqual(slider.value, value);
+  assert.strictEqual(slider.min, 10);
+  assert.strictEqual(slider.max, 200);
+  assert.strictEqual(slider.step, 1 / size);
+  assert.strictEqual(slider.disabled, !enabled);
+  const toggle = document.getElementById(id + '-toggle');
+  toggle.click();
+  assert.strictEqual(sent.pop(), 'creation-budget:' + title + ':' + (enabled ? 'off' : 'on'));
+  if (!enabled) continue;
+  slider.value = 200;
+  slider.listeners.input();
+  assert.strictEqual(document.getElementById(id + '-value').textContent, size === 4 ? '200 · 800 shared' : '200');
+  slider.listeners.change();
+  assert.strictEqual(sent.pop(), 'creation-budget:' + title + ':' + 200 * size);
+}

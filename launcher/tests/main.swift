@@ -452,3 +452,59 @@ precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay",
 precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay", in: "[audio]\nmusic = 1")
              == "[audio]\nmusic = 1\n\n[gameplay]\nfix_mm8_monsters_blocking_shots = false\n")
 print("MM8 Atlas gameplay config checks passed")
+
+func testCreationBudgetRangeAndNativeDefault() {
+    for (build, size, native) in [(GameBuild.mm6, 4, 12.5), (.fork, 4, 12.5), (.mm8, 1, 15.0)] {
+        precondition(build.creationPartySize == size)
+        precondition(build.creationPointPoolRange == (10 * size)...(200 * size))
+        precondition(Double(build.defaultCreationPointPool) / Double(size) == native)
+    }
+}
+
+func testCreationBudgetPreferencePersistenceAndIsolation() {
+    let domain = "atlas-creation-budget-tests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let builds: [GameBuild] = [.mm6, .fork, .mm8]
+    for build in builds {
+        precondition(build.savedCreationPointPool(in: defaults) == nil)
+        precondition(build.saveCreationPointPool(build.defaultCreationPointPool, in: defaults))
+    }
+    precondition(GameBuild.mm6.saveCreationPointPool(40, in: defaults))
+    precondition(GameBuild.fork.saveCreationPointPool(800, in: defaults))
+    precondition(GameBuild.mm8.saveCreationPointPool(200, in: defaults))
+
+    let reopened = UserDefaults(suiteName: domain)!
+    for (build, points) in zip(builds, [40, 800, 200]) {
+        precondition(build.savedCreationPointPool(in: reopened) == points)
+        precondition(!build.saveCreationPointPool(build.creationPointPoolRange.lowerBound - 1, in: reopened))
+        precondition(!build.saveCreationPointPool(build.creationPointPoolRange.upperBound + 1, in: reopened))
+        precondition(build.savedCreationPointPool(in: reopened) == points)
+        precondition(build.saveCreationPointPool(nil, in: reopened))
+        precondition(build.savedCreationPointPool(in: reopened) == nil)
+        precondition(build.saveCreationPointPool(build.defaultCreationPointPool, in: reopened))
+        precondition(build.savedCreationPointPool(in: reopened) == build.defaultCreationPointPool)
+    }
+    precondition(!GameBuild.upstream.saveCreationPointPool(50, in: reopened))
+}
+
+func testCreationBudgetLaunchEnvironment() {
+    let flag = "ENROTH_CREATION_POINT_POOL"
+    for build in [GameBuild.mm6, .fork, .mm8, .upstream] {
+        func launch(_ points: Int?) -> String? {
+            build.environment(base: [flag: "600"], modRoot: nil, vendorRefresh: false,
+                              allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                              dragoonClass: false, creationPointPool: points)[flag]
+        }
+        precondition(launch(nil) == nil)
+        precondition(launch(1000) == nil)
+        let low = build.creationPointPoolRange.lowerBound
+        let high = build.creationPointPoolRange.upperBound
+        precondition(launch(low) == (build != .upstream ? String(low) : nil))
+        precondition(launch(high) == (build != .upstream ? String(high) : nil))
+    }
+}
+
+testCreationBudgetRangeAndNativeDefault()
+testCreationBudgetPreferencePersistenceAndIsolation()
+testCreationBudgetLaunchEnvironment()

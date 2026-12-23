@@ -33,6 +33,31 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         MM7ProfilePath.resolve(environment: ProcessInfo.processInfo.environment, supportPath: supportPath)
     }
 
+    private func setCreationBudget(_ action: String) {
+        let parts = action.split(separator: ":")
+        guard parts.count == 3, let build = GameBuild(rawValue: String(parts[1])), build != .upstream else { return }
+        let choice = parts[2]
+        switch choice {
+        case "off":
+            build.saveCreationPointPool(nil, in: preferences)
+        case "on":
+            build.saveCreationPointPool(build.defaultCreationPointPool, in: preferences)
+        default:
+            guard let points = Int(choice), build.savedCreationPointPool(in: preferences) != nil,
+                  build.saveCreationPointPool(points, in: preferences) else { return }
+        }
+        sendState(message: "Character creation budget saved for the next \(build.helperName) launch.")
+    }
+
+    private func creationBudgetState() -> [String: [String: Any]] {
+        Dictionary(uniqueKeysWithValues: [GameBuild.mm6, .fork, .mm8].map { build in
+            let points = build.savedCreationPointPool(in: preferences)
+            return (build.rawValue, ["enabled": points != nil, "pool": points ?? build.defaultCreationPointPool,
+                                     "partySize": build.creationPartySize, "minimumPool": build.creationPointPoolRange.lowerBound,
+                                     "maximumPool": build.creationPointPoolRange.upperBound])
+        })
+    }
+
     private var mm8ModRoot: URL {
         supportPath.appendingPathComponent("Mods/MM8", isDirectory: true)
     }
@@ -352,6 +377,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                didReceive message: WKScriptMessage) {
         guard let action = message.body as? String else { return }
         if action == "refresh" { sendState() }
+        else if action.hasPrefix("creation-budget:") { setCreationBudget(action) }
         else if action == "play-mm6" { play(.mm6) }
         else if action == "play-mm7" { play(.fork) }
         else if action == "play-mm8" { play(.mm8) }
@@ -506,6 +532,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "recordingPaths": Dictionary(uniqueKeysWithValues: [GameBuild.mm6, .fork, .mm8].map { ($0.dataTitle.uppercased(), recordingBasePath(for: $0).path) }),
             "modSupport": true,
             "modsEnabled": preferences.bool(forKey: "mods.mm7.enabled"),
+            "creationBudgets": creationBudgetState(),
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
@@ -900,7 +927,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8DragoonClass: preferences.bool(forKey: "mods.mm8.dragoonClass"),
                                                     mm8PrivatePortraits: preferences.bool(forKey: "mods.mm8.privatePortraits"),
                                                     mm8ArmorOverrides: preferences.bool(forKey: "mods.mm8.armorOverrides"),
-                                                    mm8ModRoot: mm8ModRoot)
+                                                    mm8ModRoot: mm8ModRoot,
+                                                    creationPointPool: build.savedCreationPointPool(in: preferences))
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path

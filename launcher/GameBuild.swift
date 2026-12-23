@@ -35,6 +35,35 @@ enum GameBuild: String {
 
     var supportsRecording: Bool { self != .upstream }
 
+    var creationPartySize: Int { self == .mm8 ? 1 : 4 }
+
+    var creationPointPoolRange: ClosedRange<Int> {
+        (10 * creationPartySize)...(200 * creationPartySize)
+    }
+
+    var defaultCreationPointPool: Int {
+        max(self == .mm8 ? 15 : 50, creationPointPoolRange.lowerBound)
+    }
+
+    private var creationBudgetKey: String { "mods.\(rawValue).creationPointPool" }
+
+    func savedCreationPointPool(in defaults: UserDefaults) -> Int? {
+        let points = defaults.integer(forKey: creationBudgetKey)
+        return self != .upstream && creationPointPoolRange.contains(points) ? points : nil
+    }
+
+    @discardableResult
+    func saveCreationPointPool(_ points: Int?, in defaults: UserDefaults) -> Bool {
+        guard self != .upstream else { return false }
+        if let points {
+            guard creationPointPoolRange.contains(points) else { return false }
+            defaults.set(points, forKey: creationBudgetKey)
+        } else {
+            defaults.removeObject(forKey: creationBudgetKey)
+        }
+        return true
+    }
+
     func bundledHelperExecutable(in app: URL) -> URL {
         app.appendingPathComponent("Contents/Helpers/\(helperName).app/Contents/MacOS/\(helperName)")
     }
@@ -149,6 +178,7 @@ enum GameBuild: String {
      * @param mm8EnhancedMinotaur       Enables MM8's saved enhanced Minotaur class forms.
      * @param mm8VendorRefresh          MM8's independent vendor-entry refresh choice.
      * @param mm8HorseshoeSkillPoints    MM8's default-enabled horseshoe reward choice.
+     * @param creationPointPool         Optional whole-point budget for the complete creation party.
      * @return                          The environment to launch the helper with.
      */
     func environment(base: [String: String], modRoot: URL?, vendorRefresh: Bool,
@@ -160,9 +190,13 @@ enum GameBuild: String {
                      mm8EnhancedMinotaur: Bool = false, mm8MinotaurDefaultDark: Bool = false,
                      mm8AllArtifacts: Bool = false, mm8Storage: Bool = false, mm8DragoonClass: Bool = false,
                      mm8PrivatePortraits: Bool = false, mm8ArmorOverrides: Bool = false,
-                     mm8ModRoot: URL? = nil) -> [String: String] {
+                     mm8ModRoot: URL? = nil, creationPointPool: Int? = nil) -> [String: String] {
         var environment = base
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
+        environment.removeValue(forKey: "ENROTH_CREATION_POINT_POOL")
+        if self != .upstream, let creationPointPool, creationPointPoolRange.contains(creationPointPool) {
+            environment["ENROTH_CREATION_POINT_POOL"] = String(creationPointPool)
+        }
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)

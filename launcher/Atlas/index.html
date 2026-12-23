@@ -88,6 +88,24 @@
       <div class="footnote">MM6 and MM7 run through separate bundled, OpenEnroth-derived helpers. MM8 offers an opening-area playtest with its own persistent profile.</div>
     </div>
     <div id="atelier" class="view"><div class="pagehero"><span class="eyebrow">The Atelier</span><h1>Make it yours.</h1><p>A private workshop for portraits, equipment, artifacts and vendor stock. Changes stay on this Mac and leave the original game archives untouched.</p></div>
+      <div class="panel"><h3>Character creation budget</h3>
+        <p>Applies to New Game on the next launch. MM6 and MM7 share their points across the party.</p>
+        <div class="row"><div>
+          <label for="mm6-creation-budget"><strong>MM6</strong> · Points per character</label>
+          <input id="mm6-creation-budget" type="range" disabled>
+          <output id="mm6-creation-budget-value" for="mm6-creation-budget"></output>
+        </div><button class="secondary" id="mm6-creation-budget-toggle" aria-label="Custom creation budget for MM6" aria-pressed="false" disabled>Turn on</button></div>
+        <div class="row"><div>
+          <label for="mm7-creation-budget"><strong>MM7</strong> · Points per character</label>
+          <input id="mm7-creation-budget" type="range" disabled>
+          <output id="mm7-creation-budget-value" for="mm7-creation-budget"></output>
+        </div><button class="secondary" id="mm7-creation-budget-toggle" aria-label="Custom creation budget for MM7" aria-pressed="false" disabled>Turn on</button></div>
+        <div class="row"><div>
+          <label for="mm8-creation-budget"><strong>MM8</strong> · Points per character</label>
+          <input id="mm8-creation-budget" type="range" disabled>
+          <output id="mm8-creation-budget-value" for="mm8-creation-budget"></output>
+        </div><button class="secondary" id="mm8-creation-budget-toggle" aria-label="Custom creation budget for MM8" aria-pressed="false" disabled>Turn on</button></div>
+      </div>
       <div class="panel"><span class="pill good" id="mod-mode">Current play mode · Vanilla</span><h3>MM7 mod profile</h3><p>Portraits, armor AC and gameplay preferences are read from this Mac when MM7 starts. Your GOG archives and existing saves are left intact.</p>
         <div class="row"><div><strong>Active profile</strong><p>Switch between your local changes and the original game values for the next launch.</p></div><button class="secondary" id="mod-toggle">Use private mods</button></div>
         <div class="row"><div><strong>Local MM7 mods folder</strong><p>Open local files in Finder. Portrait moods use portraits/&lt;slot&gt;/&lt;mood&gt;.png; legacy portrait-1.png through portrait-4.png and armor.tsv still work.</p></div><button class="secondary" id="open-mm7-mods">Open mods folder</button></div>
@@ -228,7 +246,25 @@
     document.getElementById('breadcrumb').textContent=({campaigns:'CAMPAIGNS',atelier:'THE ATELIER',echoes:'HALL OF ECHOES',vault:'THE VAULT',settings:'SETTINGS'})[name];
   }
   function safeText(id,value){document.getElementById(id).textContent=value}
+  function showCreationBudget(game, perCharacter, partySize){
+    const shared=partySize>1?' · '+perCharacter*partySize+' shared':'';
+    safeText(game+'-creation-budget-value',perCharacter+shared);
+  }
   window.Atlas={receive(state){
+    for(const [game,budget] of Object.entries(state.creationBudgets)){
+      const slider=document.getElementById(game+'-creation-budget');
+      const toggle=document.getElementById(game+'-creation-budget-toggle');
+      slider.dataset.partySize=budget.partySize;
+      slider.min=budget.minimumPool/budget.partySize;
+      slider.max=budget.maximumPool/budget.partySize;
+      slider.step=1/budget.partySize;
+      slider.value=budget.pool/budget.partySize;
+      slider.disabled=!budget.enabled;
+      toggle.disabled=false;
+      toggle.setAttribute('aria-pressed',String(budget.enabled));
+      toggle.textContent=budget.enabled?'Turn off':'Turn on';
+      showCreationBudget(game,Number(slider.value),budget.partySize);
+    }
     for (const game of Object.keys(titles)) safeText(game+'-data',state.data[game]?(game==='mm8'?'Core files extracted':'Ready'):'Not configured');
     safeText('latest-save',state.saves[0]?.name||'None yet');
     const busy=!!state.running||!!state.recordingFinalizing;
@@ -341,6 +377,13 @@
     }
     if(state.message) safeText('notice',state.message);
   }};
+  for(const game of Object.keys(titles)){
+    const slider=document.getElementById(game+'-creation-budget');
+    document.getElementById(game+'-creation-budget-toggle').addEventListener('click',()=>
+      send('creation-budget:'+game+':'+(slider.disabled?'on':'off')));
+    slider.addEventListener('input',()=>showCreationBudget(game,Number(slider.value),Number(slider.dataset.partySize)));
+    slider.addEventListener('change',()=>send('creation-budget:'+game+':'+Number(slider.value)*Number(slider.dataset.partySize)));
+  }
   document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
   document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.action)));
   document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>{show('settings');safeText('notice',titles[b.dataset.detail]+' engine support is in progress. You can already choose its private game data folder.')}));

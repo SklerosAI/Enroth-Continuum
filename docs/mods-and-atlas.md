@@ -90,37 +90,40 @@ stat costs or class and race limits. The annotation is smaller than the raw numb
 See [creation rendering](../src/GUI/UI/UIPartyCreation.cpp) and
 [threshold and point-input checks](../test/Bin/GameTest/GameTests_CreationStatBonuses.cpp).
 
-## Planned character-creation bonus-point mod
+## Character-creation bonus-point mod
 
-The owner requests an adjustable creation-point budget on 2026-11-27, to increase or decrease the normal bonus
-points for a new game. Record this as future mod work for MM6, MM7 and MM8. No engine setting is implemented yet.
+In **Mods → Character creation budget**, turn on the title you want to customize. Atlas saves the budget per title and
+uses it for New Game on the next launch. The slider runs from 10 to 200 points per created character. Its starting
+value is the native budget per character, raised to 10 if needed.
 
-| Title | Native budget | Applies to |
-| --- | --- | --- |
-| MM6 | 50 | The four-character party's shared pool. |
-| MM7 | 50 | The four-character party's shared pool. |
-| MM8 | 15 | The starting protagonist. |
+| Title | Native pool | Initial slider | Original executable |
+| --- | ---: | ---: | --- |
+| MM6 | 50 shared across four characters | 12.5 | `MM6.exe` `0x4848D8`, party loop `0x484946–0x484952` |
+| MM7 | 50 shared across four characters | 12.5 | `MM7-Rel.exe` `0x490912`, party loop `0x4909D2–0x4909DE` |
+| MM8 | 15 for the protagonist | 15 | `MM8-Rel.exe` `0x491719`, protagonist selection `0x491713–0x491728` |
 
-Atlas will offer an independent Vanilla/Custom budget per title, showing the native default and a custom integer.
-Default to Vanilla. Support values above and below the native budget, including zero bonus points. Validate a
-bounded nonnegative integer and reject a budget that the chosen creation rules cannot spend legally. Choose the
-upper limit during implementation, using each title's legal stat maxima and exchange rates.
+The two party sliders move by a quarter point per character so that each step adds one point to the shared pool.
+MM8 moves by whole points. Atlas stores the integer pool as `mods.<title>.creationPointPool` and sends it as
+`ENROTH_CREATION_POINT_POOL` to the selected title helper, independently of MM7 Private mods. Turning the setting off
+clears the stored override. Upstream launches clear any inherited override.
 
-Change only the available creation-point pool. Preserve native starting stats, stat minimums/maximums, class/race
-exchange costs and skill-selection rules. The creation screen must display the selected budget honestly and keep
-its ordinary spending validation. Resetting creation retains the selected launch budget. Returning to Vanilla
-restores the native budget for the next new game.
+The creation screen shows the actual points remaining. MM7 with the mod off opens on the native preset, with its
+points already allocated. Clear returns to the 50-point pool. With the mod on, MM7 opens at base stats with the
+selected pool and retains the default skill choices until Clear or player input. MM6 starts with the full pool
+and restarts creation from New Game. MM8 Clear restores the current class's base stats and the selected pool.
 
-Existing characters and loaded saves retain their earned stats. Do not recalculate them from a later Atlas setting,
-give points to recruited Inn characters, or grant the budget again during cross-game transfer. Per-title preferences
-and launch configuration stay isolated. Vanilla tests must keep their original budgets and results.
+Stat bounds, exchange rates and required skill picks stay native. In custom creation, the player can finish with
+points left once no legal stat increase can use them. This allows budgets above what the stat caps can absorb.
+Native creation still requires the pool to reach zero. The mod applies only in New Game character creation.
+It leaves existing and recruited characters, loaded saves, class enhancements and skill mastery rules untouched.
 
-Future acceptance covers lower/higher/zero budgets, native defaults, legal spending and refund costs, reset and
-class changes, invalid/unspendable values, title isolation and unchanged existing saves.
+`gameplay.fix_creation_point_budget` is on by default and allows the Atlas override. Turning the flag off keeps native
+creation even if Atlas passes a value. An absent, malformed or out-of-range environment value also uses native
+creation. The accepted whole-pool range is 40–800 in MM6 and MM7 and 10–200 in MM8.
 
-Rule sources: [MM6 creation](mm6-characters-items-spells.md),
-[MM6/MM7 point accounting](../src/Engine/Objects/Character.cpp), and
-[MM8 data and rules](mm8-data-and-rules.md). The MM8 budget is established from GOG `0x49170C`.
+See [creation accounting](../src/Engine/Objects/Character.cpp),
+[creation tests](../test/Bin/GameTest/GameTests_CreationPointBudget.cpp) and
+[Atlas launch settings](../launcher/GameBuild.swift).
 
 ## Helpers and title locks
 
@@ -207,7 +210,7 @@ Escape returns to the pause menu, with play still paused. Another Escape resumes
 
 The panel shows loaded custom portrait slots and accepted armor AC overrides, plus the Fresh vendor stock,
 All Artifacts + Storage and Dragoon launch flags. Fortune's Turn reports the live monster and chest/other-loot
-states separately.
+states separately. The panel also reports the native or custom creation point pool in MM7 and MM8.
 An invalid armor file contributes no overrides. A custom portrait slot counts only when its normal portrait loaded,
 including the supported legacy fallback.
 

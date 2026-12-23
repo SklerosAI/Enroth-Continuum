@@ -1250,11 +1250,10 @@ Reconcile temporary resources at round end after preserving their contents. Main
 the launcher command reserve. There are no independent cache, worktree or artifact count limits.
 See [storage policy](build-and-dev-setup.md#external-development-storage).
 
-## Separately deferred work
+## Atlas character-creation budget
 
-The following rows preserve planned scope without making it a condition of the present P0–P9 campaign/mod verdict.
-Implement them only under the applicable authorization and priority. They are distinct from native-save import and
-generic local custom-character registration.
+Owner decision B83 authorizes these rows for all three titles. It replaces the earlier zero-point proposal with
+10 to 200 points per created character. See [Character-creation bonus-point mod](mods-and-atlas.md#character-creation-bonus-point-mod).
 
 - [ ] **FUTURE-01** Design the adjustable creation-budget option with independent native/custom choice and a bounded
   nonnegative value including zero.
@@ -1262,6 +1261,13 @@ generic local custom-character registration.
 - [ ] **FUTURE-03** Show the effective budget honestly and define reset/default behavior without changing existing or
   recruited characters.
 - [ ] **FUTURE-04** Keep creation-budget planning separate from current enhancement/mastery rules.
+
+## Separately deferred work
+
+The following rows preserve planned scope without making it a condition of the present P0–P9 campaign/mod verdict.
+Implement them only under the applicable authorization and priority. They are distinct from native-save import and
+generic local custom-character registration.
+
 - [ ] **FUTURE-11** Plan standalone Atlas Arcomage, the separate challenge and additional opponents in their own
   deferred scope.
 

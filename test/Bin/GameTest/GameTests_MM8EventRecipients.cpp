@@ -278,22 +278,26 @@ GAME_TEST(MM8EventRecipients, TempleLeaveRandomCheckPrefersRecoveringLeader) {
         config.FixMM8RandomEventTargets.setValue(oldRandom);
         MM7_LoadLods();
     });
-    config.FixMM8TempleProphecies.setValue(false);
-    config.FixInactivePartyEvents.setValue(false);
-    MM7_LoadLods();
-    ASSERT_NO_FATAL_FAILURE(owner::create(game));
-    occupyFiveRosterBodies(game);
-    const MapId island = engine->_currentLoadedMapId;
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
     constexpr ItemId prophecies = static_cast<ItemId>(652);
     constexpr QuestBit asked = static_cast<QuestBit>(135);
     constexpr QuestBit found = static_cast<QuestBit>(136);
-    pParty->_questBits.set(asked);
-    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.front().inventory, prophecies));
 
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);
+        if (fixed)
+            test.prepareForNextTest();
+        config.FixMM8TempleProphecies.setValue(false);
+        config.FixInactivePartyEvents.setValue(false);
         config.FixMM8RandomEventTargets.setValue(fixed);
+        if (!fixed)
+            MM7_LoadLods();
+        ASSERT_NO_FATAL_FAILURE(owner::create(game));
+        occupyFiveRosterBodies(game);
+        pParty->_questBits.set(asked);
+        ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.front().inventory, prophecies));
+
         ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
         useDungeonFace(game, 501);
         for (Character &member : pParty->pCharacters)
@@ -305,16 +309,18 @@ GAME_TEST(MM8EventRecipients, TempleLeaveRandomCheckPrefersRecoveringLeader) {
         auto askedTape = tapes.questBit(asked);
         auto foundTape = tapes.questBit(found);
         auto selection = tapes.activeCharacterIndex();
+        auto recovering = charTapes.isRecovering(0);
         test.startTaping();
         game.tick();
         ASSERT_EQ(selection.back(), -1);
+        ASSERT_TRUE(recovering.back());
 
         {
             FixedDraw draw(4);
             RandomEngine *previous = grng;
             ScopeGuard restore([&] { grng = previous; });
             grng = &draw;
-            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+            game.pressGuiButton("Transition_Yes");
             finishDungeonTransition(game, island);
         }
         test.stopTaping();
@@ -323,10 +329,5 @@ GAME_TEST(MM8EventRecipients, TempleLeaveRandomCheckPrefersRecoveringLeader) {
         EXPECT_EQ(books, tape(1));
         EXPECT_EQ(askedTape, fixed ? tape(true, false) : tape(true));
         EXPECT_EQ(foundTape, fixed ? tape(false, true) : tape(false));
-        if (!fixed) {
-            for (Character &member : pParty->pCharacters)
-                member.timeToRecovery = 0_ticks;
-            game.tick();
-        }
     }
 }

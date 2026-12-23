@@ -164,19 +164,27 @@ GAME_TEST(MM8Storage, WithdrawnHorseshoeUsesTheSelectedRewardModeExactlyOnce) {
         inventory.clear();
         const Item shoe = fixture(horseshoe_test::item);
         ASSERT_TRUE(inventory.tryAdd(shoe));
+        const auto shoeRecord = raw(shoe);
         auto stash = tapes.custom([] { return pParty->mm8Storage; });
+        auto backpack = tapes.custom([] {
+            const auto entry = pParty->pCharacters[0].inventory.find(horseshoe_test::item);
+            return entry ? std::optional(raw(*entry)) : std::nullopt;
+        });
         auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
         auto count = tapes.totalItemCount(horseshoe_test::item);
-        auto points = charTapes.custom([](const Character &character) { return character.uSkillPoints; });
+        auto points = charTapes.custom(0, [](const Character &character) { return character.uSkillPoints; });
         auto popup = tapes.custom(monsterLootPopupOpen);
         test.startTaping();
         game.tick();
 
         ASSERT_NO_FATAL_FAILURE(openStorage(game));
         game.pressGuiButton("MM8Storage_DepositRow0");
-        game.tick();
+        game.tick(2); // The pause menu handles the input after its first draw.
+        ASSERT_EQ(stash.back(), std::vector{shoeRecord});
         game.pressGuiButton("MM8Storage_WithdrawRow0");
-        game.tick();
+        game.tick(2);
+        ASSERT_TRUE(stash.back().empty());
+        ASSERT_EQ(backpack.back(), shoeRecord);
         ASSERT_NO_FATAL_FAILURE(closeStorage(game));
         ASSERT_NO_FATAL_FAILURE(horseshoe_test::pick(game));
         horseshoe_test::onPortrait(game, 0);
@@ -188,10 +196,11 @@ GAME_TEST(MM8Storage, WithdrawnHorseshoeUsesTheSelectedRewardModeExactlyOnce) {
         ASSERT_NO_FATAL_FAILURE(horseshoe_test::closeInventory(game));
         test.stopTaping();
 
-        EXPECT_EQ(stash, tape(std::vector<MM8ItemRecord>{}, std::vector{raw(shoe)}, std::vector<MM8ItemRecord>{}));
+        EXPECT_EQ(stash, tape(std::vector<MM8ItemRecord>{}, std::vector{shoeRecord}, std::vector<MM8ItemRecord>{}));
+        EXPECT_EQ(backpack, tape(std::optional(shoeRecord), std::nullopt, std::optional(shoeRecord), std::nullopt));
         EXPECT_EQ(held, tape(ITEM_NULL, horseshoe_test::item, ITEM_NULL));
         EXPECT_EQ(count, tape(1, 0, 1, 0));
-        EXPECT_EQ(points.delta(), tape(choice ? 10 : 2));
+        EXPECT_EQ(points.adjacentDeltas(), tape(choice ? 10 : 2));
         if (choice) {
             EXPECT_EQ(popup, tape(false, true, false));
         } else {

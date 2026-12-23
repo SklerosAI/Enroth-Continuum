@@ -1077,6 +1077,10 @@ GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
     const Sizei grid = inventory.gridSize();
     const Pointi bottom(grid.w - 1, grid.h - 1);
     const Pointi tallAnchor = bottom - Pointi(0, 1);
+    const Pointi sharedGoldAnchor = bottom - Pointi(1, 0);
+    ASSERT_GE(grid.w, 3);
+    ASSERT_GE(grid.h, 2);
+    ASSERT_FALSE(vChests[0].Initialized());
     ItemId tall = ITEM_NULL;
     for (ItemId id : pItemTable->items.indices())
         if (pItemTable->items[id].rarity == RARITY_COMMON && pItemTable->items[id].baseValue > 250 &&
@@ -1090,12 +1094,12 @@ GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
     for (int y = 0; y < grid.h; ++y)
         for (int x = 0; x < grid.w; ++x) {
             const Pointi cell(x, y);
-            if (cell != Pointi(0, 0) && cell != tallAnchor && cell != bottom)
+            if (cell != Pointi(0, 0) && cell != Pointi(1, 0) && cell != tallAnchor && cell != bottom && cell != sharedGoldAnchor)
                 inventory.add(cell, amber);
         }
     Item gold = nativeChestItem(kMediumPile);
     gold.goldAmount = 10000;
-    ASSERT_EQ(gold.inventorySize(), Sizei(1, 1));
+    ASSERT_EQ(gold.inventorySize(), Sizei(2, 1));
     inventory.stash(gold);
     inventory.stash(nativeChestItem(tall));
     inventory.stash(nativeChestItem(kZircon));
@@ -1108,10 +1112,11 @@ GAME_TEST(MM8ChestTransactions, CompactLootKeepsTheSpaceForAValuableTallItem) {
     test.startTaping();
     game.tick();
     SequentialRandomEngine sequential;
+    sequential.seed(1); // The shuffled scan starts at the bottom row's last two cells.
     RandomEngine *previousRandom = grng;
     {
         ScopeGuard restoreRandom([&] { grng = previousRandom; });
-        grng = &sequential; // The first shuffled anchor is the last cell when draws begin at one.
+        grng = &sequential;
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();
     }

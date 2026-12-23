@@ -16,6 +16,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/Actor.h"
+#include "Io/Mouse.h"
 
 #include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
@@ -70,15 +71,30 @@ GAME_TEST(MM8CodexGeometry, TurnAndLookPastShippedVertexlessFacets) {
     auto map = tapes.map();
     auto screen = tapes.screen();
     auto yaw = tapes.custom([] { return pParty->_viewYaw; });
-    auto emptyFacesSeen = tapes.custom([] {
-        return std::ranges::count_if(pIndoor->faces, [](const BLVFace &face) {
-            return face.vertexIds.empty() && (face.attributes & FACE_SeenByParty);
+    auto vertexless = [](const BLVFace &face, bool wall) {
+        return face.vertexIds.empty() && (face.polygonType == POLYGON_VerticalWall) == wall;
+    };
+    auto seen = [&](bool wall) {
+        return tapes.custom([=] {
+            return std::ranges::count_if(pIndoor->faces, [&](const BLVFace &face) {
+                return vertexless(face, wall) && (face.attributes & FACE_SeenByParty);
+            });
         });
-    });
-    auto visibleFaces = tapes.custom([] { return pBspRenderer->num_faces; });
-    auto emptyFacesDrawn = tapes.custom([] {
+    };
+    auto submitted = [&](bool wall) {
+        return tapes.custom([=] {
+            return std::ranges::count_if(std::span(pBspRenderer->faces).first(pBspRenderer->num_faces), [&](const BspFace &face) {
+                return vertexless(pIndoor->faces[face.uFaceID], wall);
+            });
+        });
+    };
+    auto emptyWallsSeen = seen(true);
+    auto emptySurfacesSeen = seen(false);
+    auto emptyWallsSubmitted = submitted(true);
+    auto emptySurfacesSubmitted = submitted(false);
+    auto visibleFaces = tapes.custom([] {
         return std::ranges::count_if(std::span(pBspRenderer->faces).first(pBspRenderer->num_faces), [](const BspFace &face) {
-            return pIndoor->faces[face.uFaceID].vertexIds.empty();
+            return pIndoor->faces[face.uFaceID].vertexIds.size() >= 3;
         });
     });
     test.startTaping();
@@ -91,10 +107,11 @@ GAME_TEST(MM8CodexGeometry, TurnAndLookPastShippedVertexlessFacets) {
     EXPECT_EQ(map, tape(guild));
     EXPECT_EQ(screen, tape(SCREEN_GAME));
     EXPECT_NE(yaw.front(), yaw.back());
-    EXPECT_GT(emptyFacesSeen.back(), 0);
-    EXPECT_GT(visibleFaces.front(), 0u);
-    EXPECT_GT(visibleFaces.back(), 0u);
-    EXPECT_EQ(emptyFacesDrawn, tape(std::ptrdiff_t{0}));
+    EXPECT_GT(emptyWallsSeen.front(), 0);
+    EXPECT_EQ(emptyWallsSubmitted, tape(std::ptrdiff_t{0}));
+    EXPECT_GT(emptySurfacesSeen.front(), 0);
+    EXPECT_EQ(emptySurfacesSubmitted, tape(std::ptrdiff_t{0}));
+    EXPECT_GT(visibleFaces.min(), 0);
 }
 
 GAME_TEST(MM8CodexGeometry, TinyActorBillboardSurvivesHoverAndWalking) {
@@ -126,8 +143,10 @@ GAME_TEST(MM8CodexGeometry, TinyActorBillboardSurvivesHoverAndWalking) {
         auto sprite = tapes.custom([actorId] { return actorQuad(actorId); });
         auto screen = tapes.screen();
         auto partyPosition = tapes.custom([] { return pParty->pos; });
+        auto cursor = tapes.custom([] { return mouse->position(); });
         auto status = tapes.statusBar();
         MM_AT_SCOPE_EXIT(if (test.isTaping()) test.stopTaping());
+        game.moveMouse({0, 0});
         test.startTaping();
         game.tick();
         ASSERT_TRUE(sprite.back().has_value());
@@ -135,18 +154,21 @@ GAME_TEST(MM8CodexGeometry, TinyActorBillboardSurvivesHoverAndWalking) {
         if (multiplier == 1.0f) {
             game.pointMouseAtActor(actorId);
         } else {
-            game.moveMouse(sprite.back()->center);
+            const Pointi target = sprite.back()->center;
+            game.moveMouse(target);
             game.tick();
+            EXPECT_EQ(cursor, tape(Pointi(0, 0), target));
         }
+        const size_t beforeWalking = partyPosition.size();
         game.pressKey(PlatformKey::KEY_DOWN);
         game.tick();
-        if (partyPosition.size() == 1)
+        if (partyPosition.size() == beforeWalking)
             game.tick();
         game.releaseKey(PlatformKey::KEY_DOWN);
         test.stopTaping();
 
         EXPECT_EQ(screen, tape(SCREEN_GAME));
-        EXPECT_NE(partyPosition.front(), partyPosition.back());
+        EXPECT_LT(partyPosition.back().y, partyPosition[beforeWalking - 1].y);
         for (const auto &sample : sprite) {
             ASSERT_TRUE(sample.has_value());
             EXPECT_TRUE(sample->finite);
@@ -155,6 +177,8 @@ GAME_TEST(MM8CodexGeometry, TinyActorBillboardSurvivesHoverAndWalking) {
                 EXPECT_GT(sample->height, 5.0f);
             } else {
                 const float extentLimit = multiplier == 1.0f / 65536 ? 1.0f : 5.0f;
+                EXPECT_GT(sample->width, 0.0f);
+                EXPECT_GT(sample->height, 0.0f);
                 EXPECT_LT(sample->width, extentLimit);
                 EXPECT_LT(sample->height, extentLimit);
             }

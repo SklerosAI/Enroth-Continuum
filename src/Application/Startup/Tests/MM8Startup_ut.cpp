@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <string_view>
@@ -17,6 +18,7 @@
 #include "Library/FileSystem/Native/NativeFileSystem.h"
 
 #include "Utility/System/Fs.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
 
 namespace {
@@ -220,12 +222,26 @@ UNIT_TEST(MM8Startup, NativeCalendarEpochsRetainCivilNewGameTime) {
 }
 
 UNIT_TEST(MM8Startup, OwnAssetLayoutIsCaseInsensitive) {
-    const Path root = fs::cwd() / "mm8-startup-sentinels";
-    ScopedTestFolder temporary(root);
+    const Path temporaryRoot = fs::tmp() / "mm8-startup-sentinels";
+    ScopedTestFolder temporary(temporaryRoot);
+    const Path root = temporaryRoot / "data";
+    const Path launch = temporaryRoot / "launch";
+    fs::mkdirs(root);
+    fs::mkdirs(launch);
+    const auto previousCwd = std::filesystem::current_path();
+    std::filesystem::current_path(std::filesystem::path(launch.native()));
+    MM_AT_SCOPE_EXIT(std::filesystem::current_path(previousCwd));
+
     NativeFileSystem files(root);
     makeMm8Sentinels(&files);
+    StartupEnvironment environment;
+    environment.variables[mm8PathOverrideKey] = root.str();
+    const auto candidates = resolveGameDataPaths(GameTitle::MM8, &environment);
+    ASSERT_EQ(candidates, std::vector<Path>{root});
+
     std::string missing;
-    EXPECT_TRUE(validateGameDataPath(GameTitle::MM8, root, &missing));
+    EXPECT_FALSE(validateGameDataPath(GameTitle::MM8, fs::cwd(), &missing));
+    EXPECT_TRUE(validateGameDataPath(GameTitle::MM8, candidates.front(), &missing));
     EXPECT_FALSE(validateGameDataPath(GameTitle::MM7, root, &missing));
     EXPECT_FALSE(validateGameDataPath(GameTitle::MM6, root, &missing));
 

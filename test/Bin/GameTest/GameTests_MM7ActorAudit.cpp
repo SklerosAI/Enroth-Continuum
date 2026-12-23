@@ -261,8 +261,9 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
     game.teleportTo(MAP_EMERALD_ISLAND, stand, 90);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const int limit = engine->config->gameplay.MaxActors.value();
-    for (bool full : {false, true}) {
-        SCOPED_TRACE(full);
+    enum class Capacity { Append, Reuse, Full };
+    for (Capacity capacity : {Capacity::Append, Capacity::Reuse, Capacity::Full}) {
+        SCOPED_TRACE(static_cast<int>(capacity));
         pActors.clear();
         auto &ability = pMonsterStats->infos[MONSTER_NECROMANCER_A].specialAbilityType;
         ASSERT_EQ(ability, MONSTER_SPECIAL_ABILITY_SUMMON);
@@ -271,7 +272,15 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
             ScopedRollback abilityGuard(&ability, MONSTER_SPECIAL_ABILITY_NONE);
             necromancer = game.spawnMonster(spawn, MONSTER_NECROMANCER_A, SPAWN_STATIONARY)->id;
         }
-        fillActorSlots(full ? 0 : 1);
+        const int initialSlots = capacity == Capacity::Append ? limit - 1 : limit;
+        fillActorSlots(limit - initialSlots);
+        if (capacity == Capacity::Reuse)
+            pActors.back().aiState = Removed;
+
+        constexpr int passingSummonRoll = 0;
+        SummonAttemptCounter summons(grng, passingSummonRoll);
+        auto attempts = tapes.custom([&] { return summons.attempts(); });
+        auto slots = tapes.custom([] { return static_cast<int>(pActors.size()); });
         auto onField = actorTapes.totalCount();
         auto screen = tapes.screen();
         auto minions = tapes.custom([necromancer] {
@@ -290,14 +299,13 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
         actor.currentActionTime = actor.currentActionLength = 0_ticks;
         actor.monsterInfo.recoveryTime = 0_ticks;
         actor.monsterInfo.specialAbilityType = ability;
-        constexpr int passingSummonRoll = 0;
-        SummonAttemptCounter summons(grng, passingSummonRoll);
         ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
         game.tick();
         test.stopTaping();
-        ASSERT_EQ(summons.attempts(), 1);
+        ASSERT_EQ(attempts, tape(0, 1));
         EXPECT_EQ(screen, tape(SCREEN_GAME));
-        if (full) {
+        EXPECT_EQ(slots, capacity == Capacity::Append ? tape(limit - 1, limit) : tape(limit));
+        if (capacity == Capacity::Full) {
             EXPECT_EQ(onField, tape(limit));
             EXPECT_EQ(minions, tape(0));
             EXPECT_EQ(quota, tape(0));

@@ -96,8 +96,7 @@ GAME_TEST(MM8Houses, Boat) {
     test.startTaping();
     enterHouse(game, Vec3f(17000, 21554, 192), 0); // The Windling's dock.
     game.pressGuiButton("HouseDialogue_Option0"); // Four days to Ravenshore.
-    game.tick(25); // The captain's line plays before the boat sails.
-    game.skipLoadingScreen();
+    game.skipLoadingScreen(); // The boat sails once the captain's farewell ends.
     EXPECT_EQ(mapTape, tape(pMapTable->GetMapInfo("out01.odm"), pMapTable->GetMapInfo("out02.odm")));
     EXPECT_EQ(goldTape, tape(200, 125)); // 50 gold times the Windling's 1.5.
     EXPECT_EQ(dayTape, tape(0, 4));

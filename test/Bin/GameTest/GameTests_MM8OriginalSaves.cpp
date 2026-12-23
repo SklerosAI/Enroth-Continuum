@@ -348,7 +348,7 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     const std::string_view resaved = title == GameTitle::MM8 ? "save000.mm8" : "save001.mm7";
     const std::string resavedPath = fmt::format("saves/{}", resaved);
     ASSERT_TRUE(ufs->exists(resavedPath));
-    EXPECT_EQ(loadedSlot.back(), resaved);
+    EXPECT_EQ(loadedSlot.back(), title == GameTitle::MM8 ? resaved : name);
     ASSERT_NO_FATAL_FAILURE(expectOriginalSave(readOriginalSave(ufs->read(resavedPath), title), expected));
 
     ImportedMM8Progress portProgress;

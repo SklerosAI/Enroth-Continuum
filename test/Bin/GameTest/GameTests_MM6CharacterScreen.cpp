@@ -864,6 +864,7 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_ScreensCapture) {
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, ArmorKeepsTheForearmUnderItsSleeveOverlay) {
+    // The bare forearm should remain visible under both armor sleeve poses.
     enterFirstMapFromNewGame(game);
     ItemId armor = ITEM_NULL;
     ItemId twoHanded = ITEM_NULL;
@@ -875,7 +876,9 @@ GAME_TEST(MM6CharacterScreenHeadless, ArmorKeepsTheForearmUnderItsSleeveOverlay)
     }
     ASSERT_NE(armor, ITEM_NULL);
     ASSERT_NE(twoHanded, ITEM_NULL);
-    game.runGameRoutine([&] { pParty->pCharacters[0].inventory.equip(ITEM_SLOT_ARMOUR, Item(armor)); });
+    Item equippedArmor(armor);
+    equippedArmor.SetIdentified();
+    game.runGameRoutine([&] { pParty->pCharacters[0].inventory.equip(ITEM_SLOT_ARMOUR, equippedArmor); });
     game.goToInventory(0);
     auto quads = tapes.hudQuads();
     test.startTaping();

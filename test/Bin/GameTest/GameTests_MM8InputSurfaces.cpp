@@ -166,10 +166,10 @@ GAME_TEST(MM8InputSurfaces, HeldRightClickShowsLiveHintsAndRestoresAnUnexpiredMe
     test.startTaping();
     for (bool fixed : {false, true}) {
         option.setValue(fixed);
+        game.hoverGuiButton("Game_MapBook");
         engine->_statusBar->setEvent(event);
         game.tick();
         EXPECT_EQ(status.back(), event);
-        game.hoverGuiButton("Game_MapBook");
         game.pressButton(BUTTON_RIGHT);
         game.tick();
         EXPECT_TRUE(held.back());

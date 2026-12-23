@@ -11,6 +11,7 @@
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Camera.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/MM8/MM8HouseMovies.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -63,7 +64,8 @@ GAME_TEST(MM8GrayFaceView, WideOutdoorViewShowsActorsItemsAndEffectsAtBothSides)
     // Place actual billboard sources 10 degrees inside and 15 degrees outside either edge.
     for (int angle : {-75, -50, 50, 75}) {
         const float yaw = angle * std::numbers::pi_v<float> / 180;
-        const Vec3f point = pParty->pos + Vec3f(6000 * std::sin(yaw), 6000 * std::cos(yaw), 100);
+        Vec3f point = pParty->pos + Vec3f(4000 * std::sin(yaw), 4000 * std::cos(yaw), 0);
+        point.z = pOutdoor->pTerrain.heightByPos(point) + 128;
         auto &expected = std::abs(angle) == 50 ? inside : outside;
         expected.push_back(Pid::actor(game.spawnMonster(point, static_cast<MonsterId>(4), SPAWN_DUMMY)->id));
         expected.push_back(placeBillboardSprite(itemSprite, point + Vec3f(0, 0, 40), item));

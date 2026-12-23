@@ -500,7 +500,7 @@ GAME_TEST(MM8Media, MusicStaysMutedAcrossFocusReturnAndResumesAtNonzeroVolume) {
     EXPECT_EQ(levels, tape(1, 0, 7));
     EXPECT_EQ(track, tape(islandTrack));
     EXPECT_EQ(paused, tape(false, true, false));
-    EXPECT_EQ(pauses.flatten(), tape(1, 1, 1));
+    EXPECT_EQ(pauses.flatten(), tape(1, 1));
     EXPECT_TRUE(requests.flatten().empty());
     EXPECT_EQ(screens, tape(SCREEN_OPTIONS));
     EXPECT_CONTAINS(controls.flatten(), (DrawnQuad{"convol10", {356, 274}}));

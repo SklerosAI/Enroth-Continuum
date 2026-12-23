@@ -1047,6 +1047,7 @@ GAME_TEST(MM8CustomRecruits, SessionModsExplainsMissingRecruitDependencies) {
     bothForms.insert(bothForms.end(), minotaurForms.begin(), minotaurForms.end());
     const std::string missingBoth = "Custom recruits need: Dragoon class, Enhanced Minotaur";
     const std::string missingArt = "Recruit art missing: Native fallback";
+    auto texts = tapes.allGUIWindowsText();
     for (bool enabled : {false, true}) {
         SCOPED_TRACE(enabled);
         const auto forms = enabled ? std::span<const mm8::ClassFormDefinition>(bothForms) : std::span<const mm8::ClassFormDefinition>();
@@ -1054,7 +1055,6 @@ GAME_TEST(MM8CustomRecruits, SessionModsExplainsMissingRecruitDependencies) {
         engine->_mm8SessionResources = manifestRecruitProvider(native, manifest, classes);
         createCustomRecruitHero(game);
         ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-        auto texts = tapes.allGUIWindowsText();
         test.startTaping();
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);

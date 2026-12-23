@@ -64,6 +64,7 @@ GAME_TEST(MM8Round52GrayFacePlay, RestWorksOnTheShipyardAndSafeWaterButRefusesLi
     auto screen = tapes.screen();
     auto status = tapes.statusBar();
     auto flags = tapes.custom([] { return pParty->uFlags; });
+    auto hazardDeadline = tapes.custom([] { return pParty->_6FC_water_lava_timer; });
     auto deadline = tapes.custom([] { return pParty->GetPlayingTime() + remainingRestTime; });
 
     const Vec3f dock(17532, 20224, 265); // Dagger Wound shipyard model 105, floor face 11.
@@ -129,6 +130,10 @@ GAME_TEST(MM8Round52GrayFacePlay, RestWorksOnTheShipyardAndSafeWaterButRefusesLi
         test.startTaping();
         game.tick();
         ASSERT_TRUE(flags.back() & hazard);
+        const Time beforeDamage = hazardDeadline.back();
+        for (int frame = 0; frame < 16 && hazardDeadline.back() == beforeDamage; ++frame)
+            game.tick();
+        ASSERT_NE(hazardDeadline.back(), beforeDamage);
         game.pressAndReleaseKey(PlatformKey::KEY_R);
         game.tick();
         EXPECT_EQ(screen.back(), SCREEN_GAME);

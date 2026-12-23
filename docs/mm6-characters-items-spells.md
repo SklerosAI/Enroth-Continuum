@@ -232,38 +232,38 @@ and switches on items 401 to 429 instead. Other effects sit in the routines that
 MM7's artifact map, so the stats tab, hit points, spell points, armor class and resistances all see it. "Resistances"
 are the four that items raise, Fire, Electricity, Cold and Poison, not Magic. A broken item gives nothing.
 
-| Id | Name | Attribute bonuses (0x482E80) | Other effects in MM6.exe | Port |
-|---|---|---|---|---|
-| 400 | Mordred | none | Melee hit heals the wielder by a fifth of the hit while the monster still stands (0x430FEB) | Done |
-| 401 | Thor | Might +20 | none, its "Force" isn't in the executable | Done |
-| 402 | Conan | Might +20 | Doubles its damage roll against monsters 25 to 42, the devils, lizards, drakes, wyrms and dragons (0x47E4B0, 0x47E5CE) | Done |
-| 403 | Excalibur | Might +30 | none | Done |
-| 404 | Merlin | Spell points +40 | Swift, recovery -20 (0x481E61) | Done |
-| 405 | Percival | none | Swift (0x481E69), carnage arrows (0x45CD5D) | Done |
-| 406 | Galahad | Hit points +25, resistances +10 | none | Done |
-| 407 | Pellinore | Endurance +30 | A hit point per regeneration step (0x487BB5) | Done |
-| 408 | Valeria | Accuracy +30 | Halves arrows, but only from the armour slot (0x431F7E), where a shield can't go | Done, from either hand with `fix_valeria_shield` |
-| 409 | Arthur | Seven stats +10, spell points +25 | none | Done |
-| 410 | Pendragon | Luck +30 | Wards off a monster's poison from the cloak slot (0x481250, 0x481318, 0x4813C3), double disarm skill (0x485409) | Done |
-| 411 | Lucius | Speed +30 | none | Done |
-| 412 | Guinevere | Spell points +30 | Light and Dark spell skill x1.5 on a ring finger (0x422A9A, 0x422B12) | Done, applies to admitted Light and Dark spells |
-| 413 | Igraine | Spell points +25 | Spirit, Mind and Body spell skill x1.5 on a ring finger (0x422932, 0x4229AA, 0x422A22) | Done |
-| 414 | Morgan | Spell points +20 | Fire, Air, Water and Earth spell skill x1.5 as the amulet (0x422829) | Done |
-| 415 | Hades | Luck +20 | Melee hit takes 20 more hit points (0x430FDA), disarm bonus (0x48543A), drains a hit point per regeneration step (0x487BC4) | Done |
-| 416 | Ares | Fire resistance +25 | Melee hit takes 30 more hit points (0x430FC9) | Done |
-| 417 | Poseidon | Might, Endurance, Accuracy +20, Speed -10, armor class -10 | none | Done |
-| 418 | Cronos | Hit points +100, Luck -50 | none | Done |
-| 419 | Hercules | Might +50, Endurance +20, Intellect -30 | none | Done |
-| 420 | Artemis | Resistances -10 | Arrow hit takes 20 more hit points (0x431615) | Done |
-| 421 | Apollo | Resistances +20, Luck +20, Endurance -30 | none | Done |
-| 422 | Zeus | Hit points, spell points, Luck +50, Intellect -50 | none | Done |
-| 423 | Aegis | Luck +20, Speed -20 | Wards off a monster's stone gaze in either hand (0x481632), halves arrows (0x431FAA) | Done |
-| 424 | Odin | Resistances +50, Speed -40 | none | Done |
-| 425 | Atlas | Might +100, Speed -40 | none | Done |
-| 426 | Hermes | Speed +100, Accuracy -40 | none | Done |
-| 427 | Aphrodite | Personality +100, Luck -40 | none | Done |
-| 428 | Athena | Intellect +100, Might -40 | none | Done |
-| 429 | Hera | Hit points, spell points, Luck +50, Personality -50 | none | Done |
+| Id | Attribute bonuses (0x482E80) | Other effects in MM6.exe | Port |
+|---|---|---|---|
+| 400 | none | Melee hit heals the wielder by a fifth of the hit while the monster still stands (0x430FEB) | Done |
+| 401 | Might +20 | none, its "Force" isn't in the executable | Done |
+| 402 | Might +20 | Doubles its damage roll against monsters 25 to 42, the devils, lizards, drakes, wyrms and dragons (0x47E4B0, 0x47E5CE) | Done |
+| 403 | Might +30 | none | Done |
+| 404 | Spell points +40 | Swift, recovery -20 (0x481E61) | Done |
+| 405 | none | Swift (0x481E69), carnage arrows (0x45CD5D) | Done |
+| 406 | Hit points +25, resistances +10 | none | Done |
+| 407 | Endurance +30 | A hit point per regeneration step (0x487BB5) | Done |
+| 408 | Accuracy +30 | Halves arrows, but only from the armour slot (0x431F7E), where a shield can't go | Done, from either hand with `fix_valeria_shield` |
+| 409 | Seven stats +10, spell points +25 | none | Done |
+| 410 | Luck +30 | Wards off a monster's poison from the cloak slot (0x481250, 0x481318, 0x4813C3), double disarm skill (0x485409) | Done |
+| 411 | Speed +30 | none | Done |
+| 412 | Spell points +30 | Light and Dark spell skill x1.5 on a ring finger (0x422A9A, 0x422B12) | Done, applies to admitted Light and Dark spells |
+| 413 | Spell points +25 | Spirit, Mind and Body spell skill x1.5 on a ring finger (0x422932, 0x4229AA, 0x422A22) | Done |
+| 414 | Spell points +20 | Fire, Air, Water and Earth spell skill x1.5 as the amulet (0x422829) | Done |
+| 415 | Luck +20 | Melee hit takes 20 more hit points (0x430FDA), disarm bonus (0x48543A), drains a hit point per regeneration step (0x487BC4) | Done |
+| 416 | Fire resistance +25 | Melee hit takes 30 more hit points (0x430FC9) | Done |
+| 417 | Might, Endurance, Accuracy +20, Speed -10, armor class -10 | none | Done |
+| 418 | Hit points +100, Luck -50 | none | Done |
+| 419 | Might +50, Endurance +20, Intellect -30 | none | Done |
+| 420 | Resistances -10 | Arrow hit takes 20 more hit points (0x431615) | Done |
+| 421 | Resistances +20, Luck +20, Endurance -30 | none | Done |
+| 422 | Hit points, spell points, Luck +50, Intellect -50 | none | Done |
+| 423 | Luck +20, Speed -20 | Wards off a monster's stone gaze in either hand (0x481632), halves arrows (0x431FAA) | Done |
+| 424 | Resistances +50, Speed -40 | none | Done |
+| 425 | Might +100, Speed -40 | none | Done |
+| 426 | Speed +100, Accuracy -40 | none | Done |
+| 427 | Personality +100, Luck -40 | none | Done |
+| 428 | Intellect +100, Might -40 | none | Done |
+| 429 | Hit points, spell points, Luck +50, Personality -50 | none | Done |
 
 The item texts mostly agree. Thor and Conan carry a Might bonus their texts don't mention, Thor's "Force" and
 Pellinore's "Hit Recovery" have no code behind them, MM6.exe compares against neither item number outside the

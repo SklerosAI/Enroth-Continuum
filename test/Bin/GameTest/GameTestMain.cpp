@@ -1336,7 +1336,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8RecruitOfferProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
             filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
-        const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter || filter == mm8ArtifactCorpseProfileReadFilter || filter == mm8PetProfileReadFilter ||
+        const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter ||
+            filter == mm8ArtifactCorpseProfileReadFilter || filter == mm8PetProfileReadFilter ||
             std::ranges::contains(mm8FamilyProgressionFilters, filter) ||
             std::ranges::contains(mm8InventoryOwnershipProfileFilters, filter) ||
             std::ranges::contains(mm8NpcOwnershipProfileFilters, filter) || std::ranges::contains(mm8SaveBoundariesFilters, filter) ||

@@ -41,6 +41,11 @@ behavior, never by patching the executable:
   leaves patched or modded files alone, behind a flag like `fix_data_files`.
 - Every fix lands with a test that reproduces the player-visible symptom.
 
+Run [the policy audit](../tools/mm8_gf_flag_audit.py) with `python3 tools/mm8_gf_flag_audit.py` from the checkout.
+It checks declared defaults, config keys, title gates, native-off test references and patch-feature dependencies.
+The [decision file](../tools/mm8_gf_flag_allowlist.json) records owner exceptions, reviewed indirect gates and shared
+MM7 changes that require source review. A static test reference still needs a passing runtime result.
+
 M17 uses the patch's `WaterWalkDamage` default2, the Water damage type. The native drowning path instead uses
 Fire. MM8's default-on `gameplay.fix_mm8_water_damage` selects Water resistance for each occupied character.
 Its off mode retains native Fire resistance. Existing protection, damage quantity and water/lava deadlines keep
@@ -498,7 +503,7 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P1 | Condition priorities show the worst condition (`FixConditionPriorities`) | shared | `alternative_condition_priorities`, `Conditions.cpp:140` |
 | P2 | Stats screen shows the condition that sets the stats | bounded accepted | MM8 first native stat condition controls arithmetic and displayed label independently of portrait priority. |
 | P3 | Inactive members selectable, the attack key picks an active one | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
-| P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
+| P4 | House animation stays open on a topic click (`FixHouseAnimationRestart`) | always active in MM8 | [Promotion topic test](../test/Bin/GameTest/GameTests_MM8Round52Media.cpp) |
 | P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | With `destroy_discharged_wands` off an empty MM6 or MM8 wand breaks on the next attack |
 | P6 | A Black Potion with no effect isn't used up | shared | A repeated Pure Might potion stays in the hand, `fix_wasted_black_potion` |
 | P7 | Harden, Recharge and similar potions aren't used up on improper items | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p7) |

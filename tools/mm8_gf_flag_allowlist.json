@@ -1,0 +1,972 @@
+{
+  "exceptions": {
+    "GF-02/fix_mm8_monsters_blocking_shots/default=false": {
+      "decision": "OWNER-DECISIONS-GF-2026-12-21.md GF-M2",
+      "reason": "The requested Atlas toggle defaults off."
+    }
+  },
+  "mm7_flags": {
+    "fix_crash_autosave_on_abort": "OWNER-DECISIONS-2026-12-22.md B10 and B29, dedicated crash slot and fatal-exit hook",
+    "fix_decoration_interaction_obstruction": "OWNER-DECISIONS-2026-12-22.md B2, B40, B41 and B54, face reach with event scenery passthrough",
+    "fix_event_trigger_headers": "OWNER-DECISIONS-2026-12-22.md B44, match the MM6 and MM7 executable header rule",
+    "fix_indoor_ground_slope": "OWNER-DECISIONS-2026-12-22.md B46, ten-degree contact threshold while preserving slide",
+    "fix_indoor_ramp_plates": "OWNER-DECISIONS-2026-12-22.md B46, plate fires on ramp contact",
+    "fix_persistent_artifact_loot": "OWNER-DECISIONS-2026-12-22.md B18, B53 and B68, uniqueness and corpse retention with roll at inspection",
+    "fix_space_wall_candidates": "OWNER-DECISIONS-2026-12-22.md B2 and B40, Space falls through the wall candidate"
+  },
+  "inherited_mm7_flags": {
+    "fix_water_walk_mana_drain": "Upstream OpenEnroth 32481a880, existing default before the MM8 GrayFace round"
+  },
+  "mm7_pending": {
+    "fix_chest_packing": "OWNER-DECISIONS-2026-12-22.md B15 authorizes quest items first. MM7 value sorting and compact placement have no separate decision located",
+    "fix_steep_slope_climbing": "OWNER-DECISIONS-2026-12-22.md #12 and B46 authorize standing-party slide and ramp contact. Reduced uphill resistance in MM7 has no separate decision located",
+    "fix_stationary_light_spam": "Diagnostics only. Review the shared logging scope",
+    "fix_standing_run_recovery": "a5d1eaa24 cites intended recovery and MM8 as reference. The separate MM7 default change lacks an owner decision",
+    "fix_unimplemented_monster_spells": "4f8208a58 documents native cases and a shared patch policy. The MM7 authored or modded spell choice still needs a separate decision",
+    "fix_credits_scroll_rate": "O23 and 3fce3bf87 state the MM7 and MM8 scope. No separate MM7 decision located",
+    "fix_muted_music_resume": "1f85b4b08 describes the shared correction. No separate MM7 decision located",
+    "fix_numeric_reputation": "P11 and 98b641e21 place it in all three Quick Reference screens. No separate MM7 decision located",
+    "fix_outdoor_model_walk_sound": "49bc47b9c applies to all three games. No separate MM7 decision located",
+    "fix_right_click_dialog_exit": "11b0cc692 also requires the opt-in ExitDialogsWithRightButton. No separate MM7 decision located",
+    "fix_right_click_hints": "P17 and 11b0cc692 implemented shared hints. B75 declines only the two combat modes",
+    "fix_right_click_inventory_tint": "P17 and 11b0cc692 implemented shared tint. B75 declines only the two combat modes"
+  },
+  "reviewed_gates": [
+    {
+      "flag": "fix_chest_overflow",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "binding->overflow = engine->config->gameplay.FixChestOverflow.value()"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "binding->title = GameTitle::MM6;"
+      }
+    },
+    {
+      "flag": "fix_chest_vertical_placement",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "const bool vertical = engine->config->gameplay.FixChestVerticalPlacement.value();"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "if (pParty->pPickedItem.itemId != ITEM_NULL && engine->gameTitle() == GameTitle::MM8) { if (putHeldItemIntoMM8Chest(chest))"
+      }
+    },
+    {
+      "flag": "fix_condition_spells",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "cast.cureWindow = engine->config->gameplay.FixConditionSpells.value()"
+      },
+      "gate": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))"
+      }
+    },
+    {
+      "flag": "fix_credits_scroll_rate",
+      "titles": [
+        "MM7",
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UICredits.cpp",
+        "code": "const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value();"
+      },
+      "gate": {
+        "path": "src/GUI/UI/UICredits.cpp",
+        "code": "frameRect); return; } const bool fixedRate"
+      }
+    },
+    {
+      "flag": "fix_door_state_switch",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "engine->config->gameplay.FixDoorStateSwitch.value()) {"
+      },
+      "gate": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "const bool mm8 = engine && engine->gameTitle() == GameTitle::MM8;"
+      }
+    },
+    {
+      "flag": "fix_event_trigger_headers",
+      "titles": [
+        "MM6",
+        "MM7"
+      ],
+      "read": {
+        "path": "src/Engine/Evt/EvtInterpreter.cpp",
+        "code": "if (engine->config->gameplay.FixEventTriggerHeaders.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Evt/EvtInterpreter.cpp",
+        "code": "case EVENT_OnMapLeave: if (engine->gameTitle() == GameTitle::MM8) break;"
+      }
+    },
+    {
+      "flag": "fix_item_generation",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Tables/ItemTable.cpp",
+        "code": "const auto mode = engine->config->gameplay.FixItemGeneration.value()"
+      },
+      "gate": {
+        "path": "src/Engine/Tables/ItemTable.cpp",
+        "code": "if (mm8Typed) { if (mm8LevelSevenScroll && possibleItems.empty())"
+      }
+    },
+    {
+      "flag": "fix_mm8_arena_torches",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/MM7SessionMods.cpp",
+        "code": "if (!engine->config->gameplay.FixMM8ArenaTorches.value())"
+      },
+      "gate": {
+        "path": "src/GUI/UI/MM7SessionMods.cpp",
+        "code": "void GUIWindow_MM7SessionMods::Update() { if (engine->gameTitle() == GameTitle::MM8)"
+      }
+    },
+    {
+      "flag": "fix_mm8_clubs_generation",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Tables/ItemTable.cpp",
+        "code": "const bool emptyNativeClub = mm8Typed && uTreasureType == RANDOM_ITEM_CLUB && !engine->config->gameplay.FixMM8ClubsGeneration.value();"
+      },
+      "gate": {
+        "path": "src/Engine/Tables/ItemTable.cpp",
+        "code": "const bool mm8Typed = engine && engine->gameTitle() == GameTitle::MM8;"
+      }
+    },
+    {
+      "flag": "fix_mm8_empty_event_targets",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Evt/EvtInterpreter.cpp",
+        "code": "if (!engine->config->gameplay.FixMM8EmptyEventTargets.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Evt/EvtInterpreter.cpp",
+        "code": "if (slot >= pParty->pCharacters.size()) { if (engine->gameTitle() != GameTitle::MM8)"
+      }
+    },
+    {
+      "flag": "fix_mm8_flute_sound",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/Character.cpp",
+        "code": "pAudioPlayer->playUISound(mm8::fluteSound(engine->config->gameplay.FixMM8FluteSound.value()));"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Character.cpp",
+        "code": "if (engine->gameTitle() == GameTitle::MM8) { useMM8MiscItem(playerAffected, targetCharacter);"
+      }
+    },
+    {
+      "flag": "fix_mm8_inactive_scroll_readers",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/Character.cpp",
+        "code": "const bool refusesInactive = !mm8 || engine->config->gameplay.FixMM8InactiveScrollReaders.value();"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Character.cpp",
+        "code": "const bool mm8 = engine->gameTitle() == GameTitle::MM8; const bool refusesInactive"
+      }
+    },
+    {
+      "flag": "fix_mm8_necromancers_guild_slit",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "if (engine->config->gameplay.FixMM8NecromancersGuildSlit.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "if (mm8) { deserialize(baseBlob, &location); reconstruct(location, this); textureMM8NecromancersGuild(filename, faces);"
+      }
+    },
+    {
+      "flag": "fix_mm8_necromancers_guild_furniture",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "if (engine->config->gameplay.FixMM8NecromancersGuildFurniture.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "if (mm8) { deserialize(baseBlob, &location); reconstruct(location, this); textureMM8NecromancersGuild(filename, faces);"
+      }
+    },
+    {
+      "flag": "fix_mm8_notes_page_fit",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/Books/AutonotesBook.cpp",
+        "code": "if (isMM8 && engine->config->gameplay.FixMM8NotesPageFit.value()"
+      },
+      "gate": {
+        "path": "src/GUI/UI/Books/AutonotesBook.cpp",
+        "code": "const bool isMM8 = engine->gameTitle() == GameTitle::MM8;"
+      }
+    },
+    {
+      "flag": "fix_mm8_remember_save_slots",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UISaveLoad.cpp",
+        "code": "if (engine->config->gameplay.FixMM8RememberSaveSlots.value() && remembered"
+      },
+      "gate": {
+        "path": "src/GUI/UI/UISaveLoad.cpp",
+        "code": "if (engine->gameTitle() == GameTitle::MM8) { frameRect = Recti(0, 0, 640, 480); _slots = loadMenuSlots(true); preselectMM8Slot"
+      }
+    },
+    {
+      "flag": "fix_mm8_silent_npc_greeting_saves",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Engine.cpp",
+        "code": "config->gameplay.FixMM8SilentNpcGreetingSaves.value())};"
+      },
+      "gate": {
+        "path": "src/Engine/Engine.cpp",
+        "code": "if (gameTitle() == GameTitle::MM8) _mm8SessionResources = loadMM8SessionResources"
+      }
+    },
+    {
+      "flag": "fix_starburst",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "cast.starburstRangeFix = engine->config->gameplay.FixStarburst.value();"
+      },
+      "gate": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))"
+      }
+    },
+    {
+      "flag": "fix_travel_spells",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "if (engine->config->gameplay.FixTravelSpells.value()) { mm6::pendingTownPortalRecovery()"
+      },
+      "gate": {
+        "path": "src/Engine/Spells/CastSpellInfo.cpp",
+        "code": "castMM6TownPortal(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime);"
+      }
+    },
+    {
+      "flag": "fix_unopened_chest_artifacts",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "if (!allArtifactsModEnabled() && mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Graphics/Indoor.cpp",
+        "code": "const bool mm8 = engine->gameTitle() == GameTitle::MM8;"
+      }
+    },
+    {
+      "flag": "fix_unopened_chest_artifacts",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "if (engine->config->gameplay.FixUnopenedChestArtifacts.value() && id >= 500"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Chest.cpp",
+        "code": "static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoice)"
+      }
+    },
+    {
+      "flag": "fix_infinite_scrolls",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/MM6ItemUse.cpp",
+        "code": "const bool fix = engine->config->gameplay.FixInfiniteScrolls.value();"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/Character.cpp",
+        "code": "if (engine->gameTitle() == GameTitle::MM6) { mm6::useHeldScroll(targetCharacter, isPortraitClick);"
+      }
+    },
+    {
+      "flag": "fix_infinite_scrolls",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Objects/MM6ItemUse.cpp",
+        "code": "if (engine->config->gameplay.FixInfiniteScrolls.value())"
+      },
+      "gate": {
+        "path": "src/Engine/Objects/MM6ItemUse.cpp",
+        "code": "namespace mm6 {"
+      }
+    },
+    {
+      "flag": "fix_item_generation",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Evt/MM6GiveItemEvent.cpp",
+        "code": "const ItemKindRoll kindRoll = engine->config->gameplay.FixItemGeneration.value()"
+      },
+      "gate": {
+        "path": "src/Engine/Evt/MM6GiveItemEvent.cpp",
+        "code": "namespace mm6 {"
+      }
+    },
+    {
+      "flag": "fix_spells_cost",
+      "titles": [
+        "MM6"
+      ],
+      "read": {
+        "path": "src/Engine/Spells/MM6SpellRules.cpp",
+        "code": "return spellManaRecovery(spellId, mastery, engine->config->gameplay.FixSpellsCost.value()"
+      },
+      "gate": {
+        "path": "src/Engine/Spells/MM6SpellRules.cpp",
+        "code": "namespace mm6 {"
+      }
+    }
+  ],
+  "shared_fixes": {
+    "indoor-minimap-reset": {
+      "path": "src/Engine/Graphics/Viewport.cpp",
+      "code": "uMinimapZoom = 1024;",
+      "change": "c3b62f563 resets indoor zoom on load",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B1 and B30"
+    },
+    "outdoor-standing-slope-slide": {
+      "path": "src/Engine/Graphics/Outdoor.cpp",
+      "code": "if (partyAtHighSlope && partyNotOnModel)",
+      "change": "e7fb2dbba ports standing slope slide",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #12 and #71, with B46 retaining the slide"
+    },
+    "under-floor-arrivals": {
+      "path": "src/Engine/PartyPlacement.cpp",
+      "code": "if (floorFaceId != -1 && floorZ > pos.z)",
+      "change": "19dfbcca1 bumps an arrival position onto the indoor floor",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #72"
+    },
+    "floor-burst-sight": {
+      "path": "src/Engine/Objects/Actor.cpp",
+      "code": "static Vec3f aoeSightPoint(",
+      "change": "b4f5961b0 checks sight from the burst center",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #12"
+    },
+    "fullscreen-movie-resume": {
+      "path": "src/Media/MediaPlayer.cpp",
+      "code": "void MPlayer::Unload()",
+      "change": "25fb6d2fe resumes time and music after a movie",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #12"
+    },
+    "quest-items-first": {
+      "path": "src/Engine/Objects/Chest.cpp",
+      "code": "std::ranges::stable_partition(order,",
+      "change": "f48b206ab puts quest items first in chests",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B15"
+    },
+    "corpse-loot-in-water": {
+      "path": "src/Engine/Graphics/Collisions.cpp",
+      "code": "if (!actor.keepsCorpse())",
+      "change": "f48b206ab preserves corpse owners in water",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B16"
+    },
+    "chest-reroll-retention": {
+      "path": "src/Engine/Objects/Chest.cpp",
+      "code": "if (entry->chestRerollSource == source && !isSpawnableArtifact(entry->itemId))",
+      "change": "8d142d348 retains rolled artifacts across chest rerolls",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B3"
+    },
+    "artifact-uniqueness": {
+      "path": "src/Engine/Objects/Item.cpp",
+      "code": "const bool unavailable = pParty->isArtifactGenerated[i] || (collectionMode && pParty->isArtifactCollected[i]);",
+      "change": "eab319ae8 prevents a second copy of an existing artifact",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B18 and B53"
+    },
+    "artifact-refill-with-mod": {
+      "path": "src/Engine/Objects/RefillArtifacts.cpp",
+      "code": "void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept)",
+      "change": "6eb8c6681 retains artifacts through refills while the mod is on",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B20 correction"
+    },
+    "artifact-minimap-dots": {
+      "path": "src/GUI/UI/UIGame.cpp",
+      "code": "if (!std::ranges::any_of(chest.inventory.entries(), isArtifact))",
+      "change": "9ae40d1ec marks artifact loot and chests with the mod on",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B21 and B22"
+    },
+    "wromthrax-refill": {
+      "path": "src/Engine/Objects/RefillArtifacts.cpp",
+      "code": "settleRespawnedCarriedArtifacts(",
+      "change": "665729ac9 removes the second artifact from the respawned carrier",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B22"
+    },
+    "corpse-roll-at-inspection": {
+      "path": "src/Engine/Objects/Actor.cpp",
+      "code": "bool Actor::mayRollArtifactLoot() const",
+      "change": "87aa8fc2a retains eligible corpses while deferring the roll",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B68"
+    },
+    "world-map-page": {
+      "path": "src/GUI/UI/Books/MapBook.cpp",
+      "code": "void GUIWindow_MapBook::showWorldMap(bool show)",
+      "change": "3a5fad04a adds a world map page",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B14, third round"
+    },
+    "leave-message-timing": {
+      "path": "src/GUI/UI/UIStatusBar.cpp",
+      "code": "void StatusBar::endMapLoad()",
+      "change": "497fbcba1 starts the message timer after map load and lets a click dismiss it. B9 describes the behavior in the MM8 round. MM7 approval remains open"
+    },
+    "outward-item-velocity": {
+      "path": "src/Engine/Objects/SpriteObject.cpp",
+      "code": "if (dotp < 0)",
+      "change": "5fb1b49f4 cancels only inward velocity on a steep slope"
+    },
+    "dead-actor-collision": {
+      "path": "src/Engine/Graphics/Collisions.cpp",
+      "code": "const bool reacts = actor.aiState != Dying && actor.aiState != Dead;",
+      "change": "72fe3859a prevents collision reactions on dying and dead actors including restored MM7 corpses",
+      "count": 2
+    },
+    "outdoor-terrain-endpoints": {
+      "path": "src/Engine/Graphics/OutdoorTerrain.cpp",
+      "code": "assert(lpos >= 0 && lpos <= 512);",
+      "change": "0a27840d3 accepts the exact rounded terrain edge"
+    },
+    "arcomage-reserved-rows": {
+      "path": "src/Engine/Mods/ArcomageArtifacts.cpp",
+      "code": "void initializeArtifacts(ItemTable *table, GameTitle title)",
+      "change": "ba8dad75c refuses occupied reserved ring rows"
+    },
+    "ramp-fall-damage": {
+      "path": "src/Engine/Graphics/Indoor.cpp",
+      "code": "const bool isStanding = pParty->pos.z <= floorZ + 1 + rampLift;",
+      "change": "77fd45885 counts ramp sphere support before computing falls",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #12 and #71"
+    },
+    "outdoor-strafe": {
+      "path": "src/Engine/Graphics/Outdoor.cpp",
+      "code": "partyInputSpeed.x -= dx / 2;",
+      "change": "d392734b5 applies half-speed outdoor strafe",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #79"
+    },
+    "mm7-tunnels-arrival": {
+      "path": "src/Engine/MM7/MM7DataFixes.cpp",
+      "code": "if (ascii::noCaseEquals(filename, \"d36.evt\"))",
+      "change": "5e2dd21d1 repairs the original MM7 Tunnels to Eeofol arrival",
+      "decision": "OWNER-DECISIONS-2026-12-22.md #73"
+    },
+    "mm7-architect-ring-refill": {
+      "path": "src/Engine/Mods/ArcomageArtifacts.cpp",
+      "code": "std::optional<StoredArchitectRing> storedArchitectRing(",
+      "change": "49750b9ca preserves the returned Architect's Ring through refill. B20 approves preservation with the mod on. This code also runs with it off"
+    },
+    "event-opcode-refusal": {
+      "path": "src/Engine/Evt/EvtInstruction.cpp",
+      "code": "throw Exception(\"Unsupported evt opcode {}\", std::to_underlying(ir.opcode));",
+      "change": "f4943b779 refuses unsupported group opcodes during load including in MM7 mods"
+    },
+    "terrain-reach": {
+      "path": "src/Engine/Graphics/Vis.cpp",
+      "code": "if (!reachable && only_reachable)",
+      "change": "60fd9ba5a limits terrain obstruction while allowing billboard hits",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B41 and B54"
+    }
+  },
+  "off_routes": {
+    "fix_credits_scroll_rate": {
+      "test": "MM8KeyBindings.CreditsScrollAtTheSamePaceAcrossFrameRates",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_KeyBindings.cpp",
+        "code": "engine->config->gameplay.FixCreditsScrollRate.setValue(fixed);"
+      },
+      "checks": [
+        "checkCreditsScrollRate(game, test, tapes);"
+      ]
+    },
+    "fix_half_height_spell_aim": {
+      "test": "MM8MonsterImpacts.DragonAttackCorrectionHitsNativeSmallRatWithoutChangingTallTarget",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp",
+        "code": "engine->config->gameplay.FixHalfHeightSpellAim.setValue(fix);"
+      },
+      "checks": [
+        "for (bool fix : {false, true})",
+        "dragonAttack(game, test, charTapes, actorTapes, tapes, fix, model, height);"
+      ]
+    },
+    "fix_haste_dead_weak_members": {
+      "test": "MM8SharedSpells1.HasteWithDeadWeakMember",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SpellsC1.cpp",
+        "code": "engine->config->gameplay.FixHasteDeadWeakMembers.setValue(fix);"
+      },
+      "checks": [
+        "for (bool fix : {true, false})",
+        "EXPECT_EQ(hasteTape, tape(fix));"
+      ]
+    },
+    "fix_mm8_acid_burst": {
+      "test": "MM8SharedSpells1.AcidBurstRealBookImpactUsesWaterResistanceOnlyWithGrayFaceFixEnabled",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SpellsC1.cpp",
+        "code": "engine->config->gameplay.FixMM8AcidBurst.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "const bool immune = fixed == waterImmune;",
+        "EXPECT_LT(hp.back(), 1000);"
+      ]
+    },
+    "fix_mm8_acid_enchantment": {
+      "test": "MM8GrayFaceConsumers.AcidEnchantmentUsesBodyByDefaultAndNativeWaterOnlyWhenDisabledOnActualHits",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceConsumers.cpp",
+        "code": "engine->config->gameplay.FixMM8AcidEnchantment.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "const bool usesBody = enchantment != 15 || fixed;",
+        "EXPECT_EQ(hp, tape(10000, 10000 - expected));"
+      ]
+    },
+    "fix_mm8_additional_monster_projectiles": {
+      "test": "MM8MonsterProjectiles.ThreeExplicitSpellSourcesCompleteActualAIWindupAndImpactWhileNativeOffReturnsWithoutEffect",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8MonsterProjectiles.cpp",
+        "code": "engine->config->gameplay.FixMM8AdditionalMonsterProjectiles.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "scene(game, sample, fixed, {}, &prepared[fixed])"
+      ]
+    },
+    "fix_mm8_arena_torches": {
+      "test": "MM8Arena.WallTorchesBurnWithMM7Art",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Arena.cpp",
+        "code": "engine->config->gameplay.FixMM8ArenaTorches.setValue(fixed);"
+      },
+      "checks": [
+        "Case{false, true}",
+        "reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);",
+        "EXPECT_EQ(drawn, tape(lit));"
+      ]
+    },
+    "fix_mm8_book_tabs": {
+      "test": "MM8CodexBooks.DisabledSideTabsKeepKeyNavigationWithoutDrawingOrClickTargets",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexBooks.cpp",
+        "code": "engine->config->gameplay.FixMM8BookTabs.setValue(false);"
+      },
+      "checks": [
+        "EXPECT_TRUE(tabs.back().empty());",
+        "EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_MAPS_BOOK, WINDOW_QUEST_BOOK, WINDOW_JOURNAL_BOOK, WINDOW_AUTONOTES_BOOK));"
+      ]
+    },
+    "fix_mm8_buff_duration_text": {
+      "test": "MM8BuffDuration.ActualHeldPortraitPopupShowsTwoNonzeroUnitsWithoutChangingBuffsAndNativeOffRemainsAvailable",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8BuffDuration.cpp",
+        "code": "engine->config->gameplay.FixMM8BuffDurationText.setValue(view.fixed);"
+      },
+      "checks": [
+        "for (const auto &view : views())",
+        "expectPopup(text.back(), left, view.fixed)"
+      ]
+    },
+    "fix_mm8_indoor_fov": {
+      "test": "MM8GFPresentation.MonsterAtTheSideOfTheIndoorViewCanBePointedAt",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFPresentation.cpp",
+        "code": "config.FixMM8IndoorFov.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_MISSES(status, name);"
+      ]
+    },
+    "fix_mm8_light_bolt_undead": {
+      "test": "MM8GrayFaceSpells.LightBoltRealProjectileDoublesOnlyMM8UndeadBeforeResistanceAndLeavesSunrayUnchanged",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceSpells.cpp",
+        "code": "engine->config->gameplay.FixMM8LightBoltUndead.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "if (spell == SPELL_LIGHT_LIGHT_BOLT && nativeMonster == 52 && fixed) damage *= 2;",
+        "EXPECT_EQ(hp.back(), 1000 - damage);"
+      ]
+    },
+    "fix_mm8_monster_corpse_attack": {
+      "test": "MM8MonsterCadence.EarnedActorKillDefersTheNextDecisionByExactlyTheGrayFaceBoundary",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp",
+        "code": "engine->config->gameplay.FixMM8MonsterCorpseAttack.setValue(correction);",
+        "count": 2
+      },
+      "checks": [
+        "EXPECT_EQ(pActors[attacker].aiState == Tethered, correction);"
+      ]
+    },
+    "fix_mm8_monsters_blocking_shots": {
+      "test": "MM8GrayFaceCombat.MonsterShotPassesThroughAnAllyIndoors",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceCombat.cpp",
+        "code": "engine->config->gameplay.FixMM8MonstersBlockingShots.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_MISSES(boltTape, std::string(\"past blocker\"));",
+        "EXPECT_EQ(partyHp.size(), 1);"
+      ]
+    },
+    "fix_mm8_pick_ray": {
+      "test": "MM8GFPresentation.DecorationBottomTakesTheMouseOffCenter",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFPresentation.cpp",
+        "code": "config.FixMM8PickRay.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_MISSES(status, name);",
+        "EXPECT_EQ(stats.delta(), 0);"
+      ]
+    },
+    "fix_mm8_protection_from_magic_poison": {
+      "test": "MM8ProtectionPoison.ActualProtectionChargesKeepCorrectedDefaultAndVerifiedNativePoisonPolicyDistinct",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ConditionEquipment.cpp",
+        "code": "engine->config->gameplay.FixMM8ProtectionFromMagicPoison.setValue(false);"
+      },
+      "checks": [
+        "EXPECT_TRUE(hero.conditions.has(CONDITION_POISON_WEAK));",
+        "EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC].power, charges - 1);"
+      ]
+    },
+    "fix_mm8_secret_perception": {
+      "test": "MM8SecretPerception.IslandStashChecksPerceptionRatherThanRepair",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp",
+        "code": "secret->setString(fixed ? \"true\" : \"false\");"
+      },
+      "checks": [
+        "Policy{false, true, false}",
+        "beginSecretPerception(game, secret, policy.secret, policy.skills)",
+        "EXPECT_EQ(found, expected ? tape(false, true) : tape(false));"
+      ]
+    },
+    "fix_mm8_spear_replacement": {
+      "test": "MM8EquipmentSelection.LowSpearMainHandReplacementUsesFixWithoutLosingEitherNativeOwner",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp",
+        "code": "engine->config->gameplay.FixMM8SpearReplacement.setValue(fix);",
+        "count": 2
+      },
+      "checks": [
+        "for (bool fix : {true, false})",
+        "EXPECT_EQ(equipment_selection::inventory(), before);"
+      ]
+    },
+    "fix_mm8_transport_leave_event": {
+      "test": "MM8TransportLifecycle.PaidBoatAndStableLeaveOnceAfterParkingBeforeHealingAndNativeOffOrRefusalDoNotLeave",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8TransportLifecycle.cpp",
+        "code": "engine->config->gameplay.FixMM8TransportLeaveEvent.setValue(sample.fixed);"
+      },
+      "checks": [
+        "Case{true, false, false}",
+        "EXPECT_EQ(leave.calls, sample.fixed && !sample.poor ? 1 : 0);"
+      ]
+    },
+    "fix_mm8_trash_perception": {
+      "test": "MM8TrashPerception.NativeHeapChecksTheSelectedSkillForDiseaseButGrantsOneRewardInEitherPolicy",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8MissileDataTestHelpers.h",
+        "code": "engine->config->gameplay.FixMM8TrashPerception.setValue(trash);"
+      },
+      "checks": [
+        "Policy{false, true, false}",
+        "md::begin(game, true, policy.trash, policy.skills)",
+        "md::collectTrash(game, policy.checksPerception, perception, repair)"
+      ]
+    },
+    "fix_mm8_wasted_item_potions": {
+      "test": "MM8ItemEffects.EnchantingPotionsUseNativeCrossbowsAndExpiryWithDefaultAndVanillaRefusalCosts",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ItemEffects.cpp",
+        "code": "engine->config->gameplay.FixMM8WastedItemPotions.setValue(fixed); for (int id"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "potionAttempt(game, static_cast<ItemId>(1), false, fixed, refusal)"
+      ]
+    },
+    "fix_mm8_water_damage": {
+      "test": "MM8WaterDamage.DefaultWaterAndVanillaFireUseEachOccupiedMembersOwnResistance",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8SpellsSF.cpp",
+        "code": "engine->config->gameplay.FixMM8WaterDamage.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_EQ(pParty->pCharacters[slot].health, health[slot] - (protectedMember ? 0 : damage[slot]))"
+      ]
+    },
+    "fix_monster_missiles": {
+      "test": "MM8MissileAliases.StartupParsedOriginalAttackTwoAliasesReachRealWindupFlightAndContact",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8MissileAliases.cpp",
+        "code": "engine->config->gameplay.FixMonsterMissiles.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "const bool launches = fixed || canonical;",
+        "EXPECT_EQ(hp.delta(), 0);"
+      ]
+    },
+    "fix_right_click_hints": {
+      "test": "MM8InputSurfaces.HeldRightClickShowsLiveHintsAndRestoresAnUnexpiredMessage",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
+        "code": "auto &option = engine->config->gameplay.FixRightClickHints;"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "option.setValue(fixed);",
+        "EXPECT_EQ(status.back(), fixed ? maps : event);"
+      ]
+    },
+    "fix_right_click_inventory_tint": {
+      "test": "MM8InputSurfaces.HeldRightClickTintsAnUnidentifiedBackpackItem",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
+        "code": "auto &heldTint = engine->config->gameplay.FixRightClickInventoryTint;"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "heldTint.setValue(fixed);",
+        "EXPECT_NO_FATAL_FAILURE(expectTint(fixed ? colorTable.Green : colorTable.White));"
+      ]
+    },
+    "fix_stronger_shorter_buff": {
+      "test": "MM8StrongerBuffs.PotionThenShorterLearnedBlessUsesSwitchAndRetainedPortraitRecipient",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8StrongerBuffs.cpp",
+        "code": "engine->config->gameplay.FixStrongerShorterBuff.setValue(fix);",
+        "count": 2
+      },
+      "checks": [
+        "for (bool fix : {true, false})",
+        "EXPECT_EQ(after, potion);"
+      ]
+    },
+    "fix_travel_speech_delay": {
+      "test": "MM8Transport.StableAndBoatLeaveWhenTheFarewellEnds",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Transport.cpp",
+        "code": "auto &option = engine->config->gameplay.FixTravelSpeechDelay;"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "option.setValue(fixed);",
+        "const int expected = fixed ? farewell : original;",
+        "EXPECT_GE(departure->tick - booked->tick, expected - 32);"
+      ]
+    }
+  },
+  "effects": {
+    "B26 trash campaign script": {
+      "test": "MM8TrashPerception.NativeHeapChecksTheSelectedSkillForDiseaseButGrantsOneRewardInEitherPolicy",
+      "checks": [
+        "Policy{true, false, false}",
+        "md::collectTrash(game, policy.checksPerception, perception, repair)"
+      ]
+    },
+    "B26 secret campaign script": {
+      "test": "MM8SecretPerception.IslandStashChecksPerceptionRatherThanRepair",
+      "checks": [
+        "Policy{true, false, false}",
+        "EXPECT_EQ(found, expected ? tape(false, true) : tape(false));"
+      ]
+    },
+    "S30 fresh profile": {
+      "test": "MM8EventSkillsProfile.DISABLED_VerifyRetainedProfile",
+      "checks": [
+        "FixMM8EventSkills.setValue(false)",
+        "event_fix_test::expectSkills"
+      ]
+    }
+  },
+  "features": {
+    "P1": {
+      "default": "On by default. Condition priority can be toggled",
+      "settings": {
+        "alternative_condition_priorities": "true"
+      }
+    },
+    "P2": {
+      "default": "Always active in MM8. The native stat owner also supplies the stats label",
+      "test": "MM8GFPresentation.StatsUseOneNativeConditionWhilePortraitPriorityRemainsIndependent"
+    },
+    "P3": {
+      "default": "On by default. Recovering selection and ready-member Attack dispatch share their fix",
+      "settings": {
+        "fix_mm8_inactive_players_acting": "true"
+      }
+    },
+    "P4": {
+      "default": "Always active in MM8. Ordinary house topic selection keeps the open room movie",
+      "test": "MM8Round52Media.PromotionKeepsTheRoomMovieWithoutAFullscreenMovie"
+    },
+    "P5": {
+      "default": "The wand breaks by default. Opt in to destruction",
+      "settings": {
+        "destroy_discharged_wands": "false"
+      }
+    },
+    "P6": {
+      "default": "On by default. An ineffective pure-stat potion stays in hand",
+      "settings": {
+        "fix_wasted_black_potion": "true"
+      }
+    },
+    "P7": {
+      "default": "On by default. Invalid item targets preserve the potion",
+      "settings": {
+        "fix_mm8_wasted_item_potions": "true"
+      }
+    },
+    "P8": {
+      "default": "On by default. Eligible artifacts can be hardened",
+      "settings": {
+        "fix_mm8_harden_artifacts": "true"
+      }
+    },
+    "P9": {
+      "default": "On by default. Safe water support permits Rest",
+      "settings": {
+        "fix_mm8_rest_on_water": "true"
+      }
+    },
+    "P10": {
+      "default": "On by default under Extended Monster Info. Only permitted resistance rows are numeric",
+      "settings": {
+        "extended_monster_info": "true"
+      }
+    },
+    "P11": {
+      "default": "Recovery is always shown in Attack and Shoot descriptions. Numeric reputation defaults on",
+      "settings": {
+        "fix_numeric_reputation": "true"
+      }
+    },
+    "P12": {
+      "default": "On by default. The release-style steep terrain force is optional",
+      "settings": {
+        "fix_steep_slope_climbing": "true"
+      }
+    },
+    "P13": {
+      "default": "Both options default on. Packed chest generation and column-first held-item deposits are independent",
+      "settings": {
+        "fix_chest_packing": "true",
+        "fix_chest_vertical_placement": "true"
+      }
+    },
+    "P14": {
+      "default": "On by default. Farewell timing falls back to the fixed delay when no cue is available",
+      "settings": {
+        "fix_travel_speech_delay": "true"
+      }
+    },
+    "P15": {
+      "default": "On by default. Door action 3 switches direction while moving",
+      "settings": {
+        "fix_door_state_switch": "true"
+      }
+    },
+    "P16": {
+      "default": "Unavailable in MM8. Opcode 69 is admitted only in MM6",
+      "anchors": [
+        {
+          "path": "src/Engine/Evt/EvtInstruction.cpp",
+          "code": "case EVENT_RefundChestArtifacts: if (gameTitle != GameTitle::MM6)"
+        }
+      ]
+    },
+    "P17": {
+      "default": "Keyboard dialogs active. Held hints and tint default on. Dialog Escape is opt-in and requires the fix. Attack Spell and Shooter Mode declined by OWNER-DECISIONS-2026-12-22.md B75",
+      "settings": {
+        "fix_right_click_hints": "true",
+        "fix_right_click_inventory_tint": "true",
+        "fix_right_click_dialog_exit": "true",
+        "exit_dialogs_with_right_button": "false"
+      },
+      "anchors": [
+        {
+          "path": "src/Application/GameWindowHandler.cpp",
+          "code": "engine->config->gameplay.FixRightClickDialogExit.value() && engine->config->gameplay.ExitDialogsWithRightButton.value()"
+        }
+      ]
+    }
+  }
+}

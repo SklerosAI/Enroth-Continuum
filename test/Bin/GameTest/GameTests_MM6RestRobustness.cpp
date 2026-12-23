@@ -6,6 +6,7 @@
 #include "Application/GameConfig.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -145,4 +146,33 @@ GAME_TEST(MM7Rest, WaitAndEscapeInOneFrame) {
 
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_REST, SCREEN_GAME));
     EXPECT_EQ(deathsTape, tape(0));
+}
+
+GAME_TEST(MM7Rest, FarHostileMonsterDoesNotStopRest) {
+    // A hostile monster more than about 46000 units from the party overflowed the distance check and counted as near,
+    // so the party couldn't rest anywhere on the map.
+    auto screenTape = tapes.screen();
+    game.startNewGame();
+    game.spawnMonster(pParty->pos + Vec3f(-33000, -33000, 0), static_cast<MonsterId>(1), SPAWN_DUMMY); // Near the map's corner.
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+
+    EXPECT_EQ(screenTape, tape(SCREEN_REST));
+}
+
+GAME_TEST(MM7Rest, NearHostileMonsterStopsRest) {
+    // A hostile monster next to the party keeps it from resting.
+    auto screenTape = tapes.screen();
+    auto statusTape = tapes.statusBar();
+    game.startNewGame();
+    game.spawnMonster(pParty->pos + Vec3f(1000, 0, 0), static_cast<MonsterId>(1), SPAWN_DUMMY);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR));
 }

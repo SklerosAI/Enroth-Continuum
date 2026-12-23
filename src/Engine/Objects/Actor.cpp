@@ -4,6 +4,7 @@
 #include <array>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 #include <deque>
 #include <string>
 #include <utility>
@@ -3986,7 +3987,8 @@ bool CheckActors_proximity() {
         for_x = actor.pos.x - pParty->pos.x;
         for_y = actor.pos.y - pParty->pos.y;
         for_z = actor.pos.z - pParty->pos.z;
-        if (Vec3i(for_x, for_y, for_z).length() < distance) {
+        const int64_t lengthSqr = static_cast<int64_t>(for_x) * for_x + static_cast<int64_t>(for_y) * for_y + static_cast<int64_t>(for_z) * for_z;
+        if (lengthSqr < static_cast<int64_t>(distance) * distance) {
             if (actor.aiState != Dead) {
                 if (actor.aiState != Dying &&
                     actor.aiState != Removed &&

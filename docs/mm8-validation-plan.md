@@ -338,6 +338,78 @@ Actual physical input, heard audio and long-session acceptance remain owner/plat
 The shared plan defines distinct-surface captures, transaction invariants, diagnostic/replay limits, compatible cache
 use and helper-only delivery. It adds no new dependency or mandatory broad test round to a planning change.
 
+#### Final campaign and import (VERIFY-10)
+
+Keep the fresh campaign, its relaunch checkpoints and original-save continuation as three evidence entries.
+Start the fresh route with [the opening writer](../test/Bin/GameTest/GameTests_MM8JourneyProfile.cpp). The
+[regional](../test/Bin/GameTest/GameTests_MM8RegionalJourneyProfile.cpp),
+[dungeon](../test/Bin/GameTest/GameTests_MM8DungeonJourneyProfile.cpp),
+[letter](../test/Bin/GameTest/GameTests_MM8EarlyQuestProfile.cpp),
+[earned progression](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp) and
+[council](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp) tests extend that coverage. The
+[late campaign chain](../test/Bin/GameTest/GameTests_MM8FreshCampaignProfile.cpp) starts from a council-unlocked
+save and has branches for both alliance choices in each rival pair. Use the
+[campaign ledger](../tools/mm8_campaign_ledger.py) to map routes and endings. Record warps, granted prerequisites,
+damage protection and any uncovered segment beside the actual inputs. Keep separate branches from the checkpoints
+before the alliance choices. For early, middle and late relaunches, check that the new process loads the preceding
+checkpoint, continues through input, preserves the expected save bytes and records the next checkpoint.
+
+Run each exact [original-save case](../test/Bin/GameTest/GameTests_MM8OriginalSaves.cpp) with the private fixture
+setting in [testing](testing.md#environment-variables). Record the original game's starting state, the player
+action and its persisted result, the fresh-process reload of the derivative and preservation of the original bytes.
+The menu load and resave control holds the party and balances at the same checkpoint. Record actual progression
+and a fresh-process derivative reload separately for each supported import state under review.
+
+#### Vanilla and enabled configurations (VERIFY-11)
+
+Record effective launch settings, profile options, fix flags and loaded definitions in each selection. Distinguish
+the optional-mods-off baseline from shipped defaults. In particular, explicitly turn the horseshoe option off
+for the native two-point control. The [mod selector tests](../src/Engine/Mods/MM8ModSelection_ut.cpp) and
+[Session mods and mixed-roster tests](../test/Bin/GameTest/GameTests_MM8Round52Mods.cpp) cover distinct settings and
+individual interactions. Use an independent startup for startup-bound options.
+
+Tie each configuration to the relevant transactions in the [mod requirements](mm8-mods-and-custom-characters.md).
+Include individual features, pairs sharing state or eligibility, high-risk triples and the required features
+enabled together. Use the [Fortune, Artifacts and Storage chain](../test/Bin/GameTest/GameTests_MM8FortuneStorageProfile.cpp)
+for refill, travel and file boundaries. Use the mixed-roster case for equipment, portraits and horseshoe rewards,
+with both class options enabled so its body executes. Retain separate evidence for the loaded class and appearance
+packs and for the save/reload and campaign actions required under the combined configurations.
+
+#### Hidden full-frame and owner review (VERIFY-12 and VERIFY-13)
+
+Build the private surface list from the candidate's changes, including related controls and title callers. For
+each row record the exact [admitted capture filter](../test/Bin/GameTest/GameTestMain.cpp), configuration, scene,
+expected frames, actual frame paths and review verdict. Start with the
+[screen matrix](../test/Bin/GameTest/GameTests_MM8Round52UI.cpp),
+[interface matrix](../test/Bin/GameTest/GameTests_MM8InterfaceCapture.cpp) and
+[street and service matrix](../test/Bin/GameTest/GameTests_MM8Taverns.cpp). Use the dedicated
+[capture filters](testing.md#hidden-frame-captures) where a matrix leaves out an affected state.
+Review the full frame for text, clipping, layers, highlights and hit areas. Include populated book pages with
+page turns, the fifth portrait and empty slots, modal backgrounds and the neighboring controls. Exercise input
+through the associated regular tests, including edge clicks, cancellation and disabled controls.
+
+On the installed candidate, the owner records physical keyboard and mouse input, focus away and back,
+windowed/fullscreen and Retina behavior, audible music, voice and effects, and room and fullscreen movies
+through skip and normal return. The owner records extended play through travel, combat and services, ordinary
+save, Quit, relaunch and continued movement or quest action from the loaded save. Record the Mac display mode,
+settings, installed helper identity, exact observations and any failures in the private acceptance record.
+
+#### Candidate identity and closeout (VERIFY-15 and VERIFY-16)
+
+Bind the test and Release build records to one clean committed source revision and tree. Record dependency and
+configuration identities, the test executable hashes, test receipts with enabled and deferred cases, and the signed
+staged Atlas and per-helper identities. Follow [Atlas assembly](build-and-dev-setup.md#atlas-assembly-and-title-preservation)
+and the [release verification procedure](releases.md#how-a-release-is-built-and-checked). Compare the staged and
+installed bundle and check the strict signature after replacement. Record the executable that Atlas actually
+launched and its title and profile routing. Compare protected saves and settings with the verified preinstall
+snapshot and check sibling helper identities.
+
+Use the [checklist evidence](mm8-checklist-evidence.md) and the private candidate record to resolve the full
+original campaign and supported imports, required mods and custom content, durable save boundaries and installed
+acceptance. Record remaining skips, failed or unreviewed checks and pending red controls as open. An older
+playtest or a subsequent source or artifact change requires an applicability check before carrying evidence
+forward. Close the goal once all required entries have passing evidence for the accepted candidate.
+
 ## Compute and execution policy
 
 | Work | Relative cost | When to spend it |

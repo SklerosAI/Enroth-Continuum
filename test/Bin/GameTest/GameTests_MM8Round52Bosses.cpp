@@ -48,6 +48,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
+#include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIDialogue.h"
@@ -579,6 +580,17 @@ void askTopic(EngineController &game, std::string_view map, HouseId house, int n
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
 }
 
+void takeVisibleChestItem(EngineController &game, int chest, ItemId item) {
+    ASSERT_EQ(chestWindow(), chest);
+    const auto entry = vChests[chest].inventory.find(item);
+    ASSERT_TRUE(entry);
+    clickChestCell(game, chest, entry.geometry().topLeft());
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+}
+
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     if (pIndoor->filename == "d46.blv") {
         ASSERT_EQ(pIndoor->faces.at(kEepChestSideFace).eventId, event);
@@ -593,14 +605,7 @@ void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     } else {
         useEventFace(game, event, [chest] { return chestWindow() == chest; });
     }
-    ASSERT_EQ(chestWindow(), chest);
-    const auto entry = vChests[chest].inventory.find(item);
-    ASSERT_TRUE(entry);
-    clickChestCell(game, chest, entry.geometry().topLeft());
-    ASSERT_EQ(pParty->pPickedItem.itemId, item);
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(takeVisibleChestItem(game, chest, item));
 }
 
 void lootCorpse(EngineController &game, int id, ItemId item) {
@@ -633,6 +638,13 @@ void lootCorpse(EngineController &game, int id, ItemId item) {
         last = "the click took nothing";
     }
     throw Exception("Corpse {} gave up no item {}: {}", actorState(id), std::to_underlying(item), last);
+}
+
+int namedBoss(int name) {
+    const auto actor = std::ranges::find(pActors, name, &Actor::uniqueNameIndex);
+    if (actor == pActors.end())
+        throw Exception("No authored actor with unique name {}", name);
+    return actor->id;
 }
 
 } // namespace bosses_test
@@ -873,6 +885,8 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     namespace bt = bosses_test;
     bt::ScopedNoDamage noDamage; // The ogres fight back.
     ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    const QuestBit assignment = static_cast<QuestBit>(119);
+    pParty->_questBits.set(assignment);
     ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "d12.blv"));
     constexpr int cellDoor = 12;
     constexpr int cellDoorId = 2;
@@ -891,6 +905,9 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     auto familyTape = tapes.custom([&] { return std::ssize(bt::standingMatches(family)); });
     auto speakerTape = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : 0; });
     auto portraitTape = charTapes.portrait(0);
+    auto assignmentTape = tapes.questBit(assignment);
+    auto experienceTape = tapes.totalExperience();
+    auto reply = tapes.custom([] { return current_npc_text; });
     test.startTaping();
     game.tick();
     const DungeonFaceInput input = useEventFace(game, cellDoor, [] { return pParty->pCharacters[0].portrait == PORTRAIT_NO; });
@@ -905,6 +922,7 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
         useEventFace(game, cellDoor, speaks);
     }
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
     for (int frame = 0; frame < 100 && door() != DOOR_CLOSED; ++frame)
         game.tick();
@@ -917,6 +935,9 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     EXPECT_EQ(familyTape.size(), 1);
     EXPECT_CONTAINS(speakerTape, 285);
     EXPECT_CONTAINS(portraitTape, PORTRAIT_NO);
+    EXPECT_EQ(assignmentTape, tape(true, false));
+    EXPECT_CONTAINS(experienceTape.adjacentDeltas(), 5000);
+    EXPECT_CONTAINS(reply, pNPCTopics.at(935 - 1).pText);
 }
 
 GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
@@ -1061,6 +1082,320 @@ GAME_TEST(MM8EarnedPromotions, TrollEarnsWarTrollAfterFindingTheHome) {
     EXPECT_EQ(found, tape(false, true));
     EXPECT_EQ(award, tape(false, true));
     EXPECT_EQ(experience.back() - before, 35000);
+}
+
+GAME_TEST(MM8CampaignOptional, UnicornKingDropsTheKeyThatOpensTheVaultOfTime) {
+    // The Unicorn King's corpse gives Emperor Thorn's Key, which opens the Vault of Time and is spent there.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    for (int bit = 186; bit <= 194; ++bit)
+        pParty->_questBits.set(static_cast<QuestBit>(bit));
+    pParty->playing_time = Time::fromDays(5 * 28 + 23) + Duration::fromHours(10); // Midsummer morning.
+    const MapId woods = pMapTable->GetMapInfo("out07.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    game.teleportTo(woods, Vec3f(-20346, 480, 187), 0); // The Ancient Troll Home's outdoor arrival.
+    game.goToGame();
+    const int king = bt::namedBoss(7);
+    for (Actor &actor : pActors)
+        if (actor.id != king)
+            actor.aiState = Removed;
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+
+    constexpr ItemId key = static_cast<ItemId>(661);
+    constexpr ItemId vaultReward = static_cast<ItemId>(504);
+    auto map = tapes.map();
+    auto state = tapes.custom([=]() -> std::optional<AIState> {
+        if (engine->_currentLoadedMapId == woods)
+            return pActors[king].aiState;
+        return std::nullopt;
+    });
+    auto carrier = tapes.custom([=]() -> std::optional<ItemId> {
+        if (engine->_currentLoadedMapId == woods)
+            return pActors[king].carriedItemId;
+        return std::nullopt;
+    });
+    auto experience = tapes.totalExperience();
+    auto looted = tapes.questBit(static_cast<QuestBit>(195));
+    auto keys = tapes.totalItemCount(key);
+    auto chest = tapes.custom([] { return chestWindow(); });
+    auto reward = tapes.totalItemCount(vaultReward);
+    test.startTaping();
+    game.tick();
+    ASSERT_TRUE(bt::standing(pActors[king]));
+    ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, king));
+    ASSERT_EQ(state.back(), Dead);
+    EXPECT_EQ(keys, tape(0));
+    EXPECT_EQ(looted, tape(false));
+    ASSERT_NO_FATAL_FAILURE(bt::lootCorpse(game, king, key));
+    ASSERT_EQ(keys, tape(0, 1));
+
+    ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "out02.odm"));
+    useEventFace(game, 100, [] { return chestWindow() == 19; });
+    ASSERT_NO_FATAL_FAILURE(bt::takeVisibleChestItem(game, 19, vaultReward));
+    test.stopTaping();
+
+    EXPECT_EQ(map, tape(woods, ravenshore));
+    EXPECT_CONTAINS(state, std::optional(Dead));
+    EXPECT_CONTAINS(state, std::optional(Removed));
+    EXPECT_EQ(carrier, tape<std::optional<ItemId>>(key, ITEM_NULL, std::nullopt));
+    EXPECT_GT(experience.delta(), 0);
+    EXPECT_EQ(looted, tape(false, true));
+    EXPECT_EQ(keys, tape(0, 1, 0));
+    EXPECT_EQ(chest, tape(-1, 19, -1));
+    EXPECT_EQ(reward, tape(0, 1));
+}
+
+GAME_TEST(MM8CampaignOptional, SixPirateChestsCanFinishTheTreasureQuestForOneReward) {
+    // Each pirate chest in Ravage Roaming completes the search and the Regna contact pays experience once.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    constexpr int npc = 278;
+    constexpr int event = 249;
+    constexpr QuestBit asked = static_cast<QuestBit>(236);
+    constexpr QuestBit found = static_cast<QuestBit>(168);
+    constexpr ItemId treasure = static_cast<ItemId>(503);
+    const HouseId house = pNPCStats->pNPCData[npc].house;
+
+    auto request = tapes.questBit(asked);
+    auto experience = tapes.totalExperience();
+    auto gold = tapes.gold();
+    auto reply = tapes.custom([] { return current_npc_text; });
+    auto topic = tapes.custom([] { return bt::topicSlot(npc, event); });
+    auto offered = tapes.custom([] {
+        return current_screen_type == SCREEN_HOUSE && pDialogueWindow && currentHouseNpc >= 0 &&
+            currentHouseNpc < std::ssize(houseNpcs) && houseNpcs[currentHouseNpc].npc == &pNPCStats->pNPCData[npc] &&
+            std::ranges::any_of(pDialogueWindow->vButtons, [](const GUIButton *button) {
+                return button->msg == UIMSG_SelectHouseNPCDialogueOption && button->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_1);
+            });
+    });
+    auto owned = tapes.totalItemCount(treasure);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out13.odm", house, npc, event));
+    ASSERT_EQ(request, tape(false, true));
+    EXPECT_CONTAINS(reply, pNPCTopics.at(690 - 1).pText);
+    EXPECT_EQ(experience.size(), 1u);
+    test.stopTaping();
+
+    {
+        auto &noActors = engine->config->debug.NoActors;
+        const bool previous = noActors.value();
+        MM_AT_SCOPE_EXIT(noActors.setValue(previous));
+        noActors.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "out08.odm"));
+    }
+    for (int chest = 10; chest <= 15; ++chest) {
+        SCOPED_TRACE(chest);
+        pParty->_questBits.reset(found); // Each of the six chests must independently finish the search.
+        auto discovered = tapes.questBit(found);
+        auto opened = tapes.custom([] { return chestWindow(); });
+        test.startTaping();
+        game.tick();
+        clickEventFace(game, 81 + chest);
+        ASSERT_EQ(opened.back(), chest);
+        if (chest == 10) {
+            ASSERT_NO_FATAL_FAILURE(bt::takeVisibleChestItem(game, chest, treasure));
+        } else {
+            ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        }
+        test.stopTaping();
+        EXPECT_EQ(discovered, tape(false, true));
+        EXPECT_EQ(opened, tape(-1, chest, -1));
+    }
+
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out13.odm", house, npc, event));
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out13.odm", house));
+    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
+    test.stopTaping();
+    EXPECT_EQ(request, tape(false, true, false));
+    EXPECT_EQ(topic, tape(0, -1));
+    EXPECT_EQ(experience.delta(), 15500);
+    EXPECT_EQ(gold.size(), 1u);
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_CONTAINS(reply, pNPCTopics.at(694 - 1).pText);
+    EXPECT_CONTAINS(offered, true);
+    EXPECT_FALSE(offered.back());
+}
+
+GAME_TEST(MM8CampaignOptional, NamedDenFortressAndLairDefendersPayExperienceAndThePartyCanClaimTheFixedHoard) {
+    // The named defenders award combat experience and the fortress and Yaardrake also have fixed chest rewards.
+    namespace bt = bosses_test;
+    struct Encounter {
+        std::string_view map;
+        int name;
+        int experience;
+        int chestEvent = 0;
+        int chest = -1;
+        ItemId item = ITEM_NULL;
+    };
+    constexpr std::array encounters = {
+        Encounter{"d08.blv", 11, 375},
+        Encounter{"d25.blv", 12, 3000, 82, 1, static_cast<ItemId>(605)},
+        Encounter{"d47.blv", 108, 13000},
+        Encounter{"d48.blv", 109, 12000},
+        Encounter{"d49.blv", 107, 13000, 81, 0, static_cast<ItemId>(542)},
+    };
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    pParty->pCharacters[0].setSkillValue(SKILL_LEARNING, {});
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    for (const Encounter &encounter : encounters) {
+        SCOPED_TRACE(encounter.map);
+        ASSERT_NO_FATAL_FAILURE(bt::arrive(game, encounter.map));
+        const int boss = bt::namedBoss(encounter.name);
+        for (Actor &actor : pActors)
+            if (actor.id != boss)
+                actor.aiState = Removed;
+        auto hp = actorTapes.hp(boss);
+        auto state = actorTapes.aiState(boss);
+        auto experience = tapes.totalExperience();
+        auto recovery = charTapes.isRecovering(0);
+        auto chest = tapes.custom([] { return chestWindow(); });
+        auto treasure = tapes.custom([&] {
+            return encounter.item == ITEM_NULL ? 0 : static_cast<int>(std::ranges::distance(pParty->pCharacters[0].inventory.entries(encounter.item)));
+        });
+        test.startTaping();
+        game.tick();
+        ASSERT_TRUE(bt::standing(pActors[boss]));
+        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, boss));
+        if (encounter.chestEvent) {
+            useEventFace(game, encounter.chestEvent, [&] { return chestWindow() == encounter.chest; });
+            ASSERT_NO_FATAL_FAILURE(bt::takeVisibleChestItem(game, encounter.chest, encounter.item));
+        }
+        test.stopTaping();
+
+        EXPECT_GT(hp.front(), 1);
+        EXPECT_LE(hp.back(), 0);
+        EXPECT_EQ(state.back(), Dead);
+        EXPECT_CONTAINS(recovery, true);
+        EXPECT_EQ(experience.delta(), encounter.experience);
+        EXPECT_EQ(chest, encounter.chestEvent ? tape(-1, encounter.chest, -1) : tape(-1));
+        EXPECT_EQ(treasure, encounter.chestEvent ? tape(0, 1) : tape(0));
+    }
+}
+
+GAME_TEST(MM8CampaignOptional, DysonOpensTheTempleOfTheSunSecretDoorDuringTheAssignment) {
+    // The Temple of the Sun's secret switch opens door one during the Transformer assignment with Dyson present.
+    namespace bt = bosses_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    constexpr QuestBit assignment = static_cast<QuestBit>(28);
+    constexpr size_t dyson = 34;
+    pParty->_questBits.set(assignment);
+    pack_test::setOrder(std::array<size_t, 2>{0, dyson}, 0);
+    {
+        auto &noActors = engine->config->debug.NoActors;
+        const bool previous = noActors.value();
+        MM_AT_SCOPE_EXIT(noActors.setValue(previous));
+        noActors.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "d22.blv"));
+    }
+
+    auto door = tapes.doorState(1);
+    auto quest = tapes.questBit(assignment);
+    auto companion = tapes.custom([] { return pParty->pCharacters.activeIndexForRoster(dyson).has_value(); });
+    test.startTaping();
+    game.tick();
+    useEventFace(game, 452, [&] { return door.back() != DOOR_CLOSED; });
+    test.stopTaping();
+
+    EXPECT_EQ(door, tape(DOOR_CLOSED, DOOR_OPENING));
+    EXPECT_EQ(quest, tape(true));
+    EXPECT_EQ(companion, tape(true));
+}
+
+GAME_TEST(MM8CampaignOptional, HuntAndRescueQuestGiversPayOnceForTheCompletedAssignments) {
+    // The four hunt rewards and the fortress rescue reward pay once and retire the original offer.
+    namespace bt = bosses_test;
+    struct HandIn {
+        std::string_view map;
+        int doorEvent;
+        int npc;
+        int topic;
+        unsigned int followup;
+        int quest;
+        int cleared;
+        int secondClear;
+        int alliance;
+        int gold;
+        int experience;
+        int award;
+        int reply;
+    };
+    constexpr std::array handIns = {
+        HandIn{"out02.odm", 461, 91, 186, 0, 139, 140, 141, 0, 2500, 7500, 60, 753},
+        HandIn{"out03.odm", 73, 123, 198, 200, 129, 130, 131, 0, 5000, 10000, 53, 645},
+        HandIn{"out05.odm", 19, 240, 219, 220, 154, 155, 156, 22, 2500, 20000, 62, 772},
+        HandIn{"d17.blv", 131, 273, 221, 222, 157, 158, 159, 21, 2500, 20000, 63, 773},
+        HandIn{"d07.blv", 201, 4, 187, 0, 120, 120, 0, 0, 10000, 15000, 56, 755},
+    };
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    for (const HandIn &row : handIns) {
+        SCOPED_TRACE(row.topic);
+        const HouseId house = pNPCStats->pNPCData[row.npc].house;
+        const auto enterContact = [&] {
+            if (row.map.ends_with(".blv")) {
+                ASSERT_NO_FATAL_FAILURE(bt::arrive(game, row.map));
+                useEventFace(game, row.doorEvent, [house] {
+                    return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+                });
+            } else {
+                ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, row.map, house, row.doorEvent));
+            }
+            ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, row.npc));
+        };
+        if (row.alliance) {
+            pParty->_questBits.reset(static_cast<QuestBit>(row.alliance == 21 ? 22 : 21));
+            pParty->_questBits.set(static_cast<QuestBit>(row.alliance));
+        }
+        if (row.topic == 186) {
+            ASSERT_NO_FATAL_FAILURE(enterContact());
+            ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+            ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        } else {
+            pParty->_questBits.set(static_cast<QuestBit>(row.quest));
+        }
+        pParty->_questBits.set(static_cast<QuestBit>(row.cleared));
+        if (row.secondClear)
+            pParty->_questBits.set(static_cast<QuestBit>(row.secondClear));
+        auto active = tapes.questBit(static_cast<QuestBit>(row.quest));
+        auto cleared = tapes.questBit(static_cast<QuestBit>(row.cleared));
+        auto gold = tapes.gold();
+        auto experience = tapes.totalExperience();
+        auto award = tapes.custom([&] { return pParty->pCharacters[0]._achievedAwardsBits.test(static_cast<AwardId>(row.award)); });
+        auto reply = tapes.custom([] { return current_npc_text; });
+        auto topic = tapes.custom([&] {
+            const NPCData &owner = pNPCStats->pNPCData[row.npc];
+            return row.topic == 187 ? owner.dialogue_3_evt_id : owner.dialogue_1_evt_id;
+        });
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(enterContact());
+        const int slot = bt::topicSlot(row.npc, row.topic);
+        ASSERT_GE(slot, 0);
+        ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + slot)));
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        ASSERT_NO_FATAL_FAILURE(enterContact());
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        test.stopTaping();
+
+        EXPECT_EQ(active, tape(true, false));
+        EXPECT_EQ(cleared, row.cleared == row.quest ? tape(true, false) : tape(true));
+        EXPECT_EQ(gold.delta(), row.gold);
+        EXPECT_EQ(experience.delta(), row.experience);
+        EXPECT_EQ(award, tape(false, true));
+        EXPECT_EQ(topic, tape(static_cast<unsigned int>(row.topic), row.followup));
+        EXPECT_CONTAINS(reply, pNPCTopics.at(row.reply - 1).pText);
+    }
 }
 
 GAME_TEST(MM8EarnedPromotions, DragonEarnsGreatWyrmFromTheSlayerCampClearAndCorpseLoot) {

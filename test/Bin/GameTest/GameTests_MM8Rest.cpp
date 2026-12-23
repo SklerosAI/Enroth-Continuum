@@ -212,9 +212,8 @@ GAME_TEST(MM8Rest, RestShowsItsClockAndWaitControlChangesOnHover) {
     ASSERT_EQ(screens.back(), SCREEN_REST);
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"restmain", {0, 0}}));
     EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == "r5mu"; });
-    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_DAY_CAPITALIZED)); });
-    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_MONTH)); });
-    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_YEAR)); });
+    for (LstrId label : {LSTR_DAY_CAPITALIZED, LSTR_MONTH, LSTR_YEAR})
+        EXPECT_TRUE(text.back().contains([&](const DrawnText &line) { return line.text.starts_with(localization->str(label)); }));
     game.hoverGuiButton("Rest_Wait5Minutes");
     game.tick();
     EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == "r5mh"; });
@@ -227,7 +226,7 @@ GAME_TEST(MM8Rest, RestShowsItsClockAndWaitControlChangesOnHover) {
     game.tick(); // The clock draws the completed wait's time on the next frame.
     const CivilTime now = time.back().toCivilTime();
     const auto clock = fmt::format("{}:{:02} {}", now.hourAmPm, now.minute, localization->amPm(now.isPm));
-    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text == clock; });
+    EXPECT_TRUE(text.back().contains([&](const DrawnText &line) { return line.text == clock; }));
 }
 
 GAME_TEST(MM8Rest, WaitButtonsKeepBuffsAndUseNativeMinuteDawnWithoutRestHealing) {

@@ -274,8 +274,8 @@ static void checkParallelTraining(EngineController &game, TestController &test, 
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
-    EXPECT_CONTAINS(text.back(), localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10));
-    EXPECT_CONTAINS(text.back(), localization->str(LSTR_LEARN_SKILLS));
+    EXPECT_TRUE(text.back().contains(localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10)));
+    EXPECT_TRUE(text.back().contains(localization->str(LSTR_LEARN_SKILLS)));
     if (capture)
         capture("offer");
     trainSelectedMember(game);

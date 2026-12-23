@@ -311,7 +311,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             if (!certificate.back())
                 game.tick(); // The certificate renders into its image after presenting the last movie frame.
             EXPECT_EQ(certificate, tape(false, true));
-            EXPECT_CONTAINS(text.flatten(), heading);
+            EXPECT_TRUE(text.flatten().contains(heading));
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
             EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
@@ -367,7 +367,7 @@ GAME_TEST(MM8Round52Media, DefeatShowsItsMovieAndTheRevivedPartyPlaysOn) {
         EXPECT_EQ(videos.flatten(), tape<std::string>("losegame"));
         EXPECT_CONTAINS(screens, SCREEN_VIDEO);
         EXPECT_EQ(deaths.frontBack(), tape(deathsBefore, deathsBefore + 1));
-        EXPECT_CONTAINS(status, localization->str(LSTR_ONCE_AGAIN_YOUVE_CHEATED_DEATH));
+        EXPECT_TRUE(status.contains(localization->str(LSTR_ONCE_AGAIN_YOUVE_CHEATED_DEATH)));
         EXPECT_EQ(endingScene(), std::tuple(SCREEN_GAME, false, false));
     }
 }

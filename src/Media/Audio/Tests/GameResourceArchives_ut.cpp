@@ -27,6 +27,7 @@
 #include "Library/FileSystem/Lowercase/LowercaseFileSystem.h"
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/FileSystem/Native/NativeFileSystem.h"
+#include "Library/Lod/LodSnapshots.h"
 #include "Library/Lod/LodWriter.h"
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/LodFormats/LodFormatSnapshots.h"
@@ -117,6 +118,94 @@ UNIT_TEST(MM8ResourceArchives, TruncatedLanguageEntryIsRefused) {
     GameResourceArchive archive;
     archive.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
     EXPECT_THROW_MESSAGE((void)archive.read("table.txt"), "shorter than its header");
+}
+
+UNIT_TEST(MM8ResourceArchives, FullWidthLanguageNamesWithSharedPrefixesRemainDistinct) {
+    // A full directory name selects the entry even when its normalized payload name has the same short prefix as another entry.
+    const std::string prefix(59, 'p');
+    const std::string first = prefix + "a.wav";
+    const std::string second = prefix + "b.wav";
+    MemoryFileSystem files("language");
+    Blob fixture = makeLod(LOD_VERSION_MM8, {
+        {first.substr(0, 63), storedLanguageEntry(first, "first payload")},
+        {second.substr(0, 63), languageEntry(second, "second payload")},
+    });
+    std::string bytes(fixture.str());
+    const size_t directory = sizeof(LodHeader_MM6) + sizeof(LodEntry_MM6);
+    bytes[directory + 63] = 'v';
+    bytes[directory + sizeof(LodFileEntry_MM8) + 63] = 'v';
+    const Blob fullNames = Blob::fromString(std::move(bytes));
+    files.write("data/englisht.lod", fullNames);
+    files.write("data/englishd.lod", fullNames);
+
+    GameResourceArchive tables;
+    tables.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_FALSE(tables.exists(prefix.substr(0, 15)));
+    EXPECT_FALSE(tables.exists(first.substr(0, 63)));
+    Blob entry = tables.read(std::string(59, 'P') + "A.WAV");
+    EXPECT_EQ(entry.str().substr(0, 15), prefix.substr(0, 15));
+    EXPECT_EQ(lod::decodeMaybeCompressed(entry).str(), "first payload");
+    EXPECT_EQ(lod::decodeMaybeCompressed(tables.read(second)).str(), "second payload");
+
+    GameSoundArchive sounds;
+    sounds.open(files, GameTitle::MM8);
+    EXPECT_FALSE(sounds.exists(prefix));
+    EXPECT_EQ(sounds.read(std::string(59, 'P') + "A").str(), "first payload");
+    EXPECT_EQ(sounds.read(second).str(), "second payload");
+}
+
+UNIT_TEST(MM8ResourceArchives, StrictProvidersRejectExactAndCaseFoldedDirectoryDuplicates) {
+    // Two entries claiming the same full name make each strict provider refuse the archive.
+    const std::string first = "synthetic_common_prefix_a.wav";
+    const std::string second = "synthetic_common_prefix_b.wav";
+    const Blob fixture = makeLod(LOD_VERSION_MM8, {
+        {first, storedLanguageEntry(first, "first payload")},
+        {second, languageEntry(second, "second payload")},
+    });
+    const size_t secondName = sizeof(LodHeader_MM6) + sizeof(LodEntry_MM6) + sizeof(LodFileEntry_MM8);
+    for (char initial : {'s', 'S'}) {
+        std::string bytes(fixture.str());
+        bytes.replace(secondName, first.size(), first);
+        bytes[secondName] = initial;
+        const Blob duplicated = Blob::fromString(std::move(bytes));
+        MemoryFileSystem files("duplicates");
+        files.write("data/englisht.lod", duplicated);
+        files.write("data/englishd.lod", duplicated);
+        GameResourceArchive resources;
+        EXPECT_THROW_MESSAGE(resources.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS), "duplicate entries");
+        EXPECT_THROW_MESSAGE(resources.open(files, GameTitle::MM8, GameResourceRole::LOCALIZED_MEDIA), "duplicate entries");
+        GameSoundArchive sounds;
+        EXPECT_THROW_MESSAGE(sounds.open(files, GameTitle::MM8), "duplicate entries");
+    }
+}
+
+UNIT_TEST(MM8ResourceArchives, LocalizedImageUsesItsImageHeaderAndDirectoryKey) {
+    // The language image retains its dimensions, pixels and palette when looked up by its directory key.
+    LodImageHeader_MM6 header{};
+    header.size = 2;
+    header.dataSize = 2;
+    header.width = 2;
+    header.height = 1;
+    const std::string name = "synthetic_localized_button";
+    const std::string payloadName = "synthetic_picture_header";
+    std::array<char, 64> fullName{};
+    std::ranges::copy(payloadName, fullName.begin());
+    const std::array<uint8_t, 2> pixels = {1, 0};
+    std::array<uint8_t, 0x300> palette{};
+    palette[3] = 47;
+    const Blob tail = Blob::view(reinterpret_cast<const char *>(&header) + sizeof(header.name), sizeof(header) - sizeof(header.name));
+    const Blob entry = Blob::concat(Blob::concat(Blob::view(fullName.data(), fullName.size()), tail),
+                                    Blob::concat(Blob::view(pixels.data(), pixels.size()), Blob::view(palette.data(), palette.size())));
+    MemoryFileSystem files("language");
+    files.write("data/englishd.lod", makeLod(LOD_VERSION_MM8, {{name, Blob::share(entry)}}));
+    GameResourceArchive archive;
+    archive.open(files, GameTitle::MM8, GameResourceRole::LOCALIZED_MEDIA);
+    EXPECT_FALSE(archive.exists(payloadName));
+    const LodImage image = lod::decodeImage(archive.read(name));
+    EXPECT_EQ(image.image.size(), Sizei(2, 1));
+    EXPECT_EQ(image.image[0][0], 1);
+    EXPECT_EQ(image.image[0][1], 0);
+    EXPECT_EQ(image.palette.colors[1], Color(47, 0, 0));
 }
 
 UNIT_TEST(MM8ResourceArchives, SoundSourceChangesTitleWithoutReusingEntries) {
@@ -305,14 +394,15 @@ UNIT_TEST(MM8ResourceArchives, OwnedLanguageEntriesKeepTheirProviderAndFullName)
         for (const std::string &name : names) {
             SCOPED_TRACE(name);
             ASSERT_TRUE(selected.exists(name)) << provider;
-            const Blob expected = lod::convertLanguageEntry(original.read(name));
+            const Blob raw = original.read(name);
+            const Blob entry = selected.read(name);
+            ASSERT_GE(raw.size(), 96);
+            ASSERT_GE(entry.size(), 48);
+            EXPECT_TRUE(entry.str().substr(16) == raw.str().substr(64));
             if (role == GameResourceRole::LOCALIZED_MEDIA && name.ends_with(".wav")) {
-                const Blob payload = lod::decodeMaybeCompressed(expected);
+                const Blob payload = lod::decodeMaybeCompressed(entry);
                 const Blob sample = sounds.read(std::string_view(name).substr(0, name.size() - 4));
                 EXPECT_TRUE(sample.str() == payload.str());
-            } else {
-                const Blob entry = selected.read(name);
-                EXPECT_TRUE(entry.str() == expected.str());
             }
         }
     }

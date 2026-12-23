@@ -416,6 +416,8 @@ GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
     auto videos = tapes.videoRequests();
     auto scene = tapes.custom([] { return endingScene(); });
     auto classes = tapes.custom([] { return pParty->pCharacters[0].classType; });
+    auto movies = tapes.custom([] { return pMovie_Track; });
+    auto playing = tapes.custom([] { return pMediaPlayer->IsMoviePlaying(); });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(pressPromotionChoice(game, initialPromotionTopic));
@@ -423,4 +425,7 @@ GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
     EXPECT_TRUE(videos.flatten().empty());
     EXPECT_EQ(scene, tape(std::tuple(SCREEN_HOUSE, true, true)));
     EXPECT_EQ(classes, tape(CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION));
+    EXPECT_NE(movies.front(), nullptr);
+    EXPECT_EQ(movies.size(), 1u);
+    EXPECT_EQ(playing, tape(true));
 }

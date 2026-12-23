@@ -574,6 +574,8 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8
             if (!tryDeserialize(trim(tokens[0]), &id))
                 continue;
             SpellId spellId = static_cast<SpellId>(id);
+            if (!pInfos.indices().contains(spellId))
+                continue;
             pInfos[spellId].name = unquote(tokens[2]);
             pInfos[spellId].mm6DamageTag = mm6::parseSpellDamageTag(tokens[3]);
             pInfos[spellId].damageType = valueOr(spellSchoolMaps, tokens[3], DAMAGE_PHYSICAL);
@@ -593,6 +595,8 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8
                 continue; // An unused racial slot.
             uSpellID = *engineSpell;
         }
+        if (!pInfos.indices().contains(uSpellID))
+            continue;
         pInfos[uSpellID].name = unquote(tokens[2]);
         pInfos[uSpellID].mm6DamageTag.reset();
         pInfos[uSpellID].damageType = valueOr(spellSchoolMaps, tokens[3], DAMAGE_PHYSICAL);

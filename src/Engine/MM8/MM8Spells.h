@@ -16,6 +16,9 @@ namespace mm8 {
  * @return                              The engine spell, or `std::nullopt` for the racial slots MM8 leaves unused.
  */
 inline std::optional<SpellId> engineSpell(int nativeSpell) {
+    if (nativeSpell < 1 || nativeSpell > 132)
+        return std::nullopt;
+
     // MM8 keeps MM7's numbers for 1 to 99, except that it reorders three Mind spells and puts its own spells in the
     // slots of Summon Elemental and Sacrifice. The Dark Elf, Vampire and Dragon schools take 11 slots each from 100,
     // and use the first four.
@@ -27,7 +30,7 @@ inline std::optional<SpellId> engineSpell(int nativeSpell) {
     case 96: return SPELL_DARK_DARK_GRASP;
     default: break;
     }
-    if (nativeSpell >= 1 && nativeSpell <= 99)
+    if (nativeSpell <= 99)
         return static_cast<SpellId>(nativeSpell);
     for (int school = 0; school < 3; school++) {
         const int index = nativeSpell - 100 - 11 * school;

@@ -350,6 +350,10 @@ Line splitting into fixed arrays pads short rows and drops long ones, so an extr
 fail. It doesn't make the columns mean the same thing either, which is a per-table check. Identifiers beyond an MM7
 array bound and empty number cells do make parsers fail.
 
+History rows outside the 29-entry array are rejected before either string is written. The shared spell parser skips
+out-of-range indices and MM8 additionally skips unmapped racial slots. `rnditems.txt` remains backed by its input
+through both the item and enchantment sections.
+
 | Table | MM8 versus MM7 | Verdict |
 | --- | --- | --- |
 | About 15 tables, listed below | Same layout | Reuse |

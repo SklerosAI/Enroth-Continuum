@@ -1,10 +1,12 @@
 #include "HistoryTable.h"
 
 #include <array>
+#include <iterator>
 #include <string>
 
 #include "Library/Serialization/Serialization.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Transformations.h"
 #include "Utility/String/Split.h"
@@ -20,6 +22,8 @@ void HistoryTable::Initialize(const Blob &history) {
     for (std::string_view line : split(history.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 4> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]);
+        if (i < 0 || i >= std::ssize(historyLines))
+            throw Exception("history.txt row {} is outside the history table", i);
         historyLines[i].pText = unquote(tokens[1]);
         historyLines[i].pPageTitle = unquote(tokens[3]);
     }

@@ -1028,7 +1028,8 @@ void Engine::MM7_Initialize() {
 
     pDecorationTable = new DecorationTable;
     deserialize(engine->resources()->eventsData("ddeclist.bin"), pDecorationTable, gameTitle());
-    engine->resources()->addMM8ArenaTorch(pDecorationTable, pSpriteFrameTable);
+    if (!acceptanceRed("arena-provider"))
+        engine->resources()->addMM8ArenaTorch(pDecorationTable, pSpriteFrameTable);
 
     pObjectTable = new ObjectTable;
     deserialize(engine->resources()->eventsData("dobjlist.bin"), pObjectTable, gameTitle());

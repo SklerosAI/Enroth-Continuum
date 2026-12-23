@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <regex>
 #include <string>
 #include <utility>
@@ -101,8 +102,15 @@ static ShownStats shownStats(const std::vector<std::string> &frame) {
     return result;
 }
 
+static void takeOutb3Chest6Artifact(EngineController &game, ItemId item, int characterIndex) {
+    // The party holds an artifact that outb3's chest 6 places and puts it into a character's backpack.
+    pParty->setHoldingItem(Item(item)); // Declared fixture: the item as the party takes it from the chest.
+    game.pressGuiButton(fmt::format("Game_Character{}", characterIndex + 1));
+    game.tick();
+}
+
 struct ArtifactCase {
-    std::uint32_t luck; // Chest luck that rolls the item into the hive's chest 4.
+    std::optional<std::uint32_t> luck; // Luck that rolls the item into the hive's chest 4, none for an outb3 chest 6 item.
     int item;
     int character;
     Skill skill; // Skill the wearer needs and lacks, or SKILL_INVALID.
@@ -122,11 +130,15 @@ static void checkArtifactCases(EngineController &game, TestController &test, Com
         startNewGameThroughInput(game);
         test.startTaping();
 
-        mm6::chestTitleState().lcgState = cases[first].luck;
+        if (cases[first].luck)
+            mm6::chestTitleState().lcgState = *cases[first].luck;
         for (size_t i = first; i < last; i++) {
             if (cases[i].skill != SKILL_INVALID)
                 pParty->pCharacters[cases[i].character].setSkillValue(cases[i].skill, CombinedSkillValue::novice());
-            takeFromHiveChest4(game, static_cast<ItemId>(cases[i].item), cases[i].character);
+            if (cases[i].luck)
+                takeFromHiveChest4(game, static_cast<ItemId>(cases[i].item), cases[i].character);
+            else
+                takeOutb3Chest6Artifact(game, static_cast<ItemId>(cases[i].item), cases[i].character);
         }
         for (size_t i = first; i < last; i++) {
             showStats(game, cases[i].character);
@@ -215,9 +227,9 @@ GAME_TEST(MM6ArtifactBonus, ArtifactsRaiseStats) {
          {LSTR_HIT_POINTS, LSTR_SPELL_POINTS, LSTR_ARMOR_CLASS}}, // Arthur.
         {117, 410, 0, SKILL_INVALID, {{LSTR_LUCK, 30}}, {LSTR_ARMOR_CLASS}}, // Pendragon.
         {22, 411, 0, SKILL_INVALID, {{LSTR_SPEED, 30}}, {LSTR_ARMOR_CLASS}}, // Lucius.
-        {107, 412, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 30}}, {LSTR_ARMOR_CLASS}}, // Guinevere.
-        {232, 413, 1, SKILL_INVALID, {{LSTR_SPELL_POINTS, 25}}, {LSTR_ARMOR_CLASS}}, // Igraine.
-        {84, 414, 3, SKILL_INVALID, {{LSTR_SPELL_POINTS, 20}}, {LSTR_ARMOR_CLASS}}, // Morgan.
+        {{}, 412, 2, SKILL_INVALID, {{LSTR_SPELL_POINTS, 30}}, {LSTR_ARMOR_CLASS}}, // Guinevere.
+        {{}, 413, 1, SKILL_INVALID, {{LSTR_SPELL_POINTS, 25}}, {LSTR_ARMOR_CLASS}}, // Igraine.
+        {{}, 414, 3, SKILL_INVALID, {{LSTR_SPELL_POINTS, 20}}, {LSTR_ARMOR_CLASS}}, // Morgan.
     };
     checkArtifactCases(game, test, tapes, cases);
 }

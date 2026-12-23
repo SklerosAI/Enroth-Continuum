@@ -12,6 +12,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/Tables/TileTable.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8ServiceFeedback.h"
@@ -191,6 +192,42 @@ GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveR
         EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
         expectNativeBuffs(member, false);
     }
+}
+
+GAME_TEST(MM8Rest, RestShowsItsClockAndWaitControlChangesOnHover) {
+    // The resting clock stays visible while the five-minute wait control responds to the mouse.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)));
+    game.goToGame();
+    game.moveMouse(0, 0);
+    auto screens = tapes.screen();
+    auto quads = tapes.hudQuads();
+    auto text = tapes.drawnTexts();
+    auto time = tapes.custom([] { return pParty->GetPlayingTime(); });
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("Game_Rest");
+    game.tick();
+    ASSERT_EQ(screens.back(), SCREEN_REST);
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"restmain", {0, 0}}));
+    EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == "r5mu"; });
+    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_DAY_CAPITALIZED)); });
+    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_MONTH)); });
+    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text.starts_with(localization->str(LSTR_YEAR)); });
+    game.hoverGuiButton("Rest_Wait5Minutes");
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == "r5mh"; });
+    const Time beforeWait = time.back();
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(finishRest(game));
+    EXPECT_EQ(time.back() - beforeWait, Duration::fromMinutes(5));
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_REST));
+    game.tick(); // The clock draws the completed wait's time on the next frame.
+    const CivilTime now = time.back().toCivilTime();
+    const auto clock = fmt::format("{}:{:02} {}", now.hourAmPm, now.minute, localization->amPm(now.isPm));
+    EXPECT_CONTAINS(text.back(), [&](const DrawnText &line) { return line.text == clock; });
 }
 
 GAME_TEST(MM8Rest, WaitButtonsKeepBuffsAndUseNativeMinuteDawnWithoutRestHealing) {

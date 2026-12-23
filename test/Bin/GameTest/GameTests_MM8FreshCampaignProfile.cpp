@@ -26,6 +26,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
@@ -47,6 +48,7 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
 
 namespace fresh_campaign {
 
@@ -215,11 +217,17 @@ void stash(EngineController &game) {
         ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
 }
 
+void defeatStoryActor(EngineController &game, int actorId) {
+    const auto sword = pParty->pCharacters[0].getSkillValue(SKILL_SWORD);
+    MM_AT_SCOPE_EXIT(pParty->pCharacters[0].setSkillValue(SKILL_SWORD, sword));
+    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, actorId));
+}
+
 void lootPirateKey(EngineController &game) {
     const auto carrier = std::ranges::find(pActors, pirateKey, &Actor::carriedItemId);
     ASSERT_NE(carrier, pActors.end());
     const int leader = static_cast<int>(carrier - pActors.begin());
-    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, leader));
+    ASSERT_NO_FATAL_FAILURE(defeatStoryActor(game, leader));
     journey_test::aimAtActor(game, leader);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
@@ -296,9 +304,8 @@ void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     ASSERT_EQ(count(item), before + 1);
 }
 
-void council(EngineController &game) {
+void enterCouncil(EngineController &game) {
     // Elgar Fellmoon's council chamber in the Merchant Guild of Ravenshore.
-    ASSERT_NO_FATAL_FAILURE(warp(game, "out02.odm"));
     ASSERT_NO_FATAL_FAILURE(go(game, 503, "d09.blv"));
     ASSERT_NO_FATAL_FAILURE(indoorHouse(game, 171, 175, 53));
 }
@@ -454,6 +461,8 @@ void requireAlliances() {
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_00_FirstBoatToRavenshore) {
     // Leaving the outpost after the pirate leader falls ends the island raid. The first boat carries the letter to Ravenshore.
     namespace fc = fresh_campaign;
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId outpost = pMapTable->GetMapInfo("d06.blv");
@@ -503,6 +512,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_00_FirstBoatToRavenshore) {
     EXPECT_EQ(maps, tape(outpost, island, ravenshore));
     EXPECT_TRUE(std::ranges::any_of(gold.adjacentDeltas(), [](int64_t delta) { return delta < 0; }));
     ASSERT_TRUE(fc::has(3));
+    engine->config->debug.NoDamage.setValue(noDamage);
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-first-boat"));
 }
 
@@ -735,16 +745,43 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_05H_HunterAlliance) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
-    // The three alliances form the council, and Elgar sends the party against the Regnan fleet.
+    // The council meets once the party has its three alliances and Ravenshore is free of the pirate invasion.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
+    ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
+    ASSERT_FALSE(fc::has(34));
     auto alliances = tapes.custom(fc::cp::alliances);
     auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     auto formed = tapes.questBit(static_cast<QuestBit>(34));
     auto fleet = tapes.questBit(static_cast<QuestBit>(36));
+    auto invaded = tapes.questBit(static_cast<QuestBit>(57));
+    auto cleared = tapes.questBit(static_cast<QuestBit>(58));
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(fc::council(game));
+    ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out02.odm"));
+    // The outpost starts the retaliation counter. Ravenshore checks it on entry.
+    if (fc::has(6) && !fc::has(58) && pParty->GetPlayingTime() >= pParty->PartyTimes.CounterEventValues[0] + Duration::fromDays(56))
+        ASSERT_TRUE(fc::has(57));
+    if (fc::has(57)) {
+        const auto &event = engine->_localEventMap.function(131);
+        const auto timer = std::ranges::find(event, EVENT_OnTimer, &EvtInstruction::opcode);
+        ASSERT_NE(timer, event.end());
+        const int interval = timer->data.timer_descr.alt_halfmin_interval * 10;
+        ASSERT_GT(interval, 0);
+        const bool alert = GetAlertStatus();
+        std::vector<int> pirates;
+        for (const Actor &actor : pActors)
+            if (actor.group == 10 && actor.CanAct() && bool(actor.attributes & ACTOR_UNKNOW7) == alert)
+                pirates.push_back(actor.id);
+        for (int pirate : pirates)
+            if (pActors[pirate].CanAct())
+                ASSERT_NO_FATAL_FAILURE(fc::defeatStoryActor(game, pirate));
+        for (int frame = 0; frame <= interval && fc::has(57); ++frame)
+            game.tick();
+        EXPECT_EQ(invaded, invaded.front() ? tape(true, false) : tape(false, true, false));
+        ASSERT_EQ(cleared, tape(false, true));
+    }
+    ASSERT_NO_FATAL_FAILURE(fc::enterCouncil(game));
     EXPECT_FALSE(fc::has(13));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 106));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 107));
@@ -764,6 +801,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
     const bool hasKey = fc::count(fc::pirateKey) == 1;
+    if (fc::has(6))
+        ASSERT_TRUE(hasKey);
     auto key = tapes.totalItemCount(fc::pirateKey);
     auto maps = tapes.map();
     test.startTaping();
@@ -811,7 +850,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_09_CouncilRewardAndHeartsQuest) {
     for (auto &value : expected)
         value += 100000;
     const int gold = pParty->GetGold();
-    ASSERT_NO_FATAL_FAILURE(fc::council(game));
+    ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out02.odm"));
+    ASSERT_NO_FATAL_FAILURE(fc::enterCouncil(game));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 107));
     EXPECT_TRUE(fc::has(38));
     EXPECT_FALSE(fc::has(36));

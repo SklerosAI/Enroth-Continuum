@@ -30,6 +30,7 @@
 #   else
 #       include <unwind.h> // NOLINT: not a C++ system header.
 #   endif
+#   include <cerrno>
 #   include <csignal>
 #   include <cstring>
 #endif
@@ -65,12 +66,6 @@ bool detail::isRunningUnderRosetta() {
 #endif
 }
 
-static void printCrashHeader(std::string_view reason) {
-    // Flushed on its own because building the trace can hang, and then this is all anyone sees.
-    fmt::println(stderr, "\nCrashed because of {}", reason);
-    std::fflush(stderr);
-}
-
 static void printTrace(std::string_view trace) {
     fmt::println(stderr, "{}", trace);
     std::fflush(stderr);
@@ -81,6 +76,12 @@ static void warmUpCpptrace() {
 }
 
 #ifdef _WINDOWS
+
+static void printCrashHeader(std::string_view reason) {
+    // Flushed on its own because building the trace can hang, and then this is all anyone sees.
+    fmt::println(stderr, "\nCrashed because of {}", reason);
+    std::fflush(stderr);
+}
 
 namespace cpptrace {
 inline namespace v1 {
@@ -176,6 +177,7 @@ static std::string traceFromContext(const CONTEXT &crashContext, const void *exc
  */
 static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
     if (!crashHandled.test_and_set()) {
+        BoundedCrashAction::startCurrentDeadline();
         char reason[128];
         std::snprintf(reason, sizeof(reason), "exception %#lx at %p",
                       exceptionInfo->ExceptionRecord->ExceptionCode, exceptionInfo->ExceptionRecord->ExceptionAddress);
@@ -192,6 +194,7 @@ static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
 
 static void onAbort(int signal) {
     if (!crashHandled.test_and_set()) {
+        BoundedCrashAction::startCurrentDeadline();
         printCrashHeader("abort()");
         BoundedCrashAction::invokeCurrent();
         printTrace(stackTraceToString());
@@ -202,6 +205,7 @@ static void onAbort(int signal) {
 
 static void onTerminate() {
     if (!crashHandled.test_and_set()) {
+        BoundedCrashAction::startCurrentDeadline();
         printCrashHeader("std::terminate()");
         BoundedCrashAction::invokeCurrent();
         printTrace(stackTraceToString());
@@ -212,6 +216,7 @@ static void onTerminate() {
 
 static void __cdecl onPureCall() {
     if (!crashHandled.test_and_set()) {
+        BoundedCrashAction::startCurrentDeadline();
         printCrashHeader("pure virtual function call");
         BoundedCrashAction::invokeCurrent();
         printTrace(stackTraceToString());
@@ -223,6 +228,7 @@ static void __cdecl onPureCall() {
 static void __cdecl onInvalidParameter(const wchar_t *expression, const wchar_t *function, const wchar_t *file,
                                        unsigned int line, uintptr_t reserved) {
     if (!crashHandled.test_and_set()) {
+        BoundedCrashAction::startCurrentDeadline();
         printCrashHeader("invalid parameter passed to a CRT function");
         BoundedCrashAction::invokeCurrent();
         printTrace(stackTraceToString());
@@ -485,6 +491,53 @@ static std::string traceFromContext(const ucontext_t &crashContext) {
 
 #endif // __APPLE__
 
+static std::string_view signalName(int signal) {
+    switch (signal) {
+    case SIGABRT: return "SIGABRT";
+    case SIGBUS: return "SIGBUS";
+    case SIGFPE: return "SIGFPE";
+    case SIGILL: return "SIGILL";
+    case SIGQUIT: return "SIGQUIT";
+    case SIGSEGV: return "SIGSEGV";
+    case SIGSYS: return "SIGSYS";
+    case SIGTRAP: return "SIGTRAP";
+    case SIGXCPU: return "SIGXCPU";
+    case SIGXFSZ: return "SIGXFSZ";
+    default: return "an unexpected signal";
+    }
+}
+
+/**
+ * Prints the crash reason with nothing but `write()`, because the crash can leave the allocator or stdio locked.
+ *
+ * @param signal                        Signal the process crashed with.
+ * @param address                       Address the signal reported.
+ */
+static void printSignalCrashHeader(int signal, const void *address) {
+    char line[96];
+    size_t size = 0;
+    const auto append = [&](std::string_view text) {
+        for (char c : text)
+            if (size < sizeof(line))
+                line[size++] = c;
+    };
+    append("\nCrashed because of ");
+    append(signalName(signal));
+    append(" at 0x");
+    const uintptr_t value = reinterpret_cast<uintptr_t>(address);
+    for (int shift = sizeof(value) * 8 - 4; shift >= 0; shift -= 4)
+        append(std::string_view("0123456789abcdef" + ((value >> shift) & 0xF), 1));
+    append("\n");
+    for (size_t written = 0; written < size;) {
+        const ssize_t result = ::write(STDERR_FILENO, line + written, size - written);
+        if (result > 0) {
+            written += result;
+        } else if (result < 0 && errno != EINTR) {
+            return;
+        }
+    }
+}
+
 static void onSignal(int signal, siginfo_t *info, void *context) {
     // Darwin honors SA_RESETHAND for every signal except SIGILL and SIGTRAP, and leaves this handler
     // installed for those two. Restoring the default by hand is what stops the raise below from re-entering
@@ -496,9 +549,8 @@ static void onSignal(int signal, siginfo_t *info, void *context) {
     // dump. A second thread raising the same signal never gets here, the default handler is back in place,
     // so the kernel kills the process and whatever was printed so far is all there is.
     if (!crashHandled.test_and_set()) {
-        char reason[128];
-        std::snprintf(reason, sizeof(reason), "%s at %p", strsignal(info->si_signo), info->si_addr);
-        printCrashHeader(reason);
+        BoundedCrashAction::startCurrentDeadline(); // Writing to a stderr nobody reads blocks, and the deadline bounds that too.
+        printSignalCrashHeader(info->si_signo, info->si_addr);
         BoundedCrashAction::invokeCurrent();
 #ifdef __APPLE__
         printTrace(traceFromContext(*static_cast<ucontext_t *>(context), info->si_signo, info->si_addr));

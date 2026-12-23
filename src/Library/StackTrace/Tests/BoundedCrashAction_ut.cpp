@@ -6,6 +6,11 @@
 #include <exception>
 #include <thread>
 
+#ifndef _WINDOWS
+#   include <fcntl.h> // NOLINT: not a C++ system header.
+#   include <unistd.h> // NOLINT: not a C++ system header.
+#endif
+
 #include "Testing/Unit/UnitTest.h"
 #include "Library/StackTrace/BoundedCrashAction.h"
 #include "Library/StackTrace/StackTraceOnCrash.h"
@@ -114,6 +119,24 @@ UNIT_TEST(BoundedCrashAction, TheCrashReasonIsPrintedBeforeTheAction) {
         BoundedCrashAction action(recordCrashAction, std::chrono::seconds(5));
         std::raise(SIGSEGV);
     }, testing::KilledBySignal(SIGSEGV), "Crashed because of .*\nbounded-action-ran");
+}
+#endif
+
+#ifndef _WINDOWS
+UNIT_TEST(BoundedCrashAction, ABlockedCrashReasonCannotHangTheProcess) {
+    // A crash with stderr going to a full pipe hung on the crash reason, before the crash save's deadline started.
+    EXPECT_EXIT({
+        StackTraceOnCrash handler(nullptr, STACK_TRACE_LOAD_SYMBOLS_ON_CRASH);
+        BoundedCrashAction action(recordCrashAction, std::chrono::milliseconds(100));
+        int full[2];
+        if (::pipe(full) != 0 || ::fcntl(full[1], F_SETFL, O_NONBLOCK) != 0)
+            std::_Exit(2);
+        const char chunk[4096] = {};
+        while (::write(full[1], chunk, sizeof(chunk)) > 0) {}
+        if (::fcntl(full[1], F_SETFL, 0) != 0 || ::dup2(full[1], STDERR_FILENO) < 0)
+            std::_Exit(2);
+        std::raise(SIGSEGV);
+    }, testing::ExitedWithCode(EXIT_FAILURE), "");
 }
 #endif
 

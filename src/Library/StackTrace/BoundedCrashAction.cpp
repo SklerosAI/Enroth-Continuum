@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 namespace {
-enum class CrashActionState { Stopped, Starting, Armed, Triggered, Finished };
+enum class CrashActionState { Stopped, Starting, Armed, Triggered, Running, Finished };
 std::atomic<CrashActionState> state = CrashActionState::Stopped;
 std::atomic<bool> owned = false;
 std::atomic<void (*)()> action = nullptr;
@@ -35,7 +35,7 @@ BoundedCrashAction::BoundedCrashAction(void (*callback)(), std::chrono::millisec
                 while (state.load() == CrashActionState::Starting || state.load() == CrashActionState::Armed)
                     stopRequested.wait_for(lock, armedPollInterval);
             }
-            if (state.load() != CrashActionState::Triggered)
+            if (state.load() != CrashActionState::Triggered && state.load() != CrashActionState::Running)
                 return;
             const auto deadline = std::chrono::steady_clock::now() + timeout;
             while (std::chrono::steady_clock::now() < deadline) {
@@ -68,9 +68,15 @@ BoundedCrashAction::~BoundedCrashAction() {
     owned.store(false);
 }
 
-void BoundedCrashAction::invokeCurrent() noexcept {
+void BoundedCrashAction::startCurrentDeadline() noexcept {
     auto expected = CrashActionState::Armed;
-    if (state.compare_exchange_strong(expected, CrashActionState::Triggered)) {
+    state.compare_exchange_strong(expected, CrashActionState::Triggered);
+}
+
+void BoundedCrashAction::invokeCurrent() noexcept {
+    startCurrentDeadline();
+    auto expected = CrashActionState::Triggered;
+    if (state.compare_exchange_strong(expected, CrashActionState::Running)) {
         try {
             action.load()();
         } catch (...) {

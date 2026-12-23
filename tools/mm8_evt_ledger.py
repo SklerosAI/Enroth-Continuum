@@ -267,7 +267,6 @@ def generate(text, maps, executable):
     }.items()}
     all_records = [record for script in scripts.values() for record in script]
     global_events = {record.event for record in scripts.get('global.evt', ()) if record.opcode not in HINTS}
-    house_events = {u32(record.args, 0) for record in all_records if record.opcode == 2 and record.step == 0}
     topics = {u32(record.args, 5) for record in all_records if record.opcode == 39}
     topics.update(int(cell) for row in definitions['npcs'].values() for cell in row[10:16] if cell.isdigit())
     decoration_events = {u32(record.args, 0) for record in all_records if record.opcode == 42}
@@ -275,7 +274,8 @@ def generate(text, maps, executable):
     used = set()
     structurally_used = set()
     ledger = []
-    npc_ledger = []
+    house_events = set()
+    npc_writes = []
     for filename, script in scripts.items():
         events = defaultdict(dict)
         for record in script:
@@ -302,6 +302,8 @@ def generate(text, maps, executable):
                 used.add(record.opcode)
                 if step in arrivals:
                     structurally_used.add(record.opcode)
+                if record.opcode == 2 and entry_sources and any(mode == 'event' for mode, _ in arrivals[step]):
+                    house_events.add(u32(record.args, 0))
                 if record.opcode in VARIABLE_OPS:
                     row['nativeVariable'] = u16(record.args, 0)
                     if not 0 < row['nativeVariable'] <= 0x13E:
@@ -315,15 +317,18 @@ def generate(text, maps, executable):
                 row['recipients'] = sorted({owner for mode, selector in arrivals[step] if (owner := recipient(record, mode, selector))})
                 ledger.append(row)
                 if record.opcode in NPC_WRITES:
-                    domain = npc_operand(record, definitions, house_events, global_events)
-                    npc_ledger.append({**row, **domain})
-                    if domain['kind'] == 'unclassified':
-                        unclassified.append(npc_ledger[-1])
+                    npc_writes.append((row, record))
         for record in script:
             if record.opcode in HINTS:
                 used.add(record.opcode)
                 ledger.append({'script': filename, 'event': record.event, 'byte': record.offset,
                                'opcode': record.opcode, 'reach': 'hint metadata'})
+    npc_ledger = []
+    for row, record in npc_writes:
+        domain = npc_operand(record, definitions, house_events, global_events)
+        npc_ledger.append({**row, **domain})
+        if domain['kind'] == 'unclassified':
+            unclassified.append(npc_ledger[-1])
     dispositions = opcode_dispositions(executable, used, structurally_used, unclassified)
     return {'evtRecords': sorted(ledger, key=lambda row: (row['script'], row['byte'])),
             'opcodeDispositions': dispositions, 'npcWrites': npc_ledger, 'unclassified': unclassified}

@@ -11,6 +11,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from mm8_evt_ledger import EXPECTED_SHIPPED, HEADERS, TOPIC_OPS, VARIABLE_OPS, u16
 from mm8_resource_ledger import Lod, cstr, decode_table, parse_evt, text_rows
 from mm8_world_ledger import find_file
 
@@ -29,6 +30,19 @@ DECORATION_EVENTS = {
 
 COLLECTIBLE_BUYERS = {185, 192, 197, 199, 205, 243}
 NATIVE_TOPICS = {579: "bounty", 704: "arena", 705: "seer"}
+
+# Native variable IDs before the conversion in MM8EvtDialect.cpp.
+CLASS = 0x2
+AWARD = 0xC
+EXPERIENCE = 0xD
+QUEST_BIT = 0x10
+ITEM = 0x11
+FIXED_GOLD = 0x15
+AUTONOTE = 0xE1
+SKILL_VARIABLES = range(0x44, 0x6B)
+CONDITION_VARIABLES = range(0x6B, 0x7D)
+LOCAL_VARIABLES = range(0x7D, 0xE1)
+HISTORY_VARIABLES = range(0x116, 0x133)
 
 
 def number(blob, offset):
@@ -88,6 +102,8 @@ def map_bindings(blob, indoor, decoration_ids):
 
 def family(source, event, records, hint, entries):
     opcodes = {opcode for _, opcode, _ in records}
+    if opcodes - EXPECTED_SHIPPED:
+        return "unclassified"
     topic = any("npc" in entry for entry in entries)
     if source == "global.evt":
         if topic and event in NATIVE_TOPICS:
@@ -109,6 +125,12 @@ def family(source, event, records, hint, entries):
                 return "spell pedestal"
             if 268 <= event <= 289:
                 return "consumable decoration"
+    if not records:
+        if topic or any("decoration" in entry for entry in entries):
+            return "unclassified"
+        if any(entry["click"] or entry["step"] for entry in entries):
+            return "face trigger without a local program"
+        return "unflagged face reference without a local program"
     if source in {"d20.evt", "d35.evt"} and event == 451:
         return "well"
     if hint:
@@ -127,13 +149,63 @@ def family(source, event, records, hint, entries):
         return "mechanical switch"
     if topic and opcodes <= {1, 29, 30, 44, 45, 46}:
         return "dialogue only"
-    variables = {(opcode, struct.unpack_from("<H", payload)[0]) for _, opcode, payload in records if opcode in {14, 16, 17, 18}}
-    if (17, 0x11) in variables or 65 in opcodes:
-        if (16, 0x15) in variables:
+    variables = {(opcode, u16(payload, 0)) for _, opcode, payload in records if opcode in VARIABLE_OPS}
+    writes = {variable for opcode, variable in variables if opcode in {16, 17, 18}}
+    if (17, ITEM) in variables or 65 in opcodes:
+        if (16, FIXED_GOLD) in variables:
             return "item for gold"
-        if (16, 0x11) in variables or 41 in opcodes or 34 in opcodes:
+        if (16, ITEM) in variables or 41 in opcodes or 34 in opcodes:
             return "item exchange"
         return "item hand-in"
+    if topic:
+        if 26 in opcodes:
+            return "question and answer"
+        if CLASS in writes:
+            return "class promotion"
+        if 40 in opcodes:
+            return "quest dialogue with NPC relocation"
+        if writes == {AUTONOTE}:
+            return "autonote dialogue"
+        if writes & {AWARD, EXPERIENCE, FIXED_GOLD}:
+            return "quest reward dialogue"
+        if writes & {QUEST_BIT, ITEM} or any(variable in HISTORY_VARIABLES for variable in writes):
+            return "quest progression dialogue"
+        if opcodes & {39, 50}:
+            return "dialogue state update"
+        if opcodes <= {1, 14, 29, 30, 35, 36} | TOPIC_OPS:
+            return "conditional dialogue"
+    if 2 in opcodes:
+        return "scripted house entrance"
+    if 6 in opcodes:
+        return "scripted passage"
+    if 7 in opcodes:
+        return "scripted chest"
+    if 21 in opcodes:
+        return "scripted spell hazard"
+    if any(variable in CONDITION_VARIABLES for variable in writes):
+        return "condition trigger"
+    if opcodes & {12, 63}:
+        return "cinematic interaction"
+    if any(opcode == 14 and variable in SKILL_VARIABLES for opcode, variable in variables):
+        return "skill challenge"
+    if opcodes & {34, 41} or ITEM in writes:
+        return "item award"
+    if opcodes & {15, 23}:
+        return "scripted door or face mechanism"
+    if 22 in opcodes:
+        return "scripted NPC encounter"
+    if opcodes & {19, 57}:
+        return "monster encounter trigger"
+    if opcodes & {11, 13, 32, 42} or any(variable in LOCAL_VARIABLES for variable in writes):
+        return "map state mechanism"
+    if 40 in opcodes:
+        return "NPC relocation trigger"
+    if writes & {QUEST_BIT, AUTONOTE} or any(variable in HISTORY_VARIABLES for variable in writes):
+        return "quest or journal trigger"
+    if opcodes & HEADERS and opcodes <= {1, 4, 5} | HEADERS:
+        return "callback header with no effect"
+    if opcodes <= {1, 3, 4, 5, 14, 29, 30, 35, 36, 59}:
+        return "interaction feedback"
     return "unclassified"
 
 
@@ -161,7 +233,7 @@ def generate(data):
         row = line.split("\t")
         if not row[0].strip().isdigit():
             continue
-        for slot, topic in enumerate(row[10:13]):
+        for slot, topic in enumerate(row[10:16]):
             if topic.strip().isdigit() and int(topic):
                 bindings["global.evt", int(topic)].append({"npc": int(row[0]), "slot": slot, "initial_house": int(row[6] or 0)})
     for source in ("global.evt", *(map_name[:-3] + "evt" for map_name in maps)):
@@ -218,6 +290,7 @@ def main():
         parser.exit(2, f"BOOK-09 ledger failed: {exc}\n")
     if unknown:
         sys.exit("BOOK-09 ledger has unclassified rows. Review the private ledger.")
+    print("BOOK-09 ledger written with 0 unclassified rows")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
@@ -31,6 +32,14 @@ static constexpr std::array<Vec2f, 5> secondIsland = {{
 static constexpr std::array<Vec2f, 8> templeApproach = {{
     {-14080, 14080}, {-14080, 15104}, {-13568, 15104}, {-13568, 16128}, {-12544, 16128},
     {-12800, 16000}, {-12800, 17400}, {-12800, 18564},
+}};
+
+static constexpr HouseId supplyTavern = static_cast<HouseId>(107);
+static constexpr int templeCampRations = 6; // Two combat retreats and one return camp at two rations each.
+static constexpr std::array<Vec2f, 14> portalToTavern = {{
+    journey_test::eastPortalApproach, {9470, 6240}, {6000, 6240}, {5800, 7600}, {5800, 8800}, {8400, 9450},
+    {8000, 10300}, {6400, 10300}, {5888, 12032}, {4352, 12544}, {4352, 13056}, {2816, 13056},
+    {2816, 11520}, {2628, 11264},
 }};
 
 // Native floor geometry supplies steering coordinates. Movement, stairs, doors, actors and traps remain live.
@@ -108,14 +117,7 @@ static void recruitAvailableCompanions(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "native-companions-save"));
 }
 
-static void outbound(EngineController &game) {
-    const std::array<Vec2f, 5> toPortal = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-opening-portal", toPortal));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
-    ASSERT_NO_FATAL_FAILURE(camp(game));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-island-rested-save"));
+static void crossIslandGates(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 453, {-21528, -1384}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
     ASSERT_EQ(count(static_cast<ItemId>(617)), 0);
@@ -126,8 +128,76 @@ static void outbound(EngineController &game) {
     ASSERT_EQ(count(static_cast<ItemId>(618)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-approach", templeApproach));
+}
+
+static void returnThroughIslandPortals(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-temple-island", templeApproach));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
+    auto returnIsland = firstIslandRoute;
+    std::ranges::reverse(returnIsland);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-first-island", returnIsland, 70, true));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+}
+
+static void buyCampFood(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "portal-to-supply-tavern", std::span(portalToTavern).subspan(1)));
+    const HouseData &venue = houseTable[supplyTavern];
+    const Time now = pParty->GetPlayingTime();
+    const Time midnight = Time::fromDays(now.toDays());
+    if (now > midnight + Duration::fromHours(venue.uCloseTime) && now < midnight + Duration::fromHours(venue.uOpenTime)) {
+        journey_test::tap(game, PlatformKey::KEY_R);
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        game.pressGuiButton("Rest_WaitTillDawn");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    }
+    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, supplyTavern));
+    if (currentHouseNpc == -1) {
+        const auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(proprietor, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_GE(currentHouseNpc, 0);
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+    ASSERT_EQ(venue.fPriceMultiplier, templeCampRations);
+    constexpr int baseFoodPrice = 2;
+    const int price = std::max(1, PriceCalculator::applyMerchantDiscount(&pParty->activeCharacter(), baseFoodPrice));
+    auto food = tapes.food();
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick();
+    ASSERT_LT(food.front(), templeCampRations);
+    ASSERT_GE(gold.front(), price);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_TAVERN_BUY_FOOD));
+    test.stopTaping();
+    ASSERT_EQ(food, tape(food.front(), templeCampRations));
+    EXPECT_EQ(gold, tape(gold.front(), gold.front() - price));
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+}
+
+static void outbound(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    const std::array<Vec2f, 5> toPortal = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-opening-portal", toPortal));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-island-rested-save"));
+    ASSERT_NO_FATAL_FAILURE(crossIslandGates(game));
     ASSERT_NO_FATAL_FAILURE(camp(game));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-approach-rested-save"));
+    if (pParty->GetFood() < templeCampRations) {
+        ASSERT_NO_FATAL_FAILURE(returnThroughIslandPortals(game));
+        ASSERT_NO_FATAL_FAILURE(buyCampFood(game, test, tapes));
+        ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "supply-tavern-to-portal", portalToTavern));
+        ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
+        ASSERT_NO_FATAL_FAILURE(crossIslandGates(game));
+    }
+    ASSERT_GE(pParty->GetFood(), templeCampRations);
     ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-entry-save"));
 }
@@ -300,15 +370,7 @@ static void returnToEntrance(EngineController &game) {
 }
 
 static void returnToTown(EngineController &game) {
-    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-temple-island", templeApproach));
-    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
-    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
-    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
-    auto returnIsland = firstIslandRoute;
-    std::ranges::reverse(returnIsland);
-    // Spend the naturally replenished spell reserve on the return's stronger pirate group.
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-first-island", returnIsland, 70, true));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+    ASSERT_NO_FATAL_FAILURE(returnThroughIslandPortals(game));
     const std::array<Vec2f, 5> toQuest = {{{10528, 4488}, {10528, 5500}, {12000, 5800}, {12508, 5800}, {12508, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-quest-street", toQuest));
 }
@@ -409,7 +471,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
     ASSERT_NO_FATAL_FAILURE(dj::recruitAvailableCompanions(game));
     ASSERT_NO_FATAL_FAILURE(dj::acceptQuest(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "quest-accepted-save"));
-    ASSERT_NO_FATAL_FAILURE(dj::outbound(game));
+    ASSERT_NO_FATAL_FAILURE(dj::outbound(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::acquireBook(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::reverseLeg(game, "leave-book-alcove", dj::bookAlcoveRoute));
     ASSERT_NO_FATAL_FAILURE(dj::returnToEntrance(game));

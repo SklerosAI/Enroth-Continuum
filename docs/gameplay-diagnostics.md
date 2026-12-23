@@ -81,7 +81,9 @@ checked before and after the move. A valid backup stays usable. Files are never 
 
 Compatibility refusals, missing runtime resources, unreadable files and unclassified semantic failures are not
 quarantined. The Save menu does not initiate quarantine. Atlas reports retained files when it starts or returns
-from MM8 and offers Show File. Acknowledging that notice retains the save. No save is uploaded or repaired.
+from MM8 and offers Show File. Acknowledging that notice retains the save. The optional Fix with Claude scaffold
+requires a new per-save review and explicit Send this save action. Without a configured CLI/destination it remains
+disabled. Returned candidates stay separate and unvalidated. See [the launcher](../launcher/README.md#optional-per-save-mm8-repair-scaffold).
 
 ## Source
 

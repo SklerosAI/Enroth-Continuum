@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/** A retained local file, with no upload or repair capability. */
+/** A retained local save and its quarantine transaction. */
 struct SaveQuarantineNotice {
     let transaction: URL
     let file: URL
@@ -19,14 +19,14 @@ enum SaveQuarantine {
     private static func metadata(_ url: URL, directory: Bool) -> stat? {
         var value = stat()
         guard lstat(url.path, &value) == 0, value.st_uid == geteuid(),
-              (value.st_mode & S_IFMT) == (directory ? S_IFDIR : S_IFREG),
+              (value.st_mode & mode_t(S_IFMT)) == (directory ? mode_t(S_IFDIR) : mode_t(S_IFREG)),
               (value.st_mode & 0o077) == 0 else { return nil }
         return value
     }
 
     /** Scans only complete local quarantine transactions. Prepared notices without retained files are ignored. */
-    static func pending(in profile: URL) -> [SaveQuarantineNotice] {
-        let root = profile.appendingPathComponent("quarantined-saves", isDirectory: true)
+    static func pending(in profile: URL, includeAcknowledged: Bool = false) -> [SaveQuarantineNotice] {
+        let root = profile.standardizedFileURL.resolvingSymlinksInPath().appendingPathComponent("quarantined-saves", isDirectory: true)
         guard metadata(root, directory: true) != nil,
               let children = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return [] }
         return children.sorted { $0.lastPathComponent < $1.lastPathComponent }.prefix(10_000).compactMap { transaction in
@@ -35,7 +35,8 @@ enum SaveQuarantine {
                   metadata(transaction, directory: true) != nil else { return nil }
             let acknowledgement = transaction.appendingPathComponent("acknowledged")
             var marker = stat()
-            guard lstat(acknowledgement.path, &marker) != 0, errno == ENOENT else { return nil }
+            let markerExists = lstat(acknowledgement.path, &marker) == 0
+            guard includeAcknowledged || (!markerExists && errno == ENOENT) else { return nil }
             let notice = transaction.appendingPathComponent("notice.json")
             guard let info = metadata(notice, directory: false), info.st_size > 0, info.st_size <= 4096,
                   let bytes = try? Data(contentsOf: notice), bytes.count == Int(info.st_size),

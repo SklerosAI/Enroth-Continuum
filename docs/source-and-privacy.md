@@ -87,6 +87,18 @@ Captures are the main visual evidence for headless work, and they show original 
 stay under `local-game-data/`, never in Git, an issue or a pull request. A pull request or commit message describes
 what a capture shows in words. Anything that accumulates, captures, recordings or save snapshots, needs a cap.
 
+## Optional owner-selected repair transfer
+
+The Atlas MM8 repair scaffold keeps every retained save local until the player reviews one exact file and chooses
+**Send this save**. That review names the file, size, SHA-256, failure, engine build and configured Anthropic / Claude
+Opus 5.5 destination. The configured vendor/model is a declaration and is not verified by Atlas. The feature requires
+an explicit local configuration and gives no standing permission for another file or another attempt.
+
+Only that selected save and its reviewed metadata enter the adapter's stdin request. Other saves, game data, logs,
+mods and credentials are not model context. The CLI receives no model tools or additional directories. A separate
+candidate remains local and unvalidated, with no overwrite or automatic load. No private save or candidate belongs
+in Git or public docs. See [the launcher scaffold and its remaining limits](../launcher/README.md#optional-per-save-mm8-repair-scaffold).
+
 ## History and publishing
 
 Git history is permanent. Redacting a file in a later commit doesn't remove what an earlier commit published. Before

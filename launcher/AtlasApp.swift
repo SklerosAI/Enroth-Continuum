@@ -18,6 +18,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     private var recordingStartedAt: Date?
     private var recordingMonitor: Timer?
     private var recordingFinalizing = false
+    private var saveRepairRunning = false
     private var storageWarningShown = false
     private var recorderExitWarningShown = false
     private let preferences = UserDefaults.standard
@@ -196,7 +197,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     private var lifecyclePolicy: AtlasLifecyclePolicy {
-        AtlasLifecyclePolicy(hasGameProcess: game != nil, recordingFinalizing: recordingFinalizing,
+        AtlasLifecyclePolicy(hasGameProcess: game != nil || saveRepairRunning, recordingFinalizing: recordingFinalizing,
                              recorderIsRunning: false)
     }
 
@@ -232,6 +233,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if saveRepairRunning {
+            showAtlas()
+            sendState(message: "Wait for the save repair request to finish before quitting The Atlas.")
+            return .terminateCancel
+        }
         guard lifecyclePolicy.canQuit else {
             if game != nil {
                 sendState(message: "Quit the running game first, then quit The Atlas after returning.")
@@ -250,6 +256,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if saveRepairRunning {
+            sendState(message: "The save repair request is still running. You can close The Atlas when it finishes.")
+            return false
+        }
         guard lifecyclePolicy.canQuit else {
             if game != nil {
                 sender.orderOut(nil)
@@ -305,6 +315,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
         let fileMenu = submenu("File")
         fileMenu.addItem(item("Close Window", #selector(NSWindow.performClose(_:)), "w"))
+        let repairItem = item("Review Retained MM8 Saves…", #selector(reviewRetainedMM8Saves(_:)))
+        repairItem.target = self
+        fileMenu.addItem(repairItem)
 
         let editMenu = submenu("Edit")
         // WebKit supplies these standard responder-chain actions dynamically.
@@ -679,21 +692,87 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         return session
     }
 
-    private func presentQuarantinedSaves() {
-        guard game == nil, !recordingFinalizing,
-              let profile = GameBuild.mm8.profilePath(environment: ProcessInfo.processInfo.environment, supportPath: supportPath),
-              let notice = SaveQuarantine.pending(in: profile).first else { return }
+    @objc private func reviewRetainedMM8Saves(_ sender: Any?) {
+        presentQuarantinedSaves(includeAcknowledged: true)
+    }
+
+    private func presentQuarantinedSaves(includeAcknowledged: Bool = false) {
+        guard game == nil, !recordingFinalizing, !saveRepairRunning,
+              let profile = GameBuild.mm8.profilePath(environment: ProcessInfo.processInfo.environment, supportPath: supportPath) else { return }
+        let notices = SaveQuarantine.pending(in: profile, includeAcknowledged: includeAcknowledged)
+        guard !notices.isEmpty else {
+            if includeAcknowledged { sendState(message: "There are no retained MM8 saves to review.") }
+            return
+        }
+        var notice = notices[0]
+        if includeAcknowledged && notices.count > 1 {
+            let selection = NSAlert()
+            selection.messageText = "Choose one retained MM8 save"
+            selection.informativeText = "Each send requires its own file and destination review."
+            let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 28))
+            picker.addItems(withTitles: notices.map { "\($0.originalName) · \($0.transaction.lastPathComponent)" })
+            selection.accessoryView = picker
+            selection.addButton(withTitle: "Review")
+            selection.addButton(withTitle: "Cancel")
+            guard selection.runModal() == .alertFirstButtonReturn else { return }
+            notice = notices[picker.indexOfSelectedItem]
+        }
         let alert = NSAlert()
         alert.messageText = "An unreadable MM8 save was moved aside"
         alert.informativeText = "\(notice.originalName) was removed from the Load list. Its original bytes are retained locally. Your other saves were kept."
+        alert.addButton(withTitle: "Fix with Claude…")
         alert.addButton(withTitle: "Show File")
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Keep for Later")
         let result = alert.runModal()
         if result == .alertFirstButtonReturn {
+            reviewSaveRepair(notice)
+        } else if result == .alertSecondButtonReturn {
             NSWorkspace.shared.activateFileViewerSelecting([notice.file])
+            try? notice.acknowledge()
         }
-        do { try notice.acknowledge() }
-        catch { sendState(message: "The retained save notice could not be acknowledged. Its file remains in \(notice.transaction.path).") }
+    }
+
+    private func reviewSaveRepair(_ notice: SaveQuarantineNotice) {
+        do {
+            let manifest = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Helpers/MM8-BUILD-INFO.txt")
+            let build = try SaveRepair.buildID(from: manifest)
+            let configuration = supportPath.appendingPathComponent("MM8 Save Repair.json")
+            let review = try SaveRepair.review(notice, buildID: build, configurationFile: configuration)
+            let alert = NSAlert()
+            alert.messageText = "Send this one save to the configured model?"
+            alert.informativeText = review.disclosure
+            alert.addButton(withTitle: "Send this save")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            let consent = SaveRepairConsent.sendThisSave(review)
+            saveRepairRunning = true
+            sendState(message: "Sending the reviewed save. Its original remains retained locally.")
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let result = Result { try SaveRepair.send(review, consent: consent, transport: ClaudeSaveRepairCLI()) }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.saveRepairRunning = false
+                    switch result {
+                    case .success(let candidate):
+                        try? notice.acknowledge()
+                        let completion = NSAlert()
+                        completion.messageText = "An unvalidated candidate was retained separately"
+                        completion.informativeText = "The model's candidate has not been checked by MM8 and may be unusable. The original was kept. Nothing was installed or loaded.\nCandidate SHA-256: \(candidate.sha256)"
+                        completion.addButton(withTitle: "Show Candidate")
+                        completion.addButton(withTitle: "OK")
+                        if completion.runModal() == .alertFirstButtonReturn {
+                            NSWorkspace.shared.activateFileViewerSelecting([candidate.file])
+                        }
+                        self.sendState(message: "A separate unvalidated candidate is retained. Original saves were kept.")
+                    case .failure(let error):
+                        self.showError(error.localizedDescription)
+                        self.sendState(message: "Save repair did not complete. The original remains retained and another attempt requires a new review.")
+                    }
+                }
+            }
+        } catch {
+            showError("Nothing was sent. " + error.localizedDescription + " Configure the local MM8 Save Repair.json only after verifying its CLI and destination. Atlas does not set up an account or choose a model identifier.")
+        }
     }
 
     private func reportFinishedGame(_ finished: Process, build: GameBuild, session: URL?, warningText: String) {
@@ -738,6 +817,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     private func play(_ build: GameBuild) {
+        guard !saveRepairRunning else {
+            sendState(message: "Wait for the current save repair request to finish before launching a game.")
+            return
+        }
         let name = build.displayName
         guard let profilePath = build.profilePath(environment: ProcessInfo.processInfo.environment,
                                                   supportPath: supportPath) else {

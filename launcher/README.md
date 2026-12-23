@@ -207,3 +207,69 @@ not deleted by this app-bundle policy unless separately scoped for cleanup.
 
 The source of OpenEnroth and its contributor history remain part of this
 fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstream.md).
+
+## Optional per-save MM8 repair scaffold
+
+The retained-save alert offers **Fix with Claude…**. The native File menu's **Review Retained MM8 Saves…** also lists
+acknowledged files. Choosing that option prepares a local review. It does not send a file. The review names the
+selected filename, byte count, SHA-256, failure reason, MM8 source commit, declared Anthropic / Claude Opus 5.5
+destination, configured model identifier, pinned CLI and API budget. Only **Send this save** authorizes one attempt.
+Cancel, Show File and Keep for Later perform no transfer. No remembered or global send approval exists.
+
+This is a scaffold. Atlas does not choose a model identifier, configure an account, verify the vendor, validate a
+returned gameplay save or import it. It is disabled without an explicit owner-only `MM8 Save Repair.json` in Atlas's
+Application Support folder. A sample configuration is shown with `enabled` false and placeholder identity values:
+
+```json
+{
+  "formatVersion": 1,
+  "enabled": false,
+  "provider": "Anthropic",
+  "modelDisplayName": "Claude Opus 5.5",
+  "modelIdentifier": "REPLACE-WITH-VERIFIED-MODEL-ID",
+  "executable": "/absolute/path/to/verified/native/claude",
+  "executableSHA256": "REPLACE-WITH-LOWERCASE-SHA256",
+  "maximumBudgetUSD": 0.25
+}
+```
+
+The configuration must be a regular file owned by the player, with mode0600. The executable must be canonical,
+regular, executable, owned by the player or root, and not writable by a group or other users. Its bytes must match
+the configured SHA-256. Use a reviewed pinned native CLI rather than a wrapper that selects a changing executable.
+The configured identifier is displayed exactly. The provider/model label is a local declaration, not proof that the
+CLI talks to that vendor or resolves that model. Do not enable an unreviewed executable or managed hooks.
+
+The adapter uses the locally inspected CLI print/bare/restricted flags, no available model tools, an empty strict
+MCP configuration, disabled skills, no session persistence and an explicit static system prompt. Its working, home,
+configuration and temporary directories are a new private attempt directory on the save profile's volume. The child
+environment contains only minimal locale/path values and a preexisting `ANTHROPIC_API_KEY`, if present. Atlas reads no
+CLI credential store, performs no login, and sets no credentials. A Finder-launched app may lack this API-key
+environment, and CLI authentication and actual model connectivity remain unverified by the source fixtures.
+
+Atlas assembles one stdin JSON object containing only the selected save as base64 and the reviewed filename, size,
+hash, failure and build ID, plus a protocol version. It rechecks source and configuration hashes before calling the
+transport. It forwards no directory, game assets, other saves, local logs or environment values as model context.
+The CLI adapter reads stdout through a bounded nonblocking pipe, retaining at most4MiB in memory and writing no
+stream to disk until a successful bounded completion. It creates an owned process group atomically with
+`posix_spawn`, observes the leader without reaping it while signalling that group, then reaps the leader. The normal
+deadline is two minutes, followed by TERM/KILL cleanup. Further attempts stay blocked while a killed child has not
+finished reaping. The source/response limits are 2MiB / 4MiB. Larger retained saves stay local and cannot use this scaffold. A valid response echoes the source
+hash and contains one base64 candidate, with no output path field. Model and CLI output remain untrusted.
+
+Every result is stored outside `saves/` in a unique retained transaction directory as `candidate.mm8.unvalidated`.
+No existing file is overwritten, and no candidate is loaded. A receipt records both hashes and `validated:false`.
+Failed attempts retain the original and require another full review. Candidate quality, native semantic validation,
+import/installation, managed CLI policy behavior and a real Anthropic round trip are still open acceptance work.
+
+The source-only mock fixture is `launcher/tests/save_repair/main.swift`. It covers no-consent and replay refusal,
+per-file consent identity, source/config/executable changes, limits, symlinks, directory admission, response errors,
+no-overwrite collisions, exact payload keys and child argument/environment filtering. Compile it with
+`launcher/SaveRepair.swift` and `launcher/SaveQuarantine.swift`, then give it one empty owner-only SSD artifact
+folder. It never runs the configured executable or contacts a service.
+
+`launcher/tests/save_repair_cli/main.swift` exercises the production adapter with explicit local fake executables.
+It uses no real Claude binary, network or credential. It checks success, malformed JSON, nonzero exit, a fast
+unbounded producer, a TERM-ignoring deadline with an inherited child, and a successful leader that left a child.
+The fixture checks leader reaping, ordinary owned-group child termination and the disk-output cap. Its shorter
+internal deadlines do not change the production120-second default or the configured API budget. Process groups are not a security sandbox, and independently daemonized or session-escaping descendants are
+outside this scaffold's cleanup guarantee.

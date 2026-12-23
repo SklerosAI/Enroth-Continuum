@@ -678,6 +678,13 @@ This does not establish semantic corruption classification or a repair service. 
 in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal and symlink
 refusal using caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
 
+`launcher/tests/save_repair/main.swift` uses a mock transport and explicit local metadata fixtures to exercise
+per-save consent, replay refusal, selected-byte and destination revalidation, retained candidates, response limits,
+path admission and no-overwrite collisions. It also checks the CLI's outbound arguments and environment. No real
+Claude call, account, credential, private save or game asset is used. Its success is a boundary check, not evidence
+that an actual damaged game can be repaired. Real CLI/provider/model behavior and native candidate validation
+remain separate acceptance work.
+
 `MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
 `MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order
 in three processes. The writer starts with an empty saves folder. It holds the forward key and presses F5, then checks

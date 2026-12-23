@@ -277,9 +277,10 @@ GAME_TEST(MM7SaveRetention, LoadMenuShowsTheBackupItLoads) {
     profile.write("saves/save000.mm7", std::string(static_cast<const char *>(brokenBytes.data()), brokenBytes.size()));
     auto shown = tapes.custom([&]() -> std::string {
         // Which of the slot's two files the Load menu shows the date of.
-        if (current_screen_type != SCREEN_LOADGAME)
+        const auto *menu = dynamic_cast<GUIWindow_SaveLoad *>(pGUIWindow_CurrentMenu.get()); // The Load menu draws frames while it builds.
+        if (current_screen_type != SCREEN_LOADGAME || !menu)
             return {};
-        const auto &slots = saveLoadMenu()->slots();
+        const auto &slots = menu->slots();
         const auto found = std::ranges::find(slots, "save000.mm7", &SavegameSlot::fileName);
         if (found == slots.end())
             return "missing";

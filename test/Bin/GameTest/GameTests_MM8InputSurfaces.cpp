@@ -567,6 +567,8 @@ GAME_TEST(MM8InputSurfaces, RestExitShowsNormalHoverAndPressedArt) {
     // Rest Exit lights up under the pointer and draws its pressed frame before returning to the game.
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)); // Its doorstep is quiet enough to rest on.
+    game.goToGame();
     const auto art = [](std::string_view name) { return assets->getLocalizedIcon(name)->name(); };
     auto quads = tapes.hudQuads();
     auto screen = tapes.screen();

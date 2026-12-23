@@ -75,9 +75,11 @@ static void createDungeonParty(EngineController &game) {
 }
 
 struct MinimapBuilding {
-    Pointi point; // Where MM8's minimap draws the model's center.
+    Pointi point;
     std::string hint;
 };
+
+static constexpr Recti minimapClickInterior(502, 385, 116, 76);
 
 static std::string minimapModelHint(const BSPModel &model) {
     // The hint the minimap shows for a model, the last one among its faces.
@@ -102,8 +104,8 @@ static std::optional<MinimapBuilding> minimapBuilding() {
             continue; // The minimap names a model within twice its radius, a pixel off the center still lands on it.
         const Vec2f offset = (model.boundingCenter.xy() - pParty->pos.xy()) / unitsPerPixel;
         const Pointi point = center + Pointi(static_cast<int>(offset.x), static_cast<int>(-offset.y));
-        if (!Recti(502, 385, 116, 76).contains(point))
-            continue; // MM8's minimap button spans (498, 381) to (622, 465).
+        if (!minimapClickInterior.contains(point))
+            continue;
         bool alone = true;
         for (const BSPModel &other : pOutdoor->pBModels)
             if (&other != &model && !minimapModelHint(other).empty() &&
@@ -111,6 +113,42 @@ static std::optional<MinimapBuilding> minimapBuilding() {
                 alone = false;
         if (alone)
             return MinimapBuilding{point, hint};
+    }
+    return std::nullopt;
+}
+
+static std::optional<MinimapBuilding> minimapBuildingEastEdge() {
+    struct HintArea {
+        Vec2f center;
+        float radius;
+        std::string name;
+    };
+    const float pixelsPerUnit = viewparams->uMinimapZoom / 65536.0f;
+    const Pointi center = mm8HudMinimapRect.center();
+    std::vector<HintArea> areas;
+    for (const BSPModel &model : pOutdoor->pBModels) {
+        std::string name = minimapModelHint(model);
+        if (name.empty())
+            continue;
+        const Vec2f offset = (model.boundingCenter.xy() - pParty->pos.xy()) * pixelsPerUnit;
+        areas.push_back({{center.x + offset.x, center.y - offset.y}, 2 * model.boundingRadius * pixelsPerUnit, std::move(name)});
+    }
+    for (const HintArea &area : areas) {
+        for (int y = minimapClickInterior.y; y < minimapClickInterior.y + minimapClickInterior.h; ++y) {
+            const float dy = y - area.center.y;
+            if (std::abs(dy) > area.radius / 2)
+                continue;
+            const float east = area.center.x + std::sqrt(area.radius * area.radius - dy * dy);
+            const Pointi point(static_cast<int>(std::floor(east)), y);
+            const float inset = east - point.x;
+            if (!minimapClickInterior.contains(point) || inset < 0.25f || inset > 0.75f)
+                continue;
+            const Vec2f between(point.x + 1, point.y);
+            if (std::ranges::none_of(areas, [&](const HintArea &other) {
+                return &area != &other && (other.center - between).length() < other.radius + 2;
+            }))
+                return MinimapBuilding{point, area.name};
+        }
     }
     return std::nullopt;
 }
@@ -2356,6 +2394,36 @@ GAME_TEST(MM8Automap, MinimapClickNamesTheBuildingUnderThePointer) {
     game.pressAndReleaseButton(BUTTON_LEFT, building->point);
     game.tick();
     EXPECT_CONTAINS(status, building->hint);
+}
+
+GAME_TEST(MM8Automap, MinimapClickUsesTheDrawnCenterAtTheBuildingEdge) {
+    // The two-pixel offset made a click just inside the east edge of a building show the map name.
+    engine->config->debug.NoActors.setValue(true);
+    createClassProfileHero(game);
+    const auto building = minimapBuildingEastEdge();
+    ASSERT_TRUE(building);
+    const std::string mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
+    auto status = tapes.custom([] { return std::pair(platform->tickCount(), engine->_statusBar->get()); });
+    auto position = tapes.custom([] { return pParty->pos.xy(); });
+    test.startTaping();
+    game.moveMouse(building->point);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, building->point);
+    game.tick();
+    ASSERT_EQ(status.back().second, building->hint);
+    game.tick(20); // The hint's two seconds elapse with the pointer still over the minimap.
+    const auto named = status.filter([&](const auto &sample) { return sample.second == building->hint; });
+    ASSERT_FALSE(named.empty());
+    EXPECT_EQ(status.back().first - named.front().first, 2000);
+    EXPECT_EQ(status.back().first - named.back().first, 100);
+    EXPECT_NE(status.back().second, building->hint);
+    EXPECT_NE(status.back().second, mapName);
+
+    engine->config->gameplay.FixMM8MinimapHintCenter.setValue(false);
+    game.pressAndReleaseButton(BUTTON_LEFT, building->point);
+    game.tick();
+    EXPECT_EQ(status.back().second, mapName);
+    EXPECT_EQ(position.size(), 1);
 }
 
 GAME_TEST(MM8Automap, DISABLED_CaptureTempleMap) {

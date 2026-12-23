@@ -1280,6 +1280,10 @@ The executable still requests several MM7 HUD names that neither MM8 archive has
 [MM8HudLayout.h](../src/GUI/MM8HudLayout.h) holds MM8's names and positions, and its tests pin each position to the
 executable.
 
+With `gameplay.fix_mm8_minimap_hint_center` enabled by default, minimap clicks use the drawn center
+at (566, 425). Disabling it restores MM8's origin at (564, 425). A click hint displays for two seconds
+before the date line returns.
+
 ## Shared code audit
 
 At the planning baseline, `GameTitle` has two values and shared title branches use binary `if` or ternary dispatch.

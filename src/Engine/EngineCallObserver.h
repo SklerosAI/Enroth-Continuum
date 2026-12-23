@@ -32,11 +32,12 @@ using enum EngineCall;
 
 /**
  * Payload of `CALL_DRAW_2D_QUAD`, a texture drawn by `Renderer::DrawQuad2D` or `Renderer::DrawImage` and the top left
- * corner it was drawn at.
+ * corner it was drawn at. DrawQuad2D calls also record the tint.
  */
 struct DrawnQuad {
     std::string texture;
     Pointi position;
+    Color tint = Color(255, 255, 255);
 
     friend bool operator==(const DrawnQuad &l, const DrawnQuad &r) = default;
 };

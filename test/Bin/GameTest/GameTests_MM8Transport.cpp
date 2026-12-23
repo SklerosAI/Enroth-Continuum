@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -348,6 +349,70 @@ GAME_TEST(MM8Transport, FareLeavesWithTheDepartureAfterItsAutosave) {
             EXPECT_EQ(purse, tape(std::pair(200, false), std::pair(200 - fare, true))); // Paid in the departure frame, with the days of travel.
         else
             EXPECT_EQ(purse, tape(std::pair(200, false), std::pair(200 - fare, false), std::pair(200 - fare, true)));
+    }
+}
+
+GAME_TEST(MM8Transport, StableAndBoatLeaveWhenTheFarewellEnds) {
+    // The stable and the boat used fixed waits even when the proprietor had finished speaking.
+    test.prepareForNextTest(16, RANDOM_ENGINE_MERSENNE_TWISTER);
+    ASSERT_NO_FATAL_FAILURE(createTravelParty(game));
+    const auto choices = authoredChoices();
+    auto &option = engine->config->gameplay.FixTravelSpeechDelay;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+
+    struct Sample {
+        int64_t tick;
+        ScreenType screen;
+        DialogueId dialogue;
+        Time time;
+        bool operator==(const Sample &) const = default;
+    };
+    auto timeline = tapes.custom([] {
+        return Sample{platform->tickCount(), current_screen_type,
+            window_SpeakInHouse ? window_SpeakInHouse->currentDialogue() : DIALOGUE_NULL, pParty->GetPlayingTime()};
+    });
+    auto maps = tapes.custom([] { return engine->_currentLoadedMapId; });
+    auto gold = tapes.gold();
+    const auto journeys = std::array{std::tuple{ravenshoreStable, 1392, 1500}, std::tuple{daggerWoundShip, 994, 2500}};
+    for (const auto &[house, farewell, original] : journeys) {
+        const auto choice = std::ranges::find(choices, house, [](const RouteChoice &entry) { return entry.second.house; });
+        ASSERT_NE(choice, choices.end());
+        const auto &[routeId, owner] = *choice;
+        const auto &route = mm8::travelRules().routes[routeId];
+        const auto dest = static_cast<MapId>(route.map);
+        const auto topic = static_cast<DialogueId>(std::to_underlying(DIALOGUE_TRANSPORT_SCHEDULE_1) + owner.choice);
+        for (bool fixed : {true, false}) {
+            SCOPED_TRACE(fmt::format("house {}, fixed {}", std::to_underlying(house), fixed));
+            option.setValue(fixed);
+            ASSERT_NO_FATAL_FAILURE(enterRoute(game, owner, route));
+            constexpr int startingGold = 1000;
+            pParty->SetGold(startingGold);
+            const int fare = routeFare(house);
+            ASSERT_FALSE(optionLabel(owner.choice).empty());
+
+            const size_t firstSample = timeline.size();
+            test.startTaping();
+            game.tick();
+            const Sample baseline = timeline.back();
+            EXPECT_EQ(baseline.dialogue, DIALOGUE_MAIN);
+            const Time arrival = baseline.time + Duration::fromDays(route.travelDays);
+            game.pressGuiButton(fmt::format("HouseDialogue_Option{}", owner.choice));
+            finishTravel(game, dest, arrival);
+            test.stopTaping();
+
+            const auto first = timeline.begin() + firstSample;
+            const auto departure = std::ranges::find_if(first, timeline.end(), [arrival](const Sample &sample) { return sample.time >= arrival; });
+            const auto booked = std::ranges::find(first, departure, topic, &Sample::dialogue);
+            ASSERT_NE(departure, timeline.end());
+            ASSERT_NE(booked, departure);
+            EXPECT_EQ(booked->screen, SCREEN_HOUSE);
+            const int expected = fixed ? farewell : original;
+            EXPECT_GE(departure->tick - booked->tick, expected - 32);
+            EXPECT_LE(departure->tick - booked->tick, expected + 48);
+            EXPECT_EQ(maps.back(), dest);
+            EXPECT_EQ(gold.back(), startingGold - fare);
+        }
     }
 }
 

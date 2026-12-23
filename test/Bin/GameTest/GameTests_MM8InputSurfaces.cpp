@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "Application/GameConfig.h"
+
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -39,6 +41,8 @@
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Io/KeyboardActionMapping.h"
+
+#include "Utility/ScopeGuard.h"
 
 static void createHeroOfClass(EngineController &game, Class clazz) {
     // Creates the MM8 hero of the given class through the creation screen, and enters the first map.
@@ -144,6 +148,124 @@ GAME_TEST(MM8InputSurfaces, TopBarAndMapButtonsNameThemselvesUnderTheMouse) {
     }
     EXPECT_EQ(status, tape(localization->str(LSTR_MAPS), localization->str(LSTR_REST), localization->str(LSTR_QUICK_REFERENCE),
                            localization->str(LSTR_GAME_OPTIONS), localization->str(LSTR_ZOOM_IN), localization->str(LSTR_ZOOM_OUT)));
+}
+
+GAME_TEST(MM8InputSurfaces, HeldRightClickShowsLiveHintsAndRestoresAnUnexpiredMessage) {
+    // A timed status message covered the current hover hint even while the right mouse button was held.
+    test.prepareForNextTest(16, RANDOM_ENGINE_MERSENNE_TWISTER);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &option = engine->config->gameplay.FixRightClickHints;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    const std::string event = "Timed status fixture";
+    const std::string maps = localization->str(LSTR_MAPS);
+    const std::string rest = localization->str(LSTR_REST);
+    auto status = tapes.statusBar();
+    auto held = tapes.custom([] { return isHoldingMouseRightButton(); });
+
+    test.startTaping();
+    for (bool fixed : {false, true}) {
+        option.setValue(fixed);
+        engine->_statusBar->setEvent(event);
+        game.tick();
+        EXPECT_EQ(status.back(), event);
+        game.hoverGuiButton("Game_MapBook");
+        game.pressButton(BUTTON_RIGHT);
+        game.tick();
+        EXPECT_TRUE(held.back());
+        EXPECT_EQ(status.back(), fixed ? maps : event);
+        game.hoverGuiButton("Game_Rest");
+        game.tick();
+        EXPECT_TRUE(held.back());
+        EXPECT_EQ(status.back(), fixed ? rest : event);
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+        EXPECT_FALSE(held.back());
+        EXPECT_EQ(status.back(), event);
+    }
+    engine->_statusBar->setEventShort(event);
+    game.tick();
+    EXPECT_EQ(status.back(), event);
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    EXPECT_EQ(status.back(), rest);
+    game.tick(32); // A short status message expires after 500 ms.
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    EXPECT_EQ(status.back(), rest);
+    EXPECT_EQ(held, tape(false, true, false, true, false, true, false));
+}
+
+GAME_TEST(MM8InputSurfaces, HeldRightClickTintsAnUnidentifiedBackpackItem) {
+    // With persistent highlighting disabled, holding the right mouse button did not reveal unidentified items.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const ItemId weapon = describedWeaponFor(hero);
+    ASSERT_NE(weapon, ITEM_NULL);
+    const InventoryEntry carried = mm8::addItemById(&hero.inventory, weapon, 0);
+    ASSERT_TRUE(carried);
+    ASSERT_FALSE(carried->IsIdentified());
+    ASSERT_FALSE(carried.geometry().contains(kBackpackMiddle));
+    const std::string icon = assets->getIcon(carried->GetIconName())->name();
+    auto &persistent = engine->config->gameplay.ShowUndentifiedItem;
+    auto &heldTint = engine->config->gameplay.FixRightClickInventoryTint;
+    const bool oldPersistent = persistent.value();
+    const bool oldHeldTint = heldTint.value();
+    MM_AT_SCOPE_EXIT(persistent.setValue(oldPersistent); heldTint.setValue(oldHeldTint));
+    persistent.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+    auto draws = tapes.hudQuads();
+    auto identification = charTapes.custom(0, [weapon](const Character &member) { return member.inventory.find(weapon)->IsIdentified(); });
+    const auto expectTint = [&](Color tint) {
+        const auto frame = draws.back();
+        const auto quad = std::ranges::find(frame, icon, &DrawnQuad::texture);
+        ASSERT_NE(quad, frame.end());
+        EXPECT_EQ(quad->tint, tint);
+    };
+    const Pointi empty = backpackCellPixel(kBackpackMiddle);
+    test.startTaping();
+    game.moveMouse(empty);
+    game.tick();
+    for (bool fixed : {false, true}) {
+        heldTint.setValue(fixed);
+        EXPECT_NO_FATAL_FAILURE(expectTint(colorTable.White));
+        game.pressButton(BUTTON_RIGHT, empty);
+        game.tick();
+        EXPECT_NO_FATAL_FAILURE(expectTint(fixed ? colorTable.Green : colorTable.White));
+        game.releaseButton(BUTTON_RIGHT, empty);
+        game.tick();
+        EXPECT_NO_FATAL_FAILURE(expectTint(colorTable.White));
+    }
+    EXPECT_EQ(identification, tape(false));
+}
+
+GAME_TEST(MM8InputSurfaces, OptionalRightClickExitUsesTheHouseEscapeAction) {
+    // Right click kept the conversation open even when the player wanted it to act as Escape.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &option = engine->config->gameplay.ExitDialogsWithRightButton;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    auto screen = tapes.screen();
+    const Pointi interior(100, 100);
+    for (bool enabled : {false, true}) {
+        option.setValue(enabled);
+        ASSERT_NO_FATAL_FAILURE(enterWeaponShop(game));
+        ASSERT_EQ(houseNpcs.size(), 1);
+        test.startTaping();
+        game.tick();
+        ASSERT_EQ(screen.back(), SCREEN_HOUSE);
+        game.pressAndReleaseButton(BUTTON_RIGHT, interior);
+        game.tick();
+        EXPECT_EQ(screen.back(), enabled ? SCREEN_GAME : SCREEN_HOUSE);
+        if (!enabled) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+            EXPECT_EQ(screen.back(), SCREEN_GAME);
+        }
+        test.stopTaping();
+    }
+    EXPECT_EQ(screen, tape(SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
 }
 
 GAME_TEST(MM8InputSurfaces, PortraitHoverNamesTheMemberAndTheirCondition) {

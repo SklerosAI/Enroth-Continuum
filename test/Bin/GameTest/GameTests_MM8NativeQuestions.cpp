@@ -14,6 +14,8 @@
 
 #include "Application/GameConfig.h"
 
+#include "Utility/ScopeGuard.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -516,6 +518,33 @@ GAME_TEST(MM8NativeQuestions, NativeQuestionBodyAndTypedRowRemainSeparateDuringR
     EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
     submitNativeQuestion(game, false);
     expectNativeQuestionReply(0, 2);
+}
+
+GAME_TEST(MM8NativeQuestions, RightClickExitDoesNotSubmitATypedQuestion) {
+    // The right-click exit shortcut leaves a typed question open with its answer intact.
+    ASSERT_NO_FATAL_FAILURE(prepareNativeQuestionJourney(game));
+    ASSERT_NO_FATAL_FAILURE(openNativeQuestion(game, 0));
+    auto &option = engine->config->gameplay.ExitDialogsWithRightButton;
+    const bool previous = option.value();
+    MM_AT_SCOPE_EXIT(option.setValue(previous));
+    option.setValue(true);
+    const std::string answer = nativeAnswer(0, false);
+    auto screen = tapes.screen();
+    auto text = tapes.custom([] { return std::string(keyboardInputHandler->GetTextInput()); });
+    auto solved = tapes.questBit(static_cast<QuestBit>(questionSolvedBits[0]));
+    test.startTaping();
+    game.tick();
+    typeNativeQuestionText(game, answer);
+    ASSERT_EQ(text.back(), answer);
+    game.pressAndReleaseButton(BUTTON_RIGHT, {100, 100});
+    game.tick();
+    ASSERT_EQ(screen.back(), SCREEN_BRANCHLESS_NPC_DIALOG);
+    EXPECT_EQ(text.back(), answer);
+    ASSERT_NO_FATAL_FAILURE(submitNativeQuestion(game));
+    test.stopTaping();
+    EXPECT_EQ(screen, tape(SCREEN_BRANCHLESS_NPC_DIALOG, SCREEN_HOUSE));
+    EXPECT_EQ(solved, tape(false, true));
+    expectNativeQuestionReply(0, 7);
 }
 
 GAME_TEST(MM8NativeQuestions, PendingHouseQuestionIgnoresLiveUnderlayTopicAndHidesItsOldReply) {

@@ -98,6 +98,7 @@ UNIT_TEST(MM6EventFraming, RefundChestArtifactsIsMM6Only) {
     const std::string refund = record(3, EVENT_RefundChestArtifacts, std::string("\x08", 1));
     EXPECT_EQ(EvtProgram::load(Blob::fromString(refund), GameTitle::MM6).instruction(3, 0).data.chest_id, 8);
     EXPECT_THROW(EvtProgram::load(Blob::fromString(refund), GameTitle::MM7), std::exception);
+    EXPECT_THROW(EvtProgram::load(Blob::fromString(refund), GameTitle::MM8), std::exception);
     EXPECT_THROW(EvtProgram::load(Blob::fromString(record(3, EVENT_RefundChestArtifacts, "")), GameTitle::MM6), std::exception);
 }
 

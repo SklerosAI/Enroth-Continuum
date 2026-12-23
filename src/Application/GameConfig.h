@@ -269,7 +269,20 @@ class GameConfig : public Config {
 
         Bool ShowUndentifiedItem = {this, "show_unidentified_item", true,
             "Show unidentified items with a green tint in inventory. "
-            "If not set, vanilla behavior will be used with green tint applied in shops only."};
+            "Disable for shop tint and, when fix_right_click_inventory_tint is enabled, tint while right click is held."};
+
+        Bool FixRightClickInventoryTint = {this, "fix_right_click_inventory_tint", true,
+            "Tint unidentified backpack items green while the right mouse button is held."};
+
+        Bool FixRightClickHints = {this, "fix_right_click_hints", true,
+            "Show the current hover hint while the right mouse button is held. Restore any unexpired status message on release."};
+
+        Bool FixRightClickDialogExit = {this, "fix_right_click_dialog_exit", true,
+            "Allow the optional right-click shortcut for leaving conversations."};
+
+        Bool ExitDialogsWithRightButton = {this, "exit_dialogs_with_right_button", false,
+            "When fix_right_click_dialog_exit is enabled, right click acts like Escape in conversations and entrance prompts. "
+            "Typed questions still use their keyboard controls."};
 
         Bool TreatClubAsMace = {this, "treat_club_as_mace", false,
             "Treat clubs as maces. "
@@ -625,8 +638,9 @@ class GameConfig : public Config {
             "autosaves before taking SP and recovery, instead of after taking them as in vanilla."};
 
         Bool FixTravelSpeechDelay = {this, "fix_travel_speech_delay", true,
-            "MM6 only. Leave by coach or boat as soon as the active character's travel speech ends, but never later than "
-            "the vanilla 1.5 and 2.5 seconds, as the GrayFace patch does. Without a speech the vanilla delay applies."};
+            "MM6 and MM8. Leave by coach or boat when the proprietor's farewell ends. Without a farewell, use "
+            "the original delay of 1.5 seconds by coach or 2.5 by boat. MM6 caps the wait at the original delay "
+            "and MM8 allows up to half a second more."};
 
         Bool FixFlyingBorderOffer = {this, "fix_flying_border_offer", true,
             "MM6 only. Don't offer the trip to the next map while the party flies, as the GrayFace patch does. In vanilla, "

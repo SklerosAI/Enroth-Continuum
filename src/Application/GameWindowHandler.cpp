@@ -8,7 +8,10 @@
 #include "Arcomage/Arcomage.h"
 
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UITransition.h"
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/Books/MapBook.h"
@@ -231,6 +234,34 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
     }
 }
 
+static bool canExitDialogWithRightClick() {
+    switch (current_screen_type) {
+        case SCREEN_NPC_DIALOGUE:
+            return pDialogueWindow != nullptr;
+        case SCREEN_CHANGE_LOCATION:
+        case SCREEN_INPUT_BLV:
+            return dynamic_cast<const GUIWindow_Transition *>(pDialogueWindow.get()) != nullptr;
+        case SCREEN_BRANCHLESS_NPC_DIALOG:
+            return pGUIWindow_BranchlessDialogue && pGUIWindow_BranchlessDialogue->opcode() != EVENT_InputString;
+        case SCREEN_HOUSE:
+            if (!window_SpeakInHouse)
+                return false;
+            switch (window_SpeakInHouse->currentDialogue()) {
+                case DIALOGUE_NULL:
+                case DIALOGUE_MAIN:
+                case DIALOGUE_LEARN_SKILLS:
+                case DIALOGUE_TAVERN_ARCOMAGE_MAIN:
+                case DIALOGUE_TAVERN_ARCOMAGE_RULES:
+                case DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS:
+                    return true;
+                default:
+                    return false;
+            }
+        default:
+            return false;
+    }
+}
+
 void GameWindowHandler::OnMouseRightClick(Pointi position) {
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(1, true);
@@ -239,6 +270,12 @@ void GameWindowHandler::OnMouseRightClick(Pointi position) {
 
     pMediaPlayer->StopMovie();
     position = mouse->setPosition(position);
+
+    if (engine && engine->config->gameplay.FixRightClickDialogExit.value() &&
+        engine->config->gameplay.ExitDialogsWithRightButton.value() && canExitDialogWithRightClick()) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, window_SpeakInHouse != nullptr, 0);
+        return;
+    }
 
     if (engine)
         engine->PickMouse(pCamera3D->GetMouseInfoDepth(), position.x, position.y, &vis_anything_filter, &vis_door_filter);

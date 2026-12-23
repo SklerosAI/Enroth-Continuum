@@ -244,7 +244,14 @@ void GUIWindow_Transport::transportDialogue() {
         pParty->activeCharacter().playReaction(pSpeech);
         _routeId = routeId;
         if (engine->gameTitle() == GameTitle::MM8) {
-            _departureTime = platform->tickCount() + (isBoat(houseId()) ? 2500 : 1500);
+            const int64_t originalDelay = isBoat(houseId()) ? 2500 : 1500;
+            int64_t delay = originalDelay;
+            if (engine->config->gameplay.FixTravelSpeechDelay.value()) {
+                const int64_t farewell = houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
+                if (farewell > 0)
+                    delay = std::min(farewell, originalDelay + 500);
+            }
+            _departureTime = platform->tickCount() + delay;
         } else {
             _departureTime = platform->tickCount() + houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
         }

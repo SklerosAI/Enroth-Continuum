@@ -2020,6 +2020,7 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
         CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
     render->ResetUIClipRect();
 
+    const bool highlightUnidentified = Cover_Strip || (engine->config->gameplay.FixRightClickInventoryTint.value() && isHoldingMouseRightButton());
     for (InventoryEntry entry : player->inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;
@@ -2030,7 +2031,7 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
 
         signed int X_offset = itemOffset(pTexture->width());
         signed int Y_offset = itemOffset(pTexture->height());
-        CharacterUI_DrawItem(cellPos.x + X_offset, cellPos.y + Y_offset, entry.get(), Cover_Strip, pTexture);
+        CharacterUI_DrawItem(cellPos.x + X_offset, cellPos.y + Y_offset, entry.get(), highlightUnidentified, pTexture);
     }
 }
 

@@ -64,7 +64,7 @@ void NullRenderer::DrawQuad2D(GraphicsImage *texture, const Recti &srcRect, cons
     assert(texture);
     if (engine->callObserver) {
         engine->callObserver->notify(CALL_DRAW_2D_TEXTURE, texture->name());
-        engine->callObserver->notify(CALL_DRAW_2D_QUAD, DrawnQuad{texture->name(), dstRect.topLeft()});
+        engine->callObserver->notify(CALL_DRAW_2D_QUAD, DrawnQuad{texture->name(), dstRect.topLeft(), color});
     }
 }
 

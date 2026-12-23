@@ -58,6 +58,7 @@ class StatusBar {
     void nothingHere();
 
  private:
+    bool showsEvent() const;
     std::string _statusString = "";
     void startEvent(std::string_view str, int duration);
 

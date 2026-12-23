@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -17,11 +19,7 @@
 #include "GUI/UI/UIGame.h"
 
 const std::string &StatusBar::get() {
-    if (_eventStatusExpireTime) {
-        return _eventStatusString;
-    } else {
-        return _statusString;
-    }
+    return showsEvent() ? _eventStatusString : _statusString;
 }
 
 void StatusBar::draw() {
@@ -39,7 +37,7 @@ void StatusBar::draw() {
 
     const int x = assets->pFontLucida->AlignText_Center(450, status) + 11;
     if (engine->gameTitle() == GameTitle::MM6) {
-        Color color = _eventStatusExpireTime ? colorTable.PaleCanary : colorTable.White;
+        Color color = showsEvent() ? colorTable.PaleCanary : colorTable.White;
         GUIWindow::DrawText(assets->pFontLucida.get(), {x, mm6HudStatusTextY}, color, status, pPrimaryWindow->frameRect, 0, colorTable.Black);
     } else if (engine->gameTitle() == GameTitle::MM8) {
         GUIWindow::DrawText(assets->pFontLucida.get(), {x, mm8HudStatusTextPosition.y}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0,
@@ -68,11 +66,8 @@ void StatusBar::update() {
 }
 
 void StatusBar::setPermanent(std::string_view str) {
-    if (str.length() > 0) {
-        if (_eventStatusExpireTime == 0) {
-            _statusString = str;
-        }
-    }
+    if (!str.empty() && !showsEvent())
+        _statusString = str;
 }
 
 void StatusBar::clearPermanent() {
@@ -124,4 +119,8 @@ void StatusBar::nothingHere() {
     if (_eventStatusExpireTime == 0) {
         setEvent(LSTR_NOTHING_HERE);
     }
+}
+
+bool StatusBar::showsEvent() const {
+    return _eventStatusExpireTime && !(engine && engine->config && engine->config->gameplay.FixRightClickHints.value() && isHoldingMouseRightButton());
 }

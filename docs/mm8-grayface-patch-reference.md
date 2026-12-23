@@ -493,10 +493,18 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | shared | Attack and Shoot already show recovery. Default-on `fix_numeric_reputation` adds the signed number in all three titles. |
 | P12 | Steep mountains climbable as at release (`ClimbBetter`) | MM7/MM8 fix | Default-on `fix_steep_slope_climbing` reduces the downhill push on steep outdoor terrain, from eight times gravity to twice gravity. |
 | P13 | Chest filling by value, compacting and vertical stacking | shared | Default-on `fix_chest_packing` tries value order and compact rows in MM7 and MM8. Default-on `fix_chest_vertical_placement` uses column order for MM8 auto-deposits. |
-| P14 | Horseman and boatman leave when their speech ends | shared | `Transport.cpp:188` |
+| P14 | Horseman and boatman leave when their speech ends | shared | `fix_travel_speech_delay`, [transport input coverage](../test/Bin/GameTest/GameTests_MM8Transport.cpp) |
 | P15 | Door action 3 switches a moving door | bounded accepted | MM8 default-on action3 reverses real moving door geometry continuously. Native-off comparator passes. |
-| P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only, `EvtEnums.h:81`, no MM8 script uses it |
-| P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | unchecked | interface options |
+| P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only. [Title framing test](../src/Engine/Evt/Tests/MM6EventFraming_ut.cpp) |
+| P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | partial | [Right-click options](engine-architecture.md#right-click-options) |
+
+P14 waits for the MM8 proprietor's farewell up to 2 seconds by stable or 3 seconds by boat. Missing audio or a disabled
+fix uses the original 1.5 second stable wait or 2.5 second boat wait.
+
+P16 stays gated to MM6. The installed MM8 event archive and GrayFace's MM8 script overlay contain no opcode 69.
+
+P17 retains the supported keyboard dialogs. [MM8 input tests](../test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp)
+exercise keyboard navigation and the right-click options. Attack Spell and Shooter Mode remain open.
 
 Presentation and platform options, quick saves, double speed, MP3 music, mouse look, window and renderer settings,
 custom LODs, `DataFiles` and `ExeMods`, map onto the engine as the [MM6 QoL table](mm6-grayface-patch-reference.md#qol-and-platform-options)

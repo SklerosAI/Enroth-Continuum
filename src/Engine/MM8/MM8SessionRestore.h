@@ -18,9 +18,18 @@ class SessionRestore {
     void restoreBeforeEvents();
     void complete();
 
+    /**
+     * @param rollback                  Called once if the restore is abandoned instead of completed, after the restore
+     *                                  and its session backing are released.
+     */
+    void setAbandonRollback(std::function<void()> rollback);
+
  private:
+    friend bool abandonSessionRestore(bool allowUnpublished);
+
     struct State;
     std::unique_ptr<State> _state;
+    std::function<void()> _abandonRollback;
 };
 
 /**

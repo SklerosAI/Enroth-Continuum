@@ -205,6 +205,10 @@ void mm8::SessionRestore::complete() {
     }
 }
 
+void mm8::SessionRestore::setAbandonRollback(std::function<void()> rollback) {
+    _abandonRollback = std::move(rollback);
+}
+
 void mm8::beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName) {
     if (engine->_mm8SessionRestore)
         throw Exception("An MM8 restore is already pending");
@@ -224,10 +228,14 @@ void mm8::completeSessionRestore() {
 bool mm8::abandonSessionRestore(bool allowUnpublished) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || (!allowUnpublished && !engine->_mm8SessionRestore))
         return false;
+    std::function<void()> rollback;
     if (engine->_mm8SessionRestore) {
+        rollback = std::move(engine->_mm8SessionRestore->_abandonRollback);
         engine->_mm8SessionRestore.reset();
         clearMM8SessionBacking();
     }
+    if (rollback)
+        rollback();
     engine->_pendingTransition.reset();
     windowManager.DeleteAllVisibleWindows(); // Also clears both UI message queues and restores the primary window.
     gameTimer->setPaused(true);

@@ -321,6 +321,8 @@ bool mm8::loadSession(std::string_view slot) {
         Blob bytes;
         serialize(candidate->file.session->originalPacket(), &bytes);
         beginSessionRestore(bytes, resources, slot);
+        if (std::exchange(adoptedDragoon, false))
+            engine->_mm8SessionRestore->setAbandonRollback(retractDragoonClass); // World building and completion come after this returns.
         return true;
     } catch (const std::exception &error) {
         if (engine && engine->_mm8SessionRestore)

@@ -1,16 +1,25 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DragoonTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "NativeSaveProfileForTest.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8SessionPack.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Objects/Actor.h"
+#include "GUI/GUIWindow.h"
+#include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 namespace dt = dragoon_test;
 
@@ -20,6 +29,22 @@ bool enabled() {
         return true;
     EXPECT_THROW(engine->_mm8SessionResources->view().classForms->resolve(4, mm8::dragoonClass(false).form), Exception);
     return false; // Disabled baseline is an explicit refusal; positive provider cases require the startup opt-in.
+}
+
+void browseKnightClasses(EngineController &game) {
+    // Steps a new Knight hero through every class choice party creation offers.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_KNIGHT; ++face) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
+    const size_t limit = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + mm8::kClassCount + 1;
+    for (size_t i = 0; i < limit; ++i) {
+        game.pressGuiButton("PartyCreation_ClassNext");
+        game.tick();
+    }
 }
 } // namespace
 
@@ -239,6 +264,65 @@ GAME_TEST(MM8Dragoon, CreatedSpearAndPlateSupportAttackInputAndAuthoredTempleRou
     EXPECT_TRUE(pParty->pCharacters[0].knowsSpell(SPELL_WATER_PROTECTION_FROM_WATER));
     EXPECT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, spear);
     EXPECT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR)->itemId, plate);
+}
+
+GAME_TEST(MM8Dragoon, SaveThatFailsLateInItsRestoreLeavesTheClassOff) {
+    // A Dragoon save that failed after loading had begun left the Dragoon option on, so the next new game offered the class.
+    if (mm8::mods::dragoonClassEnabled(GameTitle::MM8))
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=0 at startup";
+    NativeSaveProfileForTest profile;
+    const MM8SessionResourceBundle *startup = engine->_mm8SessionResources.get();
+    std::unique_ptr<MM8SessionResourceBundle> parked;
+    ScopeGuard restore([&] {
+        game.goToMainMenu();
+        mm8::testing::setRestoreCompletionCheckpoint({});
+        mm8::mods::setDragoonClassAdopted(false);
+        if (parked)
+            engine->_mm8SessionResources = std::move(parked);
+        else if (engine->_mm8SessionResources.get() != startup)
+            std::swap(engine->_mm8SessionResources, engine->_mm8StandbySessionResources);
+    });
+    // The save comes from a session that had the class, as one that loaded a Dragoon save has until it exits.
+    parked = std::exchange(engine->_mm8SessionResources, engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_INCLUDED));
+    mm8::mods::setDragoonClassAdopted(true);
+    ASSERT_NO_FATAL_FAILURE(dt::begin(game));
+    ASSERT_NO_FATAL_FAILURE(dt::finish(game));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    game.goToMainMenu();
+    engine->_mm8SessionResources = std::move(parked);
+    mm8::mods::setDragoonClassAdopted(false);
+    bool failed = false;
+    game.runGameRoutine([&] {
+        mm8::testing::setRestoreCompletionCheckpoint([&] {
+            failed = true;
+            throw Exception("Declared failure after the restored world was built");
+        });
+    });
+
+    auto option = tapes.custom([] { return mm8::mods::dragoonClassEnabled(GameTitle::MM8); });
+    auto classes = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
+    test.startTaping();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto slot = std::ranges::find(slots, "save000.mm8", &SavegameSlot::fileName);
+    ASSERT_NE(slot, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    for (int frame = 0; frame < 600 && (!failed || GetCurrentMenuID() != MENU_MAIN); ++frame)
+        game.tick();
+    ASSERT_TRUE(failed);
+    ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    ASSERT_NO_FATAL_FAILURE(browseKnightClasses(game));
+    test.stopTaping();
+    EXPECT_EQ(option, tape(false));
+    EXPECT_MISSES(classes, mm8::dragoonClass(false));
+
+    game.runGameRoutine([] { mm8::testing::setRestoreCompletionCheckpoint({}); });
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::dragoonClass(false));
+    EXPECT_TRUE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
 }
 
 GAME_TEST(MM8Dragoon, DISABLED_CreationAndEquipmentCapture) {

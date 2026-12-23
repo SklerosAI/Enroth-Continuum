@@ -35,7 +35,7 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
-bool isMM8AutoOrQuickSaveSlot(std::string_view name) {
+bool isMM8LoadOnlySaveSlot(std::string_view name) {
     return name.ends_with(".dod") || ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
 }
 
@@ -111,7 +111,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             const auto candidate = mm8::readSessionSlot(*profile, name);
             if (!candidate)
                 continue;
-            if (quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
+            if (!name.ends_with(".dod") && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
                 retainMalformedSlot(*profile, name);
             const auto &header = candidate->file.session->header();
             if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
@@ -135,7 +135,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
-            if (quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
+            if (!name.ends_with(".dod") && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
                 retainMalformedSlot(*profile, name);
             continue;
         }

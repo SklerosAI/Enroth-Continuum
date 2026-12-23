@@ -148,7 +148,7 @@ static std::vector<SavegameSlot> saveMenuSlots() {
     std::erase_if(result, [](const SavegameSlot &slot) {
         return !slot.refusal.empty() || ascii::noCaseEquals(slot.fileName, autosaveFileName) || isCrashAutosaveSlot(slot.fileName) ||
                ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix) || isMM6AutoOrQuickSaveSlot(slot.fileName) ||
-               (engine->gameTitle() == GameTitle::MM8 && isMM8AutoOrQuickSaveSlot(slot.fileName));
+               (engine->gameTitle() == GameTitle::MM8 && isMM8LoadOnlySaveSlot(slot.fileName));
     });
     result.insert(result.begin(), SavegameSlot()); // New save slot goes first.
     return result;

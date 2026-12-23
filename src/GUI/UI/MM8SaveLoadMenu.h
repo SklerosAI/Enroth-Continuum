@@ -7,5 +7,5 @@
 
 /** Title-owned native MM8 profile listing, including valid backup-only slots. Never uses legacy save snapshots. */
 std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged = false);
-bool isMM8AutoOrQuickSaveSlot(std::string_view name);
+bool isMM8LoadOnlySaveSlot(std::string_view name);
 void mm8SaveFromMenu(std::string_view fileName, std::string_view title);

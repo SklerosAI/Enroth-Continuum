@@ -906,3 +906,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-16: Installed the verified MM6 `cfb68cfb6` temple movement repair after source-bound regression,
   copied-owner save/reload and native startup checks. Protected owner state and MM7 are preserved. Ordinary owner retest remains open.
+- 2026-12-23: MM6, MM7 and MM8 share one save slot rule and retain unreadable saves in `quarantined-saves` with a
+  notice. Valid backups load and are never hidden. Atlas reports retained saves of all three games.

@@ -298,6 +298,7 @@ std::optional<mm8::SessionSlotCandidate> mm8::readSessionSlot(const std::filesys
 }
 
 bool mm8::loadSession(std::string_view slot) {
+    bool adoptedDragoon = false;
     try {
         const auto profile = startupSessionProfile();
         if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !profile)
@@ -305,9 +306,10 @@ bool mm8::loadSession(std::string_view slot) {
         const auto candidate = readSessionSlot(*profile, slot);
         if (!candidate)
             throw Exception("MM8 save slot does not exist");
-        if (candidate->needsDragoonClass)
+        if (candidate->needsDragoonClass) {
             adoptDragoonClass();
-        MM_AT_SCOPE_EXIT(if (candidate->needsDragoonClass && !engine->_mm8SessionRestore) retractDragoonClass());
+            adoptedDragoon = true;
+        }
         const auto &resources = engine->_mm8SessionResources->view();
         validateMM8AppearanceParty(candidate->file.session->party(), resources);
         Blob bytes;
@@ -317,6 +319,8 @@ bool mm8::loadSession(std::string_view slot) {
     } catch (const std::exception &error) {
         if (engine && engine->_mm8SessionRestore)
             abandonSessionRestore();
+        if (adoptedDragoon)
+            retractDragoonClass();
         MM_WARNING("MM8 load refused: {}", error.what());
         if (engine && engine->_statusBar)
             engine->_statusBar->setEvent("MM8 save could not be loaded.");

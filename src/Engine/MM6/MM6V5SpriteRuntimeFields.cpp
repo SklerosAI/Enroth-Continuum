@@ -243,9 +243,10 @@ void putVec(std::vector<std::uint8_t> *out, const Vec3f &value) {
 }
 
 Vec3f getVec(Reader *input) {
-    const Vec3f result(std::bit_cast<float>(input->u32()),
-                       std::bit_cast<float>(input->u32()),
-                       std::bit_cast<float>(input->u32()));
+    Vec3f result;
+    result.x = std::bit_cast<float>(input->u32());
+    result.y = std::bit_cast<float>(input->u32());
+    result.z = std::bit_cast<float>(input->u32());
     requireFinite(result);
     return result;
 }

@@ -144,8 +144,7 @@ void stru262_TurnBased::Start() {
             element.uPackedID = Pid(OBJECT_Character, pl_id);
             element.AI_action_type = TE_AI_PURSUE;
             element.uActionLength = 0_ticks;
-            const size_t recoveryIndex = engine->gameTitle() == GameTitle::MM8 ? pl_id : this->pQueue.size() - 1;
-            pParty->pTurnBasedCharacterRecoveryTimes[recoveryIndex] = 0_ticks;
+            pParty->pTurnBasedCharacterRecoveryTimes[pl_id] = 0_ticks;
         }
     }
 

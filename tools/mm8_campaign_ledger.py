@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Writes a private ledger of the MM8 campaign's quest routes, choices, ending, movies and promotions.
+"""Write the authored MM8 campaign ledger beneath ENROTH_MM8_LEDGER_DIR.
 
-The script reads an MM8 install in place and never copies game files. The ledger it writes quotes quest notes from
-the shipped data, so it belongs in a private folder, never in Git. `MM8CampaignLedger.*` game tests check the same
-facts against the running engine, and `--cpp` prints the tables they pin.
-
-Usage: mm8_campaign_ledger.py <MM8 install folder> <output .json> [--cpp]
+Usage: mm8_campaign_ledger.py <MM8 install folder>
 """
 
+import argparse
 import json
 import os
 import struct
-import sys
+import tempfile
 import zlib
 from collections import defaultdict
+from pathlib import Path
+
+from mm8_campaign_map_sources import item_placements
 
 OPCODES = {
     1: 'Exit', 2: 'SpeakInHouse', 3: 'PlaySound', 4: 'MouseOver', 5: 'LocationName', 6: 'MoveToMap', 7: 'OpenChest',
@@ -35,10 +35,46 @@ VARIABLE_STEPS = ('Compare', 'OnCanShowDialogItemCmp', 'Add', 'Subtract', 'Set')
 CLASS, AWARD, QBIT, ITEM = 0x02, 0x0C, 0x10, 0x11
 FIRST_SKILL, LAST_SKILL = 0x44, 0x6A
 AUTONOTE, PLAYER_BIT, PLAYERS = 0xE1, 0xE9, 0x13E
-VALUE_RANGES = {QBIT: (1, 512), ITEM: (1, 799), AWARD: (1, 512), AUTONOTE: (1, 300), PLAYER_BIT: (1, 512)}
-BRANCH_BITS = [19, 20, 21, 22, 23, 27, 34, 56, 228, 229, 230, 231, 232, 233, 234]  # Alliances, the ending, grudges.
-ALLIANCE_RIVALS = [(21, 22), (22, 21), (19, 20), (20, 19)]
+GOLD, RANDOM_GOLD, EQUIPPED_ITEM = 0x15, 0x16, 0x13D
+ALLIANCE_BITS = {19, 20, 21, 22, 23, 34}
+ALLIANCE_RIVALS = [(19, 20), (21, 22)]
 ENDING_HOUSES = (600, 601)
+TOPIC_BRANCHES = {"OnCanShowDialogItemCmp", "CanShowTopic_IsActorKilled"}
+TOPIC_OPS = TOPIC_BRANCHES | {"SetCanShowDialogItem", "EndCanShowDialogItem"}
+HINTS = {"MouseOver", "LocationName"}
+TRIGGERS = {"OnMapReload", "OnMapLeave", "OnTimer", "OnLongTimer", "OnDateTimer"}
+MESSAGES = {"StatusText", "ShowMessage"}
+NON_EFFECTS = HINTS | TOPIC_OPS | TRIGGERS | {"Exit", "Jmp", "RandomGoTo", "ForPartyMember"}
+REWARD_VARS = {CLASS, AWARD, ITEM, GOLD, RANDOM_GOLD, PLAYERS, 0x09, 0x0D, 0xF5}
+ENDING_ARRIVAL = "out02:3"
+
+OPERANDS = {
+    "SpeakInHouse": ("<I", "house"),
+    "SpeakNPC": ("<I", "npc"),
+    "OpenChest": ("<B", "chest"),
+    "Jmp": ("<B", "target"),
+    "InputString": ("<IIIB", "question", "answer1", "answer2", "target"),
+    "IsActorKilled": ("<BIBBB", "policy", "actor", "count", "invisible_as_dead", "target"),
+    "CanShowTopic_IsActorKilled": ("<BIBBB", "policy", "actor", "count", "invisible_as_dead", "target"),
+    "CheckItemsCount": ("<HHHB", "min_item", "max_item", "count", "target"),
+    "RemoveItems": ("<HHH", "min_item", "max_item", "count"),
+    "CheckSkill": ("<BBIB", "skill", "mastery", "rank", "target"),
+    "CheckSeason": ("<BB", "season", "target"),
+    "IsNPCInParty": ("<IB", "roster", "target"),
+    "IsTotalBountyHuntingAwardInRange": ("<iiB", "minimum", "maximum", "target"),
+    "SetCanShowDialogItem": ("<B", "show"),
+    "SetNPCTopic": ("<IBI", "npc", "slot", "topic"),
+    "MoveNPC": ("<II", "npc", "house"),
+    "GiveItem": ("<BBI", "treasure_level", "treasure_type", "item"),
+    "SummonItem": ("<I", "item"),
+    "SetActorItem": ("<IIB", "actor", "item", "give"),
+    "NPCSetItem": ("<IIB", "npc", "item", "give"),
+    "SummonMonsters": ("<BBBiiiII", "type", "level", "count", "x", "y", "z", "group", "name_id"),
+    "ChangeEvent": ("<I", "event"),
+    "ForPartyMember": ("<B", "selector"),
+    "ShowMessage": ("<I", "message"),
+    "StatusText": ("<I", "message"),
+}
 
 
 class Lod:
@@ -73,108 +109,425 @@ class Lod:
 
 
 def decode(blob):
-    """Returns `{event: [step dict]}` in file order, with the operands the ledger reads."""
+    """Read the event records in file order using EvtInstruction.cpp's MM8 operand layout."""
     events = defaultdict(list)
     pos = 0
     while pos < len(blob):
         size = blob[pos]
+        if size < 4 or pos + 1 + size > len(blob):
+            raise ValueError("Invalid MM8 EVT record size")
         event, step, raw = struct.unpack_from('<HBB', blob, pos + 1)
         data = blob[pos + 5:pos + 1 + size]
         op = OPCODES.get(raw, 'op%d' % raw)
-        ir = {'step': step, 'op': op}
-        if op == 'SpeakInHouse':
-            ir['house'] = struct.unpack_from('<I', data, 0)[0]
-        elif op == 'ShowMovie':
+        ir = {'step': step, 'op': op, 'offset': pos}
+        if op in OPERANDS:
+            fmt, *fields = OPERANDS[op]
+            ir.update(zip(fields, struct.unpack_from(fmt, data)))
+        if op == 'ShowMovie':
             ir['movie'] = data[2:].split(b'\0')[0].decode('latin1').strip().strip('"').strip().lower()
         elif op in VARIABLE_STEPS:
             ir['var'], ir['value'] = struct.unpack_from('<HI', data, 0)
+            if op in ('Compare', 'OnCanShowDialogItemCmp'):
+                ir['target'] = data[6]
+        elif op == 'MoveToMap':
+            ir['house'], ir['exit_picture'] = struct.unpack_from('<HB', data, 24)
+            ir['map'] = data[27:].split(b'\0')[0].decode('latin1').lower()
+        elif op == 'RandomGoTo':
+            ir['targets'] = [target for target in data[:6] if target]
         events[event].append(ir)
         pos += size + 1
     return events
 
 
-def rows(text):
-    return [line.split('\t') for line in text.decode('latin1').split('\r\n')[1:] if line]
+def table(archive, filename):
+    for line in archive.read(filename).decode('latin1').split('\n'):
+        row = line.removesuffix('\r').split('\t')
+        if row[0].strip().isdigit():
+            yield int(row[0]), row
 
 
-def value_handled(ir):
-    var, value = ir['var'], ir['value']
-    if var in (CLASS, PLAYERS):
-        return True
-    if FIRST_SKILL <= var <= LAST_SKILL:
-        return value <= (63 if ir['op'] == 'Subtract' else 0x1FF)
-    low, high = VALUE_RANGES.get(var, (value, value))
-    return low <= value <= high
+def event_paths(records, start, topic=False):
+    """Enumerate local paths without assuming that branch assignments are globally reachable."""
+    steps = {ir["step"]: ir for ir in records if ir["op"] not in HINTS}
+    stack = [(start, (), (), True)]
+    while stack:
+        step, branches, visited, visible = stack.pop()
+        ir = steps.get(step)
+        if step in visited:
+            yield branches, visited, "cycle", visible
+            continue
+        if ir is None:
+            yield branches, visited, "fallthrough", visible
+            continue
+        op = ir["op"]
+        visited += (step,)
+        if op == "Exit" or (topic and op == "EndCanShowDialogItem"):
+            yield branches, visited, "exit", visible
+        elif not topic and op == "Jmp":
+            stack.append((ir["target"], branches, visited, visible))
+        elif not topic and op == "RandomGoTo":
+            for target in reversed(sorted(set(ir["targets"]))):
+                stack.append((target, branches + ((step, target),), visited, visible))
+        elif (op in TOPIC_BRANCHES if topic else "target" in ir and op not in TOPIC_BRANCHES):
+            stack.append((ir["target"], branches + ((step, True),), visited, visible))
+            stack.append((step + 1, branches + ((step, False),), visited, visible))
+        else:
+            if topic and op == "SetCanShowDialogItem":
+                visible = bool(ir["show"])
+            stack.append((step + 1, branches, visited, visible))
 
 
-def ordered(locations):
-    return ' '.join('%s:%d' % at for at in sorted(locations, key=lambda at: (at[0] != 'global', at[0], at[1])))
+def variable_dependency(var):
+    if var in (QBIT, AWARD, AUTONOTE, PLAYER_BIT):
+        return "event", {QBIT: "quest-bit", AWARD: "award", AUTONOTE: "autonote", PLAYER_BIT: "character-bit"}[var]
+    if var in (ITEM, EQUIPPED_ITEM):
+        return "item", "owned-item" if var == ITEM else "equipped-item"
+    if var in (CLASS, PLAYERS, 0xEA):
+        return "npc", {CLASS: "class", PLAYERS: "roster", 0xEA: "hired-npc"}[var]
+    if 0x7D <= var <= 0xE0:
+        return "map", "local-variable"
+    if var in (0x12, 0x13, 0x14, 0xF6) or 0xF7 <= var <= 0x114:
+        return "event", "calendar-or-timer"
+    if 0x115 <= var <= 0x133:
+        return "map", "regional-state"
+    if (0x03 <= var <= 0x0B or 0x14 <= var <= 0x7C or var in (0x0D, 0xF5)
+            or 0x134 <= var <= 0x13C):
+        return "service", "party-resource"
+    return "unclassified", "unknown-variable"
+
+
+PREDICATES = {
+    "IsActorKilled": ("map", "actor-kill", "policy", "actor", "count", "invisible_as_dead"),
+    "CanShowTopic_IsActorKilled": ("map", "actor-kill", "policy", "actor", "count", "invisible_as_dead"),
+    "CheckItemsCount": ("item", "item-count", "min_item", "max_item", "count"),
+    "CheckSkill": ("service", "skill-rank", "skill", "mastery", "rank"),
+    "CheckSeason": ("event", "calendar", "season"),
+    "IsNPCInParty": ("npc", "actable-roster-member", "roster"),
+    "IsTotalBountyHuntingAwardInRange": ("service", "bounty-range", "minimum", "maximum"),
+    "InputString": ("event", "answer", "question", "answer1", "answer2"),
+}
+
+
+def predicate(ir):
+    if ir["op"] in ("Compare", "OnCanShowDialogItemCmp"):
+        dependency, kind = variable_dependency(ir["var"])
+        return dependency, kind, {"variable": ir["var"], "value": ir["value"]}
+    dependency, kind, *fields = PREDICATES[ir["op"]]
+    return dependency, kind, {field: ir[field] for field in fields}
+
+
+# Main story journal IDs and the unassigned journal entries retained under the owner's ruling.
+MAIN_JOURNAL = {3, 7, 9, 11, 13, 14, 15, 16, 17, 18, 25, 26, 28, 30, 31, 33, 36, 41, 42, 43, 44, 46, 48, 50, 52, 54, 85, 91, 284}
+UNASSIGNED_JOURNAL = {5, 132, 172}
+
+# Event-level witnesses. The ledger distinguishes these bounded cases from per-branch coverage.
+INPUT_WITNESSES = {
+    "d19:201": "MM8Alliances.*",
+    "d22:201": "MM8Alliances.*",
+    "global:103": "MM8Alliances.NecromancersGuildRefusesTheBrazierFromAnAllyOfTheSun",
+    ENDING_ARRIVAL: "MM8CampaignLedger.EndingEpilogue*:MM8BorderTravel.ReturningToRavenshoreBeforeTheLastLordDoesNotPlayTheEnding",
+}
+
+
+def is_reward(ir):
+    return ir["op"] == "GiveItem" or (
+        ir["op"] in ("Add", "Set") and (ir["var"] in REWARD_VARS or FIRST_SKILL <= ir["var"] <= LAST_SKILL)
+    )
+
+
+def reward_controls(steps, branches, outcomes, topic_owners):
+    gates = [steps[step] for step, _ in branches]
+    return sorted({
+        label for active, label in (
+            (any(o["op"] == "Subtract" and o["var"] in (ITEM, GOLD) or o["op"] == "RemoveItems" for o in outcomes),
+             "consumes-resource"),
+            (any(o["op"] in ("Add", "Subtract", "Set") and "var" in g and o["var"] == g["var"]
+                 and (o["var"] >= 0x7D and o["var"] <= 0xE0 or o["value"] == g["value"])
+                 for g in gates for o in outcomes), "changes-tested-state"),
+            (any(o["op"] == "ChangeEvent" for o in outcomes), "replaces-map-event"),
+            (any(o["op"] in ("SetNPCTopic", "MoveNPC") and o["npc"] in topic_owners for o in outcomes), "changes-topic-access"),
+        ) if active
+    }) or ["no-local-repeat-control-identified"]
+
+
+def authored_bit_blocks(bit_guards, clearers):
+    """Report unset-bit guards shared by every path to a setter, with separate direction and reset evidence."""
+    return [
+        {"blocker": rival, "blocked": bit, "blocker_has_authored_clear": bool(clearers[rival, "clear"]),
+         "reverse_guard": bit in bit_guards.get(rival, set())}
+        for bit, guards in sorted(bit_guards.items())
+        for rival in sorted(guards - {bit})
+    ]
+
+
+def build_ledger(text, maps_archive):
+    filenames = {
+        row[2].strip().lower() for _, row in table(text, "mapstats.txt")
+        if len(row) > 2 and row[2].strip().lower().endswith((".blv", ".odm"))
+    }
+    maps = {filename[:-4]: filename for filename in sorted(filenames)}
+    authored_files = sorted(name for name in text.entries if name.endswith(".evt"))
+    events = {
+        (name[:-4], event): records
+        for name in authored_files
+        for event, records in decode(text.read(name)).items()
+    }
+    quest_rows = dict(table(text, "quests.txt"))
+    journal = {bit for bit, row in quest_rows.items() if row[1].strip().strip('"') not in ("", "0")}
+
+    houses = {house: row[2].strip() for house, row in table(text, "2devents.txt") if len(row) > 2}
+    npcs = {npc: row for npc, row in table(text, "npcdata.txt") if len(row) >= 16}
+    npc_houses, topic_links, house_maps, map_entries = (defaultdict(set) for _ in range(4))
+    for npc, row in npcs.items():
+        if house := int(row[6] or 0):
+            npc_houses[npc].add(house)
+        for slot, topic in enumerate(row[10:16]):
+            if event := int(topic or 0):
+                topic_links[event].add((npc, slot, "npcdata.txt"))
+
+    item_sources, writes, bit_changes, bit_checks = (defaultdict(set) for _ in range(4))
+    for stem, filename in maps.items():
+        for item, kind, index, slot in item_placements(maps_archive, filename):
+            item_sources[item].add(f"{stem}/{kind}/{index}/{slot}")
+    bit_changes[85, "set"].add("new-game:MM8-Rel.exe@0x492461")
+    writes[QBIT, 85, None].add("new-game:MM8-Rel.exe@0x492461")
+    unclassified = []
+    promotions, branch_paths, prerequisites, event_index = [], [], [], {}
+    endings, movies = [], []
+    active_events, bit_guards = {}, {}
+    for (name, event), records in events.items():
+        steps = {ir["step"]: ir for ir in records if ir["op"] not in HINTS}
+        roots = {(ir["op"], ir["step"]) for ir in records if ir["op"] in TRIGGERS}
+        if not roots or (0 in steps and steps[0]["op"] not in TRIGGERS):
+            roots.add(("npc-topic" if name == "global" else "map-interaction", 0))
+        paths = [(trigger, root, *path) for trigger, root in sorted(roots) for path in event_paths(records, root)]
+        if name == "global":
+            paths.extend(("topic-visibility", 0, *path) for path in event_paths(records, 0, topic=True)
+                         if any(ir["op"] in TOPIC_OPS for ir in records))
+        active_events[name, event] = (steps, paths)
+        loc = f"{name}:{event}"
+        reached = {step for trigger, _, _, visited, _, _ in paths if trigger != "topic-visibility" for step in visited}
+        for ir in records:
+            step, op = ir["step"], ir["op"]
+            at = f"{loc}:{step}"
+            if op not in OPCODES.values():
+                unclassified.append({"at": at, "reason": "unknown-opcode"})
+            if step not in reached:
+                continue
+            if op == "SetNPCTopic" and ir["topic"]:
+                topic_links[ir["topic"]].add((ir["npc"], ir["slot"], at))
+            elif op == "MoveNPC" and ir["house"]:
+                npc_houses[ir["npc"]].add(ir["house"])
+            elif op in ("SpeakInHouse", "MoveToMap") and ir["house"] and name != "global":
+                house_maps[ir["house"]].add(name)
+            if op == "MoveToMap" and ir["map"].endswith((".blv", ".odm")):
+                map_entries[ir["map"][:-4]].add(at)
+            if op == "ShowMovie":
+                movies.append({"at": at, "movie": ir["movie"]})
+            if op in ("Add", "Subtract", "Set"):
+                var, value = ir["var"], ir["value"]
+                if variable_dependency(var)[1] == "local-variable":
+                    writes[var, None, name].add(at)
+                else:
+                    writes[var, value, None].add(at)
+                if var == QBIT:
+                    bit_changes[value, "clear" if op == "Subtract" else "set"].add(at)
+                elif var == ITEM and op in ("Add", "Set") and value:
+                    item_sources[value].add(at)
+                elif var == CLASS and op in ("Add", "Set"):
+                    promotions.append({"at": at, "class": value})
+            elif op in ("GiveItem", "SummonItem", "NPCSetItem", "SetActorItem") and ir["item"] and ir.get("give", True):
+                item_sources[ir["item"]].add(at)
+
+    promotion_events = {row["at"].rsplit(":", 1)[0] for row in promotions}
+    for (name, event), (steps, paths) in active_events.items():
+        loc = f"{name}:{event}"
+        npc_links = sorted(topic_links[event]) if name == "global" else []
+        owners = {npc for npc, _, _ in npc_links}
+        event_houses = sorted({house for npc in owners for house in npc_houses[npc]})
+        event_maps = sorted({m for house in event_houses for m in house_maps[house]}) if name == "global" else [name]
+        event_index[loc] = {
+            "root_kinds": sorted({p[0] for p in paths}), "npc_topics": npc_links, "houses": event_houses,
+            "maps": event_maps, "test": INPUT_WITNESSES.get(loc),
+            "steps": list(steps.values()),
+        }
+        seen_predicates = set()
+        for trigger, root, branches, visited, terminal, visible in paths:
+            topic = trigger == "topic-visibility"
+            outcomes = [steps[step] for step in visited if not topic and steps[step]["op"] not in NON_EFFECTS and "target" not in steps[step]]
+            rewards = [ir["step"] for ir in outcomes if is_reward(ir)]
+            meaningful = [ir for ir in outcomes if ir["op"] not in MESSAGES | {"PlaySound", "CharacterAnimation"}]
+            if topic:
+                result = "topic-visible" if visible else "topic-hidden"
+            elif rewards:
+                result = "reward"
+            elif meaningful:
+                result = "event-effects"
+            elif branches:
+                result = "guarded-no-progress"
+            else:
+                result = "message-or-no-effect"
+            path = {
+                "event": loc, "trigger": trigger, "entry_step": root, "branches": branches, "steps": visited,
+                "terminal": terminal, "result": result,
+            }
+            if rewards:
+                path["reward_steps"] = rewards
+                path["repeat_signals"] = reward_controls(steps, branches, outcomes, owners)
+            if branches or result in ("reward", "topic-hidden"):
+                branch_paths.append(path)
+            prior_unset = set()
+            branch_choices = dict(branches)
+            for step in visited if not topic else ():
+                ir = steps[step]
+                if ir.get("var") != QBIT:
+                    continue
+                bit = ir["value"]
+                if ir["op"] == "Compare" and branch_choices.get(step) is False:
+                    prior_unset.add(bit)
+                elif ir["op"] in ("Add", "Set"):
+                    if bit in bit_guards:
+                        bit_guards[bit].intersection_update(prior_unset)
+                    else:
+                        bit_guards[bit] = prior_unset.copy()
+                    prior_unset.discard(bit)
+                elif ir["op"] == "Subtract":
+                    prior_unset.discard(bit)
+            for ir in meaningful:
+                if ir["op"] == "SpeakInHouse" and ir["house"] in ENDING_HOUSES:
+                    endings.append({**path, "house": ir["house"], "certificate_step": ir["step"]})
+            for step, _ in branches:
+                ir = steps[step]
+                if ir["op"] == "RandomGoTo" or (step, topic) in seen_predicates:
+                    continue
+                seen_predicates.add((step, topic))
+                dependency, kind, operands = predicate(ir)
+                at = f"{loc}:{step}"
+                if ir.get("var") == QBIT:
+                    bit_checks[ir["value"]].add(at)
+                row = {
+                    "at": at, "phase": "visibility" if topic else "execution", "dependency": dependency,
+                    "kind": kind, "operands": operands, "maps": event_maps, "npcs": sorted(owners),
+                    "houses": [{"id": h, "service": houses.get(h)} for h in event_houses],
+                }
+                if loc == ENDING_ARRIVAL and ir.get("var") == QBIT and ir["value"] in (19, 22, 56, 228):
+                    row["test"] = INPUT_WITNESSES[loc]
+                    row["test_disposition"] = "bounded-input-witness"
+                elif ir.get("var") == CLASS and loc in promotion_events:
+                    row["test"] = "MM8CampaignLedger.ClassChangesHappenOnlyInPromotionTopics"
+                    row["test_disposition"] = "promotion-event-catalogue"
+                else:
+                    row["test_disposition"] = "ledger-only"
+                sources = set()
+                if kind in ("owned-item", "equipped-item"):
+                    sources = item_sources[operands["value"]]
+                elif kind == "item-count":
+                    sources = {source for item, records in item_sources.items()
+                               if operands["min_item"] <= item <= operands["max_item"] for source in records}
+                elif kind == "local-variable":
+                    scopes = event_maps if name == "global" else [name]
+                    sources = {source for m in scopes for source in writes[operands["variable"], None, m]}
+                elif kind == "quest-bit":
+                    sources = bit_changes[operands["value"], "set"] | bit_changes[operands["value"], "clear"]
+                elif "variable" in operands:
+                    sources = writes[operands["variable"], operands["value"], None]
+                row["authored_sources"] = sorted(sources)
+                if dependency == "item" and not sources:
+                    row["source_disposition"] = "no-fixed-source-found"
+                elif sources:
+                    row["source_disposition"] = "authored-sources-listed"
+                else:
+                    row["source_disposition"] = {
+                        "event": "event-or-party-state", "map": "loaded-map-state", "npc": "party-creation-or-roster",
+                        "service": "party-progress-or-service", "unclassified": "unclassified",
+                    }[dependency]
+                if dependency == "unclassified":
+                    unclassified.append({"at": at, "reason": "unknown-prerequisite"})
+                prerequisites.append(row)
+
+    promotion_bits = {bit for bit, checks in bit_checks.items() if any(check.rsplit(":", 1)[0] in promotion_events for check in checks)}
+    journal_routes = []
+    for bit in sorted(journal):
+        setters, clearers = bit_changes[bit, "set"], bit_changes[bit, "clear"]
+        regions = {m for site in setters | clearers if site.rsplit(":", 1)[0] in event_index
+                   for m in event_index[site.rsplit(":", 1)[0]]["maps"]}
+        if bit in UNASSIGNED_JOURNAL and not setters:
+            category = "authored-unused"
+        elif bit in UNASSIGNED_JOURNAL or not setters:
+            category = "unclassified"
+            unclassified.append({"bit": bit, "reason": "unexpected-journal-setters"})
+        elif bit in MAIN_JOURNAL:
+            category = "main"
+        elif bit in promotion_bits or {site.rsplit(":", 1)[0] for site in clearers} & promotion_events:
+            category = "promotion"
+        elif bit == 173:
+            category = "special"
+        else:
+            category = "regional" if len(regions) <= 1 else "side"
+        journal_routes.append({"bit": bit, "category": category, "setters": sorted(setters), "clearers": sorted(clearers),
+                               "checks": sorted(bit_checks[bit]), "maps": sorted(regions)})
+
+    journal_events = {site.rsplit(":", 1)[0] for route in journal_routes
+                      for field in ("setters", "clearers", "checks") for site in route[field]}
+    return {
+        "routes": {
+            "journal": journal_routes, "promotions": promotions,
+            "nonjournal_rewards": [p for p in branch_paths if p["result"] == "reward" and p["event"] not in journal_events | promotion_events],
+            "nonjournal_state_routes": [
+                {"bit": bit, "setters": sorted(bit_changes[bit, "set"]), "clearers": sorted(bit_changes[bit, "clear"]),
+                 "checks": sorted(bit_checks[bit])}
+                for bit in sorted({bit for bit, _ in bit_changes} | set(bit_checks)) if bit not in journal
+            ],
+        },
+        "choices": {
+            "alliance_bits": {bit: {"setters": sorted(bit_changes[bit, "set"]), "checks": sorted(bit_checks[bit])}
+                              for bit in sorted(ALLIANCE_BITS)},
+            "rival_pairs": [{"bits": pair, "authored_door_guards": ["d19:201", "d22:201"] if pair == (19, 20) else []}
+                            for pair in ALLIANCE_RIVALS],
+            "authored_bit_blocks": authored_bit_blocks(bit_guards, bit_changes),
+            "failure_bits": sorted(bit for bit, row in quest_rows.items()
+                                   if len(row) > 2 and any(marker in row[2].lower() for marker in ("pissed", "mad at", "lost it"))),
+            "paths": branch_paths,
+        },
+        "ending": {"paths": endings, "movies": movies},
+        "prerequisites": prerequisites,
+        "event_index": event_index,
+        "script_files": authored_files,
+        "map_index": {stem: {"file": filename, "entry_events": sorted(map_entries[stem]),
+                             "script": f"{stem}.evt" if f"{stem}.evt" in text.entries else None}
+                      for stem, filename in maps.items()},
+        "unclassified": unclassified,
+    }
 
 
 def main():
-    if len(sys.argv) < 3:
-        sys.exit(__doc__)
-    text = Lod(os.path.join(sys.argv[1], 'Data', 'EnglishT.lod'))
-    maps = [row[2].strip().lower()[:-4] for row in rows(text.read('mapstats.txt'))[1:]
-            if len(row) > 2 and row[0].strip().isdigit() and row[2].strip().lower().endswith(('.odm', '.blv'))]
-    scripts = {name: decode(text.read(name + '.evt')) for name in ['global'] + maps if name + '.evt' in text.entries}
-
-    journal, notes = [], {}
-    for row in rows(text.read('quests.txt')):
-        if row and row[0].strip().isdigit():
-            body = row[1].strip().strip('"') if len(row) > 1 else ''
-            if body not in ('', '0'):
-                journal.append(int(row[0]))
-            notes[int(row[0])] = row[2].strip().strip('"') if len(row) > 2 else ''
-
-    setters, clearers, checks = defaultdict(set), defaultdict(set), defaultdict(set)
-    promotions, endings, movies, skipped, opcodes = defaultdict(list), [], [], [], set()
-    for name, events in scripts.items():
-        for event, steps in events.items():
-            for ir in steps:
-                opcodes.add(ir['op'])
-                if ir['op'] == 'SpeakInHouse' and ir['house'] in ENDING_HOUSES:
-                    endings.append('%s:%d:%d %d' % (name, event, ir['step'], ir['house']))
-                if ir['op'] == 'ShowMovie':
-                    movies.append('%s:%d %s' % (name, event, ir['movie']))
-                if ir['op'] not in VARIABLE_STEPS:
-                    continue
-                if not value_handled(ir):
-                    skipped.append('%s:%d:%d' % (name, event, ir['step']))
-                if ir['var'] == QBIT and ir['op'] in ('Add', 'Set'):
-                    setters[ir['value']].add((name, event))
-                if ir['var'] == QBIT and ir['op'] == 'Subtract':
-                    clearers[ir['value']].add((name, event))
-                if ir['var'] == QBIT and ir['op'] == 'Compare':
-                    checks[ir['value']].add((name, event))
-                if ir['var'] == CLASS and ir['op'] in ('Add', 'Set'):
-                    promotions['%s:%d' % (name, event)].append(ir['value'])
-
-    bits = sorted(set(journal) | set(BRANCH_BITS))
-    ledger = {
-        'scripts': len(scripts),
-        'quest_bits': [{'bit': bit, 'journal': bit in journal, 'notes': notes.get(bit, ''),
-                        'setters': ordered(setters[bit]), 'clearers': ordered(clearers[bit])} for bit in bits],
-        'alliance_guards': [{'alliance': alliance, 'rival': rival, 'setters': ordered(setters[alliance]),
-                             'checked': all(at in checks[rival] for at in setters[alliance])}
-                            for alliance, rival in ALLIANCE_RIVALS],
-        'endings': endings,
-        'movies': sorted(movies),
-        'promotions': [{'at': at, 'native_class': sorted(set(classes)), 'steps': len(classes)}
-                       for at, classes in sorted(promotions.items(), key=lambda kv: (kv[0].split(':')[0], int(kv[0].split(':')[1])))],
-        'skipped_steps': skipped,
-        'opcodes': sorted(opcodes),
-    }
-    with open(sys.argv[2], 'w') as f:
-        json.dump(ledger, f, indent=1)
-
-    if '--cpp' in sys.argv:
-        for route in ledger['quest_bits']:
-            print('    QuestBitRoute{%d, %s, "%s", "%s"},' % (route['bit'], str(route['journal']).lower(),
-                                                              route['setters'], route['clearers']))
-        for promotion in ledger['promotions']:
-            print('    PromotionEvent{"%s", %d, %d},' % (promotion['at'], promotion['native_class'][0], promotion['steps']))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("install", type=Path)
+    args = parser.parse_args()
+    if not (directory := os.environ.get("ENROTH_MM8_LEDGER_DIR")):
+        parser.error("Set ENROTH_MM8_LEDGER_DIR to a private output directory")
+    destination = Path(directory).resolve()
+    repo = Path(__file__).resolve().parents[1]
+    if destination.is_relative_to(repo) and not destination.is_relative_to(repo / "local-game-data" / "mm8"):
+        parser.error("Use an output directory outside the repository or under local-game-data/mm8")
+    data = args.install / "Data"
+    try:
+        ledger = build_ledger(Lod(data / "EnglishT.lod"), Lod(data / "games.lod"))
+        destination.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=destination, delete=False) as output:
+            pending = Path(output.name)
+            try:
+                json.dump(ledger, output, indent=1)
+                output.write("\n")
+                output.close()
+                pending.replace(destination / "mm8-campaign-ledger.json")
+            finally:
+                pending.unlink(missing_ok=True)
+    except (OSError, ValueError, KeyError, struct.error, zlib.error) as error:
+        parser.exit(1, f"Could not generate MM8 campaign ledger ({type(error).__name__})\n")
+    if ledger["unclassified"]:
+        parser.exit(1, "MM8 campaign ledger has unclassified rows. Review it in the private directory.\n")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

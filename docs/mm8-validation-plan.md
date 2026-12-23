@@ -348,8 +348,11 @@ Start the fresh route with [the opening writer](../test/Bin/GameTest/GameTests_M
 [earned progression](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp) and
 [council](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp) tests extend that coverage. The
 [late campaign chain](../test/Bin/GameTest/GameTests_MM8FreshCampaignProfile.cpp) starts from a council-unlocked
-save and has branches for both alliance choices in each rival pair. Use the
-[campaign ledger](../tools/mm8_campaign_ledger.py) to map routes and endings. Record warps, granted prerequisites,
+save and has branches for both alliance choices in each rival pair. Set `ENROTH_MM8_LEDGER_DIR` to a private directory
+and run `python3 tools/mm8_campaign_ledger.py "$OPENENROTH_MM8_PATH"` against the installed MM8 data.
+The ledger links authored route and branch records to prerequisite sources, test dispositions and ending paths.
+Review an empty `unclassified` list and retain `ledger-only` prerequisites as open gameplay evidence.
+Record warps, granted prerequisites,
 damage protection and any uncovered segment beside the actual inputs. Keep separate branches from the checkpoints
 before the alliance choices. For early, middle and late relaunches, check that the new process loads the preceding
 checkpoint, continues through input, preserves the expected save bytes and records the next checkpoint.

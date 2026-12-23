@@ -268,6 +268,35 @@ GAME_TEST(MM8BorderTravel, WalkingFromRavenshoreIntoAlvarPlaysAlvarsTrack) {
     EXPECT_EQ(days[1], days[0] + 5);
 }
 
+GAME_TEST(MM8BorderTravel, ReturningToRavenshoreBeforeTheLastLordDoesNotPlayTheEnding) {
+    // The party can return to Ravenshore and keep playing before the last lord is freed.
+    createBorderParty(game);
+    const MapId alvar = pMapTable->GetMapInfo("out03.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const auto &borders = mm8::travelRules().borders[2];
+    const auto route = std::ranges::find(borders, 2, &mm8::BorderRoute::map);
+    ASSERT_NE(route, borders.end());
+    openBorder(game, alvar, route - borders.begin());
+    pParty->SetFood(route->travelDays);
+    auto maps = tapes.map();
+    auto screens = tapes.screen();
+    auto rescued = tapes.questBit(static_cast<QuestBit>(56));
+    auto completed = tapes.questBit(static_cast<QuestBit>(228));
+    auto experience = tapes.totalExperience();
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("Transition_Yes");
+    finishBorder(game, ravenshore, route->arrival);
+    test.stopTaping();
+
+    EXPECT_EQ(maps, tape(alvar, ravenshore));
+    EXPECT_MISSES(screens, SCREEN_GAMEOVER_WINDOW);
+    EXPECT_EQ(screens.back(), SCREEN_GAME);
+    EXPECT_EQ(rescued, tape(false));
+    EXPECT_EQ(completed, tape(false));
+    EXPECT_EQ(experience.delta(), 0);
+}
+
 GAME_TEST(MM8BorderTravel, DISABLED_BorderOfferAndArrivalCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());

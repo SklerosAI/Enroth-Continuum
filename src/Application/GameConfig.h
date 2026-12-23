@@ -167,7 +167,7 @@ class GameConfig : public Config {
             "Use condition priorities from Grayface patches (e.g. Zombie has the lowest priority)."};
 
         Bool FixMutedMusicResume = {this, "fix_muted_music_resume", true,
-            "Keep a muted music track paused when focus returns or a dialog closes. Applies to MM6, MM7 and MM8."};
+            "MM6, MM7 and MM8. Keep a muted music track paused when focus returns or a dialog closes."};
 
         Int ArtifactLimit = {this, "artifact_limit", 13, &ValidateArtifactLimit,
             "Max number of artifacts that the game can generate as loot in any one playthrough. Use 0 for unlimited."};
@@ -214,7 +214,7 @@ class GameConfig : public Config {
             "or an intrinsic interaction can still be used."};
 
         Bool FixStationaryLightSpam = {this, "fix_stationary_light_spam", true,
-            "Skip warnings for each stationary light beyond the 400-light limit. Disable to log every rejected light."};
+            "MM6, MM7 and MM8. Skip warnings for each stationary light beyond the 400-light limit. Disable to log every rejected light."};
 
         Int MouseInfoDepthIndoor = {this, "mouse_info_depth_indoor", 16192, &ValidateInteractionDepth,
             "Maximum range at which right clicking on a monster produces a popup indoors. "
@@ -275,13 +275,13 @@ class GameConfig : public Config {
             "Disable for shop tint and, when fix_right_click_inventory_tint is enabled, tint while right click is held."};
 
         Bool FixRightClickInventoryTint = {this, "fix_right_click_inventory_tint", true,
-            "Tint unidentified backpack items green while the right mouse button is held."};
+            "MM6, MM7 and MM8. Tint unidentified backpack items green while the right mouse button is held."};
 
         Bool FixRightClickHints = {this, "fix_right_click_hints", true,
-            "Show the current hover hint while the right mouse button is held. Restore any unexpired status message on release."};
+            "MM6, MM7 and MM8. Show the current hover hint while the right mouse button is held. Restore any unexpired status message on release."};
 
         Bool FixRightClickDialogExit = {this, "fix_right_click_dialog_exit", true,
-            "Allow the optional right-click shortcut for leaving conversations."};
+            "MM6, MM7 and MM8. Allow the optional right-click shortcut for leaving conversations."};
 
         Bool ExitDialogsWithRightButton = {this, "exit_dialogs_with_right_button", false,
             "When fix_right_click_dialog_exit is enabled, right click acts like Escape in conversations and entrance prompts. "
@@ -292,7 +292,7 @@ class GameConfig : public Config {
             "In vanilla clubs are using a separate hidden skill and can be equipped without learning the mace skill."};
 
         Bool FixWaterWalkManaDrain = {this, "fix_water_walk_mana_drain", true,
-            "Change water walk mana drain interval to 20 minutes. "
+            "MM6, MM7 and MM8. Change Water Walk mana drain interval to 20 minutes. "
             "Spell description says that mana is drained every 20 minutes, but in vanilla, it was every 5 minutes."};
 
         Bool FixIndoorRampPlates = {this, "fix_indoor_ramp_plates", true,
@@ -562,14 +562,14 @@ class GameConfig : public Config {
             "Disable to restore the port's early stop at that header."};
 
         Bool FixMM8QuarantineDamagedSaves = {this, "fix_mm8_quarantine_damaged_saves", true,
-            "Move malformed native save containers aside without deleting them when the Load menu opens."};
+            "MM8 only. Move malformed native save containers aside without deleting them when the Load menu opens."};
         Bool FixMM8LocalizedQuicksaveName = {this, "fix_mm8_localized_quicksave_name", true,
             "MM8 only. Use the current game's localized quicksave label when writing and listing quicksaves."};
         Bool FixMM8SilentNpcGreetingSaves = {this, "fix_mm8_silent_npc_greeting_saves", true,
             "MM8 only. Accept explicitly defined silent NPC greetings when saving and loading. "
             "Disable to use the port's text-only greeting definitions."};
         Bool FixCrashAutosaveOnAbort = {this, "fix_crash_autosave_on_abort", true,
-            "Attempt the dedicated crash autosave on fatal exits, with a five-second process deadline."};
+            "MM6, MM7 and MM8. Attempt the dedicated crash autosave on fatal exits, with a five-second process deadline."};
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
             "MM6 and MM8 only. Write the coach, stable and boat autosave before the fare is paid, as the GrayFace patch "
             "does. In vanilla, the autosave was written after, so loading it lost the fare without the trip. In MM6 the "
@@ -621,7 +621,7 @@ class GameConfig : public Config {
             "MM8 only. Allow opening Rest while safely supported over water. Airborne parties and active water or fire hazards still prevent rest."};
 
         Bool FixNumericReputation = {this, "fix_numeric_reputation", true,
-            "Show the numeric reputation alongside its adjective in Quick Reference. Positive numbers indicate a good reputation in every title."};
+            "MM6, MM7 and MM8. Show the numeric reputation alongside its adjective in Quick Reference. Positive numbers indicate a good reputation."};
 
         Bool FixMM8StolenItemRecovery = {this, "fix_mm8_stolen_item_recovery", true,
             "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
@@ -712,9 +712,9 @@ class GameConfig : public Config {
             "In vanilla no item matched a Club treasure request, so monsters meant to drop clubs dropped a Longsword."};
 
         Bool FixPersistentArtifactLoot = {this, "fix_persistent_artifact_loot", true,
-            "Keep the corpse of a monster whose treasure can be an artifact through refills until it is looted, so its loot is "
+            "MM6, MM7 and MM8. Keep the corpse of a monster whose treasure can be an artifact through refills until it is looted, so its loot is "
             "still rolled or rerolled when the party opens it. Also keep corpses carrying artifacts and exclude preplaced "
-            "artifacts from random drops in all three games."};
+            "artifacts from random drops."};
 
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "
@@ -749,9 +749,9 @@ class GameConfig : public Config {
             "after the party angered them, as the GrayFace patch does. In vanilla the Temple's never did, and the Guild's "
             "turned hostile again when the party left. Modified scripts remain as supplied. Read at resource initialization."};
         Bool FixMM8CauriRescue = {this, "fix_mm8_cauri_rescue", true,
-            "Apply the recognized MM8 Cauri rescue, relocation and promotion-dialogue data repair."};
+            "MM8 only. Apply the recognized Cauri rescue, relocation and promotion-dialogue data repair."};
         Bool FixMM8DysonRecruitment = {this, "fix_mm8_dyson_recruitment", true,
-            "Apply the recognized MM8 Dyson quest-eligibility recruitment data repair."};
+            "MM8 only. Apply the recognized Dyson quest-eligibility recruitment data repair."};
         Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
             "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
             "Modified scripts remain as supplied. Read at resource initialization."};
@@ -893,7 +893,7 @@ class GameConfig : public Config {
             "MM8 only. Use the native placeholder directly for NPCs with no portrait and the two empty party face sets."};
 
         Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
-            "Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
+            "MM6, MM7 and MM8. Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
 
         Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
             "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
@@ -916,7 +916,7 @@ class GameConfig : public Config {
             "Off preserves the native draw-before-fit overflow."};
 
         Bool FixMM8BookTabs = {this, "fix_mm8_book_tabs", true,
-            "Display MM8's four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
+            "MM8 only. Display the four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
 
         Bool FixMM8StatusTextWidth = {this, "fix_mm8_status_text_width", true,
             "MM8 only. Fit regular and forced status text to the native single-line 450-pixel field."};

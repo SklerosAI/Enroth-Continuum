@@ -346,6 +346,7 @@ GAME_TEST(MM8Round52Media, DefeatShowsItsMovieAndTheRevivedPartyPlaysOn) {
         auto videos = tapes.videoRequests();
         auto screens = tapes.screen();
         auto deaths = tapes.deaths();
+        auto status = tapes.statusBar();
         test.startTaping();
         game.tick();
         spawnDeathKillers(game);
@@ -366,6 +367,7 @@ GAME_TEST(MM8Round52Media, DefeatShowsItsMovieAndTheRevivedPartyPlaysOn) {
         EXPECT_EQ(videos.flatten(), tape<std::string>("losegame"));
         EXPECT_CONTAINS(screens, SCREEN_VIDEO);
         EXPECT_EQ(deaths.frontBack(), tape(deathsBefore, deathsBefore + 1));
+        EXPECT_CONTAINS(status, localization->str(LSTR_ONCE_AGAIN_YOUVE_CHEATED_DEATH));
         EXPECT_EQ(endingScene(), std::tuple(SCREEN_GAME, false, false));
     }
 }

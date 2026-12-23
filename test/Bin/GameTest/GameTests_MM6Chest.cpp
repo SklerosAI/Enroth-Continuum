@@ -1272,7 +1272,9 @@ GAME_TEST(MM6ChestReroll, RolledArtifactStaysThroughRerolls) {
         ScopedModFlag artifacts("ENROTH_MM6_ALL_ARTIFACTS", allArtifacts);
         startNewGameThroughInput(game);
         mm6::chestTitleState().lcgState = hiveArtifactLuck;
+        engine->config->gameplay.FixPotentialArtifactMinimap.setValue(false); // All Artifacts would defer the roll to the first opening.
         game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4, looking down at it.
+        engine->config->gameplay.FixPotentialArtifactMinimap.setValue(true);
         auto artifactsTape = tapes.custom([] { return chestArtifacts(4); });
         auto chestTape = tapes.custom([] { return chestContents(4); });
         auto generatedTape = tapes.custom([] { return static_cast<int>(mm6::chestTitleState().generatedArtifactFlags[15]); });

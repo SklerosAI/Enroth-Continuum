@@ -60,7 +60,8 @@ inline bool hasTierSixMarker(const Chest &chest) {
     return std::ranges::any_of(chest.inventory.entries(), [](auto entry) { return entry->itemId == ITEM_RANDOM_LEVEL_6; });
 }
 
-inline void checkCorpse(EngineController &game, TestController &test, CommonTapeRecorder &tapes, MonsterId monster, ItemId artifact, bool modOn) {
+inline void checkCorpse(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const TestMultiTape<DrawnSegment> &lines,
+                        MonsterId monster, ItemId artifact, bool modOn) {
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     Actor *corpse = game.spawnMonster(pParty->pos + ahead * 450, monster, SPAWN_DUMMY);
     ASSERT_NE(corpse, nullptr);
@@ -73,7 +74,6 @@ inline void checkCorpse(EngineController &game, TestController &test, CommonTape
     corpse->monsterInfo.goldDiceSides = 1;
     corpse->UpdateAnimation();
     const int id = corpse->id;
-    const auto lines = tapes.lineSegments();
     const auto gold = tapes.custom([] { return pParty->GetGold(); });
     const auto state = tapes.custom([=] { return pActors[id].aiState; });
     const auto wizardEye = tapes.custom([] { return pParty->wizardEyeActive() ? pParty->wizardEyeSkillLevel() : MASTERY_NONE; });

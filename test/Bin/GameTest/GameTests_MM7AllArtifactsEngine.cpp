@@ -1040,7 +1040,8 @@ GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsPotentialArtifactsInLilac) {
         ScopedEnv chestReroll("ENROTH_MM7_CHEST_REROLL", "1");
         engine->config->debug.NoDamage.setValue(true);
         game.startNewGame();
-        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, MONSTER_DRAGON_C, ITEM_RELIC_OLD_NICK, modOn));
+        const auto lines = tapes.lineSegments();
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, lines, MONSTER_DRAGON_C, ITEM_RELIC_OLD_NICK, modOn));
 
         pParty->pos = Vec3f(8600, 5200, 1);
         game.tick();
@@ -1056,7 +1057,6 @@ GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsPotentialArtifactsInLilac) {
             chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_6));
             GenerateItemsInChest();
         });
-        const auto lines = tapes.lineSegments();
         const auto artifact = tapes.custom([=] { return hasArtifact(vChests[chestId]); });
         const auto screen = tapes.screen();
         test.startTaping();

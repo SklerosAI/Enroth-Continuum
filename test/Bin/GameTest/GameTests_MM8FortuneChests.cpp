@@ -926,7 +926,8 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
         engine->config->debug.NoDamage.setValue(true);
         createClassProfileHero(game);
         ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, static_cast<MonsterId>(4), ITEM_RELIC_PHYNAXIAN_CROWN, modOn));
+        const auto lines = tapes.lineSegments();
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, lines, static_cast<MonsterId>(4), ITEM_RELIC_PHYNAXIAN_CROWN, modOn));
 
         ASSERT_TRUE(vChests[0].position);
         const Vec3f position = *vChests[0].position;
@@ -938,12 +939,11 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
             chest.SetInitialized(false);
             Item marker;
             MM8ItemRecord rawMarker;
-            rawMarker.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(ITEM_RANDOM_LEVEL_6));
+            rawMarker.setRawDword(MM8ItemDword::NUMBER, static_cast<uint32_t>(std::to_underlying(ITEM_RANDOM_LEVEL_6)));
             applyMM8WorldItem(rawMarker, MM8InventoryContext({}), &marker);
             chest.inventory.stash(marker);
             GenerateMM8ItemsInChest();
         });
-        const auto lines = tapes.lineSegments();
         const auto marker = tapes.custom([] { return hasTierSixMarker(vChests[0]); });
         const auto artifact = tapes.custom([] { return hasArtifact(vChests[0]); });
         const auto window = tapes.custom(chestWindow);

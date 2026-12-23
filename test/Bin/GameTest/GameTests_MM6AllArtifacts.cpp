@@ -428,7 +428,8 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsPotentialArtifactsInLilac) {
         ScopedAllArtifacts mod(modOn);
         startNewGameThroughInput(game);
         engine->config->debug.NoDamage.setValue(true);
-        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, static_cast<MonsterId>(39), static_cast<ItemId>(420), modOn));
+        const auto lines = tapes.lineSegments();
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, lines, static_cast<MonsterId>(39), static_cast<ItemId>(420), modOn));
 
         const MapId hive = pMapTable->GetMapInfo("hive.blv");
         game.teleportTo(hive, Vec3f(-3000, 4182, -1777), 0, -20);
@@ -436,7 +437,6 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsPotentialArtifactsInLilac) {
         ASSERT_TRUE(vChests[4].position);
         const Vec3f position = *vChests[4].position;
         grantWizardEye();
-        const auto lines = tapes.lineSegments();
         const auto marker = tapes.custom([] { return hasTierSixMarker(vChests[4]); });
         const auto artifact = tapes.custom([] { return hasArtifact(vChests[4]); });
         const auto screen = tapes.screen();

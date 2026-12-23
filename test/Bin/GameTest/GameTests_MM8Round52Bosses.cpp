@@ -244,7 +244,8 @@ std::vector<Vec3f> standsAround(const Actor &actor) {
                     if (!actor.monsterInfo.flying && std::abs(floor - actor.pos.z) > 200)
                         continue;
                     const BLVFace &floorFace = pIndoor->faces[face];
-                    if (floorFace.eventId && (floorFace.attributes & FACE_PRESSURE_PLATE) && !(hunterCamp && floorFace.eventId == 451))
+                    const bool hunterGreetingFloor = hunterCamp && (floorFace.eventId == 451 || floorFace.eventId == 452);
+                    if (floorFace.eventId && floorFace.Pressure_Plate() && !hunterGreetingFloor)
                         break;
                     found = floor;
                     break;
@@ -454,9 +455,23 @@ void clearOutdoorHunt(EngineController &game, TestController &test, CommonTapeRe
     ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
     const std::vector<int> targets = standingMatches(gate.checks);
     ASSERT_FALSE(targets.empty());
-    const int frames = timerFrames(engine->_localEventMap.function(gate.event));
+    const auto &event = engine->_localEventMap.function(gate.event);
+    const int frames = timerFrames(event);
+    const auto firstClearStep = std::ranges::find_if(event, [&gate](const EvtInstruction &ir) {
+        return ir.opcode == EVENT_Set && ir.data.variable_descr.type == VAR_QBits_QuestsDone && ir.data.variable_descr.value == gate.done;
+    });
+    ASSERT_NE(firstClearStep, event.end());
+    const auto summon = std::ranges::find(event, firstClearStep->step + 1, &EvtInstruction::step);
+    ASSERT_NE(summon, event.end());
+    ASSERT_EQ(summon->opcode, EVENT_SummonMonsters);
+    const unsigned legacyGroup = summon->data.monster_descr.group;
     auto firstClear = tapes.questBit(static_cast<QuestBit>(gate.done));
     auto standingTape = tapes.custom([&gate] { return std::ssize(standingMatches(gate.checks)); });
+    auto hidden = tapes.custom([legacyGroup] {
+        return std::ranges::count_if(pActors, [legacyGroup](const Actor &actor) {
+            return actor.group == legacyGroup && (actor.attributes & ACTOR_UNKNOW11);
+        });
+    });
     test.startTaping();
     ScopeGuard stop([&] { test.stopTaping(); });
     game.tick(); // The first outdoor update settles actors onto the terrain after the warp.
@@ -467,6 +482,7 @@ void clearOutdoorHunt(EngineController &game, TestController &test, CommonTapeRe
         game.tick();
     ASSERT_EQ(firstClear, tape(false, true));
     ASSERT_EQ(standingTape.back(), 0);
+    EXPECT_EQ(hidden.size(), 1);
 }
 
 void playBossGate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const BossGate &gate) {
@@ -564,37 +580,43 @@ void askTopic(EngineController &game, std::string_view map, HouseId house, int n
 }
 
 static void openThirdTempleChest(EngineController &game, int event, int chest) {
-    constexpr int top = 323;
-    const BLVFace &lid = pIndoor->faces.at(top);
+    constexpr int lidFace = 323;
+    const BLVFace &lid = pIndoor->faces.at(lidFace);
     ASSERT_EQ(lid.eventId, event);
-    const auto center = lid.boundingBox.center();
-    for (float x : {-392.0f, -632.0f}) {
-        const Vec3f stand(x, -768, -383);
-        ASSERT_TRUE(pIndoor->GetSector(stand) && hasIndoorFloor(stand));
-        const int yaw = x < center.x ? 0 : 180;
-        const float distance = std::abs(center.x - x) + pParty->_yawGranularity;
-        const int pitch = std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, distance) * 180 / std::numbers::pi);
-        pParty->velocity = {};
-        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        game.tick();
-        if (chestWindow() == chest)
-            return;
-        game.goToGame();
-        for (int face : {top, yaw == 0 ? 326 : 320}) {
-            ASSERT_EQ(pIndoor->faces.at(face).eventId, event);
-            try {
-                game.pointMouseAtFace(face);
-            } catch (const Exception &) {
+    const Vec3f center = lid.boundingBox.center();
+    for (int side : {-1, 1}) {
+        const int yaw = side < 0 ? 90 : -90;
+        for (float offset : {192.0f, 144.0f, 240.0f}) {
+            Vec3f stand(center.x, center.y + side * offset, center.z);
+            int sector = 0;
+            int floor = -1;
+            stand.z = GetIndoorFloorZ(stand, &sector, &floor) + 1;
+            if (!sector || floor < 0 || !hasIndoorFloor(stand))
                 continue;
+            const int pitch = std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, offset + pParty->_yawGranularity) *
+                180 / std::numbers::pi);
+            pParty->velocity = {};
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+            for (int face : {side < 0 ? 315 : 314, lidFace}) {
+                ASSERT_EQ(pIndoor->faces.at(face).eventId, event);
+                for (int attempt = 0; attempt < 2; ++attempt) {
+                    for (int frame = 0; frame < 100 && !ready(); ++frame)
+                        game.tick();
+                    try {
+                        game.pointMouseAtFace(face);
+                    } catch (const Exception &) {
+                        break;
+                    }
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                    if (chestWindow() == chest)
+                        return;
+                    game.goToGame();
+                }
             }
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-            if (chestWindow() == chest)
-                return;
-            game.goToGame();
         }
     }
+    FAIL() << "No lengthwise approach opened the third temple chest";
 }
 
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
@@ -813,6 +835,7 @@ GAME_TEST(MM8Round52Bosses, PirateGroupFallsAndDaggerWoundSendsTwelveMore) {
     ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
     constexpr int reinforcements = 463;
     const int frames = bt::timerFrames(engine->_localEventMap.function(reinforcements));
+    const Vec3f camp = pParty->pos;
     auto warTape = tapes.questBit(static_cast<QuestBit>(6));
     constexpr int bands = 4;
     const auto strength = [](int group) {
@@ -825,33 +848,53 @@ GAME_TEST(MM8Round52Bosses, PirateGroupFallsAndDaggerWoundSendsTwelveMore) {
         const std::array<bt::KillCheck, 1> band = {{{KILL_CHECK_GROUPID, group}}};
         const auto pirates = bt::standingMatches(band);
         ASSERT_GE(pirates.size(), 2);
-        auto bandTape = tapes.custom([&] {
-            std::array<std::ptrdiff_t, bands> result = {};
-            for (int band = 0; band < bands; ++band)
-                result[band] = strength(10 + band);
+        const int survivor = pirates.back();
+        Vec3f stand = camp + Vec3f(0, 160.0f * (i + 1), 0);
+        bool water = false;
+        int floor = -1;
+        stand.z = ODM_GetPartyFloorLevel(stand + Vec3f(0, 0, 40), &water, &floor, false) + 1;
+        ASSERT_FALSE(water);
+        // The survivor waits by the party's camp while the rest of its band is fought elsewhere.
+        pActors[survivor].pos = stand;
+        pActors[survivor].velocity = {};
+        pActors[survivor].moveSpeed = 0;
+        pActors[survivor].monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+
+        auto strengthTape = tapes.custom([strength, group] { return strength(group); });
+        auto survivorTape = tapes.custom([survivor] { return bt::standing(pActors[survivor]); });
+        auto rosterTape = tapes.custom([] {
+            std::array<int, bands> result = {};
+            for (const Actor &actor : pActors)
+                if (actor.group >= 10 && actor.group < 10 + bands)
+                    ++result[actor.group - 10];
             return result;
         });
         test.startTaping();
         game.tick();
         for (size_t pirate = 0; pirate + 1 < pirates.size(); ++pirate)
             ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates[pirate]));
-        for (int frame = 0; frame < frames + 1; ++frame)
+        ASSERT_EQ(strengthTape.back(), 1);
+        ASSERT_EQ(survivorTape, tape(true));
+        for (int frame = 0; frame < frames + 1 && survivorTape.back(); ++frame)
             game.tick(); // Waits through a timer run with one pirate left.
-        ASSERT_EQ(bandTape.back()[i], 1);
-        ASSERT_TRUE(bt::standing(pActors[pirates.back()]));
-        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates.back()));
-        for (int frame = 0; frame < 2 * frames + 20 && bandTape.back()[i] < 12; ++frame)
+        ASSERT_EQ(strengthTape.back(), 1);
+        ASSERT_EQ(survivorTape, tape(true));
+        ASSERT_EQ(rosterTape.size(), 1);
+        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, survivor));
+        for (int frame = 0; frame < 2 * frames + 20 && rosterTape.back()[i] == rosterTape.front()[i]; ++frame)
             game.tick();
         test.stopTaping();
 
-        const auto counts = bandTape.map([=](const auto &row) { return row[i]; }).unique();
+        const auto counts = strengthTape.unique();
         const auto zero = std::ranges::find(counts, 0);
         ASSERT_NE(zero, counts.end());
         EXPECT_TRUE(std::ranges::is_sorted(counts.begin(), zero + 1, std::greater<>()));
         EXPECT_EQ(counts.front(), std::ssize(pirates));
         EXPECT_EQ(counts.back(), 12);
-        const auto otherBands = bandTape.map([=](auto row) { row[i] = 0; return row; }).unique();
-        EXPECT_EQ(otherBands.size(), 1);
+        EXPECT_EQ(survivorTape, tape(true, false));
+        auto reinforced = rosterTape.front();
+        reinforced[i] += 12;
+        EXPECT_EQ(rosterTape, tape(rosterTape.front(), reinforced));
     }
     EXPECT_EQ(warTape, tape(false));
 }
@@ -947,7 +990,10 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
         if (cheese != cheeses[1].second)
             continue;
         ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic)); // Two of three.
-        ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(179)]);
+        ASSERT_EQ(doneTape, tape(false));
+        ASSERT_EQ(goldTape, tape(goldTape.front()));
+        ASSERT_EQ(experienceTape, tape(experienceTape.front()));
+        ASSERT_EQ(cheeseTape, tape(0, 1, 2));
     }
     ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic));
     test.stopTaping();

@@ -146,8 +146,12 @@ GAME_TEST(MM8GrayFaceCombat, LargeMonsterInMeleeReachDoesNotDrawTheBow) {
     ASSERT_EQ(hero.inventory.entry(ITEM_SLOT_BOW)->itemId, bow);
 
     const int target = game.spawnMonster(gf_combat::ahead(510), static_cast<MonsterId>(157), SPAWN_DUMMY)->id;
-    ASSERT_EQ(pActors[target].radius, 175);
     pActors[target].monsterInfo.ac = 0;
+    auto distance = tapes.custom([target] {
+        const Actor &actor = pActors[target];
+        const int center = (actor.pos - pParty->pos).toInt().length();
+        return std::pair(center, center - actor.radius);
+    });
     auto hp = actorTapes.hp(target);
     auto sounds = tapes.sounds();
     auto arrow = tapes.custom([target] {
@@ -158,6 +162,8 @@ GAME_TEST(MM8GrayFaceCombat, LargeMonsterInMeleeReachDoesNotDrawTheBow) {
     test.startTaping();
     game.tick();
     game.pointMouseAtActor(target);
+    ASSERT_GT(distance.back().first, 407);
+    ASSERT_LE(distance.back().second, 407);
     for (int attempt = 0; attempt < 8 && hp.size() == 1 && !arrow.back(); ++attempt) {
         gf_combat::waitForRecovery(game);
         game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -172,6 +178,7 @@ GAME_TEST(MM8GrayFaceCombat, LargeMonsterInMeleeReachDoesNotDrawTheBow) {
     game.teleportTo(engine->_currentLoadedMapId, farther, 90);
     gf_combat::waitForRecovery(game);
     game.pointMouseAtActor(target);
+    ASSERT_GT(distance.back().second, 407);
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
     test.stopTaping();

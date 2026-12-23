@@ -154,18 +154,24 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
 }
 
-GAME_TEST(MM8Round52Data, CalendarDrawsTheLocalizedExitButton) {
-    // The calendar drew the missing icon for a different title's exit button.
+GAME_TEST(MM8Round52Data, CalendarKeyOpensTheHistoryBookThatClosesAtItsLocalizedButton) {
+    // MM8 binds the calendar key to the History book, which draws its localized close control and closes on a click there.
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     const auto screen = tapes.screen();
+    const auto book = tapes.custom([] { return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL; });
+    const auto quads = tapes.hudQuads();
     const auto art = tapes.hudTextures();
     test.startTaping();
     game.tick();
     pressAction(game, INPUT_ACTION_OPEN_CALENDAR);
-    EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
-    EXPECT_TRUE(art.flatten().contains(std::string("c_close_up")));
+    ASSERT_EQ(screen.back(), SCREEN_BOOKS);
+    EXPECT_EQ(book.back(), WINDOW_JOURNAL_BOOK);
+    EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"c_close_up", {555, 445}}));
     EXPECT_EQ(missingArt(art), std::vector<std::string>());
+    game.pressAndReleaseButton(BUTTON_LEFT, {600, 460});
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
 }
 
 GAME_TEST(MM8Round52Data, TextOnTheWalkedScreensFitsItsFrames) {

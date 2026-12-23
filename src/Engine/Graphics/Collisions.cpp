@@ -17,8 +17,11 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ArenaTorch.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/SaveLoad.h"
 
 #include "Utility/Math/Float.h"
 #include "Utility/Math/TrigLut.h"
@@ -376,6 +379,10 @@ static void CollideWithDecoration(int id) {
 
     const DecorationData *desc = pDecorationTable->decoration(decor->uDecorationDescID);
     if (desc->canMoveThrough())
+        return;
+
+    if (engine->gameTitle() == GameTitle::MM8 && desc->internalName == mm8::arenaTorchName &&
+        engine->resources()->hasMM8ArenaTorch() && isCurrentMapArena())
         return;
 
     if (engine->gameTitle() == GameTitle::MM6) {

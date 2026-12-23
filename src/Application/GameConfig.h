@@ -703,9 +703,9 @@ class GameConfig : public Config {
             "plaster texture of our own. In vanilla its floor and ceiling had no texture and showed the missing-texture "
             "pattern. Modified maps remain as supplied. Read when the map loads."};
         Bool FixMM8ArenaTorches = {this, "fix_mm8_arena_torches", true,
-            "MM8 only. The 31 wall torches of the recognized original Arena burn and light the hall with MM7's torch01 "
-            "art, read in place from the MM7 installation the launcher names. MM8 ships no torch of that name, so in "
-            "vanilla they were hidden. Without MM7 data they stay hidden. Read at resource initialization."};
+            "MM8 only. The 31 wall torches of the recognized original Arena are walk-through and use MM7's torch01 "
+            "art and orange light. The art is read in place from the MM7 installation the launcher names. Without "
+            "MM7 data the torches stay hidden. Read at resource initialization."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

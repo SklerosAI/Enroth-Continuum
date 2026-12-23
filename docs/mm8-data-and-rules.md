@@ -614,7 +614,8 @@ resources open. The resource manager serves those sprites under an `mm7/` prefix
 and its frames to MM8's tables. Only then does the `arenaTorches` map fix in
 [MM8MapFixes.h](../src/Engine/MM8/MM8MapFixes.h) clear the 31 invisible flags in the recognized `d42.blv` and
 `d42.dlv`. Without the option, without MM7 data, or when the MM7 data lacks any piece, the map stays as shipped and
-the torches stay hidden. A missing piece is logged as a warning. Like MM7's, the torches are solid.
+the torches stay hidden. A missing piece is logged as a warning. The borrowed Arena torches are walk-through and
+use MM7's orange color when colored lights are enabled.
 
 ### Native map-note editing
 

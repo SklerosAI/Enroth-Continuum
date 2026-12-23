@@ -8,6 +8,7 @@
 #include <exception>
 #include <functional>
 #include <numbers>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -580,19 +581,18 @@ GAME_TEST(MM8Arena, DISABLED_LeavingSaysNothingAboutSaving) {
 }
 
 GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
-    // The Arena's 31 wall torches were hidden and gave no light, MM8's decoration list has no torch01. MM7's torch
-    // draws and lights them, unless the fix is off or no MM7 installation is named.
+    // The Arena's hidden wall torches should burn orange and let the party walk through them.
     const char *named = std::getenv("ENROTH_MM8_MM7_DATA");
     if (!named || !*named)
         GTEST_SKIP() << "ENROTH_MM8_MM7_DATA must name an original MM7 installation";
     const std::string mm7(named);
+    const bool coloredLights = engine->config->graphics.ColoredLights.value();
+    engine->config->graphics.ColoredLights.setValue(true);
     MM_AT_SCOPE_EXIT({
+        engine->config->graphics.ColoredLights.setValue(coloredLights);
         test.prepareForNextTest(); // Leave the Arena before its tables are replaced.
         reopenArenaTorchTables(true, mm7.c_str());
     });
-    auto lights = tapes.custom([] { return static_cast<int>(pStationaryLightsStack->uNumLightsActive); });
-    auto shown = tapes.custom([] { return shownTorches(); });
-    auto drawn = tapes.custom([] { return drawsMM7Torch(); });
     struct Case { bool fixed; bool mm7; };
     for (const Case &c : {Case{false, true}, Case{true, true}, Case{true, false}}) {
         SCOPED_TRACE(fmt::format("fixed {}, MM7 data {}", c.fixed, c.mm7));
@@ -600,15 +600,51 @@ GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
         reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);
         createArenaHero(game);
         enterArenaByNativeTransport(game);
+        const Vec3f arrival = pParty->pos;
         faceHallTorch(game);
+        auto lights = tapes.custom([] { return pStationaryLightsStack->uNumLightsActive; });
+        auto orangeLights = tapes.custom([] {
+            auto active = std::span(pStationaryLightsStack->pLights).first(pStationaryLightsStack->uNumLightsActive);
+            return static_cast<int>(std::ranges::count_if(active, [](const StationaryLight &light) {
+                return light.uLightColor == Color(255, 128, 0) && light.uRadius == 512;
+            }));
+        });
+        auto shown = tapes.custom([] { return shownTorches(); });
+        auto drawn = tapes.custom([] { return drawsMM7Torch(); });
         test.startTaping();
         game.tick();
         test.stopTaping();
+        const bool lit = c.fixed && c.mm7;
+        EXPECT_EQ(lights, tape(lit ? 31u : 0u));
+        EXPECT_EQ(orangeLights, tape(lit ? 31 : 0));
+        EXPECT_EQ(shown, tape(lit ? 31 : 0));
+        EXPECT_EQ(drawn, tape(lit));
+
+        if (!lit)
+            continue;
+
+        ASSERT_GT(pLevelDecorations.size(), 29u);
+        LevelDecoration &torch = pLevelDecorations[29];
+        ASSERT_EQ(torch.vPosition, kHallTorch);
+        ASSERT_EQ(pDecorationTable->decoration(torch.uDecorationDescID)->internalName, mm8::arenaTorchName);
+        ASSERT_FALSE(torch.uFlags & LEVEL_DECORATION_INVISIBLE);
+        game.teleportTo(engine->_currentLoadedMapId, arrival, 0);
+        // The wall prevents crossing the authored center, so use the aisle beside the transport arrival.
+        const Vec3f torchSpot = arrival + Vec3f(96, 0, 0);
+        MM_AT_SCOPE_EXIT(torch.vPosition = kHallTorch);
+        torch.vPosition = torchSpot;
+        auto passedTorch = tapes.custom([torchSpot] { return pParty->pos.x > torchSpot.x; });
+        auto onCourse = tapes.custom([torchSpot] { return pParty->pos.y == torchSpot.y; });
+        test.startTaping();
+        game.tick();
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 8 && !passedTorch.back(); ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        test.stopTaping();
+        EXPECT_EQ(passedTorch, tape(false, true));
+        EXPECT_EQ(onCourse, tape(true));
     }
-    // Each visit adds one value, the visits alternate between hidden and lit.
-    EXPECT_EQ(lights, tape(0, 31, 0)); // No other decoration in the Arena gives light.
-    EXPECT_EQ(shown, tape(0, 31, 0));
-    EXPECT_EQ(drawn, tape(false, true, false));
 }
 
 GAME_TEST(MM8Arena, DISABLED_WallTorchCapture) {

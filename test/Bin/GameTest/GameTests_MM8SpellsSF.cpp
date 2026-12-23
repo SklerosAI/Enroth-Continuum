@@ -185,8 +185,10 @@ GAME_TEST(MM8RacialSpells, LevitateKeepsPartyFromDrowning) {
         teachAbility(SPELL_VAMPIRE_LEVITATE, SKILL_VAMPIRE_ABILITY, 3, MASTERY_GRANDMASTER);
         if (levitate)
             castFromSpellbook(game, SPELL_VAMPIRE_LEVITATE);
-        const Vec3f water = openWater();
+        Vec3f water = openWater();
         ASSERT_NE(water, Vec3f());
+        if (!levitate && engine->config->gameplay.FixMM8OutdoorLiquidFloor.value())
+            water.z -= 60; // This fixture starts standing in the water rather than falling to its native floor.
         auto hpTape = charTapes.hp(0);
         auto statusTape = tapes.statusBar();
         test.startTaping();
@@ -237,8 +239,10 @@ GAME_TEST(MM8WaterDamage, DefaultWaterAndVanillaFireUseEachOccupiedMembersOwnRes
         }
         for (Actor &actor : pActors)
             actor.aiState = Removed; // Isolate the environmental consumer from unrelated attacks.
-        const Vec3f water = openWater();
+        Vec3f water = openWater();
         ASSERT_NE(water, Vec3f());
+        if (engine->config->gameplay.FixMM8OutdoorLiquidFloor.value())
+            water.z -= 60; // This fixture starts standing in the water rather than falling to its native floor.
         auto *random = application->component<EngineRandomComponent>();
         const auto original = random->captureGameplayState();
         MM_AT_SCOPE_EXIT(random->setType(original.type); random->restoreGameplayState(original));

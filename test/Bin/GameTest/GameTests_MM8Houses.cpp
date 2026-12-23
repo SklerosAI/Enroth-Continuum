@@ -269,10 +269,13 @@ static void checkParallelTraining(EngineController &game, TestController &test, 
         return result;
     });
     auto times = tapes.custom([] { return pParty->GetPlayingTime(); });
+    auto text = tapes.allGUIWindowsText();
     test.startTaping();
+    game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
-    EXPECT_EQ(trainingOffer(), localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10));
+    EXPECT_CONTAINS(text.back(), localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10));
+    EXPECT_CONTAINS(text.back(), localization->str(LSTR_LEARN_SKILLS));
     if (capture)
         capture("offer");
     trainSelectedMember(game);

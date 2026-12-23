@@ -26,6 +26,7 @@
 #include "Library/Serialization/Serialization.h"
 
 #include "Utility/IndexedArray.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
@@ -133,14 +134,16 @@ static StreetNpcTalkTables loadTables() {
     StreetNpcTalkTables result;
     ResourceManager *resources = engine->resources();
 
-    for (std::string_view line : split(resources->eventsData("npcprof.txt").str()).by("\r\n").skip("")) {
+    const Blob professionsData = resources->eventsData("npcprof.txt");
+    for (std::string_view line : split(professionsData.str()).by("\r\n").skip("")) {
         std::array<std::string_view, 5> cells = split(line).by('\t');
         int id = 0;
         if (tryDeserialize(cells[0], &id) && id >= std::to_underlying(NPC_PROFESSION_FIRST) && id <= std::to_underlying(NPC_PROFESSION_LAST))
             result.professions[static_cast<NpcProfession>(id)].personality = personalityIndex(cells[4]);
     }
 
-    for (std::string_view line : split(resources->eventsData("proftext.txt").str()).by("\r\n").skip("")) {
+    const Blob professionTextsData = resources->eventsData("proftext.txt");
+    for (std::string_view line : split(professionTextsData.str()).by("\r\n").skip("")) {
         std::array<std::string_view, 16> cells = split(line).by('\t');
         int id = 0;
         if (!tryDeserialize(cells[0], &id) || id < std::to_underlying(NPC_PROFESSION_FIRST) || id > std::to_underlying(NPC_PROFESSION_LAST))
@@ -156,7 +159,8 @@ static StreetNpcTalkTables loadTables() {
     // 0x4C1034, personality of each npcBTB.txt column from the third one.
     static constexpr std::array<int, PERSONALITY_COUNT> btbColumnPersonality = {7, 12, 11, 3, 10, 9, 0, 8, 5, 2, 1, 6, 4};
     static constexpr std::array<std::string_view, 3> acceptRowNames = {"Beg", "Threat", "Bribe"};
-    for (std::string_view line : split(resources->eventsData("npcBTB.txt").str()).by("\r\n").skip("")) {
+    const Blob begThreatBribeData = resources->eventsData("npcBTB.txt");
+    for (std::string_view line : split(begThreatBribeData.str()).by("\r\n").skip("")) {
         std::array<std::string_view, 2 + PERSONALITY_COUNT> cells = split(line).by('\t');
         auto acceptRow = std::ranges::find(acceptRowNames, cells[0]);
         if (acceptRow != acceptRowNames.end()) {
@@ -174,7 +178,8 @@ static StreetNpcTalkTables loadTables() {
             result.greetings[id - 1][btbColumnPersonality[column]] = unquote(cells[2 + column]);
     }
 
-    for (std::string_view line : split(resources->eventsData("npcnews.txt").str()).by("\r\n").skip("")) {
+    const Blob newsData = resources->eventsData("npcnews.txt");
+    for (std::string_view line : split(newsData.str()).by("\r\n").skip("")) {
         std::array<std::string_view, 4> cells = split(line).by('\t');
         int id = 0;
         int map = 0;

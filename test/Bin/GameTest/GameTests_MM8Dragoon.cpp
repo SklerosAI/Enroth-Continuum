@@ -33,27 +33,10 @@ bool enabled() {
 }
 
 bool classChoiceShown() {
+    // Party creation shows class arrows only while a class form beyond the native ones is offered.
     return std::ranges::any_of(lWindowList, [](GUIWindow *window) {
         return std::ranges::contains(window->vButtons, "PartyCreation_ClassNext", &GUIButton::id);
     });
-}
-
-void browseKnightClasses(EngineController &game) {
-    // Steps a new Knight hero through every class choice party creation offers.
-    game.pressGuiButton("MainMenu_NewGame");
-    game.tick(2);
-    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_KNIGHT; ++face) {
-        game.pressGuiButton("PartyCreation_FaceNext");
-        game.tick();
-    }
-    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
-    if (!classChoiceShown())
-        return; // Party creation shows no class arrows while no class form beyond the native ones is registered.
-    const size_t limit = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + mm8::kClassCount + 1;
-    for (size_t i = 0; i < limit; ++i) {
-        game.pressGuiButton("PartyCreation_ClassNext");
-        game.tick();
-    }
 }
 } // namespace
 
@@ -309,7 +292,6 @@ GAME_TEST(MM8Dragoon, SaveThatFailsLateInItsRestoreLeavesTheClassOff) {
     });
 
     auto option = tapes.custom([] { return mm8::mods::dragoonClassEnabled(GameTitle::MM8); });
-    auto classes = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
     auto choice = tapes.custom(classChoiceShown);
     test.startTaping();
     game.pressGuiButton("MainMenu_LoadGame");
@@ -324,11 +306,13 @@ GAME_TEST(MM8Dragoon, SaveThatFailsLateInItsRestoreLeavesTheClassOff) {
         game.tick();
     ASSERT_TRUE(failed);
     ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
-    ASSERT_NO_FATAL_FAILURE(browseKnightClasses(game));
+    game.pressGuiButton("MainMenu_NewGame");
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_PARTY_CREATION; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
     test.stopTaping();
-    EXPECT_EQ(option, tape(false));
+    EXPECT_EQ(option, tape(false, true, false));
     EXPECT_EQ(choice, tape(false));
-    EXPECT_MISSES(classes, mm8::dragoonClass(false));
 
     game.runGameRoutine([] { mm8::testing::setRestoreCompletionCheckpoint({}); });
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));

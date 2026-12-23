@@ -135,8 +135,16 @@ GAME_TEST(MM8ArtifactCollection, NativeExhaustionReopensOnlyLostUncollectedArtif
             pParty->mm8GeneratedArtifacts[index] = false; // Declared loss fixture: the generated copy is gone.
             random->restoreGameplayState(firstAvailable);
             Item item;
-            ASSERT_TRUE(item.GenerateArtifact());
-            ASSERT_EQ(item.itemId, static_cast<ItemId>(500 + index));
+            const ItemId candidate = static_cast<ItemId>(500 + index);
+            if (index == 10 || index == 12 || index == 32) {
+                EXPECT_FALSE(item.GenerateArtifact());
+                EXPECT_EQ(random->captureGameplayState(), firstAvailable);
+                pParty->mm8GeneratedArtifacts[index] = true;
+                mm8::setItemIdIntoNull(&item, candidate); // The map carrier supplies the fixed item.
+            } else {
+                ASSERT_TRUE(item.GenerateArtifact());
+            }
+            ASSERT_EQ(item.itemId, candidate);
             EXPECT_EQ(pParty->mm8ArtifactCollection.collected, acquired);
             const auto record = ore_test::nativeItem(item);
             if (index == 1)

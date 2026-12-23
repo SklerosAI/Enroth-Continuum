@@ -6,8 +6,10 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -419,6 +421,10 @@ bool preflightNativeSaveStructure(std::span<const std::uint8_t> bytes,
             if (!validateMapDelta(name, delta, gamesLod))
                 return false;
         return true;
+    } catch (const std::bad_alloc &) {
+        throw;
+    } catch (const std::system_error &) {
+        throw;
     } catch (const std::exception &) {
         return false;
     }

@@ -24,7 +24,8 @@ namespace mm7 {
 // semantic reference used by later live reconstruction. It tolerates a corrupt
 // thumbnail, matching the current load menu; legacy-save compatibility still
 // needs a separate check. It cannot alone be used as the atomic writer's
-// complete SaveBytesValidator callback.
+// complete SaveBytesValidator callback. Allocation and system errors propagate,
+// so false always means the bytes themselves are not a loadable save.
 bool preflightNativeSaveStructure(std::span<const std::uint8_t> bytes,
                                   GameTitle title, const LodReader &gamesLod);
 

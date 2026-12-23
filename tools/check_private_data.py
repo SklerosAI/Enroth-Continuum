@@ -62,7 +62,8 @@ LEDGER_KEYS = (
 )
 
 # Upstream OpenEnroth files, and the MM6 twin of upstream's monster spell parser, that label ids with their English
-# text. The tree check skips their quotes and names, and the range check still counts any a new commit adds to them. The upstream test/Data traces are skipped the same way.
+# text. The tree check skips their quotes and names, and the range check still counts any a new commit adds to them.
+# The upstream test/Data traces are skipped the same way.
 UPSTREAM_QUOTING = frozenset({
     'src/Engine/Data/SoundEnums.h', # Music ids name the maps that play them.
     'src/Engine/Localization.cpp',

@@ -52,6 +52,7 @@ class MM8SaveEnvelope {
 
     Blob _archive;
     std::vector<MM8SaveEnvelopeEntry> _entries;
+    std::vector<size_t> _directoryPositions; // Parallel to _entries. A skipped native header stub leaves a gap.
 };
 
 /** Validates structure, non-overlapping payloads, unique case-insensitive names and MM8 fixed entry sizes. */

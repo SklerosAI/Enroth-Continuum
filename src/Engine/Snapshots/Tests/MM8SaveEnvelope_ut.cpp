@@ -656,3 +656,31 @@ UNIT_TEST(MM8SaveEnvelope, UnknownOutputPolicyRefusesEveryWriteWithoutChangingTh
     EXPECT_THROW(envelope.removeOwnedOptional("unknown.bin", invalid), Exception);
     EXPECT_EQ(envelopeBytes(envelope).str(), before.str());
 }
+
+UNIT_TEST(MM8SaveEnvelope, NativeHeaderStubKeepsLaterEntriesThroughAnInsertion) {
+    // Original MM8 saves would not load, because skipping their second header.bin stub shifted every later directory record.
+    Blob bytes;
+    BlobOutputStream stream(&bytes);
+    LodInfo info;
+    info.version = LOD_VERSION_MM7;
+    info.description = "newmaps for MMVII";
+    info.rootName = "chapter";
+    LodWriter writer(&stream, std::move(info));
+    for (const auto &file : completeFiles())
+        writer.write(file.name, file.bytes);
+    writer.write("headez.bin", Blob::fromString("out01.odm"));
+    writer.close();
+    stream.close();
+    std::string archive(bytes.str());
+    std::memcpy(archive.data() + recordPosition(archive, "headez.bin"), "header.bin", 10);
+
+    MM8SaveEnvelope envelope;
+    deserialize(Blob::fromString(archive), &envelope);
+    EXPECT_EQ(envelope.read("header.bin").size(), 100);
+    envelope.upsert("ec8added.bin", Blob::fromString("added"), MM8SaveOutputPolicy::PORT_SESSION);
+
+    for (const auto &file : completeFiles())
+        EXPECT_EQ(envelope.read(file.name).str(), file.bytes.str());
+    EXPECT_EQ(envelope.read("ec8added.bin").str(), "added");
+    EXPECT_EQ(envelope.entries().size(), completeFiles().size() + 1);
+}

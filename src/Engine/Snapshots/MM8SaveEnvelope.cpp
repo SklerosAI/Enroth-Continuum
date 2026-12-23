@@ -139,7 +139,7 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         const auto &entry = _entries[i];
         if (!replacement && ascii::toLower(entry.name) == key)
             continue;
-        auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + i * sizeof(LodEntry_MM6));
+        auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + _directoryPositions[i] * sizeof(LodEntry_MM6));
         Blob payload = replacement && ascii::toLower(entry.name) == key ? Blob::share(*replacement) : _archive.subBlob(entry.offset, entry.size);
         record.dataSize = checkedWireSize(payload.size());
         plan.push_back({record, std::move(payload), i});
@@ -163,7 +163,7 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         if (_entries[i].size)
             physicalOrder.push_back(i);
     std::ranges::sort(physicalOrder, [&](size_t a, size_t b) { return _entries[a].offset < _entries[b].offset; });
-    size_t cursor = root.dataOffset + _entries.size() * sizeof(LodEntry_MM6);
+    size_t cursor = root.dataOffset + static_cast<size_t>(root.numItems) * sizeof(LodEntry_MM6);
     for (size_t i : physicalOrder) {
         const auto &original = _entries[i];
         appendBytes(&bytes, _archive.str().substr(cursor, original.offset - cursor));
@@ -218,6 +218,7 @@ void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
     MM8SaveEnvelope staged;
     staged._archive = Blob::share(src);
     staged._entries.reserve(root.numItems);
+    staged._directoryPositions.reserve(root.numItems);
     std::unordered_set<std::string> names;
     bool nativeHeaderStubSeen = false;
     for (size_t i = 0; i < root.numItems; i++) {
@@ -233,6 +234,7 @@ void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
             continue;
         }
         staged._entries.push_back({name, static_cast<size_t>(root.dataOffset) + record.dataOffset, record.dataSize});
+        staged._directoryPositions.push_back(i);
     }
 
     // Check regions in offset order without changing the archive's directory order.

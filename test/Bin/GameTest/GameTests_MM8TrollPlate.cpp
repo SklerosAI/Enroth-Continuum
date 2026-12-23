@@ -66,6 +66,7 @@ GAME_TEST(MM8TrollPlate, PaperdollRefusesPlateOnBothTrollFaces) {
     };
     const std::array<Case, 5> cases = {{{22, kPlate, SKILL_PLATE, true, false}, {23, kPlate, SKILL_PLATE, true, false},
         {22, kChain, SKILL_CHAIN, true, true}, {0, kPlate, SKILL_PLATE, true, true}, {23, kPlate, SKILL_PLATE, false, true}}};
+    const auto drawn = tapes.drawnTexts();
     for (const auto &[face, id, skill, enabled, equips] : cases) {
         SCOPED_TRACE(face);
         fix.setValue(enabled);
@@ -79,15 +80,16 @@ GAME_TEST(MM8TrollPlate, PaperdollRefusesPlateOnBothTrollFaces) {
             return ArmorOwners(item && item.zone() == INVENTORY_ZONE_GRID ? id : ITEM_NULL,
                 pParty->pPickedItem.itemId, worn ? worn->itemId : ITEM_NULL);
         });
-        const auto drawn = tapes.drawnTexts();
+        const size_t firstFrame = drawn.size();
         test.startTaping();
         game.tick();
         game.pressButton(BUTTON_RIGHT, armorCell());
         game.tick();
         game.releaseButton(BUTTON_RIGHT, armorCell());
         game.tick();
-        const auto lines = drawn.flatten();
-        EXPECT_TRUE(std::ranges::any_of(lines, [&](const DrawnText &line) { return line.text.find(name) != std::string::npos; }));
+        EXPECT_TRUE(std::any_of(drawn.begin() + firstFrame, drawn.end(), [&](const auto &frame) {
+            return frame.contains([&](const DrawnText &line) { return line.text.find(name) != std::string::npos; });
+        }));
         EXPECT_EQ(owners, tape(ArmorOwners(id, ITEM_NULL, ITEM_NULL)));
         game.pressAndReleaseButton(BUTTON_LEFT, armorCell());
         game.tick();

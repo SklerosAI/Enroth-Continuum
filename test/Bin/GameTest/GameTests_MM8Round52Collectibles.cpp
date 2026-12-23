@@ -33,6 +33,8 @@
 #include "GUI/GUIDialogues.h"
 #include "GUI/UI/UIHouses.h"
 
+#include "Io/Mouse.h"
+
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
@@ -160,18 +162,49 @@ static std::vector<DecorationPlacement> placedDecorations(const std::function<bo
     return result;
 }
 
+static bool pointAtOutdoorDecorationPixel(EngineController &game, const std::function<bool(Pointi)> &canClick) {
+    // A scaled sprite can place its opaque pixels outside the cross around its authored center.
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    if (viewport == pPrimaryWindow->vButtons.end())
+        return false;
+    const Recti area = (*viewport)->rect;
+    for (int y = area.y + 4; y < area.y + area.h; y += 8) {
+        for (int x = area.x + 4; x < area.x + area.w; x += 8) {
+            const Pointi pixel(x, y);
+            if (!canClick(pixel))
+                continue;
+            game.moveMouse(pixel);
+            game.tick();
+            if (canClick(mouse->position()))
+                return true;
+        }
+    }
+    return false;
+}
+
 static void clickPlacedDecoration(EngineController &game, int decoration) {
-    // Stands the party a few steps from the decoration on a side with floor under it, aims at its middle and clicks it
-    // once from the first spot where it is in reach.
+    const Pid target = Pid::decoration(decoration);
+    const auto &config = engine->config->gameplay;
+    auto *spriteFilter = config.FixDecorationInteractionObstruction.value() ? &vis_decoration_noevent_filter : &vis_anything_filter;
+    const auto canClick = [&](Pointi pixel) {
+        const Vis_PIDAndDepth pick = engine->PickMouse(config.RangedAttackDepth.value(), pixel.x, pixel.y, spriteFilter, &vis_face_filter);
+        return pick.pid == target && pick.depth < config.MouseInteractionDepth.value();
+    };
     const Vec3f position = pLevelDecorations[decoration].vPosition;
     const Vec3f middle = position + Vec3f(0, 0, pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->uDecorationHeight / 2.0f);
     for (float distance : {250.0f, 150.0f, 400.0f}) {
         for (int direction = 0; direction < 8; ++direction) {
             const float angle = direction * std::numbers::pi_v<float> / 4;
             const Vec2f side(std::cos(angle), std::sin(angle));
-            const Vec3f stand(position.x + side.x * distance, position.y + side.y * distance, position.z);
-            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR && !pIndoor->GetSector(stand))
-                continue; // A wall or the void, the party would stand on no floor.
+            Vec3f stand(position.x + side.x * distance, position.y + side.y * distance, position.z);
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+                int sector = 0;
+                int face = -1;
+                const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face);
+                if (!sector || face == -1 || floor <= -29000)
+                    continue;
+                stand.z = floor + 1;
+            }
             const int yaw = std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi);
             game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
             pParty->velocity = Vec3f();
@@ -180,20 +213,20 @@ static void clickPlacedDecoration(EngineController &game, int decoration) {
                 180 / std::numbers::pi), -40, 40);
             game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw, pitch);
             pParty->velocity = Vec3f();
+            bool aimed = false;
             try {
                 game.pointMouseAtDecoration(decoration);
+                aimed = canClick(mouse->position());
             } catch (const Exception &) {
-                continue;
             }
-            const Vis_PIDAndDepth pick = engine->PickMouseForTargeting();
-            if (pick.pid != Pid::decoration(decoration) || pick.depth >= engine->config->gameplay.MouseInteractionDepth.value())
-                continue; // Seen, but too far for a click to use it.
+            if (!aimed && (uCurrentlyLoadedLevelType != LEVEL_OUTDOOR || !pointAtOutdoorDecorationPixel(game, canClick)))
+                continue;
             game.pressAndReleaseButton(BUTTON_LEFT);
             game.tick();
             return;
         }
     }
-    throw Exception("Decoration {} can't be clicked from any side", decoration);
+    throw Exception("Decoration {} on {} can't be clicked from any side", decoration, pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
 static void arriveAt(EngineController &game, const std::string &map) {
@@ -367,7 +400,7 @@ GAME_TEST(MM8Collectibles, EveryFireResistancePatientTakesOnePotionOnceAndTheLas
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors); engine->config->debug.NoDamage.setValue(noDamage));
     ASSERT_NO_FATAL_FAILURE(startCollectibleRun(game));
     ASSERT_NO_FATAL_FAILURE(deliverToEveryPatient(game, test, tapes, charTapes,
-        {"Fire Resistance Potion", {571, 572, 573, 574, 575, 576}, 186, {1}, static_cast<ItemId>(256), 1000, 7500, static_cast<QuestBit>(149)}));
+        {"Fire Resistance Potion", {571, 572, 573, 574, 575, 576}, 186, {1}, static_cast<ItemId>(256), 1000, 1500, static_cast<QuestBit>(149)}));
 }
 
 GAME_TEST(MM8Collectibles, EveryFruitBowlGivesOneAppleAndEmptiesAndNoMapPlacesACask) {
@@ -400,6 +433,7 @@ GAME_TEST(MM8Collectibles, EveryFruitBowlGivesOneAppleAndEmptiesAndNoMapPlacesAC
         auto appleTape = tapes.totalItemCount(greenApple);
         auto goneTape = tapes.custom([=] { return static_cast<bool>(pLevelDecorations[bowl.decoration].uFlags & LEVEL_DECORATION_INVISIBLE); });
         test.startTaping();
+        game.tick();
         clickPlacedDecoration(game, bowl.decoration);
         EXPECT_THROW(clickPlacedDecoration(game, bowl.decoration), Exception); // An emptied bowl can't be pointed at.
         test.stopTaping();
@@ -471,8 +505,9 @@ GAME_TEST(MM8Collectibles, EveryTreeAndPlantWithAnEventGivesWhatItHoldsAndRefuse
         case Plant::Stash: {
             auto rewardTape = tapes.custom([] { return mapItems(); });
             auto bitTape = tapes.questBit(want.bit);
-            test.startTaping();
             hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(want.rank - 1, MASTERY_NOVICE));
+            test.startTaping();
+            game.tick();
             clickPlacedDecoration(game, plant.decoration);
             hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(want.rank, MASTERY_NOVICE));
             clickPlacedDecoration(game, plant.decoration);
@@ -488,6 +523,7 @@ GAME_TEST(MM8Collectibles, EveryTreeAndPlantWithAnEventGivesWhatItHoldsAndRefuse
             auto potionTape = tapes.totalItemCount(cureWounds);
             auto bottleTape = tapes.totalItemCount(potionBottle);
             test.startTaping();
+            game.tick();
             clickPlacedDecoration(game, plant.decoration);
             ASSERT_NO_FATAL_FAILURE(giveItems(cureWounds, 1));
             clickPlacedDecoration(game, plant.decoration);
@@ -504,6 +540,7 @@ GAME_TEST(MM8Collectibles, EveryTreeAndPlantWithAnEventGivesWhatItHoldsAndRefuse
             auto citrineTape = tapes.totalItemCount(citrine);
             auto amethystTape = tapes.totalItemCount(amethyst);
             test.startTaping();
+            game.tick();
             clickPlacedDecoration(game, plant.decoration);
             ASSERT_NO_FATAL_FAILURE(giveItems(zircon, 1));
             clickPlacedDecoration(game, plant.decoration);
@@ -518,6 +555,7 @@ GAME_TEST(MM8Collectibles, EveryTreeAndPlantWithAnEventGivesWhatItHoldsAndRefuse
             auto scrollTape = tapes.totalItemCount(telekinesis);
             auto bitTape = tapes.questBit(want.bit);
             test.startTaping();
+            game.tick();
             clickPlacedDecoration(game, plant.decoration);
             clickPlacedDecoration(game, plant.decoration);
             test.stopTaping();

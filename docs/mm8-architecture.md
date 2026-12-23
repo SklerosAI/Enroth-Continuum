@@ -998,7 +998,13 @@ Manual, quick and transition autosaves share the MM8 capture/validate/commit rou
 `saves` folder through the Load menu. The import uses Party playing time, permits an earlier valid current-map
 visit stamp, and starts the selected gameplay RNG from its default state. NPC names resolve through the authored
 table. Import metadata records the native origin of retained transient bytes. The original slot is read-only
-and continuation writes a separate `.mm8` slot through the ordinary save transaction.
+and appears only in Load. Continuation writes a separately named `.mm8` slot through Save. A recovery from a
+valid backup can also be saved to a new slot while the backup and quarantined original remain available for review.
+
+A migrated `.mm8` slot with native import metadata still requires its producer schema. If an external re-save
+drops every port entry, the resulting native-shaped file cannot resume as a `.mm8` slot. A compatible `.dod`
+can enter through native import with default gameplay RNG and neutral fork state. Native bytes cannot restore
+the lost fork state. Keep the complete port slot when opening a separate copy in the original game.
 Profile isolation is enforced at startup and slot admission, not only by using a different extension.
 
 ## Presentation and media

@@ -11,6 +11,7 @@
 #include "MM8BankTempleTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8DungeonJourneyTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 namespace early_quest_test {
 
@@ -54,17 +55,19 @@ static void offerLetter(EngineController &game, TestController &test, CommonTape
     auto gold = tapes.custom([] { return pParty->GetGold(); });
     auto xp = tapes.custom(experience);
     auto owned = tapes.custom([] { return dungeon_journey_test::count(letter); });
+    auto quest = tapes.questBit(offered);
+    auto journal = tapes.questBit(static_cast<QuestBit>(221));
     test.startTaping();
     game.tick();
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
     EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(quest, tape(false, true));
+    EXPECT_EQ(journal, tape(false, true));
     EXPECT_EQ(gold, tape(initialGold));
     EXPECT_EQ(xp, tape(initialExperience));
-    test.stopTaping();
-    EXPECT_TRUE(pParty->_questBits[offered]);
-    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(221)]);
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1); // Native repeat reply must not issue another letter.
-    EXPECT_EQ(dungeon_journey_test::count(letter), 1);
+    EXPECT_EQ(owned, tape(0, 1));
+    test.stopTaping();
     journey_test::closeToGame(game);
 }
 
@@ -189,6 +192,30 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_VerifyProgress) {
     EXPECT_EQ(early_quest_test::experience(), xp);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), retained.str());
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::requireOrdinaryWorld());
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_ImportAndAcceptLetter) {
+    // The two pre-offer originals can still accept the letter through the native dialogue.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const char *directory = std::getenv("ENROTH_MM8_NATIVE_SAVE_DIR");
+    ASSERT_TRUE(directory && *directory) << "Set ENROTH_MM8_NATIVE_SAVE_DIR to the private original-save directory";
+    const std::filesystem::path root(directory);
+    ASSERT_TRUE(root.is_absolute());
+    for (const char *name : {"autosave.dod", "save002.dod"}) {
+        SCOPED_TRACE(name);
+        const auto source = root / name;
+        ASSERT_TRUE(std::filesystem::is_regular_file(std::filesystem::symlink_status(source)));
+        const Blob original = Blob::fromFile(source.string());
+        const std::string staged = fmt::format("saves/{}", name);
+        ASSERT_FALSE(ufs->exists(staged));
+        ufs->write(staged, original);
+
+        ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, name));
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        ASSERT_NO_FATAL_FAILURE(early_quest_test::offerLetter(game, test, tapes));
+        EXPECT_TRUE(ufs->read(staged).str() == original.str());
+        EXPECT_TRUE(Blob::fromFile(source.string()).str() == original.str());
+    }
 }
 
 GAME_TEST(MM8EarlyQuestProfile, DISABLED_ImportAndDeliverLetter) {

@@ -446,11 +446,12 @@ static constexpr std::array<std::string_view, 3> mm8UnreadableSavesFilters = {
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave", "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu",
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu",
 };
-static constexpr std::array<std::string_view, 7> mm8SavePolicyFilters = {
+static constexpr std::array<std::string_view, 8> mm8SavePolicyFilters = {
     "MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking", "MM8SaveBoundaries.DISABLED_TurnBasedModeRefusesSaving",
     "MM8SaveBoundaries.DISABLED_ModalScreensIgnoreQuickSave", "MM8SaveBoundaries.DISABLED_TargetedSpellRefusesQuickSave",
     "MM8Arena.DISABLED_LeavingSaysNothingAboutSaving", "MM8SaveBoundaries.DISABLED_CrashAutosaveWritesOnlyItsOwnSlot",
     "MM8SaveQuarantine.DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValidBackup",
+    "MM8SaveCompatibility.DISABLED_LoadMenuDistinguishesMissingPortOwners",
 };
 static constexpr std::string_view mm8WalkingSaveProfileWriteFilter = "MM8WalkingSaveProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8WalkingSaveProfileFilters = {
@@ -586,10 +587,12 @@ static constexpr std::array<std::string_view, 18> mm8FreshCampaignProfileFilters
     "MM8FreshCampaignProfile.DISABLED_16_VerifyEnding",
 };
 static constexpr std::string_view mm8ImportedLetterProfileWriteFilter = "MM8EarlyQuestProfile.DISABLED_ImportAndDeliverLetter";
-static constexpr std::array<std::string_view, 6> mm8EarlyQuestProfileFilters = {
+static constexpr std::string_view mm8ImportedLetterOfferFilter = "MM8EarlyQuestProfile.DISABLED_ImportAndAcceptLetter";
+static constexpr std::array<std::string_view, 7> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
     "MM8EarlyQuestProfile.DISABLED_TrainProgress", "MM8EarlyQuestProfile.DISABLED_VerifyProgress",
     mm8ImportedLetterProfileWriteFilter, "MM8EarlyQuestProfile.DISABLED_ContinueImportedLetterReward",
+    mm8ImportedLetterOfferFilter,
 };
 
 static constexpr std::array<std::string_view, 6> mm8DungeonJourneyProfileFilters = {
@@ -1343,7 +1346,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8EnvironmentObjectsProfileWriteFilter ||
             filter == mm8BookshelfProfileWriteFilter || filter == mm8UseCountProfileWriteFilter || filter == mm8UseCountGateProfileWriteFilter ||
             filter == mm8RecruitOfferProfileWriteFilter ||
-            filter == mm8JourneyProfileWriteFilter || filter == mm8ImportedLetterProfileWriteFilter ||
+            filter == mm8JourneyProfileWriteFilter || filter == mm8ImportedLetterProfileWriteFilter || filter == mm8ImportedLetterOfferFilter ||
             filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
             filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
         const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter ||

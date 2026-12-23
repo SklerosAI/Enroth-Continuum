@@ -318,6 +318,11 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     const auto state = tapes.custom(liveOriginalSave);
     const auto screen = tapes.custom([] { return current_screen_type; });
     const auto loadedSlot = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    const auto originalsListedForWriting = tapes.custom([] {
+        return current_screen_type == SCREEN_SAVEGAME && std::ranges::any_of(saveLoadMenu()->slots(), [](const SavegameSlot &slot) {
+            return slot.fileName.ends_with(".dod");
+        });
+    });
     test.startTaping();
     game.tick();
 
@@ -355,6 +360,10 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     if (title == GameTitle::MM8) {
         MM8SaveEnvelope portPacket;
         deserialize(ufs->read(resavedPath), &portPacket);
+        MM8SessionHeader header;
+        deserialize(portPacket.read("header.bin"), &header);
+        EXPECT_TRUE(ascii::noCaseEquals(header.title(), "r"));
+        EXPECT_EQ(originalsListedForWriting, tape(false));
         EXPECT_TRUE(readMM8SessionOwnerFeatures(portPacket).requiresFork);
         GameplayRandomState portRng;
         decodeMM8SessionRng(portPacket.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &portRng);
@@ -375,7 +384,8 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
         ASSERT_EQ(checkpoints.size(), 2u);
         ASSERT_NO_FATAL_FAILURE(expectMM8Progress(checkpoints.back(), portProgress));
     }
-    EXPECT_TRUE(ufs->read(staged).str() == original.str()) << "The original slot changed during import or round-trip";
+    EXPECT_TRUE(ufs->read(staged).str() == original.str()) << "The staged original slot changed during import or round-trip";
+    EXPECT_TRUE(Blob::fromFile(source.string()).str() == original.str()) << "The private original slot changed during import or round-trip";
 }
 
 GAME_TEST(MM8OriginalSaves, DISABLED_Autosave) {

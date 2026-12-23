@@ -356,9 +356,10 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     const auto screen = tapes.custom([] { return current_screen_type; });
     const auto loadedSlot = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
     const auto loadChoices = tapes.custom([] {
-        if (current_screen_type != SCREEN_LOADGAME)
+        auto *menu = dynamic_cast<GUIWindow_SaveLoad *>(pGUIWindow_CurrentMenu.get());
+        if (current_screen_type != SCREEN_LOADGAME || !menu)
             return std::pair(size_t{0}, false);
-        return std::pair(saveLoadMenu()->slots().size(), saveLoadMenu()->hasLoadableSelectedSlot());
+        return std::pair(menu->slots().size(), menu->hasLoadableSelectedSlot());
     });
     const auto originalsListedForWriting = tapes.custom([] {
         return current_screen_type == SCREEN_SAVEGAME && std::ranges::any_of(saveLoadMenu()->slots(), [](const SavegameSlot &slot) {

@@ -330,6 +330,15 @@ overflow route. Original native paragraphs fit individually on an empty page. Th
 custom paragraph longer than a full page. The populated input matrix covers all native paragraphs in all six
 categories, in both modes, preserving exact wording, order and duplicate occurrences across page turns.
 
+MM8 history continuation skips exactly one native page of wrapped lines and begins after its separating newline.
+The shared legacy page helper subtracted a line from the skip interval and retained the newline, repeating a line
+and shifting the next page down. The MM8-owned correction follows the original MM8 slice routine, with no flag.
+Its original 300-pixel frame advances 20 rows at 15 pixels for the native 18-pixel font. The native renderer permits
+full font cells to extend three pixels beyond the nominal text frame, so the layout witness records that native
+cell envelope separately. It does not delete the twentieth row or assume those pixels are transparent. A separate
+input case compares the complete rendered line sequence with the original formatted entry, without using the page
+slice helper as its oracle. Legacy MM7 page slicing remains a separate native-audit follow-up.
+
 `MM8CodexBooks.NativeQuestTextUsesItsOwnScrollCoordinatesAndHeader` checks actual book input, independently pinned
 native coordinates and glyph bounds, the header/divider artwork and page return. The exact hidden book capture
 uses one initialized game with declared native quest bits, history dates and note visibility, then reviews populated

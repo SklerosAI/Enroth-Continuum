@@ -1,5 +1,6 @@
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/InterfaceSound.h"
@@ -27,6 +28,26 @@ GraphicsImage *ui_book_journal_background = nullptr;
 static Recti mm8HistoryFrame() {
     const int lineHeight = assets->pFontBookOnlyShadow->GetHeight() - 3;
     return Recti(90, 90, 360, 300 / lineHeight * lineHeight);
+}
+
+/**
+ * @param text                          Formatted MM8 history entry.
+ * @param pageSize                      Native history text frame size.
+ * @param page                          Zero-based page within this entry.
+ * @return                              Wrapped text after complete preceding native pages, without their separator.
+ */
+static std::string mm8HistoryPageText(std::string_view text, Sizei pageSize, int page) {
+    GUIFont *font = assets->pFontBookOnlyShadow.get();
+    const std::string wrapped = font->WrapText(text, pageSize.w, 1);
+    const int precedingLines = page * (pageSize.h / (font->GetHeight() - 3));
+    size_t start = 0;
+    for (int line = 0; line < precedingLines; ++line) {
+        const size_t newline = wrapped.find('\n', start);
+        if (newline == std::string::npos)
+            return {};
+        start = newline + 1;
+    }
+    return wrapped.substr(start);
 }
 
 GUIWindow_JournalBook::GUIWindow_JournalBook() {
@@ -147,7 +168,8 @@ void GUIWindow_JournalBook::Update() {
         NPCData dummyNpc;
         std::string str = BuildDialogueString(pHistoryTable->historyLines[_journalIdx[_currentIdx]].pText, 0, &dummyNpc, 0, HOUSE_INVALID,
                                               SHOP_SCREEN_INVALID, &pParty->PartyTimes.HistoryEventTimes[_journalIdx[_currentIdx] - 1]);
-        std::string pStringOnPage = assets->pFontBookOnlyShadow->GetPageText(str, {journal_window.w, journal_window.h}, 1, _journalEntryPage[_currentIdx]);
+        std::string pStringOnPage = isMM8 ? mm8HistoryPageText(str, journal_window.size(), _journalEntryPage[_currentIdx]) :
+            assets->pFontBookOnlyShadow->GetPageText(str, journal_window.size(), 1, _journalEntryPage[_currentIdx]);
         DrawText(assets->pFontBookOnlyShadow.get(), {1, 0}, ui_book_journal_text_color, pStringOnPage, journal_window,
                                 journal_window.y + journal_window.h, ui_book_journal_text_shadow);
     }

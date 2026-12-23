@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -20,6 +21,7 @@
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/HistoryTable.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIButton.h"
@@ -33,6 +35,7 @@ constexpr std::array<WindowType, 4> bookTypes = {WINDOW_MAPS_BOOK, WINDOW_QUEST_
 constexpr std::array<LstrId, 4> tabNames = {LSTR_MAPS, LSTR_CURRENT_QUESTS, LSTR_HISTORY, LSTR_AUTO_NOTES};
 constexpr Pointi nativeQuestTitleOrigin(175, 60); // MM8-Rel.exe0x4CF9AC..0x4CF9D8, independently pinned draw call.
 constexpr Recti nativeQuestBody(90, 90, 360, 300); // MM8-Rel.exe0x4CF9E3..0x4CFA01.
+constexpr Recti nativeHistoryGlyphCells(90, 90, 360, 303); // Native DrawText permits its last cell three pixels past maxY.
 constexpr int nativeQuestDividerX = 150; // MM8-Rel.exe0x4CFB3E.
 
 WindowType openBook() {
@@ -193,7 +196,7 @@ GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHis
     auto bounds = tapes.textBounds();
     test.startTaping();
     game.tick();
-    const auto reviewPages = [&](std::string_view next) {
+    const auto reviewPages = [&](std::string_view next, Recti glyphCells) {
         AccessibleVector<std::string> previous;
         for (int page = 0; page < 301; ++page) {
             AccessibleVector<std::string> shown;
@@ -201,7 +204,7 @@ GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHis
                 if (entry.frame.x != 90 || entry.frame.w != 360)
                     continue;
                 shown.push_back(entry.text);
-                EXPECT_TRUE(nativeQuestBody.contains(entry.bounds)) << "page " << page << " glyph bottom " << entry.bounds.y + entry.bounds.h;
+                EXPECT_TRUE(glyphCells.contains(entry.bounds)) << "page " << page << " glyph bottom " << entry.bounds.y + entry.bounds.h;
             }
             ASSERT_FALSE(shown.empty());
             if (shown == previous)
@@ -214,13 +217,20 @@ GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHis
     };
     game.pressAndReleaseKey(PlatformKey::KEY_Q);
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(reviewPages("QuestBook_NextPage"));
+    ASSERT_NO_FATAL_FAILURE(reviewPages("QuestBook_NextPage", nativeQuestBody));
     game.pressGuiButton("MM8Book_History");
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(reviewPages("HistoryBook_NextPage"));
+    ASSERT_NO_FATAL_FAILURE(reviewPages("HistoryBook_NextPage", nativeHistoryGlyphCells));
     const bool previousFit = engine->config->gameplay.FixMM8NotesPageFit.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8NotesPageFit.setValue(previousFit));
     int legacyOverflows = 0;
+    const auto currentParagraphs = [&] {
+        std::vector<std::string> result;
+        for (const auto &entry : bounds.back())
+            if (entry.frame.x == 90 && entry.frame.w == 360)
+                result.push_back(entry.text);
+        return result;
+    };
     for (bool fixed : {false, true}) {
         engine->config->gameplay.FixMM8NotesPageFit.setValue(fixed);
         game.pressGuiButton("MM8Book_Notes");
@@ -235,9 +245,15 @@ GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHis
             ASSERT_FALSE(expected.empty());
             game.pressGuiButton(noteTabs[category]);
             game.tick();
+            const auto firstPage = currentParagraphs();
+            game.pressGuiButton("NotesBook_PreviousPage");
+            game.tick();
+            EXPECT_EQ(currentParagraphs(), firstPage);
             std::vector<std::string> shown;
+            std::vector<std::vector<std::string>> reviewedPages;
             for (int page = 0; page < 301 && shown.size() < expected.size(); ++page) {
                 const size_t before = shown.size();
+                reviewedPages.push_back(currentParagraphs());
                 for (const auto &entry : bounds.back()) {
                     if (entry.frame.x != 90 || entry.frame.w != 360)
                         continue;
@@ -257,12 +273,122 @@ GAME_TEST(MM8CodexBooks, PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHis
                 }
             }
             EXPECT_EQ(shown, expected); // Every original paragraph and duplicate occurrence retains source order and words.
+            ASSERT_FALSE(reviewedPages.empty());
+            game.pressGuiButton("NotesBook_NextPage");
+            game.tick();
+            EXPECT_EQ(currentParagraphs(), reviewedPages.back());
+            for (size_t page = reviewedPages.size() - 1; page > 0; --page) {
+                game.pressGuiButton("NotesBook_PreviousPage");
+                game.tick();
+                EXPECT_EQ(currentParagraphs(), reviewedPages[page - 1]);
+            }
+            game.pressGuiButton("NotesBook_PreviousPage");
+            game.tick();
+            EXPECT_EQ(currentParagraphs(), reviewedPages.front());
         }
         game.pressGuiButton("MM8Book_Maps");
         game.tick();
     }
     EXPECT_GT(legacyOverflows, 0);
     testing::Test::RecordProperty("declared_native_book_visibility_not_earned_progress", true);
+}
+
+GAME_TEST(MM8CodexBooks, HistoryContinuationPreservesEveryRenderedLineWithoutRepeatingTheBoundary) {
+    // Continuations must retain every paragraph separator as well as each word and duplicate occurrence.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    pParty->PartyTimes.HistoryEventTimes.fill(Time());
+    const auto lines = [](const std::string &text) {
+        std::vector<std::string> result;
+        size_t start = 0;
+        for (;;) {
+            const size_t newline = text.find('\n', start);
+            result.push_back(text.substr(start, newline - start));
+            if (newline == std::string::npos)
+                return result;
+            start = newline + 1;
+        }
+    };
+    struct ExpectedPage {
+        std::string suffix;
+        int firstRow;
+        int lastRow;
+    };
+    std::vector<ExpectedPage> expectedPages;
+    std::vector<std::string> expectedRows;
+    for (size_t history = 1; history < pHistoryTable->historyLines.size(); ++history) {
+        if (pHistoryTable->historyLines[history].pText.empty())
+            continue;
+        pParty->PartyTimes.HistoryEventTimes[history - 1] = pParty->GetPlayingTime();
+        NPCData dummyNpc;
+        const std::string formatted = BuildDialogueString(pHistoryTable->historyLines[history].pText, 0, &dummyNpc, 0,
+            HOUSE_INVALID, SHOP_SCREEN_INVALID, &pParty->PartyTimes.HistoryEventTimes[history - 1]);
+        const auto wrapped = lines(assets->pFontBookOnlyShadow->WrapText(formatted, 360, 1));
+        expectedRows.insert(expectedRows.end(), wrapped.begin(), wrapped.end());
+        for (size_t start = 0; start < wrapped.size(); start += 20) { // Native 300-pixel paper advances exactly 20 rows.
+            ExpectedPage page;
+            const size_t end = std::min(start + 20, wrapped.size());
+            const auto first = std::find_if(wrapped.begin() + start, wrapped.begin() + end, [](const std::string &row) { return !row.empty(); });
+            ASSERT_NE(first, wrapped.begin() + end); // Every populated native page has visible text.
+            auto last = wrapped.begin() + end;
+            do {
+                --last;
+            } while (last->empty());
+            page.firstRow = first - (wrapped.begin() + start);
+            page.lastRow = last - (wrapped.begin() + start);
+            for (size_t row = start; row < wrapped.size(); ++row) {
+                if (row != start)
+                    page.suffix += '\n';
+                page.suffix += wrapped[row];
+            }
+            expectedPages.push_back(std::move(page));
+        }
+    }
+    ASSERT_GT(expectedPages.size(), 18u);
+    ASSERT_LE(expectedPages.size(), 301u);
+    ASSERT_GT(std::ranges::count(expectedRows, std::string()), 0); // Real native paragraph breaks are in scope.
+    auto bounds = tapes.textBounds();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick();
+    const auto currentBody = [&]() -> const DrawnTextBounds * {
+        if (!bounds.size())
+            return nullptr;
+        const auto body = std::ranges::find_if(bounds.back(), [](const DrawnTextBounds &entry) { return entry.frame.x == 90 && entry.frame.w == 360; });
+        return body == bounds.back().end() ? nullptr : &*body;
+    };
+    game.pressGuiButton("HistoryBook_PreviousPage");
+    game.tick();
+    ASSERT_NE(currentBody(), nullptr);
+    EXPECT_EQ(currentBody()->text, expectedPages.front().suffix);
+    std::vector<std::string> shownRows;
+    for (size_t page = 0; page < expectedPages.size(); ++page) {
+        SCOPED_TRACE(page);
+        const DrawnTextBounds *body = currentBody();
+        ASSERT_NE(body, nullptr);
+        EXPECT_EQ(body->text, expectedPages[page].suffix);
+        EXPECT_TRUE(nativeHistoryGlyphCells.contains(body->bounds));
+        EXPECT_EQ(body->bounds.y, 90 + 15 * expectedPages[page].firstRow);
+        EXPECT_EQ(body->bounds.y + body->bounds.h, 108 + 15 * expectedPages[page].lastRow);
+        const auto visible = lines(body->text);
+        shownRows.insert(shownRows.end(), visible.begin(), visible.begin() + std::min<size_t>(20, visible.size()));
+        game.pressGuiButton("HistoryBook_NextPage");
+        game.tick();
+    }
+    EXPECT_EQ(shownRows, expectedRows); // Exact words, blank paragraph rows, order and duplicate occurrences survive.
+    ASSERT_NE(currentBody(), nullptr);
+    EXPECT_EQ(currentBody()->text, expectedPages.back().suffix); // Next at the last page stays put.
+    for (size_t page = expectedPages.size() - 1; page > 0; --page) {
+        game.pressGuiButton("HistoryBook_PreviousPage");
+        game.tick();
+        ASSERT_NE(currentBody(), nullptr);
+        EXPECT_EQ(currentBody()->text, expectedPages[page - 1].suffix);
+    }
+    game.pressGuiButton("HistoryBook_PreviousPage");
+    game.tick();
+    ASSERT_NE(currentBody(), nullptr);
+    EXPECT_EQ(currentBody()->text, expectedPages.front().suffix);
+    testing::Test::RecordProperty("declared_history_dates_not_earned_progress", true);
 }
 
 GAME_TEST(MM8CodexBooks, DISABLED_CaptureAnimatedBookTabs) {

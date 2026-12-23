@@ -1063,6 +1063,11 @@ Animation clocks quantize platform time to128Hz ticks and truncate when converti
 test step can miss a native100ms animation bin at its boundary. Use a smaller declared test step and sample inside
 the bins against an independently pinned native timeline. Do not lower frame-count or wrap expectations.
 
+Page-conservation checks retain empty rows and repeated text. Compare complete source entries with independently
+pinned page limits, and exercise reverse navigation plus first/last-page button no-ops. `DrawnTextBounds` records the
+submitted string and the union of drawn glyph cells. Its text can include an unrendered continuation, and its bounds
+include transparent cell pixels. It does not report a clipped substring or nontransparent ink bounds.
+
 ### Fixtures and test data
 
 `test/Data` holds MM7 traces (`.json`) and saves (`.mm7`) only. MM6 has no trace support. The `MM6` app refuses the

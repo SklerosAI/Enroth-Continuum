@@ -26,10 +26,24 @@ GAME_TEST(MM8MissileMitigation, NativeLayersStackAndOnlyFunctionalEquippedSource
         ASSERT_NO_FATAL_FAILURE(md::mitigationGear(personal, shielding, storm, gm, broken, backpack));
         ASSERT_NO_FATAL_FAILURE(md::arrow(game, damage));
     }
-    // Native MM8 has no inherited MM7 party-wide/artifact-alias aggregate in this missile path.
-    ASSERT_NO_FATAL_FAILURE(md::mitigationGear(false, false, false, false));
+    // The party Shield buff is the same layer as the personal one, and MM8 has no MM7 artifact aliases in this path.
+    ASSERT_NO_FATAL_FAILURE(md::mitigationGear(true, false, false, false));
     pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
-    ASSERT_NO_FATAL_FAILURE(md::arrow(game, 255));
+    ASSERT_NO_FATAL_FAILURE(md::arrow(game, 127));
+}
+
+GAME_TEST(MM8MissileMitigation, ShieldSpellHalvesArrowDamage) {
+    // The Shield spell showed its icon but arrows still did full damage, only the Shield potion halved them.
+    ASSERT_NO_FATAL_FAILURE(md::begin(game));
+    ASSERT_NO_FATAL_FAILURE(md::mitigationGear(false, false, false, false));
+    engine->config->debug.AllMagic.setValue(true);
+    auto shieldTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active(); });
+    test.startTaping();
+    game.castSpell(0, SPELL_AIR_SHIELD);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(md::arrow(game, 127));
+    test.stopTaping();
+    EXPECT_EQ(shieldTape, tape(false, true));
 }
 
 GAME_TEST(MM8JuggernautRadius, NativeDruidCirclePortalAdmitsTheCorrectedActorAndBlocksTheOriginalRadius) {

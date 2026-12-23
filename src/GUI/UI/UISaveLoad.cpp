@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -78,28 +79,38 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
     if (!ufs->exists("saves"))
         return result;
 
+    // A native MM7 slot keeps a valid atomic backup when its primary is unreadable or gone. The slot keeps its name,
+    // loadGame resolves that name through the same primary-or-backup admission path.
+    const bool nativeBackups = engine->gameTitle() == GameTitle::MM7 && mm7::startupNativeProfileRoot();
+    std::set<std::string> names;
     for (const auto &entry : ufs->ls("saves")) {
-        if (entry.type != FILE_REGULAR || !entry.name.ends_with(".mm7"))
+        if (entry.type != FILE_REGULAR)
             continue;
+        if (entry.name.ends_with(".mm7"))
+            names.insert(entry.name);
+        else if (nativeBackups && entry.name.ends_with(".mm7.bak"))
+            names.insert(entry.name.substr(0, entry.name.size() - 4));
+    }
 
+    for (const std::string &name : names) {
         SavegameSlot slot;
-        slot.fileName = entry.name;
+        slot.fileName = name;
 
         SaveGameLite save;
+        const std::string primary = fmt::format("saves/{}", name);
         try {
-            deserialize(ufs->read(fmt::format("saves/{}", entry.name)), &save, tags::via<SaveGameLite_MM7>);
+            if (!ufs->exists(primary))
+                throw Exception("Primary file is missing");
+            deserialize(ufs->read(primary), &save, tags::via<SaveGameLite_MM7>);
         } catch (const std::exception &e) {
-            // A native MM7 slot can retain a valid atomic backup after its primary
-            // becomes unreadable. Keep the original slot name: loadGame resolves
-            // that name through the same primary-or-backup admission path.
-            if (engine->gameTitle() != GameTitle::MM7 || !mm7::startupNativeProfileRoot()) {
-                MM_WARNING("Couldn't load savegame '{}': {}", entry.name, e.what());
+            if (!nativeBackups) {
+                MM_WARNING("Couldn't load savegame '{}': {}", name, e.what());
                 continue;
             }
             try {
-                deserialize(ufs->read(fmt::format("saves/{}.bak", entry.name)), &save, tags::via<SaveGameLite_MM7>);
+                deserialize(ufs->read(primary + ".bak"), &save, tags::via<SaveGameLite_MM7>);
             } catch (const std::exception &backupError) {
-                MM_WARNING("Couldn't load savegame '{}' or its backup: {}; {}", entry.name, e.what(), backupError.what());
+                MM_WARNING("Couldn't load savegame '{}' or its backup: {}, {}", name, e.what(), backupError.what());
                 continue;
             }
         }

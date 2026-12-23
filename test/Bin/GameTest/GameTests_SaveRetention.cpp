@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -9,6 +10,7 @@
 #include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -108,6 +110,38 @@ GAME_TEST(MM7SaveRetention, NewSaveSkipsANumberHeldByALoneBackup) {
     EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"}, std::set<std::string>{"save000.mm7.bak", "save001.mm7"}));
     EXPECT_EQ(kept, tape(true));
     EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+}
+
+GAME_TEST(MM7SaveRetention, LoadMenuLoadsASlotLeftWithItsBackup) {
+    // A slot that had only its valid backup left was missing from the Load menu.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    saveIntoMM7Slot(game, 0, true);
+    game.tick(100); // Five game minutes pass, so the next save differs.
+    saveIntoMM7Slot(game, 1, false); // The new slot comes first, the save made above second.
+    std::filesystem::remove(profile.root() / "saves/save000.mm7");
+    auto time = tapes.custom([] { return pParty->GetPlayingTime(); });
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, "save000.mm7", &SavegameSlot::fileName);
+    ASSERT_NE(found, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.tick(2);
+    game.skipLoadingScreen();
+    game.tick(2);
+
+    EXPECT_LT(time.back(), time.front()); // The backup is the save from five minutes earlier.
+    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"})); // Loading repairs nothing on disk.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm7");
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8HorseshoeTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -150,6 +151,53 @@ GAME_TEST(MM8Storage, BackpackDepositWithdrawAndCancelPreserveRawItemAndPauseGam
     EXPECT_EQ(random->captureGameplayState(), transferRng);
     EXPECT_EQ(pParty->GetPlayingTime(), transferTime);
     closeStorage(game);
+}
+
+GAME_TEST(MM8Storage, WithdrawnHorseshoeUsesTheSelectedRewardModeExactlyOnce) {
+    // A stored horseshoe can be withdrawn and spent with either reward mode.
+    StorageFlag enabled;
+    createClassProfileHero(game);
+    for (bool choice : {false, true}) {
+        SCOPED_TRACE(choice);
+        horseshoe_test::Setting setting(choice ? "1" : "0");
+        auto &inventory = pParty->activeCharacter().inventory;
+        inventory.clear();
+        const Item shoe = fixture(horseshoe_test::item);
+        ASSERT_TRUE(inventory.tryAdd(shoe));
+        auto stash = tapes.custom([] { return pParty->mm8Storage; });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto count = tapes.totalItemCount(horseshoe_test::item);
+        auto points = charTapes.custom([](const Character &character) { return character.uSkillPoints; });
+        auto popup = tapes.custom(monsterLootPopupOpen);
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(openStorage(game));
+        game.pressGuiButton("MM8Storage_DepositRow0");
+        game.tick();
+        game.pressGuiButton("MM8Storage_WithdrawRow0");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(closeStorage(game));
+        ASSERT_NO_FATAL_FAILURE(horseshoe_test::pick(game));
+        horseshoe_test::onPortrait(game, 0);
+        if (choice) {
+            ASSERT_TRUE(monsterLootPopupOpen());
+            game.pressGuiButton("Horseshoe_Points10");
+            game.tick();
+        }
+        ASSERT_NO_FATAL_FAILURE(horseshoe_test::closeInventory(game));
+        test.stopTaping();
+
+        EXPECT_EQ(stash, tape(std::vector<MM8ItemRecord>{}, std::vector{raw(shoe)}, std::vector<MM8ItemRecord>{}));
+        EXPECT_EQ(held, tape(ITEM_NULL, horseshoe_test::item, ITEM_NULL));
+        EXPECT_EQ(count, tape(1, 0, 1, 0));
+        EXPECT_EQ(points.delta(), tape(choice ? 10 : 2));
+        if (choice) {
+            EXPECT_EQ(popup, tape(false, true, false));
+        } else {
+            EXPECT_EQ(popup, tape(false));
+        }
+    }
 }
 
 GAME_TEST(MM8Storage, ExpiredRowCannotWithdrawItsReplacementOrCrossWindowAndChangedRawDepositRefuses) {

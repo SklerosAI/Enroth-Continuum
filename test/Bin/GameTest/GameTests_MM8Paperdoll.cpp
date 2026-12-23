@@ -2705,38 +2705,51 @@ static void assertState() {
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
 }
 
-static void refuse(EngineController &game, bool listed) {
-    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+static void refuse(EngineController &game, TestController &test, CommonTapeRecorder &tapes, std::string_view listedReason) {
+    const auto files = profileSaveFiles();
     const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    const MM8StagedSession native(backup, engine->_mm8SessionResources->view());
+    ASSERT_FALSE(native.party().pCharacters.rosterAt(0).mm8Appearance);
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     const auto &slots = saveLoadMenu()->slots();
     const auto found = std::ranges::find(slots, primaryName, &SavegameSlot::fileName);
-    if (listed) {
-        ASSERT_NE(found, slots.end());
-        game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
-        game.tick(2);
-    } else {
-        EXPECT_EQ(found, slots.end()); // Incompatible identities are already excluded by the load menu.
-    }
-    const auto generation = mm8SessionBackingGeneration();
-    const auto selection = engine->_lastLoadedSaveFileName;
+    ASSERT_NE(found, slots.end());
+    EXPECT_EQ(found->refusal, listedReason);
     const auto before = std::make_unique<Party>(*pParty);
-    const MM8StagedSession native(backup, engine->_mm8SessionResources->view());
-    EXPECT_FALSE(native.party().pCharacters.rosterAt(0).mm8Appearance);
-    if (listed) {
-        game.pressGuiButton("LoadMenu_Load");
-        game.tick(8);
+    const auto generation = mm8SessionBackingGeneration();
+    const auto lastLoaded = engine->_lastLoadedSaveFileName;
+    auto texts = tapes.allGUIWindowsText();
+    auto screen = tapes.screen();
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    auto pending = tapes.custom([] { return engine->_mm8SessionRestore != nullptr; });
+    auto backing = tapes.custom([] { return mm8SessionBackingGeneration(); });
+    auto loaded = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick();
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, primaryName);
+    game.pressGuiButton("LoadMenu_Load");
+    if (listedReason.empty()) {
+        for (int frame = 0; frame < 8 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+            game.tick();
     } else {
-        game.runGameRoutine([&] { EXPECT_FALSE(mm8::loadSession(primaryName)); });
+        game.tick(3); // A load request can set the loading screen on the following frame.
     }
-    EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
-    EXPECT_EQ(mm8SessionBackingGeneration(), generation);
-    EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
-    if (listed)
-        EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
-    else
-        EXPECT_EQ(current_screen_type, SCREEN_LOADGAME);
+    test.stopTaping();
+    if (listedReason.empty()) {
+        EXPECT_EQ(menu.back(), MENU_MAIN);
+    } else {
+        EXPECT_CONTAINS(texts.flatten(), std::string(listedReason));
+        EXPECT_MISSES(texts.flatten(), localization->str(LSTR_LOADING));
+        EXPECT_EQ(screen, tape(SCREEN_LOADGAME));
+        EXPECT_EQ(menu, tape(MENU_SAVELOAD));
+    }
+    EXPECT_EQ(pending, tape(false));
+    EXPECT_EQ(backing, tape(generation));
+    EXPECT_EQ(loaded, tape(lastLoaded));
     EXPECT_EQ(pParty->pos, before->pos);
     EXPECT_EQ(pParty->playing_time, before->playing_time);
     EXPECT_EQ(pParty->GetGold(), before->GetGold());
@@ -2749,8 +2762,7 @@ static void refuse(EngineController &game, bool listed) {
         EXPECT_EQ(current.mana, old.mana);
         EXPECT_TRUE(mm8::sameQuestInventorySource(current.inventory, old.inventory));
     }
-    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
-    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    EXPECT_EQ(profileSaveFiles(), files);
 }
 
 } // namespace appearance_profile
@@ -2863,13 +2875,16 @@ GAME_TEST(MM8AppearanceProfile, DISABLED_VerifyRetainedProfile) {
 }
 
 GAME_TEST(MM8AppearanceProfile, DISABLED_RefuseRequiredProvider) {
+    // A missing appearance pack must leave the refused save visible and must not substitute its older native backup.
     appearance_profile::Environment environment(game);
-    EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), appearance_profile::primaryName,
-        engine->_mm8SessionResources->view()), mm8::SessionCompatibilityError);
-    appearance_profile::refuse(game, false);
+    const std::string reason = profileSlotRefusal(appearance_profile::primaryName);
+    ASSERT_EQ(reason, "MM8 save needs appearance 'test:render-face' version 2 for 'mm8:roster-0', "
+        "and no loaded appearance pack defines it");
+    appearance_profile::refuse(game, test, tapes, reason);
 }
 
 GAME_TEST(MM8AppearanceProfile, DISABLED_RefuseRenderedFit) {
+    // A structurally valid model with an incompatible equipped-item fit must refuse through the Load menu.
     appearance_profile::Environment environment(game);
     const auto &resources = engine->_mm8SessionResources->view();
     const auto structural = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
@@ -2878,7 +2893,7 @@ GAME_TEST(MM8AppearanceProfile, DISABLED_RefuseRenderedFit) {
     EXPECT_TRUE(structural->session->party().pCharacters.rosterAt(0).mm8Appearance);
     EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources,
         [&](const MM8StagedSession &candidate) { validateMM8AppearanceParty(candidate.party(), resources); }), mm8::SessionCompatibilityError);
-    appearance_profile::refuse(game, true);
+    appearance_profile::refuse(game, test, tapes, "");
 }
 
 GAME_TEST(MM8AppearanceProfile, DISABLED_CaptureLoadedProfile) {

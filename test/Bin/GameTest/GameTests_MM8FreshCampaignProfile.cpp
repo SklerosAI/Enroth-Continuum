@@ -35,6 +35,7 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/ChestTable.h"
+#include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "GUI/GUIButton.h"
@@ -212,6 +213,18 @@ void say(EngineController &game, int npc, int topic) {
 void stash(EngineController &game) {
     if (pParty->pPickedItem.itemId != ITEM_NULL)
         ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+}
+
+void lootPirateKey(EngineController &game) {
+    const auto carrier = std::ranges::find(pActors, pirateKey, &Actor::carriedItemId);
+    ASSERT_NE(carrier, pActors.end());
+    const int leader = static_cast<int>(carrier - pActors.begin());
+    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, leader));
+    journey_test::aimAtActor(game, leader);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(stash(game));
+    ASSERT_EQ(count(pirateKey), 1);
 }
 
 void pickUp(EngineController &game, ItemId item) {
@@ -437,6 +450,61 @@ void requireAlliances() {
 }
 
 } // namespace fresh_campaign
+
+GAME_TEST(MM8FreshCampaignProfile, DISABLED_00_FirstBoatToRavenshore) {
+    // Leaving the outpost after the pirate leader falls ends the island raid. The first boat carries the letter to Ravenshore.
+    namespace fc = fresh_campaign;
+    ASSERT_NO_FATAL_FAILURE(fc::load(game));
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    constexpr auto ship = static_cast<HouseId>(63);
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_TRUE(fc::has(3));
+    ASSERT_FALSE(fc::has(6));
+    ASSERT_FALSE(fc::has(93));
+    ASSERT_EQ(fc::count(fc::pirateKey), 0);
+    ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
+
+    auto won = tapes.questBit(static_cast<QuestBit>(6));
+    auto reached = tapes.questBit(static_cast<QuestBit>(93));
+    auto key = tapes.totalItemCount(fc::pirateKey);
+    auto maps = tapes.map();
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
+    ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out01.odm"));
+    ASSERT_TRUE(fc::has(6));
+    ASSERT_NO_FATAL_FAILURE(standAtEventFace(game, 183));
+    const auto &hours = houseTable[ship];
+    for (int wait = 0; pParty->uCurrentHour < hours.uOpenTime || pParty->uCurrentHour >= hours.uCloseTime; ++wait) {
+        ASSERT_LT(wait, 4);
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        game.pressGuiButton(pParty->uCurrentHour < hours.uOpenTime ? "Rest_Wait1Hour" : "Rest_WaitTillDawn");
+        game.tick();
+        game.goToGame();
+    }
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", ship, 183));
+    if (currentHouseNpc == -1) {
+        const auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(proprietor, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
+        game.tick();
+    }
+    game.pressGuiButton("HouseDialogue_Option0");
+    ASSERT_NO_FATAL_FAILURE(fc::settle(game, ravenshore));
+    test.stopTaping();
+    EXPECT_EQ(won, tape(false, true));
+    EXPECT_EQ(reached, tape(false, true));
+    EXPECT_EQ(key, tape(0, 1));
+    EXPECT_EQ(maps, tape(outpost, island, ravenshore));
+    EXPECT_TRUE(std::ranges::any_of(gold.adjacentDeltas(), [](int64_t delta) { return delta < 0; }));
+    ASSERT_TRUE(fc::has(3));
+    ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-first-boat"));
+}
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_01_MinotaurAlliance) {
     // Thanys asks the party into the flooded lair, the lever drains it and Masul pledges the minotaurs.
@@ -689,29 +757,23 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
-    // The pirate leader's key opens the outpost's sub pen, and the pen comes out on Regna.
+    // The key from the island raid opens the outpost's sub pen, which comes out on Regna.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_TRUE(fc::has(36));
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
-    const auto carrier = std::ranges::find(pActors, fc::pirateKey, &Actor::carriedItemId);
-    ASSERT_NE(carrier, pActors.end());
-    const int leader = static_cast<int>(carrier - pActors.begin());
+    const bool hasKey = fc::count(fc::pirateKey) == 1;
     auto key = tapes.totalItemCount(fc::pirateKey);
     auto maps = tapes.map();
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, leader)); // Declared strength fixture, real attack input.
-    journey_test::aimAtActor(game, leader);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(fc::stash(game));
-    ASSERT_EQ(fc::count(fc::pirateKey), 1);
+    if (!hasKey)
+        ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 451, "d34.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out13.odm"));
     test.stopTaping();
-    EXPECT_EQ(key, tape(0, 1));
+    EXPECT_EQ(key, hasKey ? tape(1) : tape(0, 1));
     EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("d06.blv"), pMapTable->GetMapInfo("d34.blv"), pMapTable->GetMapInfo("out13.odm")));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-regna-reached"));
 }

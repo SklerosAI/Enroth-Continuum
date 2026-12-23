@@ -570,7 +570,8 @@ static constexpr std::array<std::string_view, 6> mm8SystemsJourneyProfileFilters
     "MM8SystemsJourney.DISABLED_E_VerifyCouncilAndEnterUnlockedGuild",
     "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil",
 };
-static constexpr std::array<std::string_view, 18> mm8FreshCampaignProfileFilters = {
+static constexpr std::array<std::string_view, 19> mm8FreshCampaignProfileFilters = {
+    "MM8FreshCampaignProfile.DISABLED_00_FirstBoatToRavenshore",
     "MM8FreshCampaignProfile.DISABLED_01_MinotaurAlliance",
     "MM8FreshCampaignProfile.DISABLED_02_DragonEgg",
     "MM8FreshCampaignProfile.DISABLED_03N_NecromancerAlliance",

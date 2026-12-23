@@ -228,6 +228,12 @@ void endInRavenshore(EngineController &game, TestController &test, CommonTapeRec
             result[i] = pNPCStats->pNPCData[council[i]].house;
         return result;
     });
+    auto topicTape = tapes.custom([] {
+        const auto &npcs = pNPCStats->pNPCData;
+        return std::array{npcs[23].dialogue_1_evt_id, npcs[23].dialogue_2_evt_id, npcs[53].dialogue_2_evt_id,
+                          npcs[65].dialogue_1_evt_id, npcs[66].dialogue_1_evt_id, npcs[67].dialogue_1_evt_id,
+                          npcs[68].dialogue_1_evt_id, npcs[69].dialogue_1_evt_id};
+    });
     auto endedTape = tapes.questBit(static_cast<QuestBit>(228));
     auto experienceTape = tapes.totalExperience();
     auto screenTape = tapes.screen();
@@ -266,6 +272,20 @@ void endInRavenshore(EngineController &game, TestController &test, CommonTapeRec
         move(67, 182);
     }
     EXPECT_EQ(houseTape.back(), expected);
+    auto expectedTopics = topicTape.front();
+    expectedTopics[0] = 0;
+    expectedTopics[1] = 157;
+    expectedTopics[2] = 115;
+    if (dragons)
+        expectedTopics[4] = 129;
+    else
+        expectedTopics[3] = 122;
+    if (necromancers)
+        expectedTopics[7] = 150;
+    else
+        expectedTopics[5] = 136;
+    expectedTopics[6] = 143;
+    EXPECT_EQ(topicTape.back(), expectedTopics);
     EXPECT_EQ(endedTape, tape(false, true));
     EXPECT_EQ(experienceTape.delta(), 100000 * static_cast<int64_t>(pParty->pCharacters.size()));
     EXPECT_CONTAINS(screenTape, SCREEN_GAMEOVER_WINDOW);
@@ -349,8 +369,13 @@ GAME_TEST(MM8CampaignLedger, OnlyRavenshoresArrivalEndsTheCampaign) {
     const auto scripts = cl::scripts();
     for (const auto &script : scripts) {
         cl::forEachInstruction(script.authored, [&](int event, const EvtInstruction &ir) {
-            if (ir.opcode == EVENT_SpeakInHouse && (ir.data.house_id == HOUSE_THRONEROOM_WIN_GOOD || ir.data.house_id == HOUSE_THRONEROOM_WIN_EVIL))
-                endings.push_back(fmt::format("{}:{}:{} {}", script.name, event, ir.step, std::to_underlying(ir.data.house_id)));
+            HouseId house = HOUSE_INVALID;
+            if (ir.opcode == EVENT_SpeakInHouse)
+                house = ir.data.house_id;
+            else if (ir.opcode == EVENT_MoveToMap)
+                house = ir.data.move_map_descr.house_id;
+            if (house == HOUSE_THRONEROOM_WIN_GOOD || house == HOUSE_THRONEROOM_WIN_EVIL)
+                endings.push_back(fmt::format("{}:{}:{} {}", script.name, event, ir.step, std::to_underlying(house)));
             if (ir.opcode == EVENT_ShowMovie)
                 movies.push_back(fmt::format("{}:{} {}", script.name, event, ascii::toLower(trimRemoveQuotes(ir.str))));
         });

@@ -13,6 +13,7 @@ import zlib
 from collections import defaultdict
 from pathlib import Path
 
+from mm8_campaign_coverage import QUEST_CATALOGUE, add_coverage
 from mm8_campaign_map_sources import item_placements
 
 OPCODES = {
@@ -47,6 +48,7 @@ MESSAGES = {"StatusText", "ShowMessage"}
 NON_EFFECTS = HINTS | TOPIC_OPS | TRIGGERS | {"Exit", "Jmp", "RandomGoTo", "ForPartyMember"}
 REWARD_VARS = {CLASS, AWARD, ITEM, GOLD, RANDOM_GOLD, PLAYERS, 0x09, 0x0D, 0xF5}
 ENDING_ARRIVAL = "out02:3"
+NATIVE_NPC_ROWS, NATIVE_NPC_TEXT_ROWS = 550, 1000
 
 OPERANDS = {
     "SpeakInHouse": ("<I", "house"),
@@ -260,6 +262,59 @@ def authored_bit_blocks(bit_guards, clearers):
     ]
 
 
+def has_table_text(rows, index):
+    row = rows.get(index, ())
+    return len(row) > 1 and bool(row[1].strip().strip('"'))
+
+
+def ending_outcomes(endings, movies, events, event_index, bit_changes, unclassified):
+    calls = [
+        {"at": f"{name}:{event}:{ir['step']}", "house": ir["house"], "opcode": ir["op"], "offset": ir["offset"]}
+        for (name, event), records in events.items() for ir in records
+        if ir["op"] in ("SpeakInHouse", "MoveToMap") and ir["house"] in ENDING_HOUSES
+    ]
+    for path in endings:
+        steps = {ir["step"]: ir for ir in event_index[path["event"]]["steps"]}
+        gates = {steps[step]["value"]: taken for step, taken in path["branches"]
+                 if steps[step]["op"] == "Compare" and steps[step]["var"] == QBIT}
+        path["quest_bit_tests"] = gates
+        if path["event"] != ENDING_ARRIVAL or set(gates) != {19, 22, 56, 228} or not gates[56] or gates[228]:
+            unclassified.append({"event": path["event"], "reason": "unexpected-certificate-gates"})
+            continue
+        path["alliance_tests"] = [gates[22], gates[19]]
+        path["required_alliance_bits"] = [22 if gates[22] else 21, 19 if gates[19] else 20, 23]
+        path["npc_movements"] = [
+            {"step": step, "npc": steps[step]["npc"], "house": steps[step]["house"]}
+            for step in path["steps"] if steps[step]["op"] == "MoveNPC"
+        ]
+        path["farewell_topics"] = [
+            {"step": step, "npc": steps[step]["npc"], "slot": steps[step]["slot"], "topic": steps[step]["topic"]}
+            for step in path["steps"] if steps[step]["op"] == "SetNPCTopic" and steps[step]["topic"]
+        ]
+    variants = {tuple(path.get("alliance_tests", ())) for path in endings}
+    if [(call["at"], call["house"]) for call in calls] != [("out02:3:6", 600)] or len(endings) != 4 or len(variants) != 4:
+        unclassified.append({"reason": "unexpected-ending-certificate-path"})
+    return {
+        "certificate_calls": calls, "paths": endings, "movies": movies,
+        "last_lord_setters": sorted(bit_changes[56, "set"]),
+        "native_victory": {"house_dispatch": "0x4443DF", "certificate": "0x4BFA20", "movie_call": "0x4BFA95"},
+        "non_victory_outcomes": [
+            {"id": "before-last-lord", "source": "out02:3:1-3", "tests": [
+                "MM8BorderTravel.ReturningToRavenshoreBeforeTheLastLordDoesNotPlayTheEnding"]},
+            {"id": "certificate-already-shown", "source": "out02:3:1,60-62", "tests": [
+                "MM8FreshCampaignProfile.DISABLED_16_VerifyEnding"]},
+            {"id": "incorrect-riddle-answer", "source": "global:164-166", "tests": [
+                "MM8NativeQuestions.IncorrectBlankWhitespaceAndEscapeExecuteOnlyTheAuthoredIncorrectBranch"]},
+            {"id": "defeat-before-ravenshore", "source": "MM8-Rel.exe@0x4629E2-0x462D53", "quest_bit_93": False,
+             "movie_call": "0x4BFA15", "continues_on": "out01", "tests": [
+                 "MM8PartyDeath.SoloDefeatOnIslandUsesNativePlacementAndFullVitalsWithoutReload"]},
+            {"id": "defeat-after-ravenshore", "source": "MM8-Rel.exe@0x4629E2-0x462D53", "quest_bit_93": True,
+             "movie_call": "0x4BFA15", "continues_on": "out02", "tests": [
+                 "MM8PartyDeath.DungeonDefeatParksBeforeWeekAndUsesRavenshoreQuest93"]},
+        ],
+    }
+
+
 def build_ledger(text, maps_archive):
     filenames = {
         row[2].strip().lower() for _, row in table(text, "mapstats.txt")
@@ -274,9 +329,12 @@ def build_ledger(text, maps_archive):
     }
     quest_rows = dict(table(text, "quests.txt"))
     journal = {bit for bit, row in quest_rows.items() if row[1].strip().strip('"') not in ("", "0")}
+    topic_rows = dict(table(text, "npctopic.txt"))
+    reply_rows = dict(table(text, "npctext.txt"))
 
-    houses = {house: row[2].strip() for house, row in table(text, "2devents.txt") if len(row) > 2}
-    npcs = {npc: row for npc, row in table(text, "npcdata.txt") if len(row) >= 16}
+    houses = {house for house, _ in table(text, "2devents.txt")}
+    npc_rows = dict(table(text, "npcdata.txt"))
+    npcs = {npc: row for npc, row in npc_rows.items() if 1 <= npc <= NATIVE_NPC_ROWS and len(row) >= 16}
     npc_houses, topic_links, house_maps, map_entries = (defaultdict(set) for _ in range(4))
     for npc, row in npcs.items():
         if house := int(row[6] or 0):
@@ -352,7 +410,7 @@ def build_ledger(text, maps_archive):
             "steps": list(steps.values()),
         }
         seen_predicates = set()
-        for trigger, root, branches, visited, terminal, visible in paths:
+        for path_index, (trigger, root, branches, visited, terminal, visible) in enumerate(paths):
             topic = trigger == "topic-visibility"
             outcomes = [steps[step] for step in visited if not topic and steps[step]["op"] not in NON_EFFECTS and "target" not in steps[step]]
             rewards = [ir["step"] for ir in outcomes if is_reward(ir)]
@@ -368,7 +426,7 @@ def build_ledger(text, maps_archive):
             else:
                 result = "message-or-no-effect"
             path = {
-                "event": loc, "trigger": trigger, "entry_step": root, "branches": branches, "steps": visited,
+                "event": loc, "path_index": path_index, "trigger": trigger, "entry_step": root, "branches": branches, "steps": visited,
                 "terminal": terminal, "result": result,
             }
             if rewards:
@@ -408,7 +466,7 @@ def build_ledger(text, maps_archive):
                 row = {
                     "at": at, "phase": "visibility" if topic else "execution", "dependency": dependency,
                     "kind": kind, "operands": operands, "maps": event_maps, "npcs": sorted(owners),
-                    "houses": [{"id": h, "service": houses.get(h)} for h in event_houses],
+                    "houses": [{"id": h, "in_table": h in houses} for h in event_houses],
                 }
                 if loc == ENDING_ARRIVAL and ir.get("var") == QBIT and ir["value"] in (19, 22, 56, 228):
                     row["test"] = INPUT_WITNESSES[loc]
@@ -465,18 +523,41 @@ def build_ledger(text, maps_archive):
         else:
             category = "regional" if len(regions) <= 1 else "side"
         journal_routes.append({"bit": bit, "category": category, "setters": sorted(setters), "clearers": sorted(clearers),
-                               "checks": sorted(bit_checks[bit]), "maps": sorted(regions)})
+                               "checks": sorted(bit_checks[bit]), "maps": sorted(regions), "catalogue": QUEST_CATALOGUE})
 
-    journal_events = {site.rsplit(":", 1)[0] for route in journal_routes
-                      for field in ("setters", "clearers", "checks") for site in route[field]}
-    return {
+    reward_paths = []
+    for path in branch_paths:
+        if path["result"] != "reward":
+            continue
+        steps = {ir["step"]: ir for ir in event_index[path["event"]]["steps"]}
+        journal_bits = sorted({steps[step]["value"] for step in path["steps"]
+                               if steps[step].get("var") == QBIT and steps[step]["value"] in journal})
+        path["journal_bits"] = journal_bits
+        if not journal_bits and path["event"] not in promotion_events:
+            reward_paths.append(path)
+
+    ledger = {
         "routes": {
             "journal": journal_routes, "promotions": promotions,
-            "nonjournal_rewards": [p for p in branch_paths if p["result"] == "reward" and p["event"] not in journal_events | promotion_events],
+            "nonjournal_rewards": reward_paths,
             "nonjournal_state_routes": [
                 {"bit": bit, "setters": sorted(bit_changes[bit, "set"]), "clearers": sorted(bit_changes[bit, "clear"]),
                  "checks": sorted(bit_checks[bit])}
                 for bit in sorted({bit for bit, _ in bit_changes} | set(bit_checks)) if bit not in journal
+            ],
+            "native_special": [
+                {"id": "arcomage-venue-wins", "quest_bits": [173, 174, 175], "handin": "global:597",
+                 "runtime": "src/Engine/MM8/MM8ArcomageRules.cpp",
+                 "tests": ["MM8Arcomage.EveryInnPlaysByItsOwnRulesPaysOnceAndLeadsToTheRing",
+                           "MM8Arcomage.TonkHandsInOnlyAfterThePlayedLastInnWin"]},
+                {"id": "bounty-hunt", "runtime": "src/Engine/MM8/MM8Bounty.cpp",
+                 "tests": ["MM8Bounties.OriginalHostileActorDiesThroughAttackBeforeOneNativeClaim",
+                           "MM8Bounties.RankTopicPromotesEveryMemberOnceAsTheBountyTotalGrows"]},
+                {"id": "obelisk-reward", "quest_bits": list(range(186, 196)),
+                 "tests": ["MM8EnvironmentEvents.ObeliskGivesItsClueOnce",
+                           "MM8EnvironmentEvents.OtherObelisksRecordDistinctCluesOnlyOnce",
+                           "MM8EnvironmentEvents.UnicornKingWaitsForTheLastObelisk",
+                           "MM8EnvironmentEvents.LootedUnicornKingStaysGone"]},
             ],
         },
         "choices": {
@@ -489,15 +570,26 @@ def build_ledger(text, maps_archive):
                                    if len(row) > 2 and any(marker in row[2].lower() for marker in ("pissed", "mad at", "lost it"))),
             "paths": branch_paths,
         },
-        "ending": {"paths": endings, "movies": movies},
+        "ending": ending_outcomes(endings, movies, events, event_index, bit_changes, unclassified),
+        "topic_index": {
+            topic: {"owners": sorted(topic_links[topic]), "has_label": has_table_text(topic_rows, topic),
+                    "message_rows": {ir["message"]: 1 <= ir["message"] <= NATIVE_NPC_TEXT_ROWS and has_table_text(reply_rows, ir["message"])
+                                     for ir in events.get(("global", topic), ()) if ir["op"] == "ShowMessage"},
+                    "has_event": ("global", topic) in events}
+            for topic in sorted(set(topic_links) | set(topic_rows) | {event for name, event in events if name == "global"})
+        },
         "prerequisites": prerequisites,
         "event_index": event_index,
         "script_files": authored_files,
+        "table_row_counts": {"quests.txt": len(quest_rows), "npctopic.txt": len(topic_rows), "npctext.txt": len(reply_rows),
+                             "npcdata.txt": len(npc_rows), "native_npcs": len(npcs), "2devents.txt": len(houses)},
         "map_index": {stem: {"file": filename, "entry_events": sorted(map_entries[stem]),
                              "script": f"{stem}.evt" if f"{stem}.evt" in text.entries else None}
                       for stem, filename in maps.items()},
         "unclassified": unclassified,
     }
+    add_coverage(ledger)
+    return ledger
 
 
 def main():

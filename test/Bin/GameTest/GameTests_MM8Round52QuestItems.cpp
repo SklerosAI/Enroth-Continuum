@@ -290,16 +290,56 @@ void arrive(EngineController &game, std::string_view map, Vec3f arrival) {
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo(map));
 }
 
+std::optional<DoorState> idolDoorState() {
+    if (uCurrentlyLoadedLevelType != LEVEL_INDOOR || pIndoor->filename != "d05.blv")
+        return std::nullopt;
+    const auto door = std::ranges::find(pIndoor->doors, 115u, &BLVDoor::doorId);
+    return door == pIndoor->doors.end() ? std::nullopt : std::optional(door->state);
+}
+
+void openIdolChest(EngineController &game, int event) {
+    constexpr int plate = 1315;
+    ASSERT_EQ(pIndoor->faces.at(plate).eventId, 453);
+    ASSERT_TRUE(pIndoor->faces.at(plate).Pressure_Plate());
+    const Vec3f plateApproach = indoorFaceCenter(plate) + Vec3f(0, -192, 1);
+    int sector = 0;
+    int floor = -1;
+    ASSERT_EQ(GetIndoorFloorZ(plateApproach + Vec3f(0, 0, pParty->radius), &sector, &floor), plateApproach.z - 1);
+    ASSERT_EQ(floor, 1357);
+    pParty->velocity = {};
+    game.teleportTo(engine->_currentLoadedMapId, plateApproach, 90);
+    ASSERT_EQ(idolDoorState(), DOOR_CLOSED);
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 12 && idolDoorState() == DOOR_CLOSED; ++frame)
+        game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_EQ(idolDoorState(), DOOR_OPENING);
+    for (int frame = 0; frame < 60 && idolDoorState() == DOOR_OPENING; ++frame)
+        game.tick();
+    ASSERT_EQ(idolDoorState(), DOOR_OPEN);
+
+    constexpr Vec3f stand(10368, 3500, -639); // Floor beside the lightning plate.
+    sector = 0;
+    ASSERT_EQ(GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floor), stand.z - 1);
+    ASSERT_EQ(floor, 1313);
+    ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
+    pParty->activeCharacter().setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER));
+    constexpr int face = 3867;
+    ASSERT_EQ(pIndoor->faces.at(face).eventId, event);
+    clickChestFace(game, face, stand);
+    ASSERT_EQ(chestWindow(), 19);
+}
+
 void takeFromChest(EngineController &game, int chestEvent, ItemId item) {
-    for (int attempt = 0; attempt < 2 && chestWindow() == -1; ++attempt) {
-        ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
-        if (pIndoor->filename == "d05.blv" && chestEvent == 100) {
-            useEventFace(game, chestEvent, [] { return chestWindow() == 19 || trapSprites() != 0; });
-        } else {
+    if (pIndoor->filename == "d05.blv" && chestEvent == 100) {
+        ASSERT_NO_FATAL_FAILURE(openIdolChest(game, chestEvent));
+    } else {
+        for (int attempt = 0; attempt < 2 && chestWindow() == -1; ++attempt) {
+            ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
             ASSERT_NO_FATAL_FAILURE(clickEvent(game, chestEvent));
+            if (chestWindow() == -1)
+                ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game)); // A failed disarm springs the trap and leaves the chest shut.
         }
-        if (chestWindow() == -1)
-            ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game)); // A failed disarm springs the trap and leaves the chest shut.
     }
     const int chest = chestWindow();
     ASSERT_NE(chest, -1);
@@ -497,6 +537,8 @@ void runErrand(EngineController &game, TestController &test, CommonTapeRecorder 
     });
     auto topic = tapes.custom([&errand] { return topicAt(errand.npc, errand.slot); });
     auto text = tapes.custom([] { return current_npc_text; });
+    auto chest = tapes.custom([] { return chestWindow(); });
+    auto idolDoor = tapes.custom(idolDoorState);
     test.startTaping();
     game.tick();
 
@@ -511,6 +553,11 @@ void runErrand(EngineController &game, TestController &test, CommonTapeRecorder 
     test.stopTaping();
 
     EXPECT_EQ(items, tape(0, 1, 0));
+    if (item == static_cast<ItemId>(630)) {
+        EXPECT_EQ(chest, tape(-1, 19, -1));
+        EXPECT_EQ(idolDoor, tape(std::optional<DoorState>(), std::optional(DOOR_CLOSED), std::optional(DOOR_OPENING),
+            std::optional(DOOR_OPEN), std::optional<DoorState>()));
+    }
     EXPECT_EQ(gold.adjacentDeltas(), tape(errand.gold));
     if (errand.experience)
         EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{errand.experience}));

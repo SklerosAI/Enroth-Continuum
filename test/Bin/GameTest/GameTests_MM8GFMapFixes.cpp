@@ -1,6 +1,4 @@
 #include <algorithm>
-#include <cmath>
-#include <numbers>
 #include <set>
 #include <string>
 #include <utility>
@@ -28,7 +26,6 @@ static constexpr Vec3f kFloorBesideChestView(5250, 1750, 353); // On the floor n
 static constexpr Vec3f kSouthChestFront(-1943, -3623, 65); // On the floor west of the Pirate Keep chest in sector 4.
 static constexpr Vec3f kWestChestFront(-2697, 389, -191); // On the floor east of the raised Pirate Keep chest in sector 20.
 static constexpr Vec3f kEepChestFront(-744, -768, -511); // On the floor west of the raised Church of Eep chest.
-static constexpr Vec3f kEepChestSide(-512, -1016, -383); // On the raised floor south of the Church of Eep chest.
 static constexpr ItemId kMaceOfTheSun = static_cast<ItemId>(538); // A special item, authored in Abandoned Pirate Keep chest 3.
 
 static void startWithMapFix(EngineController &game, TestController &test, ConfigEntry<bool> *fix, bool fixed) {
@@ -49,20 +46,6 @@ static void enterMap(EngineController &game, MapId map, Vec3f arrival) {
     game.teleportTo(map, arrival, 0);
     engine->config->debug.NoActors.setValue(false);
     game.goToGame();
-}
-
-static void clickChestFace(EngineController &game, int faceId, Vec3f stand) {
-    // Stands at the point facing the face, points the mouse at it and clicks.
-    const Vec3f center = pIndoor->faces[faceId].boundingBox.center();
-    const Vec3f toFace = center - stand;
-    const float degrees = 180 / std::numbers::pi;
-    const int yaw = std::lround(std::atan2(toFace.y, toFace.x) * degrees);
-    const int pitch = std::clamp<int>(std::lround(std::atan2(toFace.z - pParty->eyeLevel, toFace.xy().length()) * degrees), -20, 20);
-    pParty->velocity = Vec3f();
-    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-    game.pointMouseAtFace(faceId);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
 }
 
 static void closeChest(EngineController &game) {
@@ -221,7 +204,7 @@ GAME_TEST(MM8GFMapFixes, ChurchOfEepChestFrontOpensTheChest) {
             if (chestWindow() >= 0)
                 closeChest(game);
         }
-        clickChestFace(game, 312, kEepChestSide);
+        clickChestFace(game, kEepChestSideFace, kEepChestSide);
         closeChest(game);
 
         EXPECT_EQ(windowTape, fixed ? tape(-1, 1, -1, 1, -1, 1, -1, 1, -1) : tape(-1, 1, -1));

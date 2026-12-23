@@ -579,49 +579,17 @@ void askTopic(EngineController &game, std::string_view map, HouseId house, int n
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
 }
 
-static void openThirdTempleChest(EngineController &game, int event, int chest) {
-    constexpr int lidFace = 323;
-    const BLVFace &lid = pIndoor->faces.at(lidFace);
-    ASSERT_EQ(lid.eventId, event);
-    const Vec3f center = lid.boundingBox.center();
-    for (int side : {-1, 1}) {
-        const int yaw = side < 0 ? 90 : -90;
-        for (float offset : {192.0f, 144.0f, 240.0f}) {
-            Vec3f stand(center.x, center.y + side * offset, center.z);
-            int sector = 0;
-            int floor = -1;
-            stand.z = GetIndoorFloorZ(stand, &sector, &floor) + 1;
-            if (!sector || floor < 0 || !hasIndoorFloor(stand))
-                continue;
-            const int pitch = std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, offset + pParty->_yawGranularity) *
-                180 / std::numbers::pi);
-            pParty->velocity = {};
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-            for (int face : {side < 0 ? 315 : 314, lidFace}) {
-                ASSERT_EQ(pIndoor->faces.at(face).eventId, event);
-                for (int attempt = 0; attempt < 2; ++attempt) {
-                    for (int frame = 0; frame < 100 && !ready(); ++frame)
-                        game.tick();
-                    try {
-                        game.pointMouseAtFace(face);
-                    } catch (const Exception &) {
-                        break;
-                    }
-                    game.pressAndReleaseButton(BUTTON_LEFT);
-                    game.tick();
-                    if (chestWindow() == chest)
-                        return;
-                    game.goToGame();
-                }
-            }
-        }
-    }
-    FAIL() << "No lengthwise approach opened the third temple chest";
-}
-
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     if (pIndoor->filename == "d46.blv") {
-        ASSERT_NO_FATAL_FAILURE(openThirdTempleChest(game, event, chest));
+        ASSERT_EQ(pIndoor->faces.at(kEepChestSideFace).eventId, event);
+        ASSERT_TRUE(hasIndoorFloor(kEepChestSide));
+        if (!pParty->hasActiveCharacter()) {
+            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+            game.tick();
+        }
+        ASSERT_TRUE(pParty->hasActiveCharacter());
+        pParty->activeCharacter().setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER));
+        clickChestFace(game, kEepChestSideFace, kEepChestSide);
     } else {
         useEventFace(game, event, [chest] { return chestWindow() == chest; });
     }
@@ -978,14 +946,22 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
             result += pParty->hasItem(cheese);
         return result;
     });
-    auto awardTape = tapes.custom([award] { return pParty->pCharacters[0]._achievedAwardsBits[award]; });
+    auto awardTape = tapes.custom([award] { return pParty->pCharacters[0]._achievedAwardsBits.test(award); });
     auto topicTape = tapes.custom([] { return bt::topicSlot(asael, cheeseTopic) >= 0; });
+    auto chestTape = tapes.custom([] { return chestWindow(); });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic));
     for (const auto &[temple, cheese] : cheeses) {
         SCOPED_TRACE(temple);
-        ASSERT_NO_FATAL_FAILURE(bt::arrive(game, temple));
+        {
+            auto &noActors = engine->config->debug.NoActors;
+            const bool oldNoActors = noActors.value();
+            MM_AT_SCOPE_EXIT(noActors.setValue(oldNoActors));
+            if (temple == "d46.blv")
+                noActors.setValue(true);
+            ASSERT_NO_FATAL_FAILURE(bt::arrive(game, temple));
+        }
         ASSERT_NO_FATAL_FAILURE(bt::takeFromChest(game, templeChestEvent, templeChest, cheese));
         if (cheese != cheeses[1].second)
             continue;
@@ -1000,6 +976,7 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
 
     EXPECT_EQ(askedTape, tape(false, true, false));
     EXPECT_EQ(doneTape, tape(false, true));
+    EXPECT_EQ(chestTape, tape(-1, 1, -1, 1, -1, 1, -1));
     EXPECT_EQ(cheeseTape, tape(0, 1, 2, 3, 0));
     EXPECT_EQ(goldTape.delta(), 25000);
     EXPECT_EQ(experienceTape.delta(), 20000 * members);

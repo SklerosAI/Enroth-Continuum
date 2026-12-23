@@ -37,6 +37,21 @@ inline int chestWindow() {
     return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->chestId() : -1;
 }
 
+inline void clickChestFace(EngineController &game, int faceId, Vec3f stand) {
+    const Vec3f toFace = pIndoor->faces.at(faceId).boundingBox.center() - stand;
+    const float degrees = 180 / std::numbers::pi;
+    const int yaw = std::lround(std::atan2(toFace.y, toFace.x) * degrees);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(toFace.z - pParty->eyeLevel, toFace.xy().length()) * degrees), -20, 20);
+    pParty->velocity = {};
+    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+    game.pointMouseAtFace(faceId);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+inline constexpr Vec3f kEepChestSide(-512, -1016, -383); // Raised floor south of the Church of Eep chest.
+inline constexpr int kEepChestSideFace = 312;
+
 inline int gridItemsNeedingIdentification(int chestId, bool identified) {
     // The items on the chest's grid that need identification and are, or aren't, identified.
     return static_cast<int>(std::ranges::count_if(vChests[chestId].inventory.entries(), [=](InventoryEntry entry) {

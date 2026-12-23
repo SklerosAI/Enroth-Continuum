@@ -53,6 +53,7 @@ GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
     auto title = tapes.custom([&] { return mm7SaveTitle(profile, "crashsave.mm7"); });
     auto retained = tapes.custom([&] { return profile.retained(); });
     test.startTaping();
+    game.tick(); // Record the slot before the crash.
 
     setCrashAutosaveEnabled(true);
     game.runGameRoutine([] {
@@ -62,9 +63,8 @@ GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
 
     EXPECT_EQ(names, tape(std::set<std::string>{"crashsave.mm7"}));
     EXPECT_EQ(title, tape(std::string(), std::string(crashAutosaveStoredTitle)));
-    EXPECT_EQ(retained.back(), (std::map<std::string, std::pair<std::string, std::string>>{
-        {"crashsave.mm7", {"mm7", "crash save cut short"}}}));
-    EXPECT_EQ(retained.size(), 2);
+    using Retained = std::map<std::string, std::pair<std::string, std::string>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"crashsave.mm7", {"mm7", "crash save cut short"}}}));
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
@@ -78,6 +78,7 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
     auto retained = tapes.custom([&] { return profile.retained(); });
     auto status = tapes.statusBar();
     test.startTaping();
+    game.tick(); // Record the slot before the save.
 
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(3);
@@ -87,9 +88,8 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
     game.tick(3); // The menu dispatches clicks after presenting the current frame.
 
     EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm8"}));
-    EXPECT_EQ(retained.back(), (std::map<std::string, std::pair<std::string, std::string>>{
-        {"quicksave0.mm8", {"mm8", "quick save cut short"}}}));
-    EXPECT_EQ(retained.size(), 2);
+    using Retained = std::map<std::string, std::pair<std::string, std::string>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"quicksave0.mm8", {"mm8", "quick save cut short"}}}));
     EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
     EXPECT_EQ(loadMenuRefusal("quicksave0.mm8"), std::string());
 }

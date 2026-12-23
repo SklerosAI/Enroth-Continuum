@@ -16,6 +16,10 @@
 #include "Engine/MM7/MM7AtomicSaveFile.h"
 
 #ifndef _WIN32
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
 class AtomicTestProfile {
  public:
     AtomicTestProfile() {
@@ -121,6 +125,28 @@ UNIT_TEST(AtomicSaveFile, PlayerSlotRefusesUnreadablePrimaryAndKeepsAValidLoneBa
     EXPECT_EQ(readAtomicText(primary), "bad");
     EXPECT_EQ(readAtomicBytes(backup), atomicBytes(4));
     EXPECT_FALSE(std::filesystem::exists(profile.root() / "quarantined-saves"));
+}
+
+UNIT_TEST(AtomicSaveFile, WriterWaitsForAnotherGameWritingTheProfile) {
+    // Two games writing one slot at once could each keep the old save as the backup and lose the other's new save.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    const auto primary = profile.root() / "saves/save001.mm8";
+    const auto backup = profile.root() / "saves/save001.mm8.bak";
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(10), policy, validAtomicBytes);
+    const int other = ::open((profile.root() / "saves").c_str(), O_RDONLY | O_DIRECTORY);
+    ASSERT_GE(other, 0);
+    ASSERT_EQ(::flock(other, LOCK_EX), 0); // The other game is in the middle of its write.
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(11), policy, validAtomicBytes),
+                 std::runtime_error);
+    EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "save001.mm8", policy, "test", [](auto) { return true; }),
+                 std::runtime_error);
+    EXPECT_EQ(readAtomicBytes(primary), atomicBytes(10));
+    EXPECT_FALSE(std::filesystem::exists(backup));
+    ::close(other);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(11), policy, validAtomicBytes);
+    EXPECT_EQ(readAtomicBytes(primary), atomicBytes(11));
+    EXPECT_EQ(readAtomicBytes(backup), atomicBytes(10));
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotNamesAreTheSameInEveryTitle) {

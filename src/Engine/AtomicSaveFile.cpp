@@ -2,17 +2,20 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstddef>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -253,6 +256,38 @@ static bool isPrivateDirectory(const std::filesystem::path &path) {
          (status.st_mode & (S_IRWXG | S_IRWXO)) == 0;
 }
 
+/** Exclusive lock on a profile's save folder, held by every game process for the length of a write or retention. */
+class SavesLock {
+ public:
+  explicit SavesLock(const std::filesystem::path &directory) {
+    _fd = ::open(directory.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+    if (_fd < 0)
+      throw std::system_error(errno, std::generic_category(), "open save directory for locking");
+    for (int attempt = 0; ::flock(_fd, LOCK_EX | LOCK_NB) != 0; ++attempt) {
+      if (errno == EINTR)
+        continue;
+      const int error = errno;
+      if (error != EWOULDBLOCK || attempt == 250) {
+        ::close(_fd);
+        _fd = -1;
+        if (error == EWOULDBLOCK)
+          throw std::runtime_error("another game is still writing into this profile's saves");
+        return; // A filesystem without flock support keeps saving unlocked.
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+  }
+  ~SavesLock() {
+    if (_fd >= 0)
+      ::close(_fd);
+  }
+  SavesLock(const SavesLock &) = delete;
+  SavesLock &operator=(const SavesLock &) = delete;
+
+ private:
+  int _fd = -1;
+};
+
 /** Removes an uncommitted retention notice and its directory on scope exit. */
 class PendingTransaction {
  public:
@@ -279,25 +314,12 @@ bool isFixedSaveSlot(std::string_view slotName) {
          ascii::noCaseStartsWith(stem, "quicksave");
 }
 
-std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
-                                                    const SlotPolicy &policy, std::string_view reason,
-                                                    const RetainedFileCheck &check) {
-#ifdef _WIN32
-  (void)profileRoot;
-  (void)fileName;
-  (void)policy;
-  (void)reason;
-  (void)check;
-  return std::nullopt;
-#else
-  std::string_view slotName = fileName;
-  if (slotName.ends_with(".bak"))
-    slotName.remove_suffix(4);
-  if (policy.game.empty() || !check)
-    throw std::invalid_argument("save retention needs a game and a check");
-  const std::filesystem::path saves = savesDirectory(profileRoot, slotName, policy);
-  if (!savesDirectoryExists(saves))
-    return std::nullopt;
+#ifndef _WIN32
+/** `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`. */
+static std::optional<std::filesystem::path> retainLockedSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
+                                                                 const SlotPolicy &policy, std::string_view reason,
+                                                                 const RetainedFileCheck &check) {
+  const std::filesystem::path saves = profileRoot / "saves";
   const std::filesystem::path source = saves / std::string(fileName);
   const int pinned = ::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
   if (pinned < 0)
@@ -354,6 +376,30 @@ std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path 
   syncPath(transaction, true);
   syncPath(saves, true);
   return destination;
+}
+#endif
+
+std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
+                                                    const SlotPolicy &policy, std::string_view reason,
+                                                    const RetainedFileCheck &check) {
+#ifdef _WIN32
+  (void)profileRoot;
+  (void)fileName;
+  (void)policy;
+  (void)reason;
+  (void)check;
+  return std::nullopt;
+#else
+  std::string_view slotName = fileName;
+  if (slotName.ends_with(".bak"))
+    slotName.remove_suffix(4);
+  if (policy.game.empty() || !check)
+    throw std::invalid_argument("save retention needs a game and a check");
+  const std::filesystem::path saves = savesDirectory(profileRoot, slotName, policy);
+  if (!savesDirectoryExists(saves))
+    return std::nullopt;
+  const SavesLock lock(saves);
+  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check);
 #endif
 }
 
@@ -402,7 +448,11 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
       !validate(bytes))
     throw std::invalid_argument("invalid save candidate");
   const std::filesystem::path directory = savesDirectory(profileRoot, slotName, policy);
-  const bool directoryExists = savesDirectoryExists(directory);
+  if (!savesDirectoryExists(directory)) {
+    std::filesystem::create_directory(directory);
+    syncDirectory(profileRoot); // Persist saves/ in its parent before the first slot.
+  }
+  const SavesLock lock(directory);
   const std::string primaryName(slotName);
   const std::string backupName = primaryName + ".bak";
   const std::filesystem::path primary = directory / primaryName;
@@ -414,7 +464,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     bool valid = false;
   };
   const auto inspect = [&](const std::filesystem::path &path) -> std::optional<ExistingFile> {
-    if (!directoryExists || !regularFileExists(path))
+    if (!regularFileExists(path))
       return std::nullopt;
     ExistingFile file{readBoundedFile(path, policy)};
     file.valid = !file.bytes.empty() && validate(file.bytes);
@@ -428,10 +478,6 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   if (!fixedSlot && (retainPrimary || (retainBackup && !validPrimary)))
     throw InvalidSaveCandidate("save slot holds a file that failed validation");
 
-  if (!directoryExists) {
-    std::filesystem::create_directory(directory);
-    syncDirectory(profileRoot); // Persist saves/ in its parent before the first slot.
-  }
   TempSaveFile next(directory, slotName);
   if (fault)
     fault(AtomicSaveStep::BeforeTempWrite);
@@ -442,7 +488,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     prior->write(oldPrimary->bytes, validate, policy);
   }
   const auto retain = [&](const std::string &fileName, const ExistingFile &file) {
-    const auto retained = retainSaveFile(profileRoot, fileName, policy,
+    const auto retained = retainLockedSaveFile(profileRoot, fileName, policy,
                                          "The game could not read this save when it wrote a new save into its slot.",
                                          [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); });
     if (!retained)

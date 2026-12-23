@@ -64,7 +64,8 @@ bool isFixedSaveSlot(std::string_view slotName);
  * @param reason                        Player-facing reason for moving the file.
  * @param check                         Receives the pinned bytes and returns true to allow the move.
  * @return                              Retained file path after a verified move. Empty if retention is refused.
- *                                      Filesystem errors can propagate.
+ *                                      Filesystem errors can propagate, and so does a refusal while another game
+ *                                      process keeps writing the profile's saves.
  */
 std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                     const SlotPolicy &policy, std::string_view reason,
@@ -80,7 +81,8 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
  *
  * Fixed slots move unreadable files to `quarantined-saves` after the new save is staged durably. Numbered slots
  * move an unreadable backup there when the primary is valid and refuse other overwrites of unreadable files.
- * A failure after the primary rename throws `CommitUncertain` with the original error nested.
+ * A failure after the primary rename throws `CommitUncertain` with the original error nested. A write waits a few
+ * seconds for another game process writing the same profile, then refuses.
  *
  * @param profileRoot                   Native profile directory that holds `saves`.
  * @param slotName                      Primary file name in `saves`.

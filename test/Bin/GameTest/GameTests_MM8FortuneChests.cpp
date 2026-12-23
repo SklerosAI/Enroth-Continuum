@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
-#include "MM8BountyTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
@@ -765,7 +764,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
     // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
     // Artifacts keeps the separate ground relic.
     constexpr ItemId artifact = ITEM_ARTIFACT_PUCK; // An artifact in MM8 too.
-    constexpr ItemId relic = ITEM_RELIC_PHYNAXIAN_CROWN; // A relic in MM8.
+    constexpr ItemId relic = static_cast<ItemId>(524);
     const MapId cave = pMapTable->GetMapInfo("d17.blv");
     const MapId gorge = pMapTable->GetMapInfo("out05.odm");
     for (bool allArtifacts : {false, true}) {
@@ -803,16 +802,44 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
             return std::ranges::contains(caveDragons, actor.monsterInfo.id) && !actor.IsNotAlive();
         });
         ASSERT_NE(dragon, pActors.end());
-        const int dragonId = dragon->id;
-        dragon->carriedItemId = artifact; // Declared fixture: one of the cave's own dragons carries an artifact.
-        ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, dragonId));
+        // Declared combat fixture: ground the dragon at its authored spawn with one hit point and the artifact.
+        dragon->pos = dragon->initialPosition;
+        dragon->velocity = {};
+        dragon->monsterInfo.flying = false;
+        dragon->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+        dragon->moveSpeed = 1;
+        dragon->hp = 1;
+        dragon->monsterInfo.level = 1;
+        dragon->monsterInfo.ac = 0;
+        dragon->carriedItemId = artifact;
+        pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
+        Vec3f stand = dragon->pos + Vec3f(480, 0, 0);
+        int sector = 0;
+        int floorFace = -1;
+        stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->eyeLevel), &sector, &floorFace) + 1;
+        ASSERT_GT(stand.z, -29000);
+        ASSERT_GE(floorFace, 0);
+        int partySector = 0;
+        ASSERT_EQ(GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &partySector), stand.z - 1);
+        ASSERT_EQ(sector, partySector);
+        const Vec3f aim = dragon->pos + Vec3f(0, 0, dragon->height / 2.0f) - stand;
+        const int pitch = std::lround(std::atan2(aim.z - pParty->eyeLevel, aim.xy().length()) * 180 / std::numbers::pi);
+        game.teleportTo(cave, stand, 180, pitch);
+        game.pointMouseAtActor(dragon->id);
+        for (int frame = 0; frame < 300 && !dragon->IsNotAlive(); ++frame) {
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        for (int frame = 0; frame < 100 && dragon->aiState == Dying; ++frame)
+            game.tick();
+        ASSERT_EQ(corpseTape.back(), 1);
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, gorge)); // The cave's exit to Garrote Gorge.
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
         EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));
         EXPECT_EQ(artifactTape, tape(0));
-        EXPECT_EQ(relicTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
+        EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }
 }
 

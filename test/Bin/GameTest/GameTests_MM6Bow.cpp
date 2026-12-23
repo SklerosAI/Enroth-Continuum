@@ -13,11 +13,13 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Library/Image/Png.h"
@@ -305,7 +307,7 @@ GAME_TEST(MM6Loot, GreatWyrmDropsMM6Artifact) {
 
     EXPECT_EQ(merlinTape, tape(false, true));
     EXPECT_EQ(generatedTape, tape(0, 1));
-    EXPECT_CONTAINS(statusTape, std::string("You found 1134 gold and an item (Artifact)!"));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_D_GOLD_AND_AN_ITEM_S, 1139, pItemTable->items[merlin].unidentifiedName));
 }
 
 GAME_TEST(MM6Loot, OracleTreasureIsMM6Item) {

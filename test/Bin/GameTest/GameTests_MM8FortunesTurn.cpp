@@ -1831,21 +1831,25 @@ GAME_TEST(MM8FortunesTurn, MonsterLootSwitchHoldsAPendingCorpseOfferAndLeavesAFr
     // and a corpse that was never offered should loot natively. Switching back on should show the same pending offer.
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(14592, -20736, 257), 0); // Flat ground clear of map models and decorations.
     const int offered = makeCorpse(game);
     Actor *second = game.spawnMonster(pActors[offered].pos + Vec3f(0, 400, 0), static_cast<MonsterId>(4), SPAWN_DUMMY);
     second->hp = 1;
+    second->monsterInfo.treasureDropChance = 0;
     const int fresh = second->id;
     auto offers = tapes.custom([] { return shownCorpseOffer(); });
     auto gold = tapes.gold();
     auto status = tapes.statusBar();
     auto corpses = actorTapes.aiStates({offered, fresh});
     test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(killAndClick(game, offered));
     game.pressGuiButton("MonsterLoot_Reroll");
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     game.teleportTo(engine->_currentLoadedMapId, pActors[fresh].pos - Vec3f(400, 0, 0), 0);
+    game.pointMouseAtActor(fresh);
     ASSERT_NO_FATAL_FAILURE(killCorpse(game, fresh));
     game.pressGuiButton("MonsterLoot_InGameToggle");
     game.tick();

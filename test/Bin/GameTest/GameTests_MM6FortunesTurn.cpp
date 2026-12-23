@@ -431,13 +431,19 @@ GAME_TEST(MM6FortunesTurn, SavesAfterThePopup) {
         startNewGameThroughInput(game);
         engine->config->debug.NoDamage.setValue(true); // The wyrm breathes on the party.
         const int wyrmId = spawnWyrm(game);
-        auto merlinTape = tapes.custom([] { return std::ranges::count(carriedItems(), kMerlin); });
+        pActors[wyrmId].monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_5;
+        pActors[wyrmId].monsterInfo.treasureType = RANDOM_ITEM_AMULET;
+        pActors[wyrmId].monsterInfo.treasureDropChance = 100;
+        auto offerTape = tapes.custom([] { return shownLoot(); });
+        auto itemsTape = tapes.custom([] { return carriedItems(); });
         auto statusTape = tapes.statusBar();
         auto slotTape = tapes.custom([&] { return std::filesystem::exists(profile / "saves/save000.ec6"); });
         test.startTaping();
+        game.tick();
 
-        mm6::chestTitleState().lcgState = kMerlinLuck;
         killAndClickCorpse(game, wyrmId);
+        ASSERT_TRUE(offerTape.back());
+        ASSERT_NE(offerTape.back()->second, ITEM_NULL);
         if (take) {
             clickButton(game, "MonsterLoot_Take");
         } else {
@@ -451,7 +457,11 @@ GAME_TEST(MM6FortunesTurn, SavesAfterThePopup) {
 
         EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
         EXPECT_EQ(slotTape, tape(false, true));
-        EXPECT_EQ(merlinTape, take ? tape(0, 1, 0, 1) : tape(0)); // Taken, a new game, the load.
+        ASSERT_EQ(offerTape.size(), 3);
+        const auto offeredAmulets = itemsTape.map([id = offerTape[1]->second](const std::vector<ItemId> &items) {
+            return static_cast<int>(std::ranges::count(items, id));
+        }).unique();
+        EXPECT_EQ(offeredAmulets, take ? tape(0, 1, 0, 1) : tape(0));
     }
 }
 

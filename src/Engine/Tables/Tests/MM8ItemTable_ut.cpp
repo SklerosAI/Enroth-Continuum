@@ -1,5 +1,9 @@
 #include <array>
+#include <charconv>
 #include <memory>
+#include <ranges>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -9,6 +13,8 @@
 #include "Engine/GameTitle.h"
 #include "Engine/MM8/MM8TypedItemGeneration.h"
 #include "Engine/Tables/ItemTable.h"
+
+#include "Utility/Memory/Blob.h"
 
 UNIT_TEST(MM8ItemTable, OwnedTablesLoad) {
     // MM8's items.txt has an extra note line and numbers items past MM7's 799, and its rnditems.txt is longer, so the loader threw.
@@ -181,4 +187,82 @@ UNIT_TEST(MM8TypedItemGeneration, EmptyAndZeroTotalPoolsBypassTheGrayFaceHookInB
         EXPECT_EQ(mm8::selectTypedItem(emptyItems, emptyWeights, empty, mode), static_cast<ItemId>(1));
         EXPECT_TRUE(empty.bounds.empty());
     }
+}
+
+static int matrixNumber(std::string_view cell) {
+    if (cell == "no")
+        return 0;
+    if (cell.starts_with('E'))
+        cell.remove_prefix(1);
+    int number = 0;
+    const auto [end, error] = std::from_chars(cell.data(), cell.data() + cell.size(), number);
+    EXPECT_EQ(error, std::errc());
+    EXPECT_TRUE(end == cell.data() + cell.size());
+    return number;
+}
+
+UNIT_TEST(MM8ItemTable, EveryOwnedAlchemyCellKeepsItsRowAndColumnIdentity) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const Blob formulas = data->textData("potion.txt");
+    const Blob notes = data->textData("potnotes.txt");
+    const auto table = std::make_unique<ItemTable>();
+    table->loadTables(GameTitle::MM8, formulas, notes, data->textData("stditems.txt"), data->textData("spcitems.txt"),
+                      data->textData("items.txt"), data->textData("rnditems.txt"));
+    for (const Blob *source : {&formulas, &notes}) {
+        int physicalLine = 0;
+        int checkedRows = 0;
+        for (const auto &line : source->str() | std::views::split(std::string_view("\r\n"))) {
+            if (physicalLine++ == 0 || line.empty())
+                continue;
+            auto columns = std::string_view(line.begin(), line.end()) | std::views::split('\t');
+            const auto idCell = *columns.begin();
+            if (idCell.empty())
+                continue;
+            const int id = matrixNumber(std::string_view(idCell.begin(), idCell.end()));
+            if (id < 222 || id > 271)
+                continue;
+            SCOPED_TRACE(id);
+            ASSERT_EQ(id, 222 + checkedRows++);
+            int column = 0;
+            for (const auto &token : columns) {
+                if (column++ < 7)
+                    continue;
+                if (column > 57)
+                    break;
+                const int result = matrixNumber(std::string_view(token.begin(), token.end()));
+                const auto rowId = static_cast<ItemId>(id);
+                const auto colId = static_cast<ItemId>(222 + column - 8);
+                if (source == &notes)
+                    EXPECT_EQ(table->potionNotes[rowId][colId], result);
+                else
+                    EXPECT_EQ(std::to_underlying(table->potionCombination[rowId][colId]), result);
+            }
+            EXPECT_GE(column, 57);
+        }
+        EXPECT_EQ(checkedRows, 50);
+    }
+}
+
+UNIT_TEST(MM8ItemTable, AlchemySkipsNonPotionRowsAndExtraCells) {
+    // The two arrays use the same coordinates with different value grammars.
+    std::string rowPrefix = "header\r\n221\tignored\r\n\tignored\r\n271\t\t\t\t\t\t\t";
+    std::string formulas = rowPrefix + "E3";
+    std::string notes = rowPrefix + "65535";
+    for (int i = 1; i < 49; ++i) {
+        formulas += "\tno";
+        notes += "\tno";
+    }
+    formulas += "\t223\tinvalid extra cell";
+    notes += "\t29\tinvalid extra cell";
+
+    const auto table = std::make_unique<ItemTable>();
+    table->LoadPotions(Blob::fromString(formulas));
+    table->LoadPotionNotes(Blob::fromString(notes));
+    EXPECT_EQ(std::to_underlying(table->potionCombination[ITEM_LAST_REAL_POTION][ITEM_FIRST_REAL_POTION]), 3);
+    EXPECT_EQ(std::to_underlying(table->potionCombination[ITEM_LAST_REAL_POTION][ITEM_LAST_REAL_POTION]), 223);
+    EXPECT_EQ(table->potionNotes[ITEM_LAST_REAL_POTION][ITEM_FIRST_REAL_POTION], 65535);
+    EXPECT_EQ(table->potionNotes[ITEM_LAST_REAL_POTION][ITEM_LAST_REAL_POTION], 29);
 }

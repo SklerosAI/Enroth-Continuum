@@ -1,6 +1,9 @@
 #include <array>
+#include <charconv>
 #include <cstring>
 #include <memory>
+#include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,11 +17,15 @@
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/AutonoteTable.h"
+#include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/MerchantTable.h"
+#include "Engine/Tables/MessageScrollTable.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Tables/QuestTable.h"
 #include "Engine/Tables/TextureFrameTable.h"
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Tables/TransitionTable.h"
@@ -34,6 +41,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopedRollback.h"
 
 template<class Record, size_t N>
 static Blob makeTable(const std::array<Record, N> &records) {
@@ -344,4 +352,135 @@ UNIT_TEST(MM8Tables, ClassAndSkillNumbersTranslate) {
     EXPECT_EQ(mm8::engineSkill(31), SKILL_TRAP_DISARM);
     EXPECT_EQ(mm8::nativeSkill(SKILL_DIPLOMACY), std::nullopt);
     EXPECT_GT(SKILL_FIRST_MM8, SKILL_LAST);
+}
+
+UNIT_TEST(MM8Tables, JournalRowsUseExplicitIdsAndPerTableEmptyCellRules) {
+    ScopedRollback restoreAutonotes(&pAutonoteTxt, decltype(pAutonoteTxt){});
+    ScopedRollback restoreAwards(&pAwards, decltype(pAwards){});
+    ScopedRollback restoreQuests(&pQuestTable, decltype(pQuestTable){});
+    ScopedRollback restoreScrolls(&pMessageScrolls, decltype(pMessageScrolls){});
+    ScopedRollback restoreTransitions(&pTransitionStrings, decltype(pTransitionStrings){});
+
+    initializeAutonotes(Blob::fromString("header\r\n300\t\"recipe\"\tPoTiOn\tignored\r\n\torphan\r\n3\t0\tother"));
+    EXPECT_EQ(pAutonoteTxt[300].pText, "recipe");
+    EXPECT_EQ(pAutonoteTxt[300].eType, AUTONOTE_POTION_RECIPE);
+    EXPECT_TRUE(pAutonoteTxt[3].pText.empty());
+    EXPECT_EQ(pAutonoteTxt[3].eType, AUTONOTE_MISC);
+    EXPECT_THROW(initializeAutonotes(Blob::fromString("header\r\n301\tnote")), std::out_of_range);
+
+    initializeAwards(Blob::fromString("header\r\n104\t\"award\"\t5\tignored\r\n2\tno priority"), GameTitle::MM8);
+    EXPECT_EQ(pAwards[static_cast<AwardId>(104)].pText, "award");
+    EXPECT_EQ(pAwards[static_cast<AwardId>(104)].uPriority, 5u);
+    EXPECT_TRUE(pAwards[static_cast<AwardId>(2)].pText.empty());
+
+    initializeQuests(Blob::fromString("header\r\n512\t\"quest\"\tignored\r\n1\t0"));
+    EXPECT_EQ(pQuestTable[static_cast<QuestBit>(512)], "quest");
+    EXPECT_TRUE(pQuestTable[static_cast<QuestBit>(1)].empty());
+
+    initializeMessageScrolls(Blob::fromString("header\r\n781\t\"last\"\tignored\r\n\torphan\r\n700\tfirst"));
+    EXPECT_EQ(pMessageScrolls[static_cast<ItemId>(700)], "first");
+    EXPECT_EQ(pMessageScrolls[static_cast<ItemId>(781)], "last");
+
+    initializeTransitions(Blob::fromString("header\r\n500\t\"transition\"\tignored\r\n\torphan\r\n2"));
+    EXPECT_EQ(pTransitionStrings[500], "transition");
+    EXPECT_TRUE(pTransitionStrings[2].empty());
+    EXPECT_THROW(initializeTransitions(Blob::fromString("header\r\n501\ttransition")), std::out_of_range);
+}
+
+UNIT_TEST(MM8Tables, MerchantColumnsAndRowsUsePositionThroughTheLastPhrase) {
+    ScopedRollback restoreBuy(&pMerchantsBuyPhrases, decltype(pMerchantsBuyPhrases){});
+    ScopedRollback restoreSell(&pMerchantsSellPhrases, decltype(pMerchantsSellPhrases){});
+    ScopedRollback restoreRepair(&pMerchantsRepairPhrases, decltype(pMerchantsRepairPhrases){});
+    ScopedRollback restoreIdentify(&pMerchantsIdentifyPhrases, decltype(pMerchantsIdentifyPhrases){});
+
+    std::string source = "header\r\n";
+    for (int i = 0; i < 7; ++i)
+        source += fmt::format("label\tbuy{}\tsell{}\trepair{}\tidentify{}\tunused\r\n", i, i, i, i);
+    source += "extra\tunused";
+    initializeMerchants(Blob::fromString(source));
+
+    for (auto id : pMerchantsBuyPhrases.indices()) {
+        EXPECT_EQ(pMerchantsBuyPhrases[id], fmt::format("buy{}", std::to_underlying(id)));
+        EXPECT_EQ(pMerchantsSellPhrases[id], fmt::format("sell{}", std::to_underlying(id)));
+        EXPECT_EQ(pMerchantsRepairPhrases[id], fmt::format("repair{}", std::to_underlying(id)));
+        EXPECT_EQ(pMerchantsIdentifyPhrases[id], fmt::format("identify{}", std::to_underlying(id)));
+    }
+}
+
+UNIT_TEST(MM8Tables, FactionMatrixUsesColumnFirstAndTheFirstEmptyCellEndsARow) {
+    HostilityTable table;
+    table.Initialize(Blob::fromString("header\r\nfirst\t1\t2\t\t999\r\nsecond\t3\t4\t1"));
+    const auto kind0 = static_cast<MonsterType>(0);
+    const auto kind1 = static_cast<MonsterType>(1);
+    const auto kind2 = static_cast<MonsterType>(2);
+    const auto kind3 = static_cast<MonsterType>(3);
+    EXPECT_EQ(std::to_underlying(table.relations[kind0][kind0]), 1);
+    EXPECT_EQ(std::to_underlying(table.relations[kind1][kind0]), 2);
+    EXPECT_EQ(std::to_underlying(table.relations[kind0][kind1]), 3);
+    EXPECT_EQ(std::to_underlying(table.relations[kind1][kind1]), 4);
+    EXPECT_EQ(std::to_underlying(table.relations[kind2][kind1]), 1);
+    EXPECT_EQ(table.relations[kind2][kind0], HOSTILITY_FRIENDLY);
+    EXPECT_EQ(table.relations[kind3][kind0], HOSTILITY_FRIENDLY);
+    EXPECT_EQ(table.relations[kind3][kind1], HOSTILITY_FRIENDLY);
+}
+
+UNIT_TEST(MM8Tables, OwnedFactionCellsMatchTheLedger) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const Blob source = data->textData("hostile.txt");
+    HostilityTable table;
+    table.Initialize(source);
+    int physicalLine = 0;
+    int row = 0;
+    for (const auto &line : source.str() | std::views::split(std::string_view("\r\n"))) {
+        if (physicalLine++ == 0 || line.empty())
+            continue;
+        int cellIndex = 0;
+        for (const auto &token : std::string_view(line.begin(), line.end()) | std::views::split('\t')) {
+            if (cellIndex++ == 0)
+                continue;
+            if (token.empty())
+                break;
+            int value = 0;
+            const auto cell = std::string_view(token.begin(), token.end());
+            const auto [end, error] = std::from_chars(cell.data(), cell.data() + cell.size(), value);
+            ASSERT_EQ(error, std::errc());
+            ASSERT_TRUE(end == cell.data() + cell.size());
+            ASSERT_LT(row, 67);
+            ASSERT_LT(cellIndex - 2, 67);
+            EXPECT_EQ(std::to_underlying(table.relations[static_cast<MonsterType>(cellIndex - 2)][static_cast<MonsterType>(row)]), value);
+        }
+        if (row < 67)
+            EXPECT_EQ(cellIndex, 69);
+        else
+            EXPECT_EQ(cellIndex, 2);
+        ++row;
+    }
+    EXPECT_EQ(row, 103);
+}
+
+UNIT_TEST(MM8Tables, SpellTextDecodesFlagsAndKeepsEveryDescriptionColumnSeparate) {
+    ScopedRollback restoreSpells(&pSpellDatas, decltype(pSpellDatas){});
+    const Blob source = Blob::fromString(
+        "header\r\nheader\r\n"
+        "1\tunused\tname\tWaTeR\tshort\tdescription\tnovice\texpert\tmaster\tgrandmaster\tmE\tunused\r\n"
+        "2\tunused\tother\tunknown\tshort\tdescription\tnovice\texpert\tmaster\tgrandmaster\tc\r\n"
+        "3\tunused\tthird\tunknown\tshort\tdescription\tnovice\texpert\tmaster\tgrandmaster\tX");
+    SpellStats stats;
+    stats.Initialize(source, GameTitle::MM8);
+    const auto &spell = stats.pInfos[SPELL_FIRE_TORCH_LIGHT];
+    EXPECT_EQ(spell.name, "name");
+    EXPECT_EQ(spell.damageType, DAMAGE_WATER);
+    EXPECT_EQ(spell.pShortName, "short");
+    EXPECT_EQ(spell.pDescription, "description");
+    EXPECT_EQ(spell.pBasicSkillDesc, "novice");
+    EXPECT_EQ(spell.pExpertSkillDesc, "expert");
+    EXPECT_EQ(spell.pMasterSkillDesc, "master");
+    EXPECT_EQ(spell.pGrandmasterSkillDesc, "grandmaster");
+    EXPECT_EQ(pSpellDatas[SPELL_FIRE_TORCH_LIGHT].flags, SPELL_CASTABLE_BY_MONSTER | SPELL_CASTABLE_BY_EVENT);
+    EXPECT_EQ(pSpellDatas[static_cast<SpellId>(2)].flags, SpellFlags(SPELL_SHIFT_CLICK_CASTABLE));
+    EXPECT_EQ(pSpellDatas[static_cast<SpellId>(3)].flags, SpellFlags(SPELL_SHIFT_CLICK_CASTABLE));
+    EXPECT_EQ(stats.pInfos[static_cast<SpellId>(2)].damageType, DAMAGE_PHYSICAL);
 }

@@ -38,7 +38,7 @@ SPRITE_FRAME_FIELDS = ['spriteName', 'textureName'] + [f'hardwareSpriteId{i}' fo
 # Flag bits each engine enum names. A bit outside the mask in shipped data is reported.
 KNOWN_FLAGS = {
     'dsft.bin': 0x7FF7F,  # SpriteFrameFlag, src/Engine/Graphics/SpriteEnums.h. 0x80 is the runtime "loaded" bit.
-    'dtft.bin': 0x5,  # FrameFlag, src/Engine/Data/FrameEnums.h.
+    'dtft.bin': 0x3,  # Native bit 1 is FRAME_HAS_MORE, bit 2 is remapped to FRAME_FIRST.
     'dift.bin': 0x5,
     'dpft.bin': 0x5,
     'ddeclist.bin': 0x7FF,  # DecorationDataFlag, src/Engine/Data/DecorationEnums.h.
@@ -84,6 +84,32 @@ BINARY_TABLES['dtile2.bin'] = BINARY_TABLES['dtile.bin']
 BINARY_TABLES['dtile3.bin'] = BINARY_TABLES['dtile.bin']
 SIGNED_FORMATS = set('bhiq')
 
+# Except for dsft.bin's second count/index, these are u32 counts followed by exactly that many records.
+# Every consumed binary table rejects trailing or missing bytes.
+BINARY_PROJECTIONS = {
+    'ddeclist.bin': ('Zero-based decoration index', ['pad', 'pad2'], 'Copy u16 decoration bits'),
+    'dift.bin': ('Zero-based frame index and first case-insensitive animation name match', ['textureId'],
+                 'Copy frame bits, scale durations by eight ticks'),
+    'dmonlist.bin': ('Exactly 198 records, monster ID is row plus one', ['unusedSprite0', 'unusedSprite1'],
+                     'No flags, packed color, four sound IDs and eight sprite names'),
+    'dobjlist.bin': ('Zero-based object row, lookup by object ID', ['name', 'trailColor32', 'pad'],
+                     'Copy object bits, use the three RGB bytes'),
+    'doverlay.bin': ('Zero-based row, lookup by overlay ID', ['field6'], 'No flags, placement type is separate'),
+    'dpft.bin': ('Zero-based frame row, search by portrait ID', [], 'Copy frame bits, scale durations by eight ticks'),
+    'dsft.bin': ('Two u32 counts, frames followed by zero-based u16 frame indices',
+                 [f'hardwareSpriteId{i}' for i in range(8)] + ['paletteIndex', 'pad'],
+                 'Copy sprite bits, lowercase names, scale 16.16 and durations by eight ticks'),
+    'dsounds.bin': ('Lookup by sound ID, first physical row wins duplicates',
+                    [f'data{i}' for i in range(17)] + ['sound3dId', 'decompressed'],
+                    'Copy u32 type and flags'),
+    'dtft.bin': ('Zero-based frame row, first case-insensitive name match', ['textureId'],
+                 'Native bits 1 and 2 become engine bits 1 and 4, scale durations by eight ticks'),
+    'dtile.bin': ('Zero-based physical row, first valid tileset and variant pair wins lookup',
+                  ['tileId', 'bitmapId'], 'Copy u16 tile bits, keep raw terrain IDs with normalized enums'),
+}
+BINARY_PROJECTIONS['dtile2.bin'] = BINARY_PROJECTIONS['dtile.bin']
+BINARY_PROJECTIONS['dtile3.bin'] = BINARY_PROJECTIONS['dtile.bin']
+
 # EnglishT.lod text tables and the engine reader of each. Header rows are the lines the reader drops before data.
 TEXT_TABLES = {
     '2devents.txt': ('src/Engine/Tables/HouseTable.cpp initializeHouses', 2),
@@ -91,21 +117,21 @@ TEXT_TABLES = {
     'awards.txt': ('src/Engine/Tables/AwardTable.cpp initializeAwards', 1),
     'class.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
     'credits.txt': ('src/GUI/UI/UICredits.cpp', 0),
-    'global.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
+    'global.txt': ('src/Engine/Localization.cpp parseGlobalStrings', 2),
     'history.txt': ('src/Engine/Tables/HistoryTable.cpp', 1),
     'hostile.txt': ('src/Engine/Tables/HostilityTable.cpp', 1),
     'items.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 3),
     'mapstats.txt': ('src/Engine/Tables/MapTable.cpp MapTable::Initialize', 3),
     'merchant.txt': ('src/Engine/Tables/MerchantTable.cpp initializeMerchants', 1),
-    'monsters.txt': ('src/Engine/Tables/MonsterStats.cpp MonsterStats::Initialize', 4),
-    'npcdata.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCData', 1),
+    'monsters.txt': ('src/Engine/Objects/Monsters.cpp MonsterStats::Initialize', 4),
+    'npcdata.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCData', 2),
     'npcgreet.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGreets', 1),
     'npcgroup.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGroups', 1),
     'npcnews.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCNews', 1),
     'npctext.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCText', 1),
     'npctopic.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCTopics', 1),
     'pcnames.txt': ('src/Engine/MM8/MM8PcNames.cpp mm8::parsePcNames', 1),
-    'placemon.txt': ('src/Engine/Tables/MonsterStats.cpp InitializePlacements', 1),
+    'placemon.txt': ('src/Engine/Objects/Monsters.cpp InitializePlacements', 1),
     'potion.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
     'potnotes.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
     'quests.txt': ('src/Engine/Tables/QuestTable.cpp initializeQuests', 1),
@@ -114,31 +140,163 @@ TEXT_TABLES = {
     'scroll.txt': ('src/Engine/Tables/MessageScrollTable.cpp initializeMessageScrolls', 1),
     'skilldes.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
     'spcitems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
-    'spells.txt': ('src/Engine/Tables/SpellStats.cpp SpellStats::Initialize', 3),
+    'spells.txt': ('src/Engine/Spells/Spells.cpp SpellStats::Initialize', 2),
     'stats.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
     'stditems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
     'trans.txt': ('src/Engine/Tables/TransitionTable.cpp initializeTransitions', 1),
 }
 
+def text_contract(fields, rows, index, extra):
+    return {'fieldsByZeroBasedColumn': fields, 'rowPolicy': rows, 'indexPolicy': index, 'tailPolicy': extra}
+
+
+# Decimal text has no wire width. Widths below describe the engine destination after parsing to int32,
+# unless a parser uses another intermediate. A plain char follows the compiler's char signedness.
 TEXT_CONTRACTS = {
-    'history.txt': {
-        'fields': ['signed table index', 'body', 'ignored notes', 'page title'],
-        'tailPolicy': 'Blank lines skipped. Columns past the fourth are ignored. Index must fit the history array.',
-        'runtimeEvidence': 'MM8BooksAndNotes.NativeHistoryUsesFirstMemberNameAndFacePronouns',
-    },
-    'pcnames.txt': {
-        'fields': ['eight name columns selected by native class family and sex'],
-        'tailPolicy': 'Each column stops at its first empty cell or *end. Every column must supply a name. '
-                      'Extra columns are ignored.',
-        'runtimeEvidence': 'MM8CreationNames.EveryStartingFaceShowsANameFromItsPcNamesColumn',
-    },
-    'roster.txt': {
-        'fields': ['physical character record number, identity, vitals, stats, skills, spells and inventory'],
-        'tailPolicy': 'Read the fixed roster size after the header. Each physical record must have its expected '
-                      'number and enough cells. Additional cells and rows are ignored.',
-        'runtimeEvidence': 'Party::Reset fills the roster from mm8::parseRoster. '
-                           'MM8SystemsRoster.RealInnCyclesKeepDistinctDerivedConsumersOnTheRetainedBody',
-    },
+    '2devents.txt': text_contract({
+        '0': 'house ID, i32 enum', '2': 'house type label to u16, case-insensitive lookup',
+        '4,18-19': 'movie ID, opening and closing hours, u16', '5-7': 'name, proprietor, proprietor title',
+        '12-13': 'shop and skill price multipliers, float32', '15,20': 'stock interval and exit picture, i16',
+        '21': 'exit map, u32 enum', '22': 'quest bit, u16 enum',
+    }, 'All nonempty rows after two headers', 'Keyed by house ID starting at 1',
+        'Pad short rows, empty numeric cells become zero, ignore unlisted columns'),
+    'autonote.txt': text_contract({
+        '0': 'note ID, i32', '1': 'body, literal 0 is empty', '2': 'category label, unknown becomes Misc',
+    }, 'All rows with an ID after one header', 'Direct 0..300 array slot',
+        'Pad short rows, ignore unnamed rows and columns above 2, reject out-of-range ID'),
+    'awards.txt': text_contract({
+        '0': 'award ID, i32 enum', '1': 'body', '2': 'priority, u32',
+    }, 'Rows with a priority after one header', 'Direct award ID',
+        'Rows with empty priority are skipped, extra columns ignored'),
+    'class.txt': text_contract({'1': 'class description'}, 'First 16 nonempty rows after one header',
+        'Position is native class 0..15', 'Ignore unused rows and columns'),
+    'credits.txt': text_contract({'all': 'raw text, font layout handles line and control markers'},
+        'Whole payload', 'No IDs', 'No table header or columns'),
+    'global.txt': text_contract({'0': 'localization ID, i32', '1': 'localized text'},
+        'All nonempty rows after two headers', 'Direct zero-based vector slot, grow through highest ID',
+        'Ignore extra columns, negative ID refused'),
+    'history.txt': text_contract({'0': 'history ID, i32', '1': 'body', '3': 'page title'},
+        'All nonempty rows after one header', 'Direct 0..28 array slot',
+        'Ignore notes column 2 and columns above 3, reject out-of-range ID'),
+    'hostile.txt': text_contract({'1-89': 'i32 hostility enum, each target column stores relation toward row kind'},
+        'At most 89 nonempty rows after one header', 'Zero-based row and column position, stored [column][row]',
+        'Skip name column, each row stops at its first empty relation, cap columns and ignore extra rows'),
+    'items.txt': text_contract({
+        '0': 'item ID, i32 enum', '1-2': 'icon and name', '3': 'base value, i32',
+        '4-5': 'case-insensitive item type and skill labels, ore maps to gem in MM8',
+        '6-7': 'dice count/sides and modifier, i32, reagent uses count separately, s/m prefix clears dice',
+        '8': 'case-insensitive rarity label', '9': 'identify/repair difficulty, i32',
+        '10': 'unidentified name', '11': 'world sprite ID, u16 enum',
+        '12-13': 'special-rarity enchantment suffix by case-insensitive match, strength via char8 with zero as one',
+        '14-15': 'paperdoll anchor X/Y, i32', '16': 'description',
+    }, 'All nonempty rows after three headers', 'Direct item ID, checked',
+        'Ignore columns after 16, no fixed count gate'),
+    'mapstats.txt': text_contract({
+        '0': 'map ID, u32 enum', '1-2': 'display name and lowercased filename',
+        '3-4,6': 'reset count, first visit and refill days, u32', '5,7-8': 'Perception, alert days, fine, i32',
+        '9-10,12-15,18,22,26': 'trap difficulty/dice, encounter chances and three encounter tiers, char8',
+        '11': 'treasure tier, i8 enum', '16,20,24': 'encounter internal names',
+        '19,23,27': 'encounter count or min-max, u8 endpoints', '28': 'music ID, i32 enum',
+        '29': 'EAX label to u8, unknown becomes 26',
+    }, 'Rows with a nonblank ID and filename after three headers', 'Direct map ID starting at 1',
+        'Ignore columns 17/21/25, columns beyond 29 and spare rows without a map'),
+    'merchant.txt': text_contract({'1-4': 'buy, sell, repair and identify phrases'},
+        'At most seven nonempty rows after one header', 'Position in merchant phrase enum order',
+        'Ignore row label and extra rows/columns'),
+    'monsters.txt': text_contract({
+        '0': 'monster ID, i32 enum', '1-2': 'display and internal name',
+        '3': 'level, u8', '4-6': 'HP, armor class and XP, u32, separators allowed for HP and XP',
+        '7': 'percent, gold dice count/sides (u8), and treasure tier and category enums',
+        '8-9': 'blood boolean from nonzero decimal, flight false for n/N prefix',
+        '10-11': 'movement and AI by case-insensitive labels', '12-14': 'hostility enum, speed u32, recovery in ticks',
+        '15': 'class/sex preference bitset and last 2..4 target count (u8)',
+        '16': 'special attack label and optional x-level, u8', '17,21': 'damage kind labels',
+        '18,22': 'damage dice/count/bonus, u8 components', '19,23': 'missile labels with optional GrayFace aliases',
+        '20,24,26': 'secondary attack and both spell chances, u8',
+        '25,27': 'spell label, optional mastery/rank comma, translated to spell and combined skill',
+        '28-37': 'ten resistance u8s, Imm becomes 200', '38': 'shot, summon or explode with typed operands',
+    }, 'All named rows after four headers', 'Direct one-based monster ID',
+        'Ignore unnamed spare rows and columns above 38'),
+    'npcdata.txt': text_contract({
+        '0': 'NPC ID, i32', '1': 'name', '2': 'portrait ID, u32', '6': 'house, i32 enum',
+        '7': 'profession, i32 enum', '8': 'greeting ID, i32', '9': 'can join, lowercase y prefix',
+        '10-15': 'six dialogue event IDs, u32',
+    }, 'Take first 550 nonempty rows after two headers', 'Direct one-based NPC ID, slot 0 reserved',
+        'Ignore columns 3..5 and beyond 15, ignore rows after the cap'),
+    'npcgreet.txt': text_contract({'0': 'greeting ID, i32', '1-2': 'first and returning greeting'},
+        'Rows with ID after one header', 'Direct one-based greeting slot 1..205',
+        'Skip orphan rows without ID, ignore columns after 2'),
+    'npcgroup.txt': text_contract({'0': 'group index, i32', '1': 'group news ID, u16'},
+        'All nonempty rows after one header', 'Direct 0..50 array slot, checked',
+        'Ignore columns after 1'),
+    'npcnews.txt': text_contract({'0': 'news ID, i32', '1': 'catchphrase'},
+        'All nonempty rows after one header', 'Direct zero-based slot, checked',
+        'Ignore columns after 1'),
+    'npctext.txt': text_contract({'0': 'text ID, i32', '1': 'body'},
+        'Take first 1000 nonempty rows after one header', 'One-based file ID minus one, checked',
+        'Ignore extra rows and columns'),
+    'npctopic.txt': text_contract({'0': 'event/topic ID, i32', '1': 'label'},
+        'All nonempty rows after one header', 'Direct ID into shared topic array, checked',
+        'Ignore columns after 1'),
+    'pcnames.txt': text_contract({'0-7': 'eight name pools by native class family and sex'},
+        'Each pool stops at first empty or case-insensitive *end', 'Zero-based column and name ordinal',
+        'Ignore extra columns and rows past each individual pool end'),
+    'placemon.txt': text_contract({'0': 'placement index, i32', '1': 'unique name'},
+        'All nonempty rows after one header', 'Direct 0..130 array slot, checked',
+        'Ignore columns after 1'),
+    'potion.txt': text_contract({'0': 'item ID, i32 enum', '7-56': 'item ID, no means 0, E followed by damage level'},
+        'Rows with ID after one nonempty header, only 50 real potion IDs',
+        'Rows and columns are IDs 222..271, column 7 starts at 222',
+        'Ignore descriptive columns, non-potion and blank-ID rows, columns above 56'),
+    'potnotes.txt': text_contract({'0': 'item ID, i32 enum', '7-56': 'autonote ID, u16, no means 0'},
+        'Rows with ID after one nonempty header, only 50 real potion IDs',
+        'Rows and columns are IDs 222..271, column 7 starts at 222',
+        'Ignore descriptive columns, non-potion and blank-ID rows, columns above 56'),
+    'quests.txt': text_contract({'0': 'quest bit, u16 enum', '1': 'body, literal 0 is empty'},
+        'All nonempty rows after one header', 'Direct quest bit, starts at 1 for authored rows',
+        'Ignore columns after 1'),
+    'rnditems.txt': text_contract({
+        '0': 'item ID, i32 enum, in first section only',
+        '2-7': 'i32 item weights in first section and u32 enchantment chances in second section',
+    }, '802 item rows, four pad rows and a section header, then up to three chance rows',
+        'Direct item IDs in section one, tiers 1..6 both sections, positional chance category in section two',
+        'Ignore item label and columns after 7, ignore rows after the chances'),
+    'roster.txt': text_contract({
+        '0': 'physical ID, i32', '1': 'name truncated to 31 bytes', '2': 'case-insensitive class label',
+        '3-5': 'birth year, face and voice, i32', '6': 'XP, i64', '7': 'level, i32, at least 1',
+        '8-14': 'seven stats, i32, Speed before Accuracy', '15-20': 'six resistances, i32',
+        '21': 'skill points, i32', '22-99': '39 mastery/rank pairs, G/M/E otherwise Novice, rank i32',
+        '100-111': '12 school spell counts, i32 clamped 0..11', '112': 'quest bit, i32, must be 400 plus physical ID',
+        '113-122': 'ten i32 item codes, quotient by 1000 is tier, remainder is ID',
+        '123': 'biography truncated to 649 bytes',
+    }, 'Require 50 physical rows with at least 124 cells after two headers',
+        'Physical row IDs 0..49 must match position', 'Ignore extra rows and columns'),
+    'scroll.txt': text_contract({'0': 'item ID, i32 enum', '1': 'message'},
+        'Rows with ID after one header', 'Direct item ID',
+        'Ignore blank ID rows and columns beyond 1'),
+    'skilldes.txt': text_contract({'1-5': 'description and four mastery descriptions'},
+        'First 39 nonempty rows after one header', 'Position is native skill 0..38',
+        'Ignore name column, extra rows/columns'),
+    'spcitems.txt': text_contract({
+        '0-1': 'description and prefix or suffix', '2-13': 'chance by equipment type, char8',
+        '14': 'i32 gold add or x/X multiplier', '15': 'i32 level from case-insensitive letter starting at a',
+    }, 'Zip nonempty rows after four headers to the enchantment range',
+        'One-based enchantment IDs by row order', 'Ignore columns beyond 15 and rows past the enchantment range'),
+    'spells.txt': text_contract({
+        '0': 'native spell ID, i32, translated', '2-9': 'name, damage label, short name, body and four mastery descriptions',
+        '10': 'case-insensitive M and E flags plus C or X for quick cast',
+    }, 'After two headers accept only recognized numeric spell IDs',
+        'One-based native spell ID with sparse racial slots', 'Skip unused ID rows and extra columns'),
+    'stats.txt': text_contract({'1': 'stat description'}, 'Up to 26 nonempty rows after one header',
+        'Positional, starts with seven primary stats', 'Ignore label and rows past 26'),
+    'stditems.txt': text_contract({
+        'section 1, 0-1': 'attribute description and suffix', 'section 1, 2-10': 'equipment chances, u8',
+        'section 2, 2-3': 'minimum and maximum bonus, i32',
+    }, 'Nonempty rows after four headers, chance rows then three section rows then six bonus ranges',
+        'Attribute/order and treasure tiers 1..6 by position', 'Ignore other columns and rows beyond the ranges'),
+    'trans.txt': text_contract({'0': 'transition ID, i32', '1': 'description'},
+        'Rows with ID after one header', 'Direct 0..500 array slot, checked',
+        'Skip blank IDs, pad missing description and ignore extra columns'),
 }
 
 # Names MM8 code asks for. Movies: src/Engine/MM8/MM8PartyDeath.cpp. Sprite groups: src/Engine/Engine.cpp,
@@ -186,7 +344,6 @@ ENTRY_NOTES = {
     'englisht.lod intro.txt, launcher.txt, quest.txt': 'Neither the engine nor MM8-Rel.exe names them.',
     'englisht.lod out09.str, out10.str': 'Strings of maps games.lod does not hold.',
     'englisht.lod legal.fnt, calig.fnt': 'Fonts no engine code and no MM8-Rel.exe string names.',
-    'dtft.bin flag 0x2': 'A bit FrameFlag does not name, on frames of texture animations no MM8 face or script uses.',
     'dift.bin torchA-C, wizeyeA-C': 'MM7 HUD animations. The MM8 HUD never draws the torch or the wizard eye.',
     'dsft.bin frames without images': 'Frames of sprite groups no decoration, object, overlay, monster or code '
                                       'names.',
@@ -410,14 +567,17 @@ def field_stats(fmt, fields, records):
     expanded = []
     for repeat, code in codes:
         if code == 's':
-            expanded.append('s')
+            expanded.append((code, int(repeat or 1)))
         else:
-            expanded.extend([code] * (int(repeat) if repeat else 1))
+            expanded.extend([(code, struct.calcsize('<' + code))] * int(repeat or 1))
     stats = {}
-    for field, code in zip(fields, expanded):
+    offset = 0
+    for field, (code, width) in zip(fields, expanded, strict=True):
+        stats[field] = {'offset': offset, 'widthBytes': width}
+        offset += width
         if code == 's':
             lengths = [len(r[field]) for r in records]
-            stats[field] = {'type': 'char', 'maxLength': max(lengths) if lengths else 0}
+            stats[field].update(type='bytes', maxLength=max(lengths, default=0))
             continue
         values = [r[field] for r in records]
         signed = code in SIGNED_FORMATS
@@ -428,7 +588,7 @@ def field_stats(fmt, fields, records):
             entry['negativeCount'] = sum(1 for v in values if v < 0)
         else:
             entry['aboveSignedMaxCount'] = sum(1 for v in values if v >= 1 << (bits - 1))
-        stats[field] = entry
+        stats[field].update(entry)
     return stats
 
 
@@ -461,6 +621,19 @@ def text_rows(blob, header_rows):
     data = [line for line in lines[header_rows:] if line != '']
     columns = [len(line.split('\t')) for line in data]
     return lines, data, columns
+
+
+def text_column_stats(cells, column_count):
+    result = []
+    for index in range(column_count):
+        present = [row[index] for row in cells if index < len(row)]
+        values = [cell.strip() for cell in present if cell.strip()]
+        decimals = [int(cell) for cell in values if re.fullmatch(r'-?[0-9]+', cell)]
+        result.append({'rowsWithColumn': len(present), 'rowsWithValue': len(values),
+                       'maxWidthBytes': max(map(len, present), default=0),
+                       'decimalCells': len(decimals), 'decimalMin': min(decimals, default=None),
+                       'decimalMax': max(decimals, default=None)})
+    return result
 
 
 def parse_evt(blob):
@@ -540,6 +713,11 @@ class Exe:
     def __init__(self, path):
         self.data = open(path, 'rb').read()
         pe = struct.unpack_from('<I', self.data, 0x3C)[0]
+        if (self.data[:2] != b'MZ' or self.data[pe:pe + 4] != b'PE\0\0' or
+                struct.unpack_from('<H', self.data, pe + 24)[0] != 0x10B or
+                struct.unpack_from('<I', self.data, pe + 8)[0] != 0x38A317B0 or
+                struct.unpack_from('<I', self.data, pe + 80)[0] != 0xC1D000):
+            raise ValueError('MM8 table offsets require the GOG 1.0 PE32 image')
         sections = struct.unpack_from('<H', self.data, pe + 6)[0]
         optional = struct.unpack_from('<H', self.data, pe + 20)[0]
         self.base = struct.unpack_from('<I', self.data, pe + 24 + 28)[0]
@@ -561,6 +739,114 @@ class Exe:
     def string(self, va):
         offset = self.offset(va)
         return None if offset is None else cstr(self.data[offset:offset + 256])
+
+
+# Fixed spans are counted by the reader rather than length-prefixed. Adjacent executable bytes are outside the table.
+# Field offsets and types here are based on the native layouts, independently of the C++ reconstruction.
+EXECUTABLE_TABLES = {
+    'class base HP': (0x4FF9EC, 16, '<B', ('hp',)),
+    'class base SP': (0x4FF9FC, 16, '<B', ('sp',)),
+    'class HP growth': (0x4FFA0C, 16, '<B', ('hpPerLevel',)),
+    'class SP growth': (0x4FFA1C, 16, '<B', ('spPerLevel',)),
+    'class mana attribute': (0x48F6AE, 16, '<B', ('attributeSelector',)),
+    'class starting stats': (0x4FFA2C, 16 * 7, '<4b', ('base', 'maximum', 'cost', 'gain')),
+    'class starting skills': (0x4FFBEC, 8 * 39, '<B', ('eligibility',)),
+    'class mastery caps': (0x4FFD24, 16 * 39, '<B', ('mastery',)),
+    'skill creation grant targets': (0x4960EF, 39, '<I', ('instructionAddress',)),
+    'skill weapon recovery': (0x4FFF94, 13, '<h', ('recovery',)),
+    'condition order': (0x4FFFB0, 18, '<i', ('condition',)),
+    'condition stat percentages': (0x500000, 7 * 19, '<B', ('percent',)),
+    'age thresholds': (0x500088, 4, '<i', ('age',)),
+    'age stat percentages': (0x500098, 7 * 4, '<B', ('percent',)),
+    'stat bonus thresholds': (0x5000B4, 29, '<h', ('threshold',)),
+    'stat bonuses': (0x5000F0, 29, '<b', ('bonus',)),
+    'spell numeric': (0x4F6860, 133, '<8h2B2s',
+                      ('normalMana', 'expertMana', 'masterMana', 'grandMana', 'normalRecovery', 'expertRecovery',
+                       'masterRecovery', 'grandRecovery', 'damageAdd', 'damageSides', 'unused')),
+    'spell sounds': (0x50012E, 132, '<h', ('sound',)),
+    'spell objects': (0x4F6638, 137, '<h2s', ('sprite', 'unused')),
+    'portrait stems': (0x4FEB88, 30, '<I', ('nameAddress',)),
+    'portrait class selectors': (0x4911FB, 28, '<B', ('selector',)),
+    'portrait class targets': (0x4911D7, 9, '<I', ('instructionAddress',)),
+    'portrait sex targets': (0x491240, 28, '<I', ('instructionAddress',)),
+    'portrait background names': (0x4FEB10, 30, '<I', ('nameAddress',)),
+    'portrait body names': (0x4FEDE0, 30, '<I', ('nameAddress',)),
+    'portrait free left arm names': (0x4FEC00, 30, '<I', ('nameAddress',)),
+    'portrait closed left hand names': (0x4FEC78, 30, '<I', ('nameAddress',)),
+    'portrait two-handed left arm names': (0x4FECF0, 30, '<I', ('nameAddress',)),
+    'portrait right finger names': (0x4FEE58, 30, '<I', ('nameAddress',)),
+    'portrait free right arm names': (0x4FEED0, 30, '<I', ('nameAddress',)),
+    'portrait holding right arm names': (0x4FEF48, 30, '<I', ('nameAddress',)),
+    'portrait body positions': (0x4F8120, 30, '<2i', ('x', 'y')),
+    'speech takes': (0x4FF0B0, 48 * 30, '<B', ('takes',)),
+    'house movie records': (0x4F86A0, 161, '<IB3siBB2s',
+                            ('nameAddress', 'background', 'unused0', 'portrait', 'type', 'soundSet', 'unused1')),
+    'house transition images': (0x4F90DC, 14, '<I', ('nameAddress',)),
+    'border destination': (0x4FE960, 13 * 4, '<B', ('map',)),
+    'border travel days': (0x4FE994, 13 * 4, '<B', ('days',)),
+    'border arrival': (0x4FE9C8, 13 * 4, '<B', ('arrival',)),
+    'transport routes': (0x502D98, 25, '<9B3s5i',
+                         ('map', 'day0', 'day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'duration',
+                          'unused', 'x', 'y', 'z', 'yaw', 'questBit')),
+    'transport choice routes': (0x5030B8, 20 * 4, '<B', ('route',)),
+    'town portal destinations': (0x4FEA98, 6, '<3i3h2s', ('x', 'y', 'z', 'yaw', 'pitch', 'map', 'unused')),
+    'town portal icon x': (0x503B48, 6, '<h', ('x',)),
+    'town portal icon y': (0x503B54, 6, '<h', ('y',)),
+    'map door sounds': (0x5024A4, 78, '<H', ('sound',)),
+    'map fog chances': (0x4FE9F8, 16, '<3B1s', ('light', 'medium', 'heavy', 'unused')),
+    'chest treasure ranges': (0x4F9C8C, 7 * 7, '<2B', ('minimum', 'maximum')),
+    'standard weapon stock': (0x5027A4, 14, '<5h', ('tier', 'kind0', 'kind1', 'kind2', 'kind3')),
+    'standard armor stock': (0x502830, 14 * 2, '<5h', ('tier', 'kind0', 'kind1', 'kind2', 'kind3')),
+    'standard magic stock': (0x502948, 13, '<h', ('tier',)),
+    'standard alchemist stock': (0x50294E, 12, '<h', ('tier',)),
+    'special weapon stock': (0x5029D8, 14, '<5h', ('tier', 'kind0', 'kind1', 'kind2', 'kind3')),
+    'special armor stock': (0x502A64, 14 * 2, '<5h', ('tier', 'kind0', 'kind1', 'kind2', 'kind3')),
+    'special magic stock': (0x502B7C, 13, '<h', ('tier',)),
+    'special alchemist stock': (0x502B98, 12, '<h', ('tier',)),
+    'shop slot count': (0x5029D0, 5, '<B', ('slots',)),
+    'guild join costs': (0x502CD0, 11, '<i', ('gold',)),
+    'training limits': (0x502CFC, 13, '<H', ('level',)),
+    'guild spell count': (0x5031D8, 34, '<h', ('spells',)),
+    'Arcomage cards': (0x4F2228, 102, '<32si7bBi60b',
+                       ('name', 'atlasSlot', 'resource', 'needQuarry', 'needMagic', 'needZoo',
+                        'needBricks', 'needGems', 'needBeasts', 'discard', 'condition') +
+                       tuple(f'effectAt{offset}' for offset in range(48, 108))),
+    'Arcomage conditions': (0x4F4D60, 11, '<10hi',
+                            ('towerToWin', 'resourcesToWin', 'startingTower', 'startingWall', 'quarry',
+                             'magic', 'zoo', 'bricks', 'gems', 'beasts', 'mastery')),
+    'teacher selectors': (0x4B3189, 117, '<B', ('selector',)),
+    'teacher targets': (0x4B30F9, 36, '<I', ('instructionAddress',)),
+    'visible weapon skills': (0x4F590C, 9, '<I', ('skill',)),
+    'visible magic skills': (0x4F5960, 12, '<I', ('skill',)),
+    'visible armor skills': (0x4F58F8, 5, '<I', ('skill',)),
+    'visible miscellaneous skills': (0x4F5930, 12, '<I', ('skill',)),
+}
+
+
+def executable_tables(exe):
+    tables = {}
+    spans = dict(EXECUTABLE_TABLES)
+    start = exe.u32(0x4B2AE8)
+    stop = exe.u32(0x4B2B3C)
+    if stop <= start or (stop - start) % 8:
+        raise ValueError('Unrecognized Seer executable table bounds')
+    spans['Seer lost item recovery'] = (start, (stop - start) // 8, '<H2si', ('questBit', 'unused', 'item'))
+    for name, (address, count, fmt, fields) in spans.items():
+        width = struct.calcsize(fmt)
+        begin = exe.offset(address)
+        end = exe.offset(address + count * width - 1)
+        if begin is None or end is None or end - begin + 1 != count * width:
+            raise ValueError(f'MM8 executable table is outside one file-backed span: {name}')
+        records = [dict(zip(fields, values, strict=True)) for values in
+                   struct.iter_unpack(fmt, exe.data[begin:end + 1])]
+        for record in records:
+            for field, value in record.items():
+                if isinstance(value, bytes):
+                    record[field] = cstr(value)
+        tables[name] = {'address': hex(address), 'count': count, 'recordSize': width,
+                        'tailPolicy': 'Read fixed span, adjacent bytes are ignored',
+                        'fields': field_stats(fmt, fields, records)}
+    return tables
 
 
 def engine_name_patterns(repo):
@@ -629,6 +915,7 @@ def build(root, repo):
                                                   ['englisht.lod', 'englishd.lod', 'icons.lod', 'bitmaps.lod',
                                                    'sprites.lod', 'games.lod'])
     exe = Exe(path('mm8-rel.exe'))
+    ledger['executableTables'] = executable_tables(exe)
 
     # Files of the installation and their runtime consumer.
     consumers = {
@@ -760,10 +1047,14 @@ def build(root, repo):
             entry['unknownFlags'] = hex(seen & ~known)
         tables[name] = entry
     for name, table in tables.items():
+        if name in BINARY_PROJECTIONS:
+            index, ignored, flags = BINARY_PROJECTIONS[name]
+            table.update(indexPolicy=index, flagPolicy=flags, tailPolicy='Reject trailing or missing bytes')
+            for field, info in table['fields'].items():
+                info['consumed'] = field not in ignored
         if table.get('trailingBytes'):
             unclassified.append({'catalog': name, 'reason': 'counted records do not exhaust the payload'})
-        explained_flags = 0x2 if name == 'dtft.bin' else 0
-        if int(table.get('unknownFlags', '0'), 16) & ~explained_flags:
+        if int(table.get('unknownFlags', '0'), 16):
             unclassified.append({'catalog': name, 'reason': 'flag bits lack a disposition'})
     ledger['binaryTables'] = tables
 
@@ -778,13 +1069,24 @@ def build(root, repo):
                              'minColumns': min(columns) if columns else 0, 'maxColumns': max(columns) if columns else 0,
                              'emptyLinesAfterHeader': sum(not line for line in lines[header:]),
                              'trailingLineBreak': payload.endswith(b'\r\n'), 'nulBytes': payload.count(b'\0'),
-                             'columns': [{'rowsWithColumn': sum(i < len(row) for row in cells),
-                                          'rowsWithValue': sum(i < len(row) and bool(row[i].strip()) for row in cells)}
-                                         for i in range(max(columns, default=0))],
+                             'columns': text_column_stats(cells, max(columns, default=0)),
                              'disposition': 'engine reader located' if reader else 'no enumerated engine reader',
                              'namedByOriginalExecutable': name in exe.lowerStrings,
                              'fieldContract': TEXT_CONTRACTS.get(name)}
     ledger['textTables'] = text_tables
+    for name in sorted(TEXT_TABLES):
+        if name not in text_tables or name not in TEXT_CONTRACTS:
+            unclassified.append({'catalog': name, 'reason': 'missing consumed text table or contract'})
+    ledger['tableOverlays'] = {
+        'sourceSelection': 'GameResourceArchive maps MM8 tables to EnglishT, then converts the language header',
+        'rawTables': 'Aggregates describe the owned providers before ResourceManager and parser overlays',
+        'dmonlist.bin': 'Recognized original Juggernaut radius correction, MM8DataFixes.cpp',
+        'dsft.bin': 'Palette aliases rewrite recognized frames, MM8MonsterPalettes.cpp',
+        'ddeclist.bin and dsft.bin': 'Optional Arena torch declarations from owned MM7 data, ResourceManager.cpp',
+        'items.txt': 'Native templates followed by private armor and Arcomage live overlays, ItemTable.cpp',
+        'spells.txt': 'Original-only school and targeting overlays, Spells.cpp',
+        'maps and scripts': 'Evt and geometry are separate wire parsers from these startup tables',
+    }
 
     # Maps, event scripts and map strings.
     map_names = sorted(e['name'].lower() for e in games.entries if e['name'].lower().endswith(('.blv', '.odm')))
@@ -797,6 +1099,19 @@ def build(root, repo):
     evts = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.evt'))
     strs = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.str'))
     stems = set(m.rsplit('.', 1)[0] for m in map_names)
+    ledger['stringTables'] = {}
+    for name in strs:
+        payload = text.payload(name)
+        ending_text = name in ('win.str', 'lose.str')
+        ledger['stringTables'][name] = {
+            'reader': 'Application/GameOver.cpp endingText' if ending_text else 'Engine/Engine.cpp initLevelStrings',
+            'reachable': ending_text or name[:-4] in stems,
+            'bytes': len(payload), 'nulBoundaries': payload.count(b'\0'),
+            'terminalNul': payload.endswith(b'\0'),
+            'rowPolicy': 'Whole payload with NUL as line break' if ending_text else
+                         'NUL-delimited slots including empty slots between separators and a final unterminated slot',
+            'indexPolicy': 'No index' if ending_text else 'Zero-based physical slot used by local events',
+        }
     ledger['maps'] = {
         'mapFiles': len(map_names), 'deltaFiles': sum(1 for e in games.entries if e['name'].lower().endswith(
             ('.dlv', '.ddm'))),

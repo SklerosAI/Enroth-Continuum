@@ -866,8 +866,9 @@ strip before drawing, so an earlier HUD status message cannot remain beneath the
 existing backgrounds.
 
 The default-on `gameplay.fix_mm8_status_text_width` fits regular and forced status text to the native 450-pixel
-single line before centering it. The default-on `gameplay.fix_mm8_item_popup_bounds` keeps the item popup's
-horizontal bounds inside the render canvas when the cursor is near the middle of the inventory.
+single line before centering it. The default-on `gameplay.fix_mm8_item_popup_bounds` clamps the item popup's
+horizontal position to the render canvas, so it keeps the cursor's row. Without it the message box moves an
+off-canvas popup to the left edge and below the cursor.
 
 The shared unimplemented-monster-spell filter excludes MM8 Paralyze while its default-on fix is enabled. With the
 fix off, the native cast completes without Paralyze or MM7 Dispel effects. The actual-caster control waits for cast

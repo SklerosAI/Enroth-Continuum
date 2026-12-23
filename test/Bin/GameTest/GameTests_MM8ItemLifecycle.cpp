@@ -670,7 +670,7 @@ GAME_TEST(MM8ItemLifecycle, DeclaredZeroWeightPoolsReachTheRealFactoryWhileAnyKe
         ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
         Item item;
         pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, &item);
-        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137)); // ANY retains its separate artifact-prefix draw.
+        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, previous ? 138 : 137));
         EXPECT_EQ(random.bounds, (std::vector<int>{100, 35}));
         EXPECT_TRUE(random.consumed());
     });
@@ -774,63 +774,66 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheDefaultGrayFaceBoundaryR
 }
 
 GAME_TEST(MM8ItemLifecycle, OwnedAnyEndpointsKeepTheArtifactRollBeforeTheNativeRawChoice) {
+    // Ordinary item selection must consume the artifact trial before the weighted draw.
+    const bool initial = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(initial));
     game.runGameRoutine([&] {
         ASSERT_EQ(pItemTable->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1], 446);
         ASSERT_EQ(pItemTable->items[static_cast<ItemId>(1)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1], 5);
-        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {4, 1}, {5, 1}, {6, 6}, {445, 369}}};
-        for (const auto &[raw, native] : cases) {
-            SCOPED_TRACE(raw);
-            typed_generation_test::Random random({{100, 99}, {446, raw}});
-            ScopedRollback<RandomEngine *> guard(&grng, &random);
-            Item item;
-            pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &item);
-            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, native));
-            EXPECT_EQ(random.bounds, (std::vector<int>{100, 446}));
-            EXPECT_TRUE(random.consumed());
+        constexpr std::array cases = {std::tuple{0, 1, 1}, std::tuple{4, 1, 1}, std::tuple{5, 1, 6}, std::tuple{6, 6, 6}, std::tuple{445, 369, 369}};
+        for (bool fixed : {false, true}) {
+            SCOPED_TRACE(fixed);
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (const auto &[raw, native, corrected] : cases) {
+                SCOPED_TRACE(raw);
+                typed_generation_test::Random random({{100, 99}, {446, raw}});
+                ScopedRollback<RandomEngine *> guard(&grng, &random);
+                Item item;
+                pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &item);
+                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, fixed ? corrected : native));
+                EXPECT_EQ(random.bounds, (std::vector<int>{100, 446}));
+                EXPECT_TRUE(random.consumed());
+            }
         }
     });
 }
 
 GAME_TEST(MM8ItemLifecycle, StandardEnchantmentEndpointsKeepTheFirstNativeAttributeIncludingZero) {
+    // A zero roll granted the first standard enchantment even when the equipment had no chance of rolling it.
+    const bool initial = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(initial));
     game.runGameRoutine([&] {
         ASSERT_EQ(pItemTable->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING], 205);
         ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING], 10);
         ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING], 10);
-        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {9, 1}, {10, 1}, {11, 2}, {204, 21}}};
-        for (const auto &[raw, standard] : cases) {
-            SCOPED_TRACE(raw);
-            typed_generation_test::Random random({{35, 0}, {100, 0}, {205, raw}, {5, 0}});
+        constexpr std::array cases = {std::tuple{0, 1, 1}, std::tuple{9, 1, 1}, std::tuple{10, 1, 2}, std::tuple{11, 2, 2}, std::tuple{204, 21, 21}};
+        for (bool fixed : {false, true}) {
+            SCOPED_TRACE(fixed);
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (const auto &[raw, native, corrected] : cases) {
+                SCOPED_TRACE(raw);
+                typed_generation_test::Random random({{35, 0}, {100, 0}, {205, raw}, {5, 0}});
+                ScopedRollback<RandomEngine *> guard(&grng, &random);
+                Item item;
+                pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
+                const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+                EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), static_cast<uint32_t>(fixed ? corrected : native));
+                EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), 1u);
+                EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), 0u);
+                EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 205, 5}));
+                EXPECT_TRUE(random.consumed());
+            }
+            ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_SHIELD], 0);
+            typed_generation_test::Random random({{30, 0}, {100, 0}, {100, 0}, {5, 0}});
             ScopedRollback<RandomEngine *> guard(&grng, &random);
             Item item;
-            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
-            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
-            const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
-            EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), static_cast<uint32_t>(standard));
-            EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), 1u);
-            EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), 0u);
-            EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 205, 5}));
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_SHIELD, &item);
+            EXPECT_EQ(item.type(), ITEM_TYPE_SHIELD);
+            EXPECT_EQ(item.standardEnchantment, fixed ? ATTRIBUTE_HEALTH : ATTRIBUTE_MIGHT);
+            EXPECT_EQ(item.standardEnchantmentStrength, 1);
             EXPECT_TRUE(random.consumed());
         }
-        // Declared zero-first standard pool. This guards native first-assignment at raw0 without claiming an
-        // owned ring has a zero Might weight. A zero-total standard table is outside this fixture's contract.
-        auto table = syntheticTable();
-        table->items[static_cast<ItemId>(137)].type = ITEM_TYPE_RING;
-        table->items[static_cast<ItemId>(137)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = 1;
-        table->standardEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2] = 100;
-        table->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING] = 5;
-        table->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING] = 0;
-        table->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING] = 5;
-        table->standardEnchantmentRangeByTreasureLevel[ITEM_TREASURE_LEVEL_2] = Segment<int>(1, 1);
-        typed_generation_test::Random random({{1, 0}, {100, 0}, {5, 0}, {1, 0}});
-        ScopedRollback tableGuard(&pItemTable, table.get());
-        ScopedRollback<RandomEngine *> guard(&grng, &random);
-        Item item;
-        pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
-        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
-        EXPECT_EQ(item.standardEnchantment, ATTRIBUTE_MIGHT);
-        EXPECT_EQ(item.standardEnchantmentStrength, 1);
-        EXPECT_EQ(random.bounds, (std::vector<int>{1, 100, 5, 1}));
-        EXPECT_TRUE(random.consumed());
     });
 }
 
@@ -895,6 +898,10 @@ GAME_TEST(MM8ItemLifecycle, OwnedSpecialCatalogFrontierUsesOnlyTheNativeSeventyO
 }
 
 GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmentBoundaryToItsRetainedOwner) {
+    // With the fix disabled, creation keeps the native enchantment at the first positive cumulative boundary.
+    const bool initial = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(initial));
+    engine->config->gameplay.FixItemGeneration.setValue(false);
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
@@ -969,7 +976,7 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmen
         EXPECT_NE(item[5] & 1u, 0u);
         if (item[0] == 137 || item[0] == 138) {
             EXPECT_EQ(item[0], 137u);
-            EXPECT_EQ(item[1], 1u); // Native raw10/205 gives Might. The old one-based boundary gave Intellect.
+            EXPECT_EQ(item[1], 1u);
             EXPECT_EQ(item[2], 1u);
             EXPECT_EQ(item[3], 0u);
         }
@@ -1102,8 +1109,8 @@ GAME_TEST(MM8ItemLifecycle, ForcedModePreservesNativeDrawsAndOrdinaryZeroChanceR
             {true, ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, {{35, 0}, {100, 99}, {40, 0}, {205, 0}, {5, 0}}, 137, 1, 1, 0},
             {true, ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, {{76, 0}, {100, 99}, {50, 40}, {105, 10}}, 137, 0, 0, 22},
             {true, ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, {{76, 0}, {100, 99}, {50, 40}, {105, -1}}, 137, 0, 0, 62},
-            {false, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}}, 1, 0, 0, 0},
-            {true, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}, {120, 0}}, 1, 0, 0, 2},
+            {false, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}}, 5, 0, 0, 0},
+            {true, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}, {120, 0}}, 5, 0, 0, 2},
         }};
         const auto ledger = pParty->mm8GeneratedArtifacts;
         for (const auto &entry : cases) {
@@ -1172,7 +1179,7 @@ GAME_TEST(MM8ItemLifecycle, ExhaustedArtifactChestUsesForcedFallbackWithoutChang
         EXPECT_EQ(random.bounds, std::vector<int>({100, 5, 1, 100, 775, 100, 120}));
         EXPECT_EQ(pParty->mm8GeneratedArtifacts, beforeLedger);
         auto expectedRecords = beforeRecords;
-        expectedRecords[0] = bytesOf(forced_generation_test::expectedItem(1, 0, 0, 2, 0));
+        expectedRecords[0] = bytesOf(forced_generation_test::expectedItem(5, 0, 0, 2, 0));
         EXPECT_EQ(forced_generation_test::chestRecords(vChests[0]), expectedRecords);
         EXPECT_EQ(vChests[0].inventory.size(), 2);
         EXPECT_EQ(vChests[0].inventory.entry(1).geometry(), geometry);
@@ -2569,7 +2576,7 @@ GAME_TEST(MM8ItemLifecycle, NativeDownstreamChanceAndEnchantmentFiltersUseEveryC
                         for (int raw : choices) {
                             int enchantment = 0;
                             if (route) {
-                                const int target = raw + (route == 2 ? 1 : 0);
+                                const int target = raw + 1;
                                 for (const auto &[id, cumulative] : pool) {
                                     enchantment = id;
                                     if (cumulative >= target)

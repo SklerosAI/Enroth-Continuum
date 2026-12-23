@@ -420,7 +420,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     auto &specialEnchantmentChanceForEquipment = table->specialEnchantmentChanceForEquipment;
     auto &standardEnchantmentChanceSumByItemType = table->standardEnchantmentChanceSumByItemType;
     auto &standardEnchantmentRangeByTreasureLevel = table->standardEnchantmentRangeByTreasureLevel;
-    const bool mm8LevelSevenScroll = engine && engine->gameTitle() == GameTitle::MM8 &&
+    const bool isMM8 = engine && engine->gameTitle() == GameTitle::MM8;
+    const bool fixedMM8Weights = isMM8 && engine->config->gameplay.FixItemGeneration.value();
+    const bool mm8LevelSevenScroll = isMM8 &&
         treasureLevel == ITEM_TREASURE_LEVEL_7 && uTreasureType == RANDOM_ITEM_SPELL_SCROLL;
     assert(isRandomTreasureLevel(treasureLevel) || mm8LevelSevenScroll);
 
@@ -433,19 +435,18 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     *outItem = Item();
 
     if (uTreasureType != RANDOM_ITEM_ANY) {  // generate known treasure type
-        const bool mm8Typed = engine && engine->gameTitle() == GameTitle::MM8;
-        auto [requestedType, requestedSkill] = mm8Typed && std::to_underlying(uTreasureType) == mm8::kSecondGemItemFamily
+        auto [requestedType, requestedSkill] = isMM8 && std::to_underlying(uTreasureType) == mm8::kSecondGemItemFamily
             ? std::pair(ITEM_TYPE_GEM, SKILL_INVALID) : itemTypeOrSkillForRandomItemType(uTreasureType);
-        const bool clubIsMisc = requestedSkill == SKILL_MISC && engine && engine->gameTitle() == GameTitle::MM8; // MM8-Rel.exe parses a club's skill as misc.
+        const bool clubIsMisc = requestedSkill == SKILL_MISC && isMM8; // MM8-Rel.exe parses a club's skill as misc.
         // GOG455423 maps raw29 to unmatched type28, so vanilla MM8 has no candidates for this Club selector.
-        const bool emptyNativeClub = mm8Typed && uTreasureType == RANDOM_ITEM_CLUB && !engine->config->gameplay.FixMM8ClubsGeneration.value();
+        const bool emptyNativeClub = isMM8 && uTreasureType == RANDOM_ITEM_CLUB && !engine->config->gameplay.FixMM8ClubsGeneration.value();
         for (ItemId itemId : allSpawnableItems()) {
             const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);
             if (!emptyNativeClub && (requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
                 // GOG455459/455491 reads IdRepSt for authored L7 Scroll, then returns before tier-indexed enchantment tables.
                 const int weight = mm8LevelSevenScroll ? static_cast<uint8_t>(items[itemId].identifyAndRepairDifficulty) :
                     items[itemId].uChanceByTreasureLvl[treasureLevel];
-                if (mm8Typed || weight) {
+                if (isMM8 || weight) {
                     weightSum += weight;
                     possibleItems.push_back(itemId);
                     cumulativeWeights.push_back(weightSum);
@@ -453,10 +454,10 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
             }
         }
 
-        if (mm8Typed) {
+        if (isMM8) {
             if (mm8LevelSevenScroll && possibleItems.empty())
                 throw Exception("MM8 level-seven scroll generation requires a spell-scroll candidate");
-            const auto mode = engine->config->gameplay.FixItemGeneration.value()
+            const auto mode = fixedMM8Weights
                 ? mm8::TypedItemGenerationMode::FIXED : mm8::TypedItemGenerationMode::VANILLA;
             outItem->itemId = mm8::selectTypedItem(possibleItems, cumulativeWeights, *grng, mode);
         } else if (weightSum) {
@@ -471,7 +472,7 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         }
     } else {
         // Try to generate an artifact.
-        if (engine->gameTitle() == GameTitle::MM8) {
+        if (isMM8) {
             // Native generator 0x45555F draws this roll at every level, before selecting an ordinary item.
             const int artifactRoll = grng->random(100);
             if (treasureLevel == ITEM_TREASURE_LEVEL_6 && artifactRoll < 5 && outItem->GenerateArtifact())
@@ -512,7 +513,7 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         // Otherwise try to spawn any random item.
         // MM8 native 0x4555D2 compares the raw remainder against inclusive cumulative weights.
         int randomWeight = grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]) +
-            (engine->gameTitle() == GameTitle::MM8 ? 0 : 1);
+            (!isMM8 || fixedMM8Weights ? 1 : 0);
         for (ItemId itemId : allSpawnableItems()) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {
@@ -565,12 +566,11 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
                                               specialEnchantmentChanceForEquipment[treasureLevel]);
             }
             if (bonusChanceRoll < standardEnchantmentChanceForEquipment[treasureLevel]) {
-                const bool mm8Standard = engine->gameTitle() == GameTitle::MM8;
                 // MM8 native 0x455761 keeps the raw remainder. The later special-enchantment choice adds one.
                 int enchantmentChanceSumRoll = grng->random(standardEnchantmentChanceSumByItemType[outItem->type()]) +
-                    (mm8Standard ? 0 : 1);
+                    (!isMM8 || fixedMM8Weights ? 1 : 0);
                 int currentEnchantmentChancesSum = 0;
-                if (mm8Standard) {
+                if (isMM8) {
                     // Native 0x455775 selects the first attribute even when the remainder and its weight are zero.
                     for (Attribute attr : allEnchantableAttributes()) {
                         currentEnchantmentChancesSum += standardEnchantments[attr].chanceByItemType[outItem->type()];

@@ -202,11 +202,11 @@
       ],
       "read": {
         "path": "src/Engine/Tables/ItemTable.cpp",
-        "code": "const auto mode = engine->config->gameplay.FixItemGeneration.value()"
+        "code": "const bool fixedMM8Weights = isMM8 && engine->config->gameplay.FixItemGeneration.value()"
       },
       "gate": {
         "path": "src/Engine/Tables/ItemTable.cpp",
-        "code": "if (mm8Typed) { if (mm8LevelSevenScroll && possibleItems.empty())"
+        "code": "const bool isMM8 = engine && engine->gameTitle() == GameTitle::MM8"
       }
     },
     {
@@ -230,11 +230,11 @@
       ],
       "read": {
         "path": "src/Engine/Tables/ItemTable.cpp",
-        "code": "const bool emptyNativeClub = mm8Typed && uTreasureType == RANDOM_ITEM_CLUB && !engine->config->gameplay.FixMM8ClubsGeneration.value();"
+        "code": "const bool emptyNativeClub = isMM8 && uTreasureType == RANDOM_ITEM_CLUB && !engine->config->gameplay.FixMM8ClubsGeneration.value();"
       },
       "gate": {
         "path": "src/Engine/Tables/ItemTable.cpp",
-        "code": "const bool mm8Typed = engine && engine->gameTitle() == GameTitle::MM8;"
+        "code": "const bool isMM8 = engine && engine->gameTitle() == GameTitle::MM8;"
       }
     },
     {

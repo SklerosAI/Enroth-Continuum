@@ -363,3 +363,51 @@ GAME_TEST(MM8GrayFaceItemActions, RecoveringMemberCantReadScroll) {
         EXPECT_EQ(mana, tape(mana.front()));
     }
 }
+
+GAME_TEST(MM8GrayFaceItemActions, CorpseLootSkipsTheZeroWeightLongsword) {
+    // Tier-four corpse loot could give the party a Longsword with no chance to spawn.
+    constexpr ItemId longsword = static_cast<ItemId>(1);
+    constexpr ItemId saber = static_cast<ItemId>(2);
+    const bool initial = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(initial));
+    const bool rerolls = engine->config->gameplay.MM8MonsterLootRerollInGame.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(rerolls));
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    ASSERT_NO_FATAL_FAILURE(safeSite(game));
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixItemGeneration.setValue(fixed);
+        pParty->pCharacters[0].inventory.clear();
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *corpse = game.spawnMonster(pParty->pos + forward * 180, static_cast<MonsterId>(4), SPAWN_DUMMY);
+        corpse->aiState = Dead;
+        corpse->UpdateAnimation();
+        corpse->monsterInfo.goldDiceRolls = 0;
+        corpse->monsterInfo.treasureDropChance = 100;
+        corpse->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_4;
+        corpse->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+        const int id = corpse->id;
+        ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
+
+        auto lootItems = tapes.custom([=] {
+            return std::array{ore_test::countItem(*pParty, longsword), ore_test::countItem(*pParty, saber)};
+        });
+        auto corpseState = actorTapes.aiState(id);
+        test.startTaping();
+        game.tick();
+        gameTimer->setPaused(true);
+        {
+            MinimumRandom minimum;
+            ScopedRollback<RandomEngine *> rng(&grng, &minimum);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            if (corpseState.back() == Dead)
+                game.tick();
+        }
+        gameTimer->setPaused(false);
+        test.stopTaping();
+        EXPECT_EQ(corpseState, tape(Dead, Removed));
+        EXPECT_EQ(lootItems, tape(std::array{0, 0}, std::array{fixed ? 0 : 1, fixed ? 1 : 0}));
+    }
+}

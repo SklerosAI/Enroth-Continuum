@@ -52,10 +52,9 @@ Its off mode retains native Fire resistance. Existing protection, damage quantit
 their separate contracts. The hook and default are pinned in `MMHooks.pas:3600` and `MMCommon.pas:217`.
 
 S17's common hook increments the typed-choice remainder only after a positive-total draw. MM8 uses the existing
-default-on `gameplay.fix_item_generation` control and exposes an explicit off-mode comparison. Zero-total pools
-bypass that hook. ANY-item and standard-enchantment choices remain raw in both settings, while special choice
-remains one-based. The original generation limit excludes the last loaded special definition under both settings.
-The hook does not change that limit. These contracts are separate from full item-generation acceptance.
+default-on `gameplay.fix_item_generation` control. Typed zero-total pools bypass that hook. Owner decision B93
+extends the same boundary to MM8 ANY-item and standard-enchantment choices. The off mode uses the native raw
+choice for all three paths. Special choice is one-based and excludes the last loaded definition in both settings.
 
 O30 follows the GrayFace order by owner decision. With default-on `gameplay.fix_travel_autosave`,
 [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp) holds a cross-map MM8 fare until the departure autosave is
@@ -164,7 +163,7 @@ rewrites name their exact-original guard under **Original-only guard** and their
 | S14 | Crash on a facet without vertices | crash | original-game bug | shared | One port guard covers degenerate walls, floors and ceilings. GrayFace 1.1 hook 0x421F9C. [Source](../src/Engine/Graphics/BspRenderer.cpp) `MM8CodexGeometry.TurnAndLookPastShippedVertexlessFacets` |
 | S15 | Month-start New Day effects after dawn wait and Escape | engine | original-game bug | bounded accepted | Existing absolute3AM day transaction passes input and fresh continuation. [Source](../src/Engine/Engine.cpp) `MM8NewDay.MonthStartAndOrdinaryDawnCancellationApplyOneOccupiedDayTransactionAndRetainInactiveOwners` |
 | S16 | Full outdoor brightness for a minute at 5:00 AM | interface | original-game bug | bounded accepted | MM8 fixed 5:00 versus native 5:01 after actual waiting passes. [Source](../src/Engine/Graphics/Outdoor.cpp) `MM8GrayFaceSpells.WaitBeforeDawnUsesNightMinuteCacheOnlyWithFixAndNativeCacheExpiresAtNextMinute` |
-| S17 | Random item generation favored the first candidate | engine | original-game bug | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. [Source](../src/Engine/Tables/ItemTable.cpp) `MM8TypedItemGeneration.GrayFaceRingEndpointsKeepTheOriginalTwentyAndFifteenWeights` |
+| S17 | Random item generation favored the first candidate | engine | original-game bug | shared | `fix_item_generation`, MM6/MM8 default on. MM8 adds the ANY-item and standard-enchantment boundaries by B93. [Source](../src/Engine/Tables/ItemTable.cpp) |
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | original-game bug | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. [Source](../src/GUI/UI/UIPopup.cpp) `MM8BuffDuration.ActualHeldPortraitPopupShowsTwoNonzeroUnitsWithoutChangingBuffsAndNativeOffRemainsAvailable` |
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | original-game bug | n/a | The English literals match the patch defaults. Patch localization keys have no port consumer. [Source](../src/GUI/UI/UIPopup.cpp) |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | original-game bug | shared | `fix_water_walk_mana_drain`, actual book/water six-clock-journey controls [Source](../src/Engine/Engine.cpp) `MM8WaterWalkCadence.ActualBookAndWaterPhysicsDebitEveryTwentyMinutesOnlyWithFixAcrossNaturalClockBoundaries` |

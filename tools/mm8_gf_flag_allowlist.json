@@ -532,6 +532,41 @@
     }
   },
   "off_routes": {
+    "fix_chest_packing": {
+      "test": "MM8ChestTransactions.CrowdedChestShowsTheMoreValuableGemFirst",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp",
+        "code": "engine->config->gameplay.FixChestPacking.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_EQ(amber, tape(std::pair(-1, -1)));",
+        "EXPECT_EQ(held, tape(ITEM_NULL));"
+      ]
+    },
+    "fix_chest_vertical_placement": {
+      "test": "MM8ChestTransactions.HeldItemDropsIntoTheFirstCellItFits",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp",
+        "code": "engine->config->gameplay.FixChestVerticalPlacement.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "const Pointi expected = fixed ? columnFirst : fits.front();",
+        "EXPECT_EQ(stoneTape.back(), std::pair(expected.x, expected.y));"
+      ]
+    },
+    "fix_crash_autosave_on_abort": {
+      "test": "MM8FatalCrashProfile.DISABLED_AbortWithoutCrashFix",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexCrash.cpp",
+        "code": "engine->config->gameplay.FixCrashAutosaveOnAbort.setValue(false);"
+      },
+      "checks": [
+        "ASSERT_EQ(watchdog, nullptr);",
+        "std::abort();"
+      ]
+    },
     "fix_credits_scroll_rate": {
       "test": "MM8KeyBindings.CreditsScrollAtTheSamePaceAcrossFrameRates",
       "setup": {
@@ -611,6 +646,16 @@
         "EXPECT_EQ(drawn, tape(lit));"
       ]
     },
+    "fix_mm8_artifact_shop_services": {
+      "test": "MM8Shops.NativeArtifactBoundaryAndGrayFaceServicesUseActualInput",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Shops.cpp",
+        "code": "engine->config->gameplay.FixMM8ArtifactShopServices.setValue(corrected); for (int number"
+      },
+      "checks": [
+        "checkArtifactServices(game);"
+      ]
+    },
     "fix_mm8_book_tabs": {
       "test": "MM8CodexBooks.DisabledSideTabsKeepKeyNavigationWithoutDrawingOrClickTargets",
       "setup": {
@@ -631,6 +676,40 @@
       "checks": [
         "for (const auto &view : views())",
         "expectPopup(text.back(), left, view.fixed)"
+      ]
+    },
+    "fix_mm8_club_sound": {
+      "test": "MM8GrayFaceItemActions.ClubSwingRequestsMaceSoundOnlyWithFixAndKeepsOtherWeaponAndBrokenHandRequests",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GrayFaceItemActions.cpp",
+        "code": "engine->config->gameplay.FixMM8ClubSound.setValue(fixed);",
+        "count": 2
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "if (!broken && skill == SKILL_CLUB && !fixed) EXPECT_FALSE(soundsAfter(soundStart).contains(expected));"
+      ]
+    },
+    "fix_mm8_composite_enchantment_damage": {
+      "test": "MM8GFPresentation.CompositeEnchantmentsReachActualMeleeDamageWithoutLosingTheirOtherBonuses",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFPresentation.cpp",
+        "code": "engine->config->gameplay.FixMM8CompositeEnchantmentDamage.setValue(sample.fixed);"
+      },
+      "checks": [
+        "Case{ITEM_ENCHANTMENT_ASSASINS, false, 0, false}",
+        "if (!addsDamage) { EXPECT_EQ(damage, 0);"
+      ]
+    },
+    "fix_mm8_harden_artifacts": {
+      "test": "MM8ItemContinuation.HardeningInputSurvivesTheRealBreakAllConsumerWithNativeRefusalComparison",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8ItemContinuationTestHelpers.h",
+        "code": "engine->config->gameplay.FixMM8HardenArtifacts.setValue(artifacts);"
+      },
+      "checks": [
+        "it::hardenArtifact(game, true)",
+        "it::hardenArtifact(game, false)"
       ]
     },
     "fix_mm8_indoor_fov": {
@@ -679,6 +758,19 @@
         "EXPECT_EQ(partyHp.size(), 1);"
       ]
     },
+    "fix_mm8_outdoor_liquid_floor": {
+      "test": "MM8CodexFloor.FlatSeaAndBurningTerrainUseTheNativePartyFloorWithAnOffControl",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexFloor.cpp",
+        "code": "engine->config->gameplay.FixMM8OutdoorLiquidFloor.setValue(fixed);",
+        "count": 3
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "const std::array expected = {1, -59, 1, -59};",
+        "EXPECT_EQ(values.back().second, expected[index]);"
+      ]
+    },
     "fix_mm8_pick_ray": {
       "test": "MM8GFPresentation.DecorationBottomTakesTheMouseOffCenter",
       "setup": {
@@ -702,6 +794,29 @@
         "EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC].power, charges - 1);"
       ]
     },
+    "fix_mm8_quarantine_damaged_saves": {
+      "test": "MM8SaveQuarantine.DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValidBackup",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexQuarantine.cpp",
+        "code": "engine->config->gameplay.FixMM8QuarantineDamagedSaves.setValue(false);"
+      },
+      "checks": [
+        "ASSERT_NO_FATAL_FAILURE(openLoad(game));",
+        "EXPECT_EQ(files.back().at(\"save001.mm8\"), truncated);"
+      ]
+    },
+    "fix_mm8_rest_encounter_input": {
+      "test": "MM8Rest.RapidRestThenEscapeDropsOldInputOnlyAfterAnAcceptedEncounter",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Rest.cpp",
+        "code": "engine->config->gameplay.FixMM8RestEncounterInput.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "const auto encounterAndQueuedWait = Duration::fromMinutes(fixed ? 60 : 120);",
+        "EXPECT_GE(pParty->playing_time - before, encounterAndQueuedWait);"
+      ]
+    },
     "fix_mm8_secret_perception": {
       "test": "MM8SecretPerception.IslandStashChecksPerceptionRatherThanRepair",
       "setup": {
@@ -718,8 +833,7 @@
       "test": "MM8EquipmentSelection.LowSpearMainHandReplacementUsesFixWithoutLosingEitherNativeOwner",
       "setup": {
         "path": "test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp",
-        "code": "engine->config->gameplay.FixMM8SpearReplacement.setValue(fix);",
-        "count": 2
+        "code": "engine->config->gameplay.FixMM8SpearReplacement.setValue(fix); equipment_selection::prepareSpear(game, candidate); const auto before = equipment_selection::inventory(); const auto owners = equipment_selection::owned(); const auto cursor = equipment_selection::raw(pParty->pPickedItem); const auto gold = pParty->GetGold();"
       },
       "checks": [
         "for (bool fix : {true, false})",
@@ -771,6 +885,18 @@
         "EXPECT_EQ(pParty->pCharacters[slot].health, health[slot] - (protectedMember ? 0 : damage[slot]))"
       ]
     },
+    "fix_mm8_weapon_skill_recovery": {
+      "test": "MM8WeaponRecovery.ActualArtifactBowShotsUseEffectiveRankByDefaultAndStoredRankOnlyWhenDisabled",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8WeaponRecovery.cpp",
+        "code": "engine->config->gameplay.FixMM8WeaponSkillRecovery.setValue(fixed); EXPECT_EQ(hero.getActualSkillValue(SKILL_BOW).level(), 12);"
+      },
+      "checks": [
+        "const bool fixed = branch == 1;",
+        "EXPECT_EQ(base[0] - base[1], 8_ticks);",
+        "EXPECT_EQ(peak[0] - peak[1], applied[0] - applied[1]);"
+      ]
+    },
     "fix_monster_missiles": {
       "test": "MM8MissileAliases.StartupParsedOriginalAttackTwoAliasesReachRealWindupFlightAndContact",
       "setup": {
@@ -781,6 +907,26 @@
         "for (bool fixed : {true, false})",
         "const bool launches = fixed || canonical;",
         "EXPECT_EQ(hp.delta(), 0);"
+      ]
+    },
+    "fix_numeric_reputation": {
+      "test": "MM8Round52GrayFacePlay.QuickReferenceShowsSignedNumericReputation",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Round52GrayFacePlay.cpp",
+        "code": "engine->config->gameplay.FixNumericReputation.setValue(fixed);"
+      },
+      "checks": [
+        "checkNumericReputation(game, test, tapes)"
+      ]
+    },
+    "fix_outdoor_model_walk_sound": {
+      "test": "MM8Sounds.WalkingAndRunningOnTheOutdoorModelPlayDifferentFootsteps",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Sounds.cpp",
+        "code": "auto &fix = engine->config->gameplay.FixOutdoorModelWalkSound;"
+      },
+      "checks": [
+        "witnessOutdoorModelFootsteps(game, test, tapes,"
       ]
     },
     "fix_right_click_hints": {
@@ -805,6 +951,29 @@
         "for (bool fixed : {false, true})",
         "heldTint.setValue(fixed);",
         "EXPECT_NO_FATAL_FAILURE(expectTint(fixed ? colorTable.Green : colorTable.White));"
+      ]
+    },
+    "fix_stationary_light_spam": {
+      "test": "MM8CodexGrayFaceInput.TurningInThePlaneOfAirDoesNotLogEveryRejectedLight",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8CodexGrayFaceInput.cpp",
+        "code": "auto &fix = engine->config->gameplay.FixStationaryLightSpam;"
+      },
+      "checks": [
+        "fix.setValue(false);",
+        "EXPECT_GT(warnings.back(), 0);"
+      ]
+    },
+    "fix_steep_slope_climbing": {
+      "test": "MM8PartyMovement.RunningUphillOnTheRidgeLosesLessGroundWithClimbBetter",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8PartyMovement.cpp",
+        "code": "engine->config->gameplay.FixSteepSlopeClimbing.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "EXPECT_LT(movement[false], 0);",
+        "EXPECT_GT(movement[true], movement[false]);"
       ]
     },
     "fix_stronger_shorter_buff": {

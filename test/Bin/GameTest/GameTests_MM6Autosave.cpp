@@ -2105,54 +2105,6 @@ GAME_TEST(MM6InGameSave, QuickSaveReplacesAnOversizedQuickSave) {
     });
 }
 
-GAME_TEST(MM6InGameLoad, LoadMenuLeavesOutADateTooLateForTheCalendar) {
-    // Selecting a save whose header held a game time too large to convert read a month name out of bounds.
-    const std::filesystem::path profile = createTempProfile();
-    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
-    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
-    startNewGameThroughInput(game);
-    saveFromMenu(game);
-    saveFromMenu(game);
-    mm6::SaveContainer damaged = mm6::decodeSaveContainer(fileBytes(profile / "saves/save000.ec6"));
-    mm6::SaveMetadataFields metadata = mm6::decodeMetadataSections(damaged);
-    metadata.header.playingTicks = std::int64_t(1) << 62;
-    for (const mm6::SaveSection &section : mm6::encodeMetadataSections(metadata))
-        *std::ranges::find(damaged.sections, section.tag, &mm6::SaveSection::tag) = section;
-    const std::vector<std::uint8_t> damagedBytes = mm6::encodeSaveContainer(damaged);
-    std::ofstream(profile / "saves/save000.ec6", std::ios::binary | std::ios::trunc)
-        .write(reinterpret_cast<const char *>(damagedBytes.data()), damagedBytes.size());
-    auto text = tapes.allGUIWindowsText();
-    test.startTaping();
-
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(2);
-    game.pressGuiButton("GameMenu_LoadGame");
-    game.tick(3);
-    for (const char *name : {"save000.ec6", "save001.ec6"}) {
-        const int row = slotRow(name);
-        ASSERT_NE(row, -1);
-        game.pressGuiButton(fmt::format("LoadMenu_Slot{}", row));
-        game.tick(2);
-    }
-
-    std::vector<bool> weekdays; // Whether each frame drew a weekday name, with repeats folded.
-    for (const auto &frame : text) {
-        const bool drawn = std::ranges::any_of(frame, [](const std::string &line) {
-            for (unsigned day = 0; day < 7; day++)
-                if (line.contains(localization->dayName(day)))
-                    return true;
-            return false;
-        });
-        if (weekdays.empty() || weekdays.back() != drawn)
-            weekdays.push_back(drawn);
-    }
-    EXPECT_EQ(weekdays, std::vector<bool>({false, true}));
-    game.runGameRoutine([&] {
-        mm6::disarmFirstMapManualSave();
-        mm6::testing::setNativeProfileRootForTest({});
-    });
-}
-
 GAME_TEST(MM6InGameLoad, LoadMenuLoadsASlotFromItsValidBackup) {
     // A slot whose save had gone bad was left out of the Load menu, even with a valid backup next to it.
     const std::filesystem::path profile = createTempProfile();

@@ -348,7 +348,8 @@ python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.j
 
 Validation alone launches nothing. `--run` uses explicit filters, no inherited Google Test sharding and the standard
 headless/RAM-only game admission. Only the guard supplies native shard settings for an explicit `shards` selection.
-Supply title data through `--mm6-data`, `--mm7-data`, `--mm8-data` or their usual environment variables. Use the SSD
+Supply title data through `--mm6-data`, `--mm7-data`, `--mm8-data` or their usual environment variables. A full
+unit selection needs all three, because the unit tests that read MM6, MM7 or MM8 data skip without it. Use the SSD
 wrapper and tool environment on the owner's Mac. Receipts and XML/log output stay outside public source or in an
 ignored private directory.
 

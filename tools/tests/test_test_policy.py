@@ -347,6 +347,20 @@ class EvidenceTests(unittest.TestCase):
         return argparse.Namespace(receipt=Path(self.temp.name) / 'receipt.json', game_binary=binary, unit_binary=binary,
                                   mm8_data=str(self.data))
 
+    def test_full_unit_suite_needs_every_title_data(self):
+        # A full unit run without --mm6-data or --mm7-data could declare the data-reading tests as skips and pass.
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                args = self.args()
+                args.jobs = jobs
+                args.receipt = Path(self.temp.name) / f'unit-data-{jobs}.json'
+                value = {'base': 'HEAD', 'title': 'mm8', 'boundary': 'checkpoint', 'reason': 'Integration', 'steps': ['Fix'],
+                         'checks': [{'kind': 'unit', 'full': True, 'reason': 'Integration units'}]}
+                with patch.object(subprocess, 'run', wraps=subprocess.run) as launched, \
+                        self.assertRaisesRegex(ValueError, 'Provide --mm6-data, --mm7-data$'):
+                    policy.run_checks(self.root, value, args, policy.fingerprint(self.root, 'HEAD'))
+                self.assertFalse(any(str(args.unit_binary) in map(str, c.args[0]) for c in launched.call_args_list))
+
     def test_failed_command_never_produces_a_passing_receipt(self):
         args = self.args()
         before = policy.fingerprint(self.root, 'HEAD')
@@ -698,6 +712,7 @@ class SerialShardTests(unittest.TestCase):
         subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Policy Test', '-c', 'user.email=policy@example.invalid',
                         '-c', 'commit.gpgsign=false', 'commit', '-qm', 'shard fixture'], check=True)
         self.args = EvidenceTests.args(self)
+        self.args.mm6_data = self.args.mm7_data = str(self.data)  # The full unit suite reads every title's data.
         self.control = Path(self.temp.name) / 'stub-control.json'
         self.trace = Path(self.temp.name) / 'stub-calls.jsonl'
         self.control.write_text('{}')
@@ -1040,7 +1055,6 @@ if is_game and sys.argv[sys.argv.index('--game') + 1] == 'mm7':
         self.assertEqual(peak, 1)
 
     def test_full_mm7_baseline_selection_finishes_before_any_mm8_discovery(self):
-        self.args.mm7_data = self.args.mm6_data = str(self.data)
         value = self.shard_plan()
         value.update(shared_reason='Explicit shared runtime dependency')
         value['checks'] += [game('mm7', full=True), dict(game('mm6', full=True), expected_skips=value['checks'][1]['expected_skips'])]

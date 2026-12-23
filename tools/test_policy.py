@@ -594,6 +594,20 @@ def command_for(root, check, binary, data, xml):
     return command
 
 
+def require_unit_data(plan, args):
+    """
+    Refuse a full unit selection that would run without a title's data, because the unit tests that read MM6, MM7 or
+    MM8 data skip when OPENENROTH_MM*_PATH is unset.
+
+    @param plan                         Validated plan.
+    @param args                         Runner arguments with the --mm*-data paths.
+    """
+    if any(c['kind'] == 'unit' and c.get('full') is True for c in plan['checks']):
+        missing = [t for t in sorted(TITLES) if not getattr(args, t + '_data', None) or not Path(getattr(args, t + '_data')).is_dir()]
+        if missing:
+            raise ValueError('the full unit suite reads every title\'s data. Provide ' + ', '.join(f'--{t}-data' for t in missing))
+
+
 def data_paths(args):
     return {t: str(Path(getattr(args, t + '_data')).resolve()) for t in sorted(TITLES) if getattr(args, t + '_data', None)}
 
@@ -728,6 +742,7 @@ def run_checks_serial_internal(root, plan, args, before, paths=(), donor_paths=(
         hashes = {binary: file_hash(binary) for binary in binaries}
         for binary in binaries:
             check_binary_source(root, binary, report['runtime_identity'])
+        require_unit_data(plan, args)
         for check in plan['checks']:
             data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
             if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
@@ -905,6 +920,7 @@ def run_checks_parallel(root, plan, args, before, paths=(), donor_paths=()):
         hashes = {binary: file_hash(binary) for binary in binaries}
         for binary in binaries:
             check_binary_source(root, binary, identity)
+        require_unit_data(plan, args)
         metadata = [data_metadata(check, args) for check in plan['checks']]
         known = frozenset(os.fsdecode(p) for p in git(root, 'ls-files', '-z').split(b'\0') if p) | set(paths)
 

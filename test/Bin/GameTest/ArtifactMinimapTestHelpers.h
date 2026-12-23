@@ -61,7 +61,7 @@ inline bool hasTierSixMarker(const Chest &chest) {
 }
 
 inline void checkCorpse(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const TestMultiTape<DrawnSegment> &lines,
-                        MonsterId monster, ItemId artifact, bool modOn) {
+                        MonsterId monster, ItemId artifact, bool modOn, bool showPotential = true) {
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     Actor *corpse = game.spawnMonster(pParty->pos + ahead * 450, monster, SPAWN_DUMMY);
     ASSERT_NE(corpse, nullptr);
@@ -77,7 +77,7 @@ inline void checkCorpse(EngineController &game, TestController &test, CommonTape
     const auto gold = tapes.custom([] { return pParty->GetGold(); });
     const auto state = tapes.custom([=] { return pActors[id].aiState; });
     const auto wizardEye = tapes.custom([] { return pParty->wizardEyeActive() ? pParty->wizardEyeSkillLevel() : MASTERY_NONE; });
-    const auto lilac = modOn ? std::optional(colorTable.Lilac) : std::nullopt;
+    const auto lilac = modOn && showPotential ? std::optional(colorTable.Lilac) : std::nullopt;
     const auto purple = modOn ? std::optional(ui_game_minimap_artifact_color) : std::nullopt;
     test.startTaping();
     game.tick();

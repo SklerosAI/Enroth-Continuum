@@ -612,6 +612,57 @@
     }
   },
   "off_routes": {
+    "fix_mm8_decoration_season": {
+      "test": "MM8Data12.WinterRendersTheNativeOutdoorRock",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Data12.cpp",
+        "code": "auto &fix = engine->config->gameplay.FixMM8DecorationSeason;"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "fix.setValue(fixed);",
+        "EXPECT_EQ(drawsNativeRock, tape(std::optional(fixed)));"
+      ]
+    },
+    "fix_potential_artifact_minimap": {
+      "test": "MM8FortuneChests.WizardEyeShowsPotentialArtifactsInLilac",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8FortuneChests.cpp",
+        "code": "potential.setValue(fixed);"
+      },
+      "checks": [
+        "auto &potential = engine->config->gameplay.FixPotentialArtifactMinimap;",
+        "std::pair{true, false}",
+        "EXPECT_EQ(marker.back(), modOn && fixed);",
+        "EXPECT_EQ(artifactDotAt(lines.back(), position), colorTable.Lilac);",
+        "EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);"
+      ]
+    },
+    "fix_mm8_title_menu_buttons": {
+      "test": "MM8InputSurfaces.TitleButtonsHoverAndNewGameDrawsPressedArt",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InputSurfaces.cpp",
+        "code": "auto &fix = engine->config->gameplay.FixMM8TitleMenuButtons;"
+      },
+      "checks": [
+        "fix.setValue(fixed);",
+        "for (bool fixed : {true, false})",
+        "const auto &rows = fixed ? nativeRows : legacyRows;",
+        "EXPECT_CONTAINS(quads.back(), (DrawnQuad{art(fmt::format(\"{}_ht\", stems[i])), {515, rows[i]}}));"
+      ]
+    },
+    "fix_mm8_ending_certificate_order": {
+      "test": "MM8Round52Media.EndingPlaysTheWinMovieBeforeTheCertificate",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Round52Media.cpp",
+        "code": "auto &fix = engine->config->gameplay.FixMM8EndingCertificateOrder;"
+      },
+      "checks": [
+        "fix.setValue(fixed);",
+        "std::pair{false, true}",
+        "EXPECT_EQ(certificate, fixed ? tape(false) : tape(false, true));"
+      ]
+    },
     "fix_creation_point_budget": {
       "test": "MM8CreationPointBudget.NativeAndCustomPoolsRespectExchangeAndClear",
       "setup": {

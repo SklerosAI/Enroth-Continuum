@@ -2254,6 +2254,24 @@ GAME_TEST(MM8PaperdollNative, OverlappingGearKeepsTheRightArmPoseAndLayerOrder) 
             expectPaperdollDraw(quads.back(), expectedPaperdollDraw(face, outfit, false));
         }
     }
+
+    auto &fix = engine->config->gameplay.FixMM8NativePaperdoll;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    hero.uCurrentFace = 0;
+    ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, {{ITEM_SLOT_MAIN_HAND, spearId}}));
+    const auto &art = mm8PaperdollFaces()[0];
+    const Pointi origin = executablePaperdollPoint(0x4F7858);
+    const DrawnQuad supported = paperdollQuad(art.twoHandedLeftArm, origin + executablePaperdollPoint(0x4F8320 + 8 * art.model));
+    const DrawnQuad unsupported = paperdollQuad(art.freeLeftArm, origin + executablePaperdollPoint(0x4F8300 + 8 * art.model));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), fixed ? supported : unsupported);
+        EXPECT_FALSE(quads.back().contains(fixed ? unsupported : supported));
+    }
+    test.stopTaping();
 }
 
 GAME_TEST(MM8PaperdollNative, EquippingATwoHandedWeaponFromTheCursorReplacesTheShield) {

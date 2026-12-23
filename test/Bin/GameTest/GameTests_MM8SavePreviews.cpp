@@ -343,10 +343,14 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
     ASSERT_FALSE(ufs->exists("saves/autosave.mm8"));
     PanelTapes panel(tapes);
 
-    {
-        // A load panel with no saves shows no rows and no header, and Load does nothing.
-        auto screens = tapes.screen();
-        auto menus = tapes.custom([] { return GetCurrentMenuID(); });
+    const auto screens = tapes.screen();
+    const auto menus = tapes.custom([] { return GetCurrentMenuID(); });
+    auto &fix = engine->config->gameplay.FixMM8SaveMenuHover;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
         test.startTaping();
         game.tick();
         game.pressGuiButton("MainMenu_LoadGame");
@@ -362,17 +366,17 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
         game.tick(2); // The pressed Cancel queues Escape as it draws, and the next update leaves the panel.
         test.stopTaping();
         const auto [drawn, titles, quads] = panel.take();
-        EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_LOADGAME, SCREEN_GAME));
-        EXPECT_EQ(menus, tape(MENU_MAIN, MENU_SAVELOAD, MENU_MAIN));
         EXPECT_TRUE(shownRows(drawn).empty());
         const std::string &island = pMapTable->pInfos[pMapTable->GetMapInfo("out01.odm")].name;
         EXPECT_FALSE(titles.flatten().contains([&](const DrawnLine &line) { return line.text == island || line.text.ends_with(" 1172"); }));
         EXPECT_FALSE(quads.flatten().contains(DrawnQuad{"", {324, 200}}));
-        EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"bt_loadh", {345, 384}}));
+        EXPECT_EQ(quads.flatten().contains(DrawnQuad{"bt_loadh", {345, 384}}), fixed);
         EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"bt_loadd", {345, 384}}));
         expectPanelImages(quads, false);
         EXPECT_EQ(thumbY(quads), tape(225));
     }
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_LOADGAME, SCREEN_GAME, SCREEN_LOADGAME, SCREEN_GAME));
+    EXPECT_EQ(menus, tape(MENU_MAIN, MENU_SAVELOAD, MENU_MAIN, MENU_SAVELOAD, MENU_MAIN));
 
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));

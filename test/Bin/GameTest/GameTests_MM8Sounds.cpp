@@ -127,33 +127,42 @@ static AccessibleVector<SoundId> pageTurns(const TestMultiTape<SoundId> &sounds)
 
 GAME_TEST(MM8Sounds, ControlsSlidersPlayNativePreviewCues) {
     // The Controls sliders requested three MM7 sounds that MM8 could not play.
-    createClassProfileHero(game);
-    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(2); // The game stops before the menu draws.
-    ASSERT_EQ(current_screen_type, SCREEN_MENU);
-    game.pressGuiButton("GameMenu_Controls");
-    game.tick(2); // The menu handles the queued click after presenting.
-    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    auto &fix = engine->config->gameplay.FixMM8VolumePreviewSounds;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2); // The game stops before the menu draws.
+        ASSERT_EQ(current_screen_type, SCREEN_MENU);
+        game.pressGuiButton("GameMenu_Controls");
+        game.tick(2); // The menu handles the queued click after presenting.
+        ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
 
-    auto sounds = tapes.sounds();
-    auto music = tapes.config(engine->config->settings.MusicLevel);
-    auto effects = tapes.config(engine->config->settings.SoundLevel);
-    auto voice = tapes.config(engine->config->settings.VoiceLevel);
-    test.startTaping();
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_LEFT, {360, 282});
-    game.tick(2); // The Controls screen applies the queued slider action after drawing.
-    EXPECT_EQ(music.back(), 0);
-    EXPECT_FALSE(sounds.flatten().contains(SoundId(150)));
-    for (int y : {282, 212, 352}) {
-        game.pressAndReleaseButton(BUTTON_LEFT, {500, y});
-        game.tick(2); // Each slider change is queued until after the current frame.
+        auto sounds = tapes.sounds();
+        auto music = tapes.config(engine->config->settings.MusicLevel);
+        auto effects = tapes.config(engine->config->settings.SoundLevel);
+        auto voice = tapes.config(engine->config->settings.VoiceLevel);
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, {360, 282});
+        game.tick(2); // The Controls screen applies the queued slider action after drawing.
+        EXPECT_EQ(music.back(), 0);
+        EXPECT_FALSE(sounds.flatten().contains(SoundId(150)));
+        for (int y : {282, 212, 352}) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {500, y});
+            game.tick(2); // Each slider change is queued until after the current frame.
+        }
+        EXPECT_EQ(music.back(), 7);
+        EXPECT_EQ(effects.back(), 7);
+        EXPECT_EQ(voice.back(), 7);
+        EXPECT_EQ(sounds.flatten(), fixed ? tape(SoundId(150), SoundId(151), SoundId(5782)) : AccessibleVector<SoundId>());
+        test.stopTaping();
     }
-    EXPECT_EQ(music.back(), 7);
-    EXPECT_EQ(effects.back(), 7);
-    EXPECT_EQ(voice.back(), 7);
-    EXPECT_EQ(sounds.flatten(), tape(SoundId(150), SoundId(151), SoundId(5782)));
 }
 
 static AccessibleVector<SoundId> questChimes(const TestMultiTape<SoundId> &sounds) {

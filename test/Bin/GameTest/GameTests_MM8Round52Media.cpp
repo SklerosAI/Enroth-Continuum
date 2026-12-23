@@ -314,10 +314,13 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
     // The winner certificate was already drawn and saved while the ending movie was still playing.
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     const QuestBit ended = static_cast<QuestBit>(228); // Ravenshore's arrival script sets it right before the certificate.
-    enum class Exit { Escape, End };
-    for (Exit exit : {Exit::Escape, Exit::End}) {
-        SCOPED_TRACE(static_cast<int>(exit));
-        test.prepareForNextTest(); // A call tape can only be created once between resets.
+    auto &fix = engine->config->gameplay.FixMM8EndingCertificateOrder;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (const auto &[fixed, skip] : {std::pair{true, true}, std::pair{true, false}, std::pair{false, true}}) {
+        SCOPED_TRACE(fmt::format("fixed={} skip={}", fixed, skip));
+        test.prepareForNextTest();
+        fix.setValue(fixed);
         const auto playTheEnding = [&] {
             createClassProfileHero(game);
             engine->config->debug.NoVideo.setValue(false);
@@ -336,9 +339,9 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             game.tick();
             game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
             ASSERT_EQ(endingScene(), std::tuple(SCREEN_VIDEO, true, true));
-            EXPECT_EQ(certificate, tape(false));
-            EXPECT_FALSE(text.flatten().contains(heading));
-            if (exit == Exit::Escape) {
+            EXPECT_EQ(certificate, fixed ? tape(false) : tape(false, true));
+            EXPECT_EQ(text.flatten().contains(heading), !fixed);
+            if (skip) {
                 game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game.tick();
             } else {

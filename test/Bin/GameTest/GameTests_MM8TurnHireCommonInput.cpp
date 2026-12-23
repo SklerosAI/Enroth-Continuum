@@ -178,23 +178,32 @@ int streetSurface() {
 
 GAME_TEST(MM8TurnHireCommonInput, StreetDialogueUsesThePlaceholderForAnEmptyNativePortrait) {
     // A street NPC with Pic 1 requested a portrait absent from MM8's archives.
-    namespace h = native_hire_input;
-    ASSERT_NO_FATAL_FAILURE(h::owner::create(game));
-    const int actor = h::streetSurface();
-    ASSERT_EQ(pNPCStats->pNPCData[h::recruitNpc].portraitId, 1);
-    game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(180, 0, 0), 0);
-    auto screens = tapes.screen();
-    auto textures = tapes.hudTextures();
-    auto speaker = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : -1; });
-    test.startTaping();
-    game.tick();
-    game.pointMouseAtActor(actor);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_NPC_DIALOGUE));
-    EXPECT_EQ(speaker, tape(-1, h::recruitNpc));
-    EXPECT_CONTAINS(textures.flatten(), "pending");
-    EXPECT_FALSE(textures.flatten().contains("npc0001"));
+    auto &portraitFallback = engine->config->gameplay.FixMM8MissingPortraitFallbacks;
+    const bool initial = portraitFallback.value();
+    ScopeGuard restoreFix([&] { portraitFallback.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        portraitFallback.setValue(fixed);
+        namespace h = native_hire_input;
+        ASSERT_NO_FATAL_FAILURE(h::owner::create(game));
+        const int actor = h::streetSurface();
+        ASSERT_EQ(pNPCStats->pNPCData[h::recruitNpc].portraitId, 1);
+        game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(180, 0, 0), 0);
+        auto screens = tapes.screen();
+        auto textures = tapes.hudTextures();
+        auto speaker = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : -1; });
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_NPC_DIALOGUE));
+        EXPECT_EQ(speaker, tape(-1, h::recruitNpc));
+        EXPECT_CONTAINS(textures.flatten(), fixed ? "pending" : "npc0001");
+        EXPECT_FALSE(textures.flatten().contains(fixed ? "npc0001" : "pending"));
+        test.stopTaping();
+    }
 }
 
 GAME_TEST(MM8TurnHireCommonInput, NativeInnActualHireEndsTurnModeBeforeJoiningOrFullRefusal) {

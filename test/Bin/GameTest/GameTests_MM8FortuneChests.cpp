@@ -922,15 +922,19 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
     using artifact_minimap_test::checkCorpse;
     using artifact_minimap_test::hasArtifact;
     using artifact_minimap_test::hasTierSixMarker;
-    for (bool modOn : {false, true}) {
-        SCOPED_TRACE(modOn);
+    auto &potential = engine->config->gameplay.FixPotentialArtifactMinimap;
+    const bool initial = potential.value();
+    ScopeGuard restoreFix([&] { potential.setValue(initial); });
+    for (const auto &[modOn, fixed] : {std::pair{false, true}, std::pair{true, true}, std::pair{true, false}}) {
+        SCOPED_TRACE(fmt::format("modOn={} fixed={}", modOn, fixed));
         test.prepareForNextTest();
+        potential.setValue(fixed);
         MM8AllArtifactsFlag mod(modOn);
         engine->config->debug.NoDamage.setValue(true);
         createClassProfileHero(game);
         ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
         const auto lines = tapes.lineSegments();
-        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, lines, static_cast<MonsterId>(4), ITEM_RELIC_PHYNAXIAN_CROWN, modOn));
+        ASSERT_NO_FATAL_FAILURE(checkCorpse(game, test, tapes, lines, static_cast<MonsterId>(4), ITEM_RELIC_PHYNAXIAN_CROWN, modOn, fixed));
 
         ASSERT_TRUE(vChests[0].position);
         const Vec3f position = *vChests[0].position;
@@ -952,8 +956,12 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
         const auto window = tapes.custom(chestWindow);
         test.startTaping();
         game.tick();
-        EXPECT_EQ(marker.back(), modOn);
-        EXPECT_EQ(artifactDotAt(lines.back(), position), modOn ? std::optional(colorTable.Lilac) : std::nullopt);
+        EXPECT_EQ(marker.back(), modOn && fixed);
+        if (modOn && fixed) {
+            EXPECT_EQ(artifactDotAt(lines.back(), position), colorTable.Lilac);
+        } else {
+            EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);
+        }
 
         game.pointMouseAtFace(3391);
         game.pressAndReleaseButton(BUTTON_LEFT);
@@ -962,7 +970,7 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsPotentialArtifactsInLilac) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
         EXPECT_EQ(window, tape(-1, 0, -1));
-        EXPECT_EQ(marker, modOn ? tape(true, false) : tape(false));
+        EXPECT_EQ(marker, modOn && fixed ? tape(true, false) : tape(false));
         EXPECT_EQ(artifactDotAt(lines.back(), position), modOn && artifact.back() ? std::optional(ui_game_minimap_artifact_color) : std::nullopt);
     }
 }

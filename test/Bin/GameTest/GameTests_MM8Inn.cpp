@@ -413,20 +413,54 @@ GAME_TEST(MM8Inn, DoubleClickOpensTheRetainedRecordWithoutHiringIt) {
 
 GAME_TEST(MM8Inn, RetainedBiographyDrawsOneLineBreakForCrLf) {
     // Windows line endings inserted an extra blank row into a retained recruit's biography.
-    ASSERT_NO_FATAL_FAILURE(enterInspectionFixture(game, false, "\r\n"));
-    auto text = tapes.drawnTexts();
-    auto biography = tapes.custom([] { return pParty->pCharacters.rosterAt(1).mm8Biography.starts_with("History row 00\r\n"); });
-    test.startTaping();
-    game.tick();
-    game.pressGuiButton("MM8Inspect_Biography");
-    game.tick();
-    std::vector<std::string> rows;
-    for (const auto &line : text.back())
-        if (line.position.x == 16 && line.position.y >= 64 && line.position.y < 326)
-            rows.push_back(line.text);
-    ASSERT_GE(rows.size(), 3u);
-    EXPECT_EQ((std::vector<std::string>{rows[0], rows[1], rows[2]}), tape<std::string>("History row 00", "History row 01", "History row 02"));
-    EXPECT_EQ(biography, tape(true));
+    auto &fix = engine->config->gameplay.FixMM8BiographyLineBreaks;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(enterInspectionFixture(game, false, "\r\n"));
+        auto text = tapes.drawnTexts();
+        auto biography = tapes.custom([] { return pParty->pCharacters.rosterAt(1).mm8Biography.starts_with("History row 00\r\n"); });
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("MM8Inspect_Biography");
+        game.tick();
+        std::vector<std::string> rows;
+        for (const auto &line : text.back())
+            if (line.position.x == 16 && line.position.y >= 64 && line.position.y < 326)
+                rows.push_back(line.text);
+        ASSERT_GE(rows.size(), 3u);
+        EXPECT_EQ((std::vector<std::string>{rows[0], rows[1], rows[2]}),
+            fixed ? tape<std::string>("History row 00", "History row 01", "History row 02") : tape<std::string>("History row 00", "", "History row 01"));
+        EXPECT_EQ(biography, tape(true));
+        test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8Inn, ExitButtonHighlightsWhenHovered) {
+    // The Inn exit did not highlight when hovered.
+    createHero(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    auto &fix = engine->config->gameplay.FixMM8InnButtonHover;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        fix.setValue(fixed);
+        game.moveMouse({0, 0});
+        test.startTaping();
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but24u", {520, 450}}));
+        game.hoverGuiButton("MM8Inn_Exit");
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{fixed ? "but24h" : "but24u", {520, 450}}));
+        test.stopTaping();
+    }
+    EXPECT_EQ(screen, tape(SCREEN_HOUSE));
 }
 
 GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventoriesAndSelection) {

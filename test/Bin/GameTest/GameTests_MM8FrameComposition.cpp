@@ -32,6 +32,7 @@
 
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr Recti nativeCanvas(0, 0, 640, 480);
 static constexpr Recti nativeQuestPaper(90, 90, 360, 300);
@@ -341,6 +342,30 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedNamesAndWindows1252BytesFitTheSkillsH
     }
 }
 
+GAME_TEST(MM8FrameComposition, NewGameSelectsMM8InterfaceResources) {
+    // MM8's shared interface inherited exit and NPC scroll art absent from its archives.
+    auto &fix = engine->config->gameplay.FixMM8InterfaceResources;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        const auto icons = tapes.custom([] {
+            const auto name = [](GraphicsImage *image) { return image ? image->name() : std::string(); };
+            return std::array{name(ui_exit_cancel_button_background), name(ui_btn_npc_left), name(ui_btn_npc_right)};
+        });
+        auto screens = tapes.screen();
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+        EXPECT_EQ(icons.back(), fixed ? (std::array<std::string, 3>{"but24u", "", ""}) :
+            (std::array<std::string, 3>{"ib-bcu-a", "ib-npcld-a", "ib-npcrd-a"}));
+        EXPECT_CONTAINS(screens, SCREEN_PARTY_CREATION);
+        test.stopTaping();
+    }
+}
+
 GAME_TEST(MM8LocalizedLayout, WidestShippedItemNamesFitTheHoverAndItemTitle) {
     // The widest identified and unidentified table fields fit their HUD hints, and the identified title also fits its popup.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
@@ -356,7 +381,9 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedItemNamesFitTheHoverAndItemTitle) {
     auto bounds = tapes.textBounds();
     test.startTaping();
     game.tick();
-    ASSERT_TRUE(engine->config->gameplay.FixMM8ItemPopupBounds.value());
+    auto &fix = engine->config->gameplay.FixMM8ItemPopupBounds;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
     constexpr Pointi cell(10, 0);
     constexpr Pointi cursor(342, 48);
     for (const auto &[id, expected, pixels] : {std::tuple(identified, std::string_view(knownName), 227),
@@ -374,20 +401,24 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedItemNamesFitTheHoverAndItemTitle) {
         EXPECT_EQ(hover->bounds.w, pixels);
         EXPECT_TRUE(nativeStatusField.contains(hover->bounds));
         if (id == identified) {
-            game.pressButton(BUTTON_RIGHT, cursor);
-            game.tick();
-            const auto title = std::ranges::find_if(bounds.back(), [expected](const DrawnTextBounds &entry) {
-                return entry.text == expected && entry.frame.w == 348;
-            });
-            EXPECT_TRUE(title != bounds.back().end());
-            if (title != bounds.back().end()) {
-                EXPECT_EQ(title->bounds.w, 257);
-                EXPECT_EQ(title->frame.x, 12);
-                EXPECT_TRUE(title->frame.contains(title->bounds));
-                EXPECT_TRUE(nativeCanvas.contains(title->frame));
+            for (bool fixed : {true, false}) {
+                SCOPED_TRACE(fixed);
+                fix.setValue(fixed);
+                game.pressButton(BUTTON_RIGHT, cursor);
+                game.tick();
+                const auto title = std::ranges::find_if(bounds.back(), [expected](const DrawnTextBounds &entry) {
+                    return entry.text == expected && entry.frame.w == 348;
+                });
+                EXPECT_TRUE(title != bounds.back().end());
+                if (title != bounds.back().end()) {
+                    EXPECT_EQ(title->bounds.w, 257);
+                    EXPECT_EQ(title->frame.x, fixed ? 12 : -60);
+                    EXPECT_TRUE(title->frame.contains(title->bounds));
+                    EXPECT_EQ(nativeCanvas.contains(title->frame), fixed);
+                }
+                game.releaseButton(BUTTON_RIGHT);
+                game.tick();
             }
-            game.releaseButton(BUTTON_RIGHT);
-            game.tick();
         }
     }
 }
@@ -427,56 +458,64 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedTopicTitleWrapsInsideTheHousePanel) {
 
 GAME_TEST(MM8LocalizedLayout, WidestShippedStatusEventFitsItsNativeSingleLine) {
     // The Ancient Troll Home's status line is wider than the native field when the full string is drawn.
-    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
-    auto *resources = engine->resources();
-    const auto events = EvtProgram::load(resources->eventsData("d43.evt"), GameTitle::MM8);
-    const auto &instruction = events.instruction(10, 11);
-    ASSERT_EQ(instruction.opcode, EVENT_StatusText);
-    ASSERT_EQ(instruction.data.text_id, 30u);
-    const Blob strings = resources->eventsData("d43.str");
-    auto message = strings.str();
-    for (unsigned int i = 0; i < instruction.data.text_id; ++i) {
-        const size_t separator = message.find('\0');
-        ASSERT_NE(separator, std::string_view::npos);
-        message.remove_prefix(separator + 1);
-    }
-    message = message.substr(0, message.find('\0'));
-    const std::string shipped = trimRemoveQuotes(std::string(message));
-    ASSERT_EQ(shipped.size(), 63u);
-    ASSERT_EQ(assets->pFontLucida->GetLineWidth(shipped), 456);
-    ASSERT_TRUE(engine->config->gameplay.FixMM8StatusTextWidth.value());
-
-    const MapId woods = pMapTable->GetMapInfo("out07.odm");
-    const MapId home = pMapTable->GetMapInfo("d43.blv");
-    game.teleportTo(woods, Vec3f(-20346, 480, 187), 0); // Shipped arrival from the d43 exit.
-    game.goToGame();
-    pParty->_questBits.set(static_cast<QuestBit>(68)); // Declared homeland search offer.
-    auto found = tapes.questBit(static_cast<QuestBit>(69));
-    auto text = tapes.textBounds();
-    test.startTaping();
-    game.tick();
-    useDungeonFace(game, 504);
-    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
-    finishDungeonTransition(game, home);
-    int defeated = 0;
-    for (Actor &actor : pActors) {
-        const int id = std::to_underlying(actor.monsterInfo.id);
-        if (88 <= id && id <= 90 && !actor.IsNotAlive()) {
-            actor.hp = 0;
-            Actor::Die(actor.id); // Declared Thunder Lizard deaths.
-            ++defeated;
+    auto &fix = engine->config->gameplay.FixMM8StatusTextWidth;
+    const bool initial = fix.value();
+    ScopeGuard restoreFix([&] { fix.setValue(initial); });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+        auto *resources = engine->resources();
+        const auto events = EvtProgram::load(resources->eventsData("d43.evt"), GameTitle::MM8);
+        const auto &instruction = events.instruction(10, 11);
+        ASSERT_EQ(instruction.opcode, EVENT_StatusText);
+        ASSERT_EQ(instruction.data.text_id, 30u);
+        const Blob strings = resources->eventsData("d43.str");
+        auto message = strings.str();
+        for (unsigned int i = 0; i < instruction.data.text_id; ++i) {
+            const size_t separator = message.find('\0');
+            ASSERT_NE(separator, std::string_view::npos);
+            message.remove_prefix(separator + 1);
         }
+        message = message.substr(0, message.find('\0'));
+        const std::string shipped = trimRemoveQuotes(std::string(message));
+        ASSERT_EQ(shipped.size(), 63u);
+        ASSERT_EQ(assets->pFontLucida->GetLineWidth(shipped), 456);
+
+        const MapId woods = pMapTable->GetMapInfo("out07.odm");
+        const MapId home = pMapTable->GetMapInfo("d43.blv");
+        game.teleportTo(woods, Vec3f(-20346, 480, 187), 0); // Shipped arrival from the d43 exit.
+        game.goToGame();
+        pParty->_questBits.set(static_cast<QuestBit>(68)); // Declared homeland search offer.
+        auto found = tapes.questBit(static_cast<QuestBit>(69));
+        auto text = tapes.textBounds();
+        test.startTaping();
+        game.tick();
+        useDungeonFace(game, 504);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, home);
+        int defeated = 0;
+        for (Actor &actor : pActors) {
+            const int id = std::to_underlying(actor.monsterInfo.id);
+            if (88 <= id && id <= 90 && !actor.IsNotAlive()) {
+                actor.hp = 0;
+                Actor::Die(actor.id); // Declared Thunder Lizard deaths.
+                ++defeated;
+            }
+        }
+        ASSERT_GT(defeated, 0);
+        useDungeonFace(game, 501);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, woods);
+        EXPECT_EQ(found, tape(false, true));
+        const auto line = std::ranges::find_if(text.back(), [&](const DrawnTextBounds &entry) {
+            return entry.bounds.y == 369 && shipped.starts_with(entry.text);
+        });
+        ASSERT_TRUE(line != text.back().end());
+        EXPECT_EQ(line->text, fixed ? shipped.substr(0, 62) : shipped);
+        EXPECT_EQ(line->bounds.w, fixed ? 447 : 456);
+        EXPECT_EQ(nativeStatusField.contains(line->bounds), fixed);
+        test.stopTaping();
     }
-    ASSERT_GT(defeated, 0);
-    useDungeonFace(game, 501);
-    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
-    finishDungeonTransition(game, woods);
-    EXPECT_EQ(found, tape(false, true));
-    const auto line = std::ranges::find_if(text.back(), [&](const DrawnTextBounds &entry) {
-        return entry.bounds.y == 369 && shipped.starts_with(entry.text);
-    });
-    ASSERT_TRUE(line != text.back().end());
-    EXPECT_TRUE(line->text == shipped.substr(0, 62));
-    EXPECT_EQ(line->bounds, Recti(12, 369, 447, 17));
-    EXPECT_TRUE(nativeStatusField.contains(line->bounds));
 }

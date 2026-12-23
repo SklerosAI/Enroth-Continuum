@@ -34,6 +34,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 
+#include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
@@ -278,6 +279,41 @@ static void saveOriginalCampaignAsNewSlot(EngineController &game) {
         game.tick();
 }
 
+static void checkImportedRecord(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const MM8SaveEnvelope &original) {
+    // The leader's panel text and paperdoll come from the imported body after loading through the menu.
+    const MM8PartyRecord party(original.read("party.bin"));
+    const MM8CharacterRecord leader = party.character(party.activeRosterIndexes().front());
+    const auto &face = mm8PaperdollFaces().at(leader.face());
+    ASSERT_TRUE(face.suppliedBody);
+    const std::string body = "/" + ascii::toLower(face.model == 4 ? face.background : face.body);
+    auto screens = tapes.screen();
+    auto text = tapes.drawnTexts();
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(screens.back(), SCREEN_CHARACTERS);
+    for (const auto &[tab, background] : {std::pair{"Stats", "fr_stats"}, std::pair{"Skills", "fr_skill"},
+                                        std::pair{"Inventory", "fr_inven"}, std::pair{"Awards", "fr_award"}}) {
+        SCOPED_TRACE(tab);
+        game.pressGuiButton(fmt::format("CharacterWindow_{}", tab));
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{background, {0, 23}}));
+        if (std::string_view(tab) == "Stats") {
+            EXPECT_TRUE(text.back().contains([&](const DrawnText &line) { return line.text.find(leader.name()) != std::string::npos; }))
+                << "Stats did not draw the imported leader's name";
+        }
+        if (std::string_view(tab) == "Inventory") {
+            EXPECT_TRUE(quads.back().contains([&](const DrawnQuad &quad) { return quad.texture.ends_with(body); }))
+                << "Inventory did not draw the imported leader's body";
+        }
+    }
+    test.stopTaping();
+}
+
 static void exerciseOriginalSave(EngineController &game, TestController &test, CommonTapeRecorder &tapes, GameTitle title, std::string_view name) {
     const char *setting = title == GameTitle::MM8 ? "ENROTH_MM8_NATIVE_SAVE_DIR" : "ENROTH_MM7_NATIVE_SAVE_DIR";
     const char *directory = std::getenv(setting);
@@ -412,6 +448,7 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
         const CivilTime date = Time::fromTicks(partyCalendar).toCivilTime();
         EXPECT_CONTAINS(preview.flatten(), fmt::format("{} {}:{:02} {}\n{} {} {}", localization->dayName(date.dayOfWeek - 1),
             date.hourAmPm, date.minute, localization->amPm(date.isPm), date.day, localization->monthName(date.month - 1), date.year));
+        ASSERT_NO_FATAL_FAILURE(checkImportedRecord(game, test, tapes, originalPacket));
     }
 }
 

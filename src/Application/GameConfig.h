@@ -705,10 +705,11 @@ class GameConfig : public Config {
             "table in MM6.exe, where Expert Static Charge costs 2 spell points and its description says 1."};
 
         Bool FixItemGeneration = {this, "fix_item_generation", true,
-            "MM6 and MM8 only. Correct the first-candidate bias in random item selection. In MM8 this covers typed items, "
-            "ANY-item requests and standard enchantments. With this off, the first candidate gains a chance even when "
-            "its weight is zero and the last positive-weight candidate loses one. MM8 typed zero-total pools and "
-            "special-enchantment choices keep their native rules in either setting."};
+            "MM6 and MM8 only. Correct the first-candidate bias in random item selection. MM8 applies this to typed "
+            "items. Its ANY-item and standard-enchantment choices keep their native odds but never pick a candidate "
+            "with zero weight. With this off, the first candidate gains one chance and the last loses one, including "
+            "zero-weight matches. MM8 typed zero-total pools and special-enchantment choices keep their native rules "
+            "in either setting."};
 
         Bool FixMM8ClubsGeneration = {this, "fix_mm8_clubs_generation", true,
             "MM8 only. Club treasure is picked from the items tagged as clubs, as the GrayFace patch does. "

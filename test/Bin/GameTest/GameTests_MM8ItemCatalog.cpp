@@ -439,7 +439,7 @@ GAME_TEST(MM8ItemCatalog, NativeTemplatesClassificationAndGenerationFamiliesUseO
                             int cumulative = 0;
                             for (int id : pool) {
                                 cumulative += refs[id].weights[tier - 1];
-                                if (cumulative >= raw + (fixed ? 1 : 0)) {
+                                if (cumulative >= (fixed ? (family ? raw + 1 : std::max(raw, 1)) : raw)) {
                                     expected = id;
                                     break;
                                 }

@@ -325,7 +325,8 @@ GAME_TEST(MM8ItemLifecycle, NativeWandMaximumWrapsButLateInvalidDefinitionAndRes
         random.bounds.clear();
         random.value = 0;
         table->items[static_cast<ItemId>(1)].type = ITEM_TYPE_INVALID;
-        table->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1] = 1;
+        table->items[static_cast<ItemId>(1)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1] = 1;
+        table->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1] = 2;
         EXPECT_THROW(pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &current), Exception);
         EXPECT_EQ(bytesOf(*current.mm8RawRecord), bytesOf(original));
         EXPECT_EQ(current.itemId, ITEM_NULL);
@@ -670,7 +671,7 @@ GAME_TEST(MM8ItemLifecycle, DeclaredZeroWeightPoolsReachTheRealFactoryWhileAnyKe
         ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
         Item item;
         pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, &item);
-        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, previous ? 138 : 137));
+        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137)); // ANY retains its separate artifact-prefix draw.
         EXPECT_EQ(random.bounds, (std::vector<int>{100, 35}));
         EXPECT_TRUE(random.consumed());
     });
@@ -780,17 +781,17 @@ GAME_TEST(MM8ItemLifecycle, OwnedAnyEndpointsKeepTheArtifactRollBeforeTheNativeR
     game.runGameRoutine([&] {
         ASSERT_EQ(pItemTable->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1], 446);
         ASSERT_EQ(pItemTable->items[static_cast<ItemId>(1)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1], 5);
-        constexpr std::array cases = {std::tuple{0, 1, 1}, std::tuple{4, 1, 1}, std::tuple{5, 1, 6}, std::tuple{6, 6, 6}, std::tuple{445, 369, 369}};
+        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {4, 1}, {5, 1}, {6, 6}, {445, 369}}};
         for (bool fixed : {false, true}) {
             SCOPED_TRACE(fixed);
             engine->config->gameplay.FixItemGeneration.setValue(fixed);
-            for (const auto &[raw, native, corrected] : cases) {
+            for (const auto &[raw, native] : cases) {
                 SCOPED_TRACE(raw);
                 typed_generation_test::Random random({{100, 99}, {446, raw}});
                 ScopedRollback<RandomEngine *> guard(&grng, &random);
                 Item item;
                 pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &item);
-                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, fixed ? corrected : native));
+                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, native));
                 EXPECT_EQ(random.bounds, (std::vector<int>{100, 446}));
                 EXPECT_TRUE(random.consumed());
             }
@@ -806,11 +807,11 @@ GAME_TEST(MM8ItemLifecycle, StandardEnchantmentEndpointsKeepTheFirstNativeAttrib
         ASSERT_EQ(pItemTable->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING], 205);
         ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING], 10);
         ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING], 10);
-        constexpr std::array cases = {std::tuple{0, 1, 1}, std::tuple{9, 1, 1}, std::tuple{10, 1, 2}, std::tuple{11, 2, 2}, std::tuple{204, 21, 21}};
+        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {9, 1}, {10, 1}, {11, 2}, {204, 21}}};
         for (bool fixed : {false, true}) {
             SCOPED_TRACE(fixed);
             engine->config->gameplay.FixItemGeneration.setValue(fixed);
-            for (const auto &[raw, native, corrected] : cases) {
+            for (const auto &[raw, standard] : cases) {
                 SCOPED_TRACE(raw);
                 typed_generation_test::Random random({{35, 0}, {100, 0}, {205, raw}, {5, 0}});
                 ScopedRollback<RandomEngine *> guard(&grng, &random);
@@ -818,7 +819,7 @@ GAME_TEST(MM8ItemLifecycle, StandardEnchantmentEndpointsKeepTheFirstNativeAttrib
                 pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
                 ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
                 const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
-                EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), static_cast<uint32_t>(fixed ? corrected : native));
+                EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), static_cast<uint32_t>(standard));
                 EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), 1u);
                 EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), 0u);
                 EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 205, 5}));
@@ -898,10 +899,6 @@ GAME_TEST(MM8ItemLifecycle, OwnedSpecialCatalogFrontierUsesOnlyTheNativeSeventyO
 }
 
 GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmentBoundaryToItsRetainedOwner) {
-    // With the fix disabled, creation keeps the native enchantment at the first positive cumulative boundary.
-    const bool initial = engine->config->gameplay.FixItemGeneration.value();
-    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(initial));
-    engine->config->gameplay.FixItemGeneration.setValue(false);
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
@@ -976,7 +973,7 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmen
         EXPECT_NE(item[5] & 1u, 0u);
         if (item[0] == 137 || item[0] == 138) {
             EXPECT_EQ(item[0], 137u);
-            EXPECT_EQ(item[1], 1u);
+            EXPECT_EQ(item[1], 1u); // Native raw10/205 gives Might. The old one-based boundary gave Intellect.
             EXPECT_EQ(item[2], 1u);
             EXPECT_EQ(item[3], 0u);
         }
@@ -2576,7 +2573,7 @@ GAME_TEST(MM8ItemLifecycle, NativeDownstreamChanceAndEnchantmentFiltersUseEveryC
                         for (int raw : choices) {
                             int enchantment = 0;
                             if (route) {
-                                const int target = raw + 1;
+                                const int target = route == 2 ? raw + 1 : std::max(raw, 1);
                                 for (const auto &[id, cumulative] : pool) {
                                     enchantment = id;
                                     if (cumulative >= target)

@@ -1087,10 +1087,12 @@ and artifact controls supply their separate owners. This closes ITEM-01 catalog 
 stream parity, producer quantities and acquisition remain separate requirements.
 
 S17 affects typed positive-total selection. A nonempty typed zero-total pool selects its first match without a
-choice draw in either setting. An empty typed pool falls back to native item 1. By owner decision B93,
-`gameplay.fix_item_generation` also adds one to the ANY-item and standard-enchantment choice rolls. The enabled
-setting skips zero-weight candidates in both pools. With the flag off, native roll zero can select the first
-item or attribute even if it has zero weight. Special-enchantment selection remains one-based in both settings.
+choice draw in either setting. An empty typed pool falls back to native item 1. The ANY-item and
+standard-enchantment selectors compare their raw remainder against inclusive cumulative weights, so only roll zero
+can land on a zero-weight candidate, the first one, when its weight is zero. By owner decision B93, the enabled
+`gameplay.fix_item_generation` moves that roll to the first positive-weight candidate. Every other roll keeps its
+native result and both selectors keep their draw count. With the flag off, roll zero selects the first item or
+attribute even if it has zero weight. Special-enchantment selection remains one-based in both settings.
 
 The original loader reads all 72 special-enchantment definitions but limits random generation to the first 71.
 The factory applies that generation limit under both settings and leaves the last definition loaded for authored

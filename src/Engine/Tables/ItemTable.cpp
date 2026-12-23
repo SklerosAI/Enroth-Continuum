@@ -1,5 +1,6 @@
 #include "ItemTable.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -410,6 +411,22 @@ void ItemTable::LoadItemSizes() {
     }
 }
 
+/**
+ * Turns the remainder of an ANY-item or standard-enchantment draw into the threshold that the first candidate's
+ * inclusive cumulative weight has to reach.
+ *
+ * @param raw                           Remainder of the draw, from zero to the weight total minus one.
+ * @param isMM8                         Whether MM8 rules apply. MM6 and MM7 add one to the remainder.
+ * @param fixedMM8Weights               Whether `gameplay.fix_item_generation` is on for MM8.
+ * @return                              Threshold for the cumulative weight.
+ */
+static int weightedChoiceThreshold(int raw, bool isMM8, bool fixedMM8Weights) {
+    if (!isMM8)
+        return raw + 1;
+    // A raw remainder can land on a zero-weight candidate only when it is zero and the leading weights are zero.
+    return fixedMM8Weights ? std::max(raw, 1) : raw;
+}
+
 static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel, RandomItemType uTreasureType,
                                Item *outItem, bool forceMM8Enchantment) {
     auto &items = table->items;
@@ -512,8 +529,8 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
 
         // Otherwise try to spawn any random item.
         // MM8 native 0x4555D2 compares the raw remainder against inclusive cumulative weights.
-        int randomWeight = grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]) +
-            (!isMM8 || fixedMM8Weights ? 1 : 0);
+        int randomWeight = weightedChoiceThreshold(grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]),
+                                                   isMM8, fixedMM8Weights);
         for (ItemId itemId : allSpawnableItems()) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {
@@ -567,8 +584,8 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
             }
             if (bonusChanceRoll < standardEnchantmentChanceForEquipment[treasureLevel]) {
                 // MM8 native 0x455761 keeps the raw remainder. The later special-enchantment choice adds one.
-                int enchantmentChanceSumRoll = grng->random(standardEnchantmentChanceSumByItemType[outItem->type()]) +
-                    (!isMM8 || fixedMM8Weights ? 1 : 0);
+                int enchantmentChanceSumRoll = weightedChoiceThreshold(
+                    grng->random(standardEnchantmentChanceSumByItemType[outItem->type()]), isMM8, fixedMM8Weights);
                 int currentEnchantmentChancesSum = 0;
                 if (isMM8) {
                     // Native 0x455775 selects the first attribute even when the remainder and its weight are zero.

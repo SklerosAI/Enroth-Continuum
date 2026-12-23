@@ -1013,9 +1013,13 @@ GAME_TEST(MM8DungeonTravel, TrollHomeIsFoundByWalkingOutWithEveryThunderLizardDe
     // The Ancient Troll Home's door marked the home found before the party went in, so walking out with every Thunder
     // Lizard dead never told the party that the home was cleared.
     const QuestBit found = static_cast<QuestBit>(69);
+    const QuestBit searchStarted = static_cast<QuestBit>(68);
+    const QuestBit questFeedback = static_cast<QuestBit>(225);
+    const AwardId promoted = static_cast<AwardId>(21);
+    const AwardId honorary = static_cast<AwardId>(22);
     constexpr int entrance = 504; // Murmurwoods' door into the home.
     constexpr int wayOut = 501;
-    constexpr int clearedCheck = 10; // The home's leave script.
+    constexpr int clearedText = 30;
     const auto isLivingLizard = [](Actor &actor) {
         const int monster = std::to_underlying(actor.monsterInfo.id);
         return monster >= 88 && monster <= 90 && !actor.IsNotAlive(); // Thunder Lizard A to C.
@@ -1034,52 +1038,68 @@ GAME_TEST(MM8DungeonTravel, TrollHomeIsFoundByWalkingOutWithEveryThunderLizardDe
         const auto arrivals = nativeDungeonArrivals();
         const MapId woods = pMapTable->GetMapInfo("out07.odm");
         const MapId home = pMapTable->GetMapInfo("d43.blv");
-        loadDungeonSource(game, home, arrivals);
-        ASSERT_TRUE(std::ranges::any_of(pActors, isLivingLizard));
-        const auto &leave = engine->_localEventMap.function(clearedCheck);
-        const auto text = std::ranges::find(leave, EVENT_StatusText, &EvtInstruction::opcode);
-        ASSERT_NE(text, leave.end());
-        const std::string message = engine->_levelStrings.at(text->data.text_id);
-        const DungeonFaceInput exitInput = useDungeonFace(game, wayOut);
-        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
-        game.tick();
         loadDungeonSource(game, woods, arrivals);
-        const DungeonFaceInput doorInput = useDungeonFace(game, entrance);
-        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
-        game.tick();
-        pParty->_questBits.reset(found); // Finding the face ran the door script.
+        pParty->_questBits.set(searchStarted); // Quest offer fixture from global event 35.
 
-        auto progress = tapes.custom([found] { return std::pair(engine->_currentLoadedMapId, !!pParty->_questBits[found]); });
-        auto shown = tapes.custom([&message] { return std::pair(engine->_currentLoadedMapId, engine->_statusBar->get() == message); });
+        std::string message;
+        auto maps = tapes.map();
+        auto homelandFound = tapes.questBit(found);
+        auto search = tapes.questBit(searchStarted);
+        auto feedback = tapes.questBit(questFeedback);
+        auto awardGiven = tapes.custom([=] {
+            return std::ranges::any_of(pParty->pCharacters, [=](const Character &member) {
+                return member._achievedAwardsBits[promoted] || member._achievedAwardsBits[honorary];
+            });
+        });
+        auto shown = tapes.custom([&] {
+            return engine->_currentLoadedMapId == woods && !message.empty() && engine->_statusBar->get() == message;
+        });
+        DungeonFaceInput doorInput;
+        DungeonFaceInput exitInput;
         test.startTaping();
         game.tick();
         for (bool lizardsDead : {false, true}) {
             SCOPED_TRACE(lizardsDead);
-            repeatDungeonFaceInput(game, doorInput);
+            if (lizardsDead)
+                repeatDungeonFaceInput(game, doorInput);
+            else
+                doorInput = useDungeonFace(game, entrance);
             ASSERT_TRUE(offersDungeonDialog(entrance));
+            EXPECT_EQ(homelandFound.back(), !fixed);
             game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
             finishDungeonTransition(game, home);
+            ASSERT_TRUE(std::ranges::any_of(pActors, isLivingLizard));
             if (lizardsDead) {
                 for (Actor &actor : pActors) {
                     if (!isLivingLizard(actor))
                         continue;
                     actor.hp = 0;
-                    Actor::Die(actor.id); // Kill fixture, the test is about the way out.
+                    Actor::Die(actor.id); // Kill fixture.
                 }
+                repeatDungeonFaceInput(game, exitInput);
+            } else {
+                message = engine->_levelStrings.at(clearedText);
+                ASSERT_FALSE(message.empty());
+                exitInput = useDungeonFace(game, wayOut);
             }
-            repeatDungeonFaceInput(game, exitInput);
             ASSERT_TRUE(offersDungeonDialog(wayOut));
+            EXPECT_EQ(homelandFound.back(), !fixed);
             game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
             finishDungeonTransition(game, woods);
+            EXPECT_EQ(homelandFound.back(), !fixed || lizardsDead);
+            EXPECT_EQ(shown.back(), fixed && lizardsDead);
         }
         test.stopTaping();
 
-        // Both visits to the home and the first walk out leave the home unfound, the walk out past dead lizards finds it.
-        EXPECT_EQ(std::ranges::count(progress, std::pair(home, false)), fixed ? 2 : 0);
-        EXPECT_EQ(std::ranges::count(progress, std::pair(woods, false)), fixed ? 2 : 1);
-        EXPECT_EQ(progress.back(), std::pair(woods, true));
-        EXPECT_EQ(std::ranges::count(shown, std::pair(woods, true)), fixed ? 1 : 0);
-        EXPECT_EQ(shown.back(), std::pair(woods, fixed));
+        EXPECT_EQ(maps, tape(woods, home, woods, home, woods));
+        EXPECT_EQ(homelandFound, tape(false, true));
+        EXPECT_EQ(search, tape(true));
+        EXPECT_EQ(feedback, tape(false));
+        EXPECT_EQ(awardGiven, tape(false));
+        if (fixed)
+            EXPECT_EQ(shown, tape(false, true));
+        else
+            EXPECT_EQ(shown, tape(false));
     }
 }
 

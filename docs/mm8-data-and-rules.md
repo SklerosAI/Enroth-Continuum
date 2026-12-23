@@ -1774,13 +1774,15 @@ original `d05.evt`. See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp
 
 Quest bit 69, which `quests.txt` names the Ancient Troll Homeland found, gates the troll promotion topic, global event
 36. The home's map-leave event, d43 event 10, sets it once Thunder Lizards A to C are all dead, counting hidden ones
-as dead, and then shows its status text. But Murmurwoods' door into the home, out07 event 504, sets bit 69 before its
-dialog, so d43 event 10 always finds the bit set and never runs its check. The only other writer, out07 event 131,
+as dead. It then adds and clears quest bit 225 and shows map status text 30. The search stays in
+the journal under bit 68 until the promotion topic is chosen. That topic grants the class change, experience and
+award 21 to Trolls, and experience and award 22 to other members. Murmurwoods' original door into the home, out07
+event 504, sets bit 69 before its dialog, so d43 event 10 finds the bit set and exits. The other writer, out07 event 131,
 has no face or decoration bound to it in `out07.odm`. The GrayFace patch's `out07.evt` leaves event 504 alone. By
 owner decision the home must be cleared: default-on `gameplay.fix_mm8_troll_home_clearing` replaces the door's write
 with a jump to its `MoveToMap` in the recognized original `out07.evt` and composes with the Cauri repair. No other
-script's `MoveToMap` leads into the home, and every way out runs d43 event 10 again, so the first walk out after the
-last lizard dies sets the bit. See
+script's `MoveToMap` leads into the home. The first walk out through d43 event 501 after the last lizard dies sets
+the bit. See
 [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
 [the walk out](../test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp).
 

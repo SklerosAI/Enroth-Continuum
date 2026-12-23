@@ -1,5 +1,7 @@
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <numbers>
 #include <cstdint>
 #include <string>
@@ -187,4 +189,55 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_VerifyProgress) {
     EXPECT_EQ(early_quest_test::experience(), xp);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), retained.str());
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::requireOrdinaryWorld());
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_ImportAndDeliverLetter) {
+    // The original party can turn in its outstanding letter and save the earned reward in a new slot.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const char *directory = std::getenv("ENROTH_MM8_NATIVE_SAVE_DIR");
+    if (!directory || !*directory)
+        GTEST_SKIP() << "Set ENROTH_MM8_NATIVE_SAVE_DIR to the private original-save directory";
+    const std::filesystem::path root(directory);
+    ASSERT_TRUE(root.is_absolute());
+    const auto source = root / "save000.dod";
+    ASSERT_TRUE(std::filesystem::is_regular_file(std::filesystem::symlink_status(source)));
+    const Blob original = Blob::fromFile(source.string());
+    constexpr std::string_view staged = "saves/save000.dod";
+    ASSERT_FALSE(ufs->exists(staged));
+    ufs->write(staged, original);
+
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.dod"));
+    ASSERT_TRUE(pParty->_questBits[early_quest_test::offered]);
+    ASSERT_FALSE(pParty->_questBits[early_quest_test::delivered]);
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::deliverLetter(game, test, tapes, true));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto saved = journey_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::expectLoaded(*saved));
+    EXPECT_TRUE(ufs->read(staged).str() == original.str());
+    ufs->remove(staged);
+}
+
+GAME_TEST(MM8EarlyQuestProfile, DISABLED_ContinueImportedLetterReward) {
+    // A fresh process keeps the letter reward and Elgar offers the next assignment.
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::load(game));
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::recipient(game));
+    ASSERT_EQ(pNPCStats->pNPCData[3].dialogue_1_evt_id, 29);
+
+    const auto retained = ufs->read("saves/save000.mm8");
+    const auto delivered = tapes.questBit(early_quest_test::delivered);
+    const auto nextOffer = tapes.questBit(static_cast<QuestBit>(9));
+    const auto nextItem = tapes.custom([] { return dungeon_journey_test::count(static_cast<ItemId>(742)); });
+    const auto letter = tapes.custom([] { return dungeon_journey_test::count(early_quest_test::letter); });
+    const auto gold = tapes.custom([] { return pParty->GetGold(); });
+    const auto xp = tapes.custom(early_quest_test::experience);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+    EXPECT_EQ(delivered, tape(true));
+    EXPECT_EQ(nextOffer, tape(false, true));
+    EXPECT_EQ(letter, tape(0));
+    EXPECT_EQ(nextItem, tape(0, 1));
+    EXPECT_EQ(gold, tape(gold.front()));
+    EXPECT_EQ(xp, tape(xp.front()));
+    EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == retained.str());
 }

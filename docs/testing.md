@@ -197,6 +197,24 @@ the existing hardening, recharge and permanent-potion continuation. No broader p
 party through an offered letter, delivery and two paid earned levels. The existing exact retained-profile hidden
 capture can inspect their saves. These names add no broader arbitrary-profile or offscreen admission.
 
+#### MM8 original campaign continuation
+
+Run `MM8EarlyQuestProfile.DISABLED_ImportAndDeliverLetter` followed by
+`MM8EarlyQuestProfile.DISABLED_ContinueImportedLetterReward` in the same fresh MM8 disposable profile and in separate
+headless processes. Set `ENROTH_MM8_NATIVE_SAVE_DIR` for the writer. Its original-game fixture is a manual save with
+the letter already acquired and the hand-in still open. The writer loads it through the menu, approaches the
+recipient from a declared placement, turns in the letter and saves the reward in a new port slot. The reader checks
+the retained reward and accepts the next assignment through the native topic while preserving the saved checkpoint.
+
+Use a new disposable profile for each configuration. Run a baseline with the optional mods off, including
+`ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE=0`, then repeat
+with `ENROTH_MM8_MONSTER_LOOT_REROLL=1`, `ENROTH_MM8_ALL_ARTIFACTS=1` and `ENROTH_MM8_STORAGE=1` in both
+children. Combine the latter with the separate `MM8FortuneStorageProfile` chain for direct mod transaction and
+persistence coverage. Record the fixture provenance, effective flags, and exact checkpoint filters per run. The
+letter checkpoint covers early quest continuation. Later original imports and the
+[required mod combinations](mm8-validation-plan.md#p4-attach-required-mods-to-proven-native-owners) need their own
+applicable campaign checkpoints.
+
 ### Required regular-suite guard
 
 Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.
@@ -1427,6 +1445,32 @@ of a save with a newer required RNG owner and a readable older backup.
 | `EC_MM7_MAX_SAVE_SNAPSHOTS`, `EC_MM7_MAX_SESSIONS` | `mm7_playtest_capture.sh` | Recorder caps when the option is absent. |
 
 `git grep -n "getenv\|OPENENROTH_\|ENROTH_" src test tools` lists every one.
+
+## Installed MM8 media acceptance
+
+`MM8Media.MusicStaysMutedAcrossFocusReturnAndResumesAtNonzeroVolume` checks the Controls slider and the engine's
+response to synthetic window activation. With `gameplay.fix_muted_music_resume` enabled by default, MM6, MM7 and MM8
+leave a zero-volume music stream paused on focus return and when a room closes. Raising the slider lets the same
+track resume. Headless checks can observe opened tracks, emitted cues and movie scenes. Physical output and display
+acceptance require the installed Mac helper.
+
+Use a disposable playtest profile and record the installed helper revision, macOS version and output devices.
+
+- On Dagger Wound, change Music, Sound and Voice separately in Controls. Try zero, a middle setting and maximum.
+  Walk, trigger an interface cue and trigger a party voice. Check that each slider affects its own channel and
+  that a nonzero setting restores playback.
+- Switch to another app and back twice with music off, then twice with it on. Check that the chosen volume
+  persists, active map music pauses while unfocused and returns on focus, and muted music stays silent.
+- Change the macOS output between the built-in device and a second available output during play. Repeat after
+  relaunching on the second output, then return to the first. Record the route and whether audio recovers in session
+  or requires a relaunch. Check the score, effects and voice after each route change.
+- Launch through the installed entry point and watch a startup scene. Relaunch and skip the scene. Open, leave and
+  reopen a house with a room movie. If a disposable quest checkpoint is available, play its fullscreen movie through,
+  then reload and skip. Check picture placement and audio on scenes with an audio track. Verify that finish and skip
+  return to the expected screen with working controls, and that reopening the house starts the room scene.
+
+Keep any recordings and save donors in private storage. Attach a pass or failure to each action and report any
+unavailable device or scene as pending.
 
 ## Playtest recording
 

@@ -166,6 +166,9 @@ class GameConfig : public Config {
         Bool AlternativeConditionPriorities = {this, "alternative_condition_priorities", true,
             "Use condition priorities from Grayface patches (e.g. Zombie has the lowest priority)."};
 
+        Bool FixMutedMusicResume = {this, "fix_muted_music_resume", true,
+            "Keep a muted music track paused when focus returns or a dialog closes. Applies to MM6, MM7 and MM8."};
+
         Int ArtifactLimit = {this, "artifact_limit", 13, &ValidateArtifactLimit,
             "Max number of artifacts that the game can generate as loot in any one playthrough. Use 0 for unlimited."};
 

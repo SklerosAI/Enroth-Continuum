@@ -117,6 +117,8 @@ void AudioPlayer::MusicResume() {
     if (!pCurrentMusicTrack) {
         return;
     }
+    if (engine->config->gameplay.FixMutedMusicResume.value() && uMusicVolume == 0.0f)
+        return;
 
     _musicPaused = false;
     if (!pCurrentMusicTrack->Resume()) {

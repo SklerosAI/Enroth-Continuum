@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8CannonRules.h"
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8ItemUse.h"
@@ -272,8 +273,7 @@ GAME_TEST(MM8Round52Media, SoundFamiliesMatchTheLedger) {
 }
 
 GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
-    // The MM8 ending went straight to the winner certificate without the win movie. The movie plays first, a key
-    // skips it, and the certificate then takes input only after its own five seconds.
+    // The winner certificate was already drawn and saved while the ending movie was still playing.
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     const QuestBit ended = static_cast<QuestBit>(228); // Ravenshore's arrival script sets it right before the certificate.
     enum class Exit { Escape, End };
@@ -291,10 +291,15 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             auto screens = tapes.screen();
             auto finished = tapes.questBit(ended);
             auto experience = tapes.totalExperience();
+            auto text = tapes.allGUIWindowsText();
+            auto certificate = tapes.custom([] { return ufs->exists("MM8_Win.Pcx"); });
+            const std::string heading = localization->str(LSTR_CONGRATULATIONS);
             test.startTaping();
             game.tick();
             game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
             ASSERT_EQ(endingScene(), std::tuple(SCREEN_VIDEO, true, true));
+            EXPECT_EQ(certificate, tape(false));
+            EXPECT_FALSE(text.flatten().contains(heading));
             if (exit == Exit::Escape) {
                 game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
                 game.tick();
@@ -303,6 +308,10 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
                     game.tick(); // Each tick shows the movie's next frame, at the movie's own pace.
             }
             ASSERT_EQ(endingScene(), std::tuple(SCREEN_GAMEOVER_WINDOW, false, true));
+            if (!certificate.back())
+                game.tick(); // The certificate renders into its image after presenting the last movie frame.
+            EXPECT_EQ(certificate, tape(false, true));
+            EXPECT_CONTAINS(text.flatten(), heading);
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
             EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);

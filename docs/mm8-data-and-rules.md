@@ -1254,6 +1254,10 @@ highlight images under the pointer. The native panel registers the Cancel and ar
 The default-on MM8 `gameplay.fix_mm8_inn_button_hover` draws the native highlight for the Inn's Exit and Hire
 buttons and its roster arrows. The original registers their states at `0x4CAEF9..0x4CAF90` and
 `0x4CB1C3..0x4CB23D`.
+MM8's default-on `gameplay.fix_mm8_ending_certificate_order` draws and saves the winner certificate after the
+ending movie finishes or is skipped. The five-second input delay starts when the certificate is ready. The original
+calls the movie at `0x4BFA95` and loads the certificate background at `0x4BFA9D`. Turning the option off prepares
+the certificate during the map transition.
 
 MM8's `gameplay.fix_mm8_book_tabs` option restores the four animated side tabs on the map, quest, history and
 notes books. It defaults on. The selected tab keeps its book open, while the corresponding key still toggles it.

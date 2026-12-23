@@ -21,6 +21,7 @@
 
 #include "Media/MediaPlayer.h"
 
+#include "Application/GameConfig.h"
 #include "Application/GameOver.h"
 
 GUIWindow_GameOver::GUIWindow_GameOver(UIMessageType releaseEvent) : GUIWindow_GameOver(releaseEvent, &CreateWinnerCertificate) {
@@ -76,7 +77,8 @@ GUIWindow_GameOver::GUIWindow_GameOver(UIMessageType releaseEvent, std::unique_p
     prev_screen_type = current_screen_type;
     current_screen_type = SCREEN_GAMEOVER_WINDOW;
     GameOver_Setup();
-    _winnerCert = createScreen();
+    if (createScreen)
+        _winnerCert = createScreen();
 }
 
 GUIWindow_MM6GameOver::GUIWindow_MM6GameOver(mm6::FinaleEnding ending)
@@ -108,7 +110,8 @@ static std::unique_ptr<GraphicsImage> loadMM8Certificate() {
 }
 
 GUIWindow_MM8GameOver::GUIWindow_MM8GameOver(EvtContinuation continuation)
-    : GUIWindow_GameOver(UIMSG_ShowGameOverWindow, &CreateMM8WinnerCertificate), _continuation(std::move(continuation)),
+    : GUIWindow_GameOver(UIMSG_ShowGameOverWindow, engine->config->gameplay.FixMM8EndingCertificateOrder.value() ? nullptr : &CreateMM8WinnerCertificate),
+      _continuation(std::move(continuation)),
       _acceptsInputAt(platform->tickCount() + 5000), _sessionGeneration(mm8SessionBackingGeneration()),
       _resourceGeneration(engine->_mm8SessionResources->generation()), _map(std::to_underlying(engine->_currentLoadedMapId)),
       _endingMovieDue(true) {
@@ -128,6 +131,8 @@ GUIWindow_MM8GameOver::~GUIWindow_MM8GameOver() {
 
 void GUIWindow_MM8GameOver::Update() {
     uGameState = GAME_STATE_FINAL_WINDOW;
+    if (!_winnerCert)
+        return;
     render->DrawQuad2D(_winnerCert.get(), {0, 0});
     if (_showPopUp) {
         Recti popupRect(120, 140, 400, 100);
@@ -136,7 +141,7 @@ void GUIWindow_MM8GameOver::Update() {
 }
 
 bool GUIWindow_MM8GameOver::toggleAndTestFinished() {
-    if (platform->tickCount() < _acceptsInputAt)
+    if (!_winnerCert || platform->tickCount() < _acceptsInputAt)
         return false;
     _completed = true;
     return true;
@@ -148,6 +153,8 @@ void GUIWindow_MM8GameOver::playEndingMovie() {
     gameTimer->setPaused(true); // The map load that opened the certificate restarted time.
     pMediaPlayer->PlayFullscreenMovie("wingame"); // MM8-Rel.exe 0x4BFA20 plays it before it draws the certificate.
     current_screen_type = SCREEN_GAMEOVER_WINDOW;
+    if (!_winnerCert)
+        _winnerCert = CreateMM8WinnerCertificate();
     _acceptsInputAt = platform->tickCount() + 5000; // The five seconds start when the certificate shows, after the load and the movie.
 }
 

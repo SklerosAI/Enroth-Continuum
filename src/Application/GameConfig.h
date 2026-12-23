@@ -634,6 +634,9 @@ class GameConfig : public Config {
         Bool FixMM8InnButtonHover = {this, "fix_mm8_inn_button_hover", true,
             "MM8 only. Highlight the Adventurers' Inn exit, hire and roster scroll buttons under the pointer."};
 
+        Bool FixMM8EndingCertificateOrder = {this, "fix_mm8_ending_certificate_order", true,
+            "MM8 only. Draw and save the winner certificate after the ending movie. Disable to prepare it during the map transition."};
+
         Bool FixMM8MinimapHintCenter = {this, "fix_mm8_minimap_hint_center", true,
             "MM8 only. Center minimap click hints on the drawn minimap. Disable for the original origin two pixels to the left."};
         Bool FixMM8BrokenItemTint = {this, "fix_mm8_broken_item_tint", true,

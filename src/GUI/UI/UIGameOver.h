@@ -27,7 +27,7 @@ class GUIWindow_GameOver : public GUIWindow {
      * Pauses the game and opens the window over the screen that `createScreen` draws.
      *
      * @param releaseEvent              Message posted when the window closes.
-     * @param createScreen              Draws the window's background and returns it.
+     * @param createScreen              Draws the window's background and returns it. Null defers drawing.
      */
     GUIWindow_GameOver(UIMessageType releaseEvent, std::unique_ptr<GraphicsImage> (*createScreen)());
 

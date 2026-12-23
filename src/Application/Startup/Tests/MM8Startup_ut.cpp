@@ -222,7 +222,23 @@ UNIT_TEST(MM8Startup, NativeCalendarEpochsRetainCivilNewGameTime) {
 }
 
 UNIT_TEST(MM8Startup, OwnAssetLayoutIsCaseInsensitive) {
-    const Path temporaryRoot = fs::tmp() / "mm8-startup-sentinels";
+    const Path root = fs::cwd() / "mm8-startup-sentinels";
+    ScopedTestFolder temporary(root);
+    NativeFileSystem files(root);
+    makeMm8Sentinels(&files);
+    std::string missing;
+    EXPECT_TRUE(validateGameDataPath(GameTitle::MM8, root, &missing));
+    EXPECT_FALSE(validateGameDataPath(GameTitle::MM7, root, &missing));
+    EXPECT_FALSE(validateGameDataPath(GameTitle::MM6, root, &missing));
+
+    files.remove("Data/EnglishT.lod");
+    EXPECT_FALSE(validateGameDataPath(GameTitle::MM8, root, &missing));
+    EXPECT_EQ(missing, "data/englisht.lod");
+}
+
+UNIT_TEST(MM8Startup, DataRootOutsideTheLaunchFolderValidates) {
+    // Started from an unrelated folder, the game finds its data at the selected root and not next to the launch folder.
+    const Path temporaryRoot = fs::tmp() / "mm8-startup-external-root";
     ScopedTestFolder temporary(temporaryRoot);
     const Path root = temporaryRoot / "data";
     const Path launch = temporaryRoot / "launch";
@@ -242,12 +258,6 @@ UNIT_TEST(MM8Startup, OwnAssetLayoutIsCaseInsensitive) {
     std::string missing;
     EXPECT_FALSE(validateGameDataPath(GameTitle::MM8, fs::cwd(), &missing));
     EXPECT_TRUE(validateGameDataPath(GameTitle::MM8, candidates.front(), &missing));
-    EXPECT_FALSE(validateGameDataPath(GameTitle::MM7, root, &missing));
-    EXPECT_FALSE(validateGameDataPath(GameTitle::MM6, root, &missing));
-
-    files.remove("Data/EnglishT.lod");
-    EXPECT_FALSE(validateGameDataPath(GameTitle::MM8, root, &missing));
-    EXPECT_EQ(missing, "data/englisht.lod");
 }
 
 UNIT_TEST(MM8Startup, ArchiveDirectoryIsNotARequiredFile) {

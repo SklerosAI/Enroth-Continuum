@@ -262,6 +262,7 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const int limit = engine->config->gameplay.MaxActors.value();
     enum class Capacity { Append, Reuse, Full };
+    std::optional<SummonAttemptCounter> summons; // Tapes from earlier iterations keep reading it.
     for (Capacity capacity : {Capacity::Append, Capacity::Reuse, Capacity::Full}) {
         SCOPED_TRACE(static_cast<int>(capacity));
         pActors.clear();
@@ -278,8 +279,8 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
             pActors.back().aiState = Removed;
 
         constexpr int passingSummonRoll = 0;
-        SummonAttemptCounter summons(grng, passingSummonRoll);
-        auto attempts = tapes.custom([&] { return summons.attempts(); });
+        summons.emplace(grng, passingSummonRoll);
+        auto attempts = tapes.custom([&] { return summons->attempts(); });
         auto slots = tapes.custom([] { return static_cast<int>(pActors.size()); });
         auto onField = actorTapes.totalCount();
         auto screen = tapes.screen();
@@ -299,7 +300,7 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
         actor.currentActionTime = actor.currentActionLength = 0_ticks;
         actor.monsterInfo.recoveryTime = 0_ticks;
         actor.monsterInfo.specialAbilityType = ability;
-        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &*summons);
         game.tick();
         test.stopTaping();
         ASSERT_EQ(attempts, tape(0, 1));

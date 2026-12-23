@@ -107,9 +107,9 @@ GAME_TEST(MM8CodexGeometry, TurnAndLookPastShippedVertexlessFacets) {
     EXPECT_EQ(map, tape(guild));
     EXPECT_EQ(screen, tape(SCREEN_GAME));
     EXPECT_NE(yaw.front(), yaw.back());
-    EXPECT_GT(emptyWallsSeen.front(), 0);
+    EXPECT_GT(emptyWallsSeen.back(), 0);
     EXPECT_EQ(emptyWallsSubmitted, tape(std::ptrdiff_t{0}));
-    EXPECT_GT(emptySurfacesSeen.front(), 0);
+    EXPECT_GT(emptySurfacesSeen.back(), 0);
     EXPECT_EQ(emptySurfacesSubmitted, tape(std::ptrdiff_t{0}));
     EXPECT_GT(visibleFaces.min(), 0);
 }

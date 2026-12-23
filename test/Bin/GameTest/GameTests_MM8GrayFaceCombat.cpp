@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -543,6 +544,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
     ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_KNIGHT));
     const int limit = engine->config->gameplay.MaxActors.value();
     enum class Capacity { Append, Reuse, Full };
+    std::optional<SummonAttemptCounter> summons; // Tapes from earlier iterations keep reading it.
     for (Capacity capacity : {Capacity::Append, Capacity::Reuse, Capacity::Full}) {
         SCOPED_TRACE(static_cast<int>(capacity));
         pActors.clear();
@@ -552,8 +554,8 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
         if (capacity == Capacity::Reuse)
             pActors.back().aiState = Removed;
 
-        SummonAttemptCounter summons(grng);
-        auto attempts = tapes.custom([&] { return summons.attempts(); });
+        summons.emplace(grng);
+        auto attempts = tapes.custom([&] { return summons->attempts(); });
         auto slots = tapes.custom([] { return static_cast<int>(pActors.size()); });
         auto onField = actorTapes.totalCount();
         auto screen = tapes.screen();
@@ -569,8 +571,8 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
         pActors[summoner].monsterInfo.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
         pActors[summoner].monsterInfo.field_3C_some_special_attack = 4; // Native Lizardman Soldier.
         pActors[summoner].monsterInfo.specialAbilityDamageDiceRolls = 1;
-        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
-        for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &*summons);
+        for (int frame = 0; frame < 3000 && summons->attempts() == 0; ++frame)
             game.tick(); // The summoner walks up and fights, and one of its attack decisions in twenty summons.
         test.stopTaping();
         ASSERT_EQ(attempts, tape(0, 1));

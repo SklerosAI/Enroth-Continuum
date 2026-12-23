@@ -645,6 +645,12 @@ because the map changes or the game saves. The typed editor below adds mutation 
 owner. `Indoor.cpp` and `Outdoor.cpp` choose MM8 readers by title, and the title-owned session codec composes their
 native deltas. Genuine original-save import and continuation remain separate compatibility acceptance.
 
+### Shared interface art
+
+`gameplay.fix_mm8_interface_resources` uses the localized MM8 Exit control from `EnglishD.lod` in shared
+interface windows and skips initialization of unused hireling arrows. The option defaults on and is read at
+interface initialization. Turning it off restores the legacy requests for the missing art.
+
 ### The Arena's wall torches
 
 The Arena, `d42.blv`, places 31 decorations named `torch01` in its hall, decorations 1 to 31 of its 32, all with the

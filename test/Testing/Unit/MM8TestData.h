@@ -24,6 +24,8 @@ class MM8TestData {
      */
     static std::unique_ptr<MM8TestData> open();
 
+    FileSystem &files() const { return *_lowercase; }
+
     /**
      * @param path                      Path of a file in the MM8 data folder, case-insensitive, e.g. `mm8-rel.exe`.
      * @return                          Contents of the file.

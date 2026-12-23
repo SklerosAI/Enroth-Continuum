@@ -803,6 +803,9 @@ class GameConfig : public Config {
             "MM8 only. Remove the pale fringe that the recognized original scoreBG icon draws along the right edge of the "
             "food basket in the top bar, as the GrayFace patch does. Modified icons remain as supplied. Read at resource "
             "initialization."};
+        Bool FixMM8InterfaceResources = {this, "fix_mm8_interface_resources", true,
+            "MM8 only. Use the localized MM8 exit button in shared interface windows and skip the unused hireling "
+            "arrows. Read when the interface loads."};
         Bool FixMM8MonsterPalettes = {this, "fix_mm8_monster_palettes", true,
             "MM8 only. Give the A, B and C variants of 20 monster families colours that tell them apart, green, blue and "
             "purple from weakest to strongest, with a six-step ladder for Wimpy Dragons and Dragons. The colours are "

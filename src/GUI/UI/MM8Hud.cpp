@@ -66,9 +66,15 @@ void setMM8UserInterface() {
     game_ui_player_alert_red = assets->getIcon(mm8HudAlertResources.red);
     game_ui_player_selection_frame = assets->getIcon(mm8HudSelectionRing);
 
-    // MM8 has no hireling panel. TargetedSpellUI_Hirelings still names these arrows.
-    ui_btn_npc_left = assets->getIcon("IB-NPCLD-A");
-    ui_btn_npc_right = assets->getIcon("IB-NPCRD-A");
+    if (engine->config->gameplay.FixMM8InterfaceResources.value()) {
+        ui_btn_npc_left = nullptr;
+        ui_btn_npc_right = nullptr;
+        ui_exit_cancel_button_background = assets->getLocalizedIcon(mm8SharedExitIcon);
+    } else {
+        ui_btn_npc_left = assets->getIcon("IB-NPCLD-A");
+        ui_btn_npc_right = assets->getIcon("IB-NPCRD-A");
+        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-a");
+    }
 
     game_ui_btn_cast = nullptr;
     game_ui_btn_rest = assets->getIcon(mm8HudTopBarButtons[1].normal);
@@ -76,7 +82,6 @@ void setMM8UserInterface() {
     game_ui_btn_settings = assets->getIcon(mm8HudTopBarButtons[3].normal);
     game_ui_btn_zoomin = assets->getIcon(mm8HudMapPlusButton.normal);
     game_ui_btn_zoomout = assets->getIcon(mm8HudMapMinusButton.normal);
-    ui_exit_cancel_button_background = assets->getIcon("ib-bcu-a"); // MM8-Rel.exe asks for it too and gets its placeholder.
 
     game_ui_playerbuff_bless = nullptr;
     game_ui_playerbuff_preservation = nullptr;

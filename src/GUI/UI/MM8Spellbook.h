@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -14,6 +15,11 @@ class Character;
  * `11 * p + 1` to `11 * p + 11`, the racial pages only their first four.
  */
 constexpr int MM8_SPELLBOOK_PAGE_COUNT = 12;
+
+int mm8SpellbookSpellCount(int page);
+std::string mm8SpellbookPictureName(int page, int slot, bool highlighted);
+std::string mm8SpellbookTabName(int page, bool selected);
+std::string mm8SpellbookPageName(int page);
 
 /**
  * @param page                          Spellbook page, from 0 to 11.

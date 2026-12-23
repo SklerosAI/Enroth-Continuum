@@ -22,6 +22,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -152,6 +153,20 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     EXPECT_EQ(volume.delta(), -1);
     EXPECT_EQ(gamma.delta(), -1);
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
+}
+
+GAME_TEST(MM8Round52Data, CalendarDrawsTheLocalizedExitButton) {
+    // The calendar drew the missing icon for a different title's exit button.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    const auto screen = tapes.screen();
+    const auto art = tapes.hudTextures();
+    test.startTaping();
+    game.tick();
+    pressAction(game, INPUT_ACTION_OPEN_CALENDAR);
+    EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
+    EXPECT_TRUE(art.flatten().contains(std::string(mm8SharedExitIcon)));
+    EXPECT_EQ(missingArt(art), std::vector<std::string>());
 }
 
 GAME_TEST(MM8Round52Data, TextOnTheWalkedScreensFitsItsFrames) {

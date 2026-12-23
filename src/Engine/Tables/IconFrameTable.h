@@ -15,6 +15,7 @@ class IconFrameTable {
     int animationId(std::string_view animationName) const; // By animation name.
     Duration animationLength(int animationId) const;
     GraphicsImage *animationFrame(int animationId, Duration frameTime);
+    const std::vector<IconFrameData> &frames() const { return _frames; }
 
     friend void deserialize(const Blob &src, IconFrameTable *dst); // In TableSerialization.cpp.
 

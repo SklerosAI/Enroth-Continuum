@@ -9,6 +9,7 @@
 class SoundList {
  public:
     SoundInfo *soundInfo(SoundId soundId); // TODO(captainurist): should be const
+    const std::unordered_map<SoundId, SoundInfo> &sounds() const { return _mapSounds; }
 
     friend void deserialize(const Blob &src, SoundList *dst); // In TableSerialization.cpp.
     friend void deserialize(const Blob &src, SoundList *dst, GameTitle gameTitle);

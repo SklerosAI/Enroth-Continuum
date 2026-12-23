@@ -6,11 +6,14 @@
 
 #include "Core/Time/Duration.h"
 
+#include "Engine/GameTitle.h"
+
 #include "SpriteEnums.h"
 #include "SpriteEnumFunctions.h"
 
 struct DecorationData;
 class GraphicsImage;
+class ResourceManager;
 
 // TODO(captainurist) : move to Engine/Data and Engine/Tables
 
@@ -26,6 +29,15 @@ class SpriteFrame {
     int paletteId = 0;
     Duration frameLength;
     Duration animationLength;
+
+    /**
+     * @param layoutFlags               Image layout flags from the first requested frame of the sequence.
+     * @param octant                    View direction in the range 0 to 7.
+     * @param title                     Title whose sprite naming rules apply.
+     * @param resources                 Provider used to distinguish literal names from directional prefixes.
+     * @return                          Sprite archive entry for that view.
+     */
+    std::string imageName(SpriteFrameFlags layoutFlags, int octant, GameTitle title, ResourceManager *resources) const;
 };
 
 struct SpriteFrameTable {

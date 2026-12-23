@@ -299,13 +299,14 @@ TEXT_CONTRACTS = {
         'Skip blank IDs, pad missing description and ignore extra columns'),
 }
 
-# Names MM8 code asks for. Movies: src/Engine/MM8/MM8PartyDeath.cpp. Sprite groups: src/Engine/Engine.cpp,
-# SpellFxRenderer.cpp. Icon animations: src/GUI/UI/MM8Hud.cpp, UIGame.cpp, src/Engine/Spells/CastSpellInfo.cpp,
-# Graphics/TurnBasedOverlay.cpp. Textures: the skies in src/Engine/Graphics/Outdoor.cpp.
-CODE_MOVIES = ['losegame']
+# Movies: GameFsmBuilder.cpp, MM8PartyDeath.cpp and UIGameOver.cpp. Sprite groups: Engine.cpp and SpellFxRenderer.cpp.
+# Icon animations: MM8Hud.cpp, UIGame.cpp, CastSpellInfo.cpp and TurnBasedOverlay.cpp.
+# Textures: Outdoor.cpp, OpenGLRenderer.cpp and ImageLoader.cpp.
+CODE_MOVIES = ['3dologo', 'new world logo', 'jvc', 'intro', 'losegame', 'wingame']
 CODE_SPRITE_GROUPS = ['spell11', 'spell84']
 CODE_ICON_ANIMATIONS = ['spell21', 'spell27', 'sp109', 'spell96', 'turnhour', 'turnstart', 'turnstop']
-CODE_TEXTURES = ['plansky1', 'plansky3', 'sky043', 'sky19']
+CODE_TEXTURES = ['plansky1', 'plansky3', 'sky043', 'sky19', 'pending'] + [
+    f'{liquid}{frame:03}' for liquid in ('hdwtr', 'hdlav', 'hwoil') for frame in range(7)]
 # loadAndPrepareODMInternal clears the snow flag before OutdoorLocation::Load picks the sky, and no MM8 script sets
 # snow, so the snow sky is never asked for. sky043 is the name Release() leaves behind and nothing loads it.
 UNREACHABLE_CODE_TEXTURES = ['sky19', 'sky043']
@@ -871,6 +872,42 @@ def engine_name_patterns(repo):
     return re.compile('^(?:%s)(?:\\.[a-z0-9]{3})?$' % '|'.join(sorted(patterns)))
 
 
+def interface_references(repo):
+    """Yield literal localized requests, MM8 UI literals and the generated spellbook pictures."""
+    src = repo / 'src'
+    gui = src / 'GUI'
+    calls = re.compile(r'assets->(getIcon|getLocalizedIcon)\("([^"]+)"\)')
+    legacy_icons = {'ib-npcld-a', 'ib-npcrd-a', 'ib-bcu-a'}
+    spellbook = None
+    for path in sorted(src.rglob('*.cpp')):
+        if 'Tests' in path.parts:
+            continue
+        source = path.read_text(encoding='utf-8')
+        label = str(path.relative_to(repo))
+        for method, name in calls.findall(source):
+            if method == 'getIcon' and not (path.is_relative_to(gui / 'UI') and path.name.startswith('MM8')):
+                continue
+            provider = 'englishd.lod' if method == 'getLocalizedIcon' else 'icons.lod'
+            legacy = path.name == 'MM8Hud.cpp' and name.lower() in legacy_icons
+            yield label, name, provider, not legacy
+        if path.name == 'MM8Spellbook.cpp':
+            spellbook = source
+    hud = (gui / 'MM8HudLayout.h').read_text(encoding='utf-8')
+    exit_icon = re.search(r'mm8SharedExitIcon\s*=\s*"([^"]+)"', hud)[1]
+    yield 'src/GUI/UI/MM8Hud.cpp', exit_icon, 'englishd.lod', True
+    for group, provider in (('mm8PageArtNames', 'englishd.lod'), ('mm8TabArtNames', 'icons.lod')):
+        group_row = re.search(rf'{group}\s*=\s*\{{([^}}]+)\}}', spellbook)[1]
+        for page, stem in enumerate(re.findall(r'"([^"]+)"', group_row)):
+            if provider == 'englishd.lod':
+                yield 'MM8 spellbook page', f'sb{stem}000', provider, True
+                for slot in range(1, 12 if page < 9 else 5):
+                    for state in 'ab':
+                        yield 'MM8 spellbook picture', f'sb{stem}{slot:02}{state}', 'icons.lod', True
+            else:
+                for state in 'ud':
+                    yield 'MM8 spellbook tab', f'st{stem}{state}', provider, True
+
+
 def refuse_tracked_output(path):
     path = path.resolve()
     folder = next(parent for parent in path.parents if parent.is_dir())
@@ -1232,6 +1269,11 @@ def build(root, repo):
             ref('icon', 'items.txt %s' % cells[0].strip(), picture, 'icons.lod', icons.exists(picture),
                 picture.lower() != 'null')
     pins['itemPictures'] = sum(1 for i in refs['icon'] if i['source'].startswith('items.txt') and i['reachable'])
+    for i in range(1, 9):
+        name = f'chest{i:02}'
+        ref('interface', 'initializeChests', name, 'icons.lod', icons.exists(name))
+    for source, name, provider, reachable in interface_references(repo):
+        ref('interface', source, name, provider, lods[provider].exists(name), reachable)
     for name in CODE_FONTS:
         identical = icons.exists(name) and text.exists(name) and icons.payload(name) == text.payload(name)
         ref('font', 'engine code reads icons.lod, MM8-Rel.exe 0x4121C9 reads EnglishD.lod then EnglishT.lod', name,
@@ -1411,6 +1453,8 @@ def build(root, repo):
                                      for c, f, m, r in CATALOG_DISPOSITIONS]
     ledger['coverageLimits'] = [
         'Static references and literal matches do not establish runtime reachability or prove that an entry is unused.',
+        'Interface rows include literal localized calls, MM8-specific icon literals and generated spellbook pictures. '
+        'Other shared and formatted interface callers also need runtime path coverage.',
         'Placed items, chest contents and executable rule tables outside the movie table are outside this scan.',
         'Column shape and source-reader locations do not verify every decoded text field or its tail policy.',
     ]

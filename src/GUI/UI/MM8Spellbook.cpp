@@ -56,7 +56,7 @@ static constexpr Pointi MM8_SET_QUICK_SPELL_POSITION = {0, 380}; // MM8-Rel.exe 
 static constexpr Pointi MM8_EXIT_POSITION = {0, 430}; // MM8-Rel.exe 0x4CD503.
 static constexpr int MM8_FIRST_RACIAL_PAGE = 9;
 
-static int spellCountOnPage(int page) {
+int mm8SpellbookSpellCount(int page) {
     return page < MM8_FIRST_RACIAL_PAGE ? 11 : 4;
 }
 
@@ -80,8 +80,20 @@ static bool knowsSpell(const Character &character, SpellId spell) {
     return spell != SPELL_NONE && (character.knowsSpell(spell) || engine->config->debug.AllMagic.value());
 }
 
+std::string mm8SpellbookPictureName(int page, int slot, bool highlighted) {
+    return fmt::format("sb{}{:02}{}", mm8PageArtNames[page], pictureForSlot(page, slot), highlighted ? "a" : "b");
+}
+
+std::string mm8SpellbookTabName(int page, bool selected) {
+    return fmt::format("st{}{}", mm8TabArtNames[page], selected ? "u" : "d");
+}
+
+std::string mm8SpellbookPageName(int page) {
+    return fmt::format("sb{}000", mm8PageArtNames[page]);
+}
+
 static GraphicsImage *spellPicture(int page, int slot, bool highlighted) {
-    return assets->getIcon(fmt::format("sb{}{:02}{}", mm8PageArtNames[page], pictureForSlot(page, slot), highlighted ? "a" : "b"));
+    return assets->getIcon(mm8SpellbookPictureName(page, slot, highlighted));
 }
 
 static Pointi spellPosition(int page, int slot) {
@@ -102,7 +114,7 @@ bool mm8InspectionHasSpellPage(const Character &character, int page) {
         return false;
     if (character.getSkillValue(skillForMM8SpellbookPage(page)))
         return true;
-    for (int slot = 1; slot <= spellCountOnPage(page); ++slot)
+    for (int slot = 1; slot <= mm8SpellbookSpellCount(page); ++slot)
         if (character.knowsSpell(spellInSlot(page, slot)))
             return true;
     return false;
@@ -113,7 +125,7 @@ void createMM8SpellbookButtons(GUIWindow *window) {
     const int page = character.mm8SpellbookPage;
 
     int pageSpells = 0;
-    for (int slot = 1; slot <= spellCountOnPage(page); slot++) {
+    for (int slot = 1; slot <= mm8SpellbookSpellCount(page); slot++) {
         SpellId spell = spellInSlot(page, slot);
         if (!knowsSpell(character, spell))
             continue;
@@ -131,7 +143,7 @@ void createMM8SpellbookButtons(GUIWindow *window) {
             continue;
         const std::string &hint = tab < MM8_FIRST_RACIAL_PAGE ? localization->spellSchoolName(static_cast<MagicSchool>(tab))
                                                               : localization->skillName(skillForMM8SpellbookPage(tab));
-        window->CreateButton(fmt::format("SpellBook_School{}", tab), {MM8_TAB_X, mm8TabY[tab]}, assets->getIcon(fmt::format("st{}d", mm8TabArtNames[tab]))->size(),
+        window->CreateButton(fmt::format("SpellBook_School{}", tab), {MM8_TAB_X, mm8TabY[tab]}, assets->getIcon(mm8SpellbookTabName(tab, false))->size(),
                              BUTTON_TYPE_NORMAL, 0, UIMSG_OpenSpellbookPage, tab, INPUT_ACTION_INVALID, hint);
     }
 
@@ -147,18 +159,18 @@ void createMM8SpellbookButtons(GUIWindow *window) {
 static void drawMM8SpellbookForCharacter(const Character &character, bool inspection) {
     const int page = character.mm8SpellbookPage;
 
-    render->DrawQuad2D(assets->getLocalizedIcon(fmt::format("sb{}000", mm8PageArtNames[page])), {0, 0});
+    render->DrawQuad2D(assets->getLocalizedIcon(mm8SpellbookPageName(page)), {0, 0});
 
     for (int tab = 0; tab < MM8_SPELLBOOK_PAGE_COUNT; tab++)
         if (inspection ? mm8InspectionHasSpellPage(character, tab) : mm8HasSpellbookPage(character, tab))
-            render->DrawQuad2D(assets->getIcon(fmt::format("st{}{}", mm8TabArtNames[tab], tab == page ? "u" : "d")), {MM8_TAB_X, mm8TabY[tab]});
+            render->DrawQuad2D(assets->getIcon(mm8SpellbookTabName(tab, tab == page)), {MM8_TAB_X, mm8TabY[tab]});
 
     if (!inspection)
         render->DrawQuad2D(assets->getIcon("stssu"), MM8_SET_QUICK_SPELL_POSITION);
     render->DrawQuad2D(assets->getIcon("stxtu"), MM8_EXIT_POSITION);
 
     const Pointi mousePos = mouse->position();
-    for (int slot = 1; slot <= spellCountOnPage(page); slot++) {
+    for (int slot = 1; slot <= mm8SpellbookSpellCount(page); slot++) {
         SpellId spell = spellInSlot(page, slot);
         if (inspection ? !character.knowsSpell(spell) : !knowsSpell(character, spell))
             continue;
@@ -179,7 +191,7 @@ void createMM8SpellbookInspectionButtons(GUIWindow *window, const Character &cha
         const auto &hint = tab < MM8_FIRST_RACIAL_PAGE ? localization->spellSchoolName(static_cast<MagicSchool>(tab)) :
             localization->skillName(skillForMM8SpellbookPage(tab));
         window->CreateButton(fmt::format("MM8Inspect_School{}", tab), {MM8_TAB_X, mm8TabY[tab]},
-            assets->getIcon(fmt::format("st{}d", mm8TabArtNames[tab]))->size(), BUTTON_TYPE_NORMAL, 0,
+            assets->getIcon(mm8SpellbookTabName(tab, false))->size(), BUTTON_TYPE_NORMAL, 0,
             UIMSG_MM8InspectControl, controlBase | (16 + tab), INPUT_ACTION_INVALID, hint);
     }
     window->CreateButton("MM8Inspect_BookExit", MM8_EXIT_POSITION, assets->getIcon("stxtu")->size(), BUTTON_TYPE_NORMAL, 0,
@@ -199,7 +211,7 @@ SpellId mm8InspectionSpellAt(const Character &character, Pointi position) {
     const int page = character.mm8SpellbookPage;
     if (page < 0 || page >= MM8_SPELLBOOK_PAGE_COUNT)
         return SPELL_NONE;
-    for (int slot = 1; slot <= spellCountOnPage(page); ++slot) {
+    for (int slot = 1; slot <= mm8SpellbookSpellCount(page); ++slot) {
         const auto spell = spellInSlot(page, slot);
         if (character.knowsSpell(spell) && Recti(spellPosition(page, slot), spellPicture(page, slot, false)->size()).contains(position))
             return spell;

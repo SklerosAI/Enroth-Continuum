@@ -41,6 +41,7 @@ inline constexpr Recti mm8HudViewport = {0, 29, 640, 338}; // The 3D view betwee
 
 inline constexpr MM8HudImage mm8HudTopBar = {"topbar", MM8_HUD_ARCHIVE_ICONS, {0, 0}};
 inline constexpr MM8HudImage mm8HudBaseBar = {"Basebar", MM8_HUD_ARCHIVE_ICONS, {0, 367}}; // 114 rows, the last one falls off the screen.
+inline constexpr std::string_view mm8SharedExitIcon = "but24u";
 
 inline constexpr Pointi mm8HudStatusTextPosition = {11, 369};
 inline constexpr int mm8HudStatusTextWidth = 450; // MM8-Rel.exe cuts the text to this width and centers it.

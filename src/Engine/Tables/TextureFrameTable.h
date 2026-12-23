@@ -29,6 +29,7 @@ class TextureFrameTable {
     Duration animationFrameLength(int frameId);
 
     GraphicsImage *animationFrame(int animationId, Duration frameTime);
+    const std::vector<TextureFrameData> &frames() const { return _frames; }
 
     friend void deserialize(const Blob &src, TextureFrameTable *dst); // In TableSerialization.cpp.
 

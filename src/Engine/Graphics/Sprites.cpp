@@ -1,9 +1,10 @@
 #include "Engine/Graphics/Sprites.h"
 
-#include <cstdlib>
-#include <cstring>
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <string>
+#include <string_view>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/DecorationData.h"
@@ -14,6 +15,7 @@
 #include "Library/Logger/Logger.h"
 
 #include "Utility/String/Ascii.h"
+#include "Utility/String/Format.h"
 
 SpriteFrameTable *pSpriteFrameTable;
 
@@ -25,142 +27,62 @@ void SpriteFrameTable::resetLoadedSprites() {
     }
 }
 
+std::string SpriteFrame::imageName(SpriteFrameFlags layoutFlags, int octant, GameTitle title, ResourceManager *resources) const {
+    if (layoutFlags & SPRITE_FRAME_IMAGE1)
+        return textureName;
+    if (layoutFlags & SPRITE_FRAME_IMAGES3) {
+        constexpr std::array<int, 8> views = {0, 0, 2, 4, 4, 4, 2, 0};
+        return fmt::format("{}{}", textureName, views[octant]);
+    }
+    if (layoutFlags & SPRITE_FRAME_FIDGET) {
+        if (octant >= 3 && octant <= 5)
+            return fmt::format("{}stA{}", std::string_view(textureName).substr(0, textureName.size() - 3), octant == 4 ? 4 : 3);
+        constexpr std::array<int, 8> views = {0, 1, 2, 0, 0, 0, 2, 1};
+        return fmt::format("{}{}", textureName, views[octant]);
+    }
+    if (octant > 0 && (flags & mirrorFlagForOctant(octant)))
+        return fmt::format("{}{}", textureName, 8 - octant);
+
+    if (textureName.size() < 7 || (title == GameTitle::MM6 && textureName.size() == 7) ||
+        (title == GameTitle::MM8 && !resources->hasSprite(textureName)))
+        return fmt::format("{}{}", textureName, octant);
+    return textureName;
+}
+
 //----- (0044D513) --------------------------------------------------------
 void SpriteFrameTable::InitializeSprite(signed int uSpriteID) {
-    std::string spriteName;
+    if (uSpriteID < 0 || uSpriteID >= std::ssize(pSpriteSFrames))
+        return;
 
-    if (uSpriteID < pSpriteSFrames.size()) {
-        if (uSpriteID >= 0) {
-            unsigned iter_uSpriteID = uSpriteID;
-            //if (iter_uSpriteID == 603) assert(false);
+    const SpriteFrameFlags layout = pSpriteSFrames[uSpriteID].flags;
+    if (layout & SPRITE_FRAME_LOADED)
+        return;
+    pSpriteSFrames[uSpriteID].flags |= SPRITE_FRAME_LOADED;
 
-            SpriteFrameFlags uFlags = pSpriteSFrames[iter_uSpriteID].flags;
-
-            if (!(uFlags & SPRITE_FRAME_LOADED)) {
-                pSpriteSFrames[iter_uSpriteID].flags |= SPRITE_FRAME_LOADED;
-
-                while (1) {
-                    if (uFlags & SPRITE_FRAME_IMAGE1) {
-                        GraphicsImage *sprite = assets->getSprite(pSpriteSFrames[iter_uSpriteID].textureName);
-                        if (sprite == nullptr)
-                            MM_WARNING("Sprite {} not loaded!", pSpriteSFrames[iter_uSpriteID].textureName);
-                        for (unsigned i = 0; i < 8; ++i)
-                            pSpriteSFrames[iter_uSpriteID].sprites[i] = sprite;
-                    } else if (uFlags & SPRITE_FRAME_IMAGES3) {
-                        for (unsigned i = 0; i < 8; ++i) {
-                            switch (i) {
-                                case 3:
-                                case 4:
-                                case 5:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "4";
-                                    break;
-                                case 2:
-                                case 6:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "2";
-                                    break;
-                                case 0:
-                                case 1:
-                                case 7:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "0";
-                                    break;
-                            }
-                            GraphicsImage *sprite = assets->getSprite(spriteName);
-                            assert(sprite);
-                            pSpriteSFrames[iter_uSpriteID].sprites[i] = sprite;
-                        }
-
-                    } else if (uFlags & SPRITE_FRAME_FIDGET) {
-                        for (unsigned i = 0; i < 8; ++i) {
-                            switch (i) {
-                                case 0:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "0";
-                                    break;
-                                case 4:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName;
-                                    spriteName.erase(spriteName.size() - 3, 3);
-                                    spriteName = spriteName + "stA4";
-                                    break;
-                                case 3:
-                                case 5:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName;
-                                    spriteName.erase(spriteName.size() - 3, 3);
-                                    spriteName = spriteName + "stA3";
-                                    break;
-                                case 2:
-                                case 6:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "2";
-                                    break;
-                                case 1:
-                                case 7:
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "1";
-                                    break;
-                            }
-                            GraphicsImage *sprite = assets->getSprite(spriteName);
-                            assert(sprite);
-                            pSpriteSFrames[iter_uSpriteID].sprites[i] = sprite;
-                        }
-                    } else {
-                        for (unsigned i = 0; i < 8; ++i) {
-                            if (pSpriteSFrames[iter_uSpriteID].flags & mirrorFlagForOctant(i)) {
-                                switch (i) {
-                                    case 1:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "7";
-                                        break;
-                                    case 2:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "6";
-                                        break;
-                                    case 3:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "5";
-                                        break;
-                                    case 4:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "4";
-                                        break;
-                                    case 5:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "3";
-                                        break;
-                                    case 6:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "2";
-                                        break;
-                                    case 7:
-                                        spriteName = pSpriteSFrames[iter_uSpriteID].textureName + "1";
-                                        break;
-                                }
-                            } else {
-                                // some names already passed through with codes attached
-                                // MM6's seven-character directional prefixes (for example
-                                // pfemsta) have numbered octants in sprites.lod. MM7 keeps
-                                // its existing seven-character lookup rule.
-                                // MM8 also has long directional prefixes: a frame such as spell70b1 owns
-                                // numbered octants, while an existing literal image keeps its original lookup.
-                                if (pSpriteSFrames[iter_uSpriteID].textureName.size() < 7 ||
-                                    (engine->gameTitle() == GameTitle::MM6 &&
-                                     pSpriteSFrames[iter_uSpriteID].textureName.size() == 7) ||
-                                    (engine->gameTitle() == GameTitle::MM8 &&
-                                     !engine->resources()->hasSprite(pSpriteSFrames[iter_uSpriteID].textureName))) {
-                                    spriteName = fmt::format("{}{}", pSpriteSFrames[iter_uSpriteID].textureName, i);
-                                } else {
-                                    spriteName = pSpriteSFrames[iter_uSpriteID].textureName;
-                                    // assert(false);
-                                }
-                            }
-
-                            // MM6 has no image for some octants, most of its arrow frames only have front and back views. MM8's
-                            // "null" frame has no image, and unused decorations and some spell impacts point at it.
-                            const bool blankOctant = (engine->gameTitle() == GameTitle::MM6 && !engine->resources()->hasSprite(spriteName)) ||
-                                                     (engine->gameTitle() == GameTitle::MM8 && pSpriteSFrames[iter_uSpriteID].textureName == "null");
-                            GraphicsImage *sprite = blankOctant ? nullptr : assets->getSprite(spriteName);
-                            assert(sprite || blankOctant);
-                            pSpriteSFrames[iter_uSpriteID].sprites[i] = sprite;
-                        }
-                    }
-
-                    if (!(pSpriteSFrames[iter_uSpriteID].flags & SPRITE_FRAME_HAS_MORE)) {
-                        return;
-                    }
-                    ++iter_uSpriteID;
-                }
+    const GameTitle title = engine->gameTitle();
+    ResourceManager *resources = engine->resources();
+    for (int index = uSpriteID; ; ++index) {
+        SpriteFrame &frame = pSpriteSFrames[index];
+        if (layout & SPRITE_FRAME_IMAGE1) {
+            const std::string name = frame.imageName(layout, 0, title, resources);
+            GraphicsImage *sprite = assets->getSprite(name);
+            if (!sprite)
+                MM_WARNING("Sprite {} not loaded!", name);
+            frame.sprites.fill(sprite);
+        } else {
+            const bool directional = !(layout & (SPRITE_FRAME_IMAGES3 | SPRITE_FRAME_FIDGET));
+            for (int octant = 0; octant < 8; ++octant) {
+                const std::string name = frame.imageName(layout, octant, title, resources);
+                const bool blank = directional && ((title == GameTitle::MM6 && !resources->hasSprite(name)) ||
+                                                    (title == GameTitle::MM8 && frame.textureName == "null"));
+                GraphicsImage *sprite = blank ? nullptr : assets->getSprite(name);
+                assert(sprite || blank);
+                frame.sprites[octant] = sprite;
             }
         }
+
+        if (!(frame.flags & SPRITE_FRAME_HAS_MORE))
+            break;
     }
 }
 

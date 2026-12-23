@@ -448,6 +448,8 @@ static void checkDeltaAgainstBase(MapId map, const Blob &deltaEntry, bool parked
     // face, decoration and door of its raw base map.
     const std::string &file = pMapTable->pInfos[map].fileName;
     const Blob baseEntry = pGames_LOD->read(file);
+    if (parked)
+        EXPECT_TRUE(deltaEntry.str() != pGames_LOD->read(deltaName(map)).str()) << file;
     const MM8InventoryContext inventory = mm8::liveInventoryContext();
     const auto chestSizes = mm8::nativeChestSizes();
     if (isIndoorFile(map)) {
@@ -694,5 +696,5 @@ GAME_TEST(MM8WorldSweepProfile, DISABLED_VerifyProfile) {
             EXPECT_EQ(std::ranges::distance(vChests[i].inventory.entries()), stored) << "chest " << i;
         }
     }
-    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), saved.str());
+    EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == saved.str());
 }

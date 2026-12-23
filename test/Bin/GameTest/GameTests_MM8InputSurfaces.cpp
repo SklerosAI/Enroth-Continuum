@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <initializer_list>
 #include <optional>
@@ -509,6 +510,32 @@ GAME_TEST(MM8InputSurfaces, ArrowKeysAndReturnChooseShopOptions) {
     EXPECT_EQ(screen, tape(SCREEN_HOUSE));
 }
 
+GAME_TEST(MM8InputSurfaces, TitleButtonsHoverAndNewGameDrawsPressedArt) {
+    // The title buttons used shifted hit boxes and omitted their normal art.
+    const auto art = [](std::string_view name) { return assets->getLocalizedIcon(name)->name(); };
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    game.moveMouse({0, 0});
+    test.startTaping();
+    game.tick();
+    constexpr std::array rows = {202, 241, 279, 317};
+    constexpr std::array stems = {"t_new", "t_load", "t_cred", "t_quit"};
+    for (int i = 0; i < std::ssize(rows); ++i)
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{art(fmt::format("{}_up", stems[i])), {515, rows[i]}}));
+    for (int i = 0; i < std::ssize(rows); ++i) {
+        game.moveMouse({515, rows[i]});
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{art(fmt::format("{}_ht", stems[i])), {515, rows[i]}}));
+    }
+    game.moveMouse({515, 202});
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{art("t_new_dn"), {515, 202}}));
+    game.releaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_PARTY_CREATION));
+}
+
 GAME_TEST(MM8InputSurfaces, CreationButtonsLightUpUnderTheMouse) {
     // The party creation buttons draw their highlighted art while the mouse is over them.
     game.pressGuiButton("MainMenu_NewGame");
@@ -517,6 +544,7 @@ GAME_TEST(MM8InputSurfaces, CreationButtonsLightUpUnderTheMouse) {
     const auto art = [](std::string_view name) { return assets->getLocalizedIcon(name)->name(); };
     auto quads = tapes.hudQuads();
     test.startTaping();
+    game.tick();
     game.hoverGuiButton("PartyCreation_OK");
     game.tick();
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_ok_ht"), {546, 440}}));
@@ -525,7 +553,36 @@ GAME_TEST(MM8InputSurfaces, CreationButtonsLightUpUnderTheMouse) {
     game.tick();
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_ok_up"), {546, 440}}));
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_clr_ht"), {373, 440}}));
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_clr_dn"), {373, 440}}));
+    game.releaseButton(BUTTON_LEFT);
     EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+}
+
+GAME_TEST(MM8InputSurfaces, RestExitShowsNormalHoverAndPressedArt) {
+    // Rest Exit lights up under the pointer and draws its pressed frame before returning to the game.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    const auto art = [](std::string_view name) { return assets->getLocalizedIcon(name)->name(); };
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    game.moveMouse({0, 0});
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_REST));
+    game.tick();
+    ASSERT_EQ(screen.back(), SCREEN_REST);
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("RexitU"), {362, 300}}));
+    game.hoverGuiButton("Rest_Exit");
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("RexitH"), {362, 300}}));
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("RexitD"), {362, 300}}));
+    game.releaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_REST, SCREEN_GAME));
 }
 
 GAME_TEST(MM8InputSurfaces, DISABLED_CaptureHoverQuotesAndPopups) {

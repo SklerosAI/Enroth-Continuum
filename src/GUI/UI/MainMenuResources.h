@@ -6,6 +6,8 @@
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/GameTitle.h"
 
+#include "GUI/MM8HudLayout.h"
+
 #include "Library/Geometry/Point.h"
 #include "Library/Geometry/Size.h"
 
@@ -13,6 +15,7 @@ struct MainMenuButtonResource {
     std::string_view icon; // Drawn while the button is hovered.
     std::string_view pressedIcon;
     Pointi position;
+    std::string_view normalIcon = {};
 };
 
 /**
@@ -32,8 +35,16 @@ struct MainMenuResources {
     bool localized = false;
 };
 
-inline constexpr MainMenuResources mainMenuResources(GameTitle title) {
+inline constexpr MainMenuResources mainMenuResources(GameTitle title, bool fixMM8TitleButtons = true) {
     if (title == GameTitle::MM8) {
+        if (fixMM8TitleButtons) {
+            MainMenuResources result{"title.pcx", {}, {106, 32}, 1, MUSIC_MAIN_MENU, 0, true, true};
+            for (size_t i = 0; i < result.buttons.size(); ++i) {
+                const MM8HudButton &button = mm8MainMenuButtons[i];
+                result.buttons[i] = {button.hover, button.pressed, button.position, button.normal};
+            }
+            return result;
+        }
         return {
             "title.pcx",
             {{{"T_new_ht", "T_new_dn", {515, 205}}, {"T_load_ht", "T_load_dn", {515, 243}},

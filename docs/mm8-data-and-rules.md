@@ -1244,6 +1244,9 @@ checked through requests. Audible hardware output and natural campaign acquisiti
 
 ## Interface art and media names
 
+The default-on MM8 `gameplay.fix_mm8_title_menu_buttons` restores the original title menu positions and normal
+button art. MM8 registers the four three-state widgets at `0x4C7500..0x4C7678`. Their art is 106 by 32 pixels.
+
 The default-on MM8 `gameplay.fix_mm8_save_menu_hover` selects the original Save, Load, Cancel and scroll-arrow
 highlight images under the pointer. The native panel registers the Cancel and arrow states at
 `0x4D01C4..0x4D0391`, the Load states at `0x45D925..0x45D94A` and the Save states at `0x45DD34..0x45DD58`.

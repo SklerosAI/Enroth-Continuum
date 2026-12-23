@@ -42,9 +42,13 @@ static GraphicsImage *menuIcon(const MainMenuResources &resources, std::string_v
     return resources.localized ? assets->getLocalizedIcon(name) : assets->getIcon(name);
 }
 
+static MainMenuResources currentMainMenuResources() {
+    return mainMenuResources(engine->gameTitle(), engine->config->gameplay.FixMM8TitleMenuButtons.value());
+}
+
 GUIWindow_MainMenu::GUIWindow_MainMenu() :
     GUIWindow(WINDOW_MAIN_MENU, {0, 0}, render->GetRenderDimensions()) {
-    const MainMenuResources resources = mainMenuResources(engine->gameTitle());
+    const MainMenuResources resources = currentMainMenuResources();
     if (engine->gameTitle() == GameTitle::MM8 && !pendingMainMenuRefusal.empty())
         showRefusal(std::exchange(pendingMainMenuRefusal, {}));
     main_menu_background = menuIcon(resources, resources.background);
@@ -79,11 +83,15 @@ void GUIWindow_MainMenu::Update() {
     render->DrawQuad2D(main_menu_background, {0, 0});
 
     Pointi pt = mouse->position();
-    const MainMenuResources resources = mainMenuResources(engine->gameTitle());
+    const MainMenuResources resources = currentMainMenuResources();
     for (GUIButton *pButton : vButtons) {
-        if (pButton->Contains(pt.x, pt.y) && pButton->msg_param < resources.buttons.size()) {
-            const MainMenuButtonResource &button = resources.buttons[pButton->msg_param];
+        if (pButton->msg_param >= resources.buttons.size())
+            continue;
+        const MainMenuButtonResource &button = resources.buttons[pButton->msg_param];
+        if (pButton->Contains(pt.x, pt.y)) {
             render->DrawQuad2D(menuIcon(resources, hoverIcon(resources, button, _hoverFrame)), button.position);
+        } else if (!button.normalIcon.empty()) {
+            render->DrawQuad2D(menuIcon(resources, button.normalIcon), button.position);
         }
     }
 
@@ -106,7 +114,7 @@ void GUIWindow_MainMenu::Update() {
 }
 
 void GUIWindow_MainMenu::processMessage(UIMessageType message) {
-    const MainMenuResources resources = mainMenuResources(engine->gameTitle());
+    const MainMenuResources resources = currentMainMenuResources();
     // Play the sound and change visual connected to the related button
     switch (message) {
     case UIMSG_MainMenu_ShowPartyCreationWnd:

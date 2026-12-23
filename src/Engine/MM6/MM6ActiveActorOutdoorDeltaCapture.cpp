@@ -120,8 +120,8 @@ static Blob captureOutdoorDeltaImpl(const OutdoorLocation &location,
             const auto *rhs = reinterpret_cast<const std::uint8_t *>(&native);
             // MM6 item bytes 26..27 and the ground-item tail are retained opaque.
             // The current runtime does not own an exact MM6 item record here.
-            if (std::memcmp(lhs + 36, rhs + 36, 26) ||
-                std::memcmp(lhs + 72, rhs + 72, 36))
+            if (std::memcmp(lhs + 36, rhs + 36, 26) != 0 ||
+                std::memcmp(lhs + 72, rhs + 72, 36) != 0)
                 throw std::runtime_error("MM6 active-actor outdoor capture has changed ground item data");
             std::memcpy(record.data(), lhs, 24);
             std::memcpy(record.data() + 26, lhs + 26, 10);

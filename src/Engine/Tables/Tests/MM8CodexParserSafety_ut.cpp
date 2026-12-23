@@ -64,9 +64,10 @@ UNIT_TEST(MM8CodexParserSafety, UnusedAndInvalidNativeSpellRowsNeverIndexTheEngi
         SpellStats spells;
         ASSERT_NO_THROW(spells.Initialize(Blob::fromString(fmt::format(
             "header\r\nheader\r\n"
+            "1\tx\tbefore\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n"
             "{}\tx\tunused\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n"
-            "1\tx\tvalid\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n", row)), GameTitle::MM8));
+            "2\tx\tafter\tnone\tshort\tdescription\tbasic\texpert\tmaster\tgrand\t\t\r\n", row)), GameTitle::MM8));
         for (SpellId id : spells.pInfos.indices())
-            EXPECT_EQ(spells.pInfos[id].name, id == SPELL_FIRE_TORCH_LIGHT ? "valid" : "");
+            EXPECT_EQ(spells.pInfos[id].name, id == SPELL_FIRE_TORCH_LIGHT ? "before" : id == SPELL_FIRE_FIRE_BOLT ? "after" : "");
     }
 }

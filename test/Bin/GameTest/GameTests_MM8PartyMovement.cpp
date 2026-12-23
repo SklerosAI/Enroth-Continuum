@@ -216,7 +216,7 @@ GAME_TEST(MM8PartyMovement, AShallowPlaneOfEarthRampCountsAsGrounded) {
         ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x <= 1900; }));
         test.stopTaping();
 
-        EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(120));
+        EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(0, 120));
         EXPECT_EQ(hp.size(), 1u);
     }
 }

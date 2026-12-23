@@ -290,6 +290,47 @@ UNIT_TEST(MM8ExtendedSession, OriginalStandingFacetSurvivesResaveWithoutBecoming
     EXPECT_EQ(reloaded.party().floor_face_id, -1);
 }
 
+UNIT_TEST(MM8ExtendedSession, OriginalGroundItemPidRepairFollowsTheRetainedMap) {
+    // A stale spell word on a ground item prevented an original save from loading.
+    ExtendedSessionFixture fixture(false);
+    MM8MapEntityBindings bindings = fixture.entityContext.bindings();
+    bindings.objects.push_back({41, 0, false, false});
+    fixture.entityContext = MM8MapEntityContext(GameTitle::MM8, std::move(bindings));
+    const auto resources = fixture.resources();
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    IndoorDelta_MM8 delta{};
+    delta.lastVisitTime = fixture.party->playing_time.ticks();
+    auto &item = delta.spriteObjects.emplace_back();
+    item.spriteId = 41;
+    item.objectDescId = 1;
+    item.containing_item.itemId = 802;
+    item.spell_caster_pid = 0x01230007;
+    item.spell_target_pid = 0x02340006;
+    Blob wire;
+    serialize(delta, &wire);
+    packet.replace("fixture.dlv", Blob::share(wire));
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), resources), Exception);
+
+    packet.removeOwnedOptional(MM8_FORK_STATE_ENTRY);
+    packet.removeOwnedOptional(MM8_SESSION_SCHEMA_ENTRY);
+    packet.upsert(MM8_NATIVE_IMPORT_ENTRY, Blob::fromString(std::string(MM8_NATIVE_IMPORT_VERSION)));
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    ASSERT_NE(loaded.indoorDelta(), nullptr);
+    const auto &liveItem = loaded.indoorDelta()->spriteObjects.at(0);
+    EXPECT_EQ(liveItem.containing_item.itemId, 802);
+    EXPECT_EQ(liveItem.spell_caster_pid, 0);
+    EXPECT_EQ(liveItem.spell_target_pid, 0);
+    EXPECT_EQ(packet.read("fixture.dlv").str(), wire.str());
+    EXPECT_EQ(loaded.originalPacket().read("fixture.dlv").str(), loaded.mapDeltas().at("fixture.dlv").str());
+    EXPECT_NE(loaded.mapDeltas().at("fixture.dlv").str(), wire.str());
+
+    fixture.party = std::make_unique<Party>(loaded.party());
+    fixture.deltas.insert_or_assign("fixture.dlv", Blob::share(loaded.mapDeltas().at("fixture.dlv")));
+    beginMM8ImportedSessionBacking(*fixture.party, loaded);
+    const auto continuation = captureMM8RetainedSession(fixture.source(), resources, loaded.originalPacket());
+    EXPECT_NO_THROW(MM8StagedSession(Blob::fromString(packetBytes(continuation)), resources));
+}
+
 UNIT_TEST(MM8ExtendedSession, NativeTextShorteningRetainsOpaqueTailsWithoutAdmittingOtherUnownedBytes) {
     ExtendedSessionFixture fixture(false);
     const auto resources = fixture.resources();

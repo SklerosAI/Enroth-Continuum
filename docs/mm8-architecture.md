@@ -1004,6 +1004,9 @@ valid backup can also be saved to a new slot while the backup and quarantined or
 Original Party records preserve the standing-facet word at offset `0x704` through continuation saves. The live contact
 is rebuilt for the loaded map, matching the native reset at `0x4641FB`.
 
+Original map import clears out-of-width spell caster and target words on ordinary ground items. It retains all
+other decoded delta bytes and still validates every consumed PID, including projectiles and actor attachments.
+
 A migrated `.mm8` slot with native import metadata still requires its producer schema. If an external re-save
 drops every port entry, the resulting native-shaped file cannot resume as a `.mm8` slot. A compatible `.dod`
 can enter through native import with default gameplay RNG and neutral fork state. Native bytes cannot restore

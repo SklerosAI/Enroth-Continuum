@@ -129,7 +129,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     const bool fromOriginal = hasEntry(MM8_NATIVE_IMPORT_ENTRY);
     if (fromOriginal && staged->packet.read(MM8_NATIVE_IMPORT_ENTRY).str() != MM8_NATIVE_IMPORT_VERSION)
         throw Exception("Unsupported original MM8 import metadata");
-    const bool originalVisitTime = fromOriginal && !hasEntry(MM8_SESSION_SCHEMA_ENTRY);
+    const bool importingOriginal = fromOriginal && !hasEntry(MM8_SESSION_SCHEMA_ENTRY);
     deserialize(staged->packet.read("header.bin"), &staged->header);
     (void)staged->header.title();
     MM8PartyRecord party(staged->packet.read("party.bin"));
@@ -283,14 +283,16 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     validateMM8DateScheduleForRuntime(staged->dates, staged->projection->party().playing_time.ticks());
     decodeMM8SessionRng(staged->packet.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &staged->rng);
     bool found = false;
+    size_t packetSize = bytes.size();
     for (const std::string &baseName : resources.originalGames.ls()) {
         const bool indoor = baseName.ends_with(".blv");
         if (!indoor && !baseName.ends_with(".odm"))
             continue;
         const auto name = baseName.substr(0, baseName.size() - 3) + (indoor ? "dlv" : "ddm");
-        Blob original = staged->packet.read(name);
+        const Blob original = staged->packet.read(name);
         const Blob baseEntry = resources.originalGames.read(baseName);
         const bool current = ascii::noCaseEquals(baseName, staged->header.mapName());
+        Blob repaired;
         auto validate = [&](const auto &base, const auto &delta) {
             MM8MapEntityShape shape;
             shape.indoor = indoor;
@@ -316,7 +318,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
                     throw Exception("MM8 session map has an unowned NPC link");
             if (current) {
                 const int64_t playingTime = staged->header.playingTimeTicks();
-                if (originalVisitTime) {
+                if (importingOriginal) {
                     if (delta.lastVisitTime < 0 || delta.lastVisitTime > playingTime)
                         throw Exception("Original MM8 map visit is outside its Party calendar");
                 } else if (delta.lastVisitTime != playingTime) {
@@ -328,7 +330,10 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             auto base = std::make_unique<IndoorLocation_MM8>();
             auto delta = std::make_unique<IndoorDelta_MM8>();
             decodeMM8IndoorBase(baseEntry, base.get());
-            decodeMM8IndoorDelta(original, *base, delta.get());
+            if (importingOriginal)
+                repaired = decodeMM8OriginalIndoorDelta(original, *base, *staged->entities, delta.get());
+            else
+                decodeMM8IndoorDelta(original, *base, delta.get());
             validate(*base, *delta);
             if (current) {
                 staged->indoorBase = std::move(base);
@@ -338,21 +343,33 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             auto base = std::make_unique<OutdoorLocation_MM8>();
             auto delta = std::make_unique<OutdoorDelta_MM8>();
             decodeMM8OutdoorBase(baseEntry, base.get());
-            decodeMM8OutdoorDelta(original, *base, delta.get());
+            if (importingOriginal)
+                repaired = decodeMM8OriginalOutdoorDelta(original, *base, *staged->entities, delta.get());
+            else
+                decodeMM8OutdoorDelta(original, *base, delta.get());
             validate(*base, *delta);
             if (current) {
                 staged->outdoorBase = std::move(base);
                 staged->outdoorDelta = std::move(delta);
             }
         }
+        if (!repaired.empty()) {
+            packetSize -= original.size();
+            if (repaired.size() > maximumBytes - packetSize)
+                throw Exception("Repaired MM8 session exceeds the bounded native slot policy");
+            packetSize += repaired.size();
+            staged->packet.replace(name, std::move(repaired));
+        }
         found |= current;
-        staged->maps.emplace(name, std::move(original));
+        staged->maps.try_emplace(name);
     }
     if (!found)
         throw Exception("MM8 packet header has no matching original base map");
     for (const auto &entry : staged->packet.entries())
         if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !staged->maps.contains(ascii::toLower(entry.name)))
             throw Exception("MM8 packet contains a map without a matching original base owner");
+    for (auto &[name, delta] : staged->maps)
+        delta = staged->packet.read(name);
     _state = std::move(staged);
 }
 

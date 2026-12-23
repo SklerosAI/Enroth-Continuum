@@ -8,6 +8,7 @@ struct IndoorLocation_MM8;
 struct OutdoorLocation_MM8;
 struct IndoorDelta_MM8;
 struct OutdoorDelta_MM8;
+class MM8MapEntityContext;
 
 /** Explicit per-entry port resource policy, not an actor/chest/gameplay count limit. */
 inline constexpr size_t MM8_MAX_MAP_ENTRY_BYTES = 64 * 1024 * 1024;
@@ -29,3 +30,10 @@ void decodeMM8OutdoorBase(const Blob &src, OutdoorLocation_MM8 *dst);
  */
 void decodeMM8IndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, IndoorDelta_MM8 *dst);
 void decodeMM8OutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, OutdoorDelta_MM8 *dst);
+
+/**
+ * Decodes an original session delta and clears out-of-width spell PID words on ordinary ground items.
+ * Returns a replacement wire entry only when a repair was needed.
+ */
+Blob decodeMM8OriginalIndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, const MM8MapEntityContext &context, IndoorDelta_MM8 *dst);
+Blob decodeMM8OriginalOutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, const MM8MapEntityContext &context, OutdoorDelta_MM8 *dst);

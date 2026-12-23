@@ -8,7 +8,10 @@
 #include <string>
 #include <utility>
 
+#include "Engine/Objects/SpriteEnums.h"
+
 #include "CompositeSnapshots.h"
+#include "MM8MapEntityReferences.h"
 
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/LodFormats/LodFormatSnapshots.h"
@@ -162,13 +165,14 @@ void decodeMM8OutdoorBase(const Blob &src, OutdoorLocation_MM8 *dst) {
     *dst = std::move(*staged);
 }
 
-static void preflightDelta(const Blob &bytes, bool indoor, size_t faces, size_t decorations, size_t doors, size_t doorBytes) {
+static size_t preflightDelta(const Blob &bytes, bool indoor, size_t faces, size_t decorations, size_t doors, size_t doorBytes) {
     MM8MapCursor cursor(bytes);
     cursor.take(sizeof(LocationHeader_MM7));
     cursor.take(indoor ? 875 : 2 * 88 * 11);
     cursor.records(faces, sizeof(uint32_t));
     cursor.records(decorations, sizeof(uint16_t));
     cursor.counted(sizeof(Actor_MM8));
+    const size_t spriteCountOffset = cursor.position();
     cursor.counted(sizeof(SpriteObject_MM7));
     cursor.counted(sizeof(Chest_MM7));
     if (indoor) {
@@ -179,19 +183,51 @@ static void preflightDelta(const Blob &bytes, bool indoor, size_t faces, size_t 
     if (cursor.remaining() == sizeof(int32_t))
         cursor.take(sizeof(int32_t));
     cursor.finish();
+    return spriteCountOffset;
 }
 
-void decodeMM8IndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, IndoorDelta_MM8 *dst) {
+static Blob repairOriginalGroundItemPids(const Blob &bytes, size_t spriteCountOffset, const MM8MapEntityContext &context) {
+    const auto &objects = context.bindings().objects;
+    const char *wire = static_cast<const char *>(bytes.data());
+    const uint32_t count = readUnaligned<uint32_t>(wire + spriteCountOffset);
+    constexpr auto spellFlags = SPRITE_ATTACHED_TO_HEAD | SPRITE_MISSILE | SPRITE_HALT_TURN_BASED;
+    std::string repaired;
+    for (size_t index = 0; index < count; ++index) {
+        const size_t offset = spriteCountOffset + sizeof(count) + index * sizeof(SpriteObject_MM7);
+        const auto sprite = readUnaligned<SpriteObject_MM7>(wire + offset);
+        if (sprite.objectDescId == 0 || sprite.objectDescId >= objects.size() || objects[sprite.objectDescId].interactable ||
+            sprite.containing_item.itemId <= 0 || sprite.uSpellID != 0 || sprite.velocity != Vec3s() || (SpriteAttributes(sprite.uAttributes) & spellFlags))
+            continue;
+        for (const size_t pidOffset : {offsetof(SpriteObject_MM7, spell_caster_pid), offsetof(SpriteObject_MM7, spell_target_pid)}) {
+            if (readUnaligned<uint32_t>(wire + offset + pidOffset) <= UINT16_MAX)
+                continue;
+            if (repaired.empty())
+                repaired = bytes.str();
+            writeUnaligned(uint32_t{}, repaired.data() + offset + pidOffset);
+        }
+    }
+    return Blob::fromString(std::move(repaired)).withDisplayPath(bytes.displayPath());
+}
+
+template<class Base, class NativeBase, class Delta>
+static Blob decodeDelta(const Blob &bytes, const NativeBase &base, size_t spriteCountOffset, const MM8MapEntityContext *original, Delta *dst) {
+    Blob repaired = original ? repairOriginalGroundItemPids(bytes, spriteCountOffset, *original) : Blob();
+    const Blob &wire = repaired.empty() ? bytes : repaired;
+    auto staged = std::make_unique<Delta>();
+    MemoryInputStream input(wire.data(), wire.size());
+    deserialize(input, staged.get(), tags::context(static_cast<const Base &>(base)));
+    *dst = std::move(*staged);
+    return repaired;
+}
+
+static Blob decodeIndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, const MM8MapEntityContext *original, IndoorDelta_MM8 *dst) {
     validateIndoorSizes(base.header);
     Blob bytes = decodeMM8MapEntry(src);
-    preflightDelta(bytes, true, base.faces.size(), base.decorations.size(), base.doorCount, base.header.doorsDataSizeBytes);
-    auto staged = std::make_unique<IndoorDelta_MM8>();
-    MemoryInputStream input(bytes.data(), bytes.size());
-    deserialize(input, staged.get(), tags::context(static_cast<const IndoorLocation_MM7 &>(base)));
-    *dst = std::move(*staged);
+    const size_t sprites = preflightDelta(bytes, true, base.faces.size(), base.decorations.size(), base.doorCount, base.header.doorsDataSizeBytes);
+    return decodeDelta<IndoorLocation_MM7>(bytes, base, sprites, original, dst);
 }
 
-void decodeMM8OutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, OutdoorDelta_MM8 *dst) {
+static Blob decodeOutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, const MM8MapEntityContext *original, OutdoorDelta_MM8 *dst) {
     Blob bytes = decodeMM8MapEntry(src);
     size_t faces = 0;
     for (const auto &model : base.models) {
@@ -199,9 +235,22 @@ void decodeMM8OutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, Out
             throw Exception("MM8 outdoor base face total exceeds map entry capacity");
         faces += model.numFaces;
     }
-    preflightDelta(bytes, false, faces, base.decorations.size(), 0, 0);
-    auto staged = std::make_unique<OutdoorDelta_MM8>();
-    MemoryInputStream input(bytes.data(), bytes.size());
-    deserialize(input, staged.get(), tags::context(static_cast<const OutdoorLocation_MM7 &>(base)));
-    *dst = std::move(*staged);
+    const size_t sprites = preflightDelta(bytes, false, faces, base.decorations.size(), 0, 0);
+    return decodeDelta<OutdoorLocation_MM7>(bytes, base, sprites, original, dst);
+}
+
+void decodeMM8IndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, IndoorDelta_MM8 *dst) {
+    (void)decodeIndoorDelta(src, base, nullptr, dst);
+}
+
+void decodeMM8OutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, OutdoorDelta_MM8 *dst) {
+    (void)decodeOutdoorDelta(src, base, nullptr, dst);
+}
+
+Blob decodeMM8OriginalIndoorDelta(const Blob &src, const IndoorLocation_MM8 &base, const MM8MapEntityContext &context, IndoorDelta_MM8 *dst) {
+    return decodeIndoorDelta(src, base, &context, dst);
+}
+
+Blob decodeMM8OriginalOutdoorDelta(const Blob &src, const OutdoorLocation_MM8 &base, const MM8MapEntityContext &context, OutdoorDelta_MM8 *dst) {
+    return decodeOutdoorDelta(src, base, &context, dst);
 }

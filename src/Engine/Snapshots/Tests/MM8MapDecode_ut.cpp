@@ -9,8 +9,11 @@
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/Objects/SpriteEnums.h"
+#include "Engine/Pid.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Snapshots/MM8MapEntityReferences.h"
 
 #include "Library/Binary/BlobSerialization.h"
 #include "Library/Lod/LodReader.h"
@@ -238,6 +241,61 @@ UNIT_TEST(MM8MapDecode, LateActorConversionAndOutdoorContextFailureCannotReplace
     outdoor->models[0].numFaces = 0xFFFFFFFF;
     EXPECT_THROW(decodeMM8OutdoorDelta(outdoorBytes, *outdoor, &delta), Exception);
     EXPECT_EQ(delta.lastVisitTime, 6789);
+}
+
+UNIT_TEST(MM8MapDecode, OriginalGroundItemsClearOnlyWideSpellWords) {
+    // Original ground items with unused wide spell words were refused before the map could load.
+    MM8MapEntityBindings bindings;
+    bindings.frames.resize(1);
+    bindings.objects = {{}, {41, 0, false, false}, {42, 0, false, true}};
+    bindings.npcCount = 551;
+    bindings.uniqueNameCount = 131;
+    const MM8MapEntityContext context(GameTitle::MM8, std::move(bindings));
+
+    SpriteObject_MM7 item{};
+    item.spriteId = 41;
+    item.objectDescId = 1;
+    item.containing_item.itemId = 3;
+    item.spell_caster_pid = 0x23450003;
+    item.spell_target_pid = 0x34560003;
+    auto source = indoorDeltaFixture();
+    source.spriteObjects.assign(8, item);
+    source.spriteObjects[1].spell_caster_pid = Pid::actor(0).packed();
+    source.spriteObjects[2].objectDescId = 2;
+    source.spriteObjects[2].spriteId = 42;
+    source.spriteObjects[3].uAttributes = std::to_underlying(SPRITE_ATTACHED_TO_HEAD);
+    source.spriteObjects[4].uAttributes = std::to_underlying(SPRITE_MISSILE);
+    source.spriteObjects[5].uSpellID = 2;
+    source.spriteObjects[6].containing_item.itemId = 0;
+    source.spriteObjects[7].velocity.x = 1;
+    const Blob wire = deltaBytes(source);
+    const auto base = indoorDeltaBase();
+    IndoorDelta_MM8 decoded{};
+    decodeMM8IndoorDelta(wire, base, &decoded);
+    EXPECT_EQ(deltaBytes(decoded).str(), wire.str());
+
+    const Blob repaired = decodeMM8OriginalIndoorDelta(wire, base, context, &decoded);
+    ASSERT_FALSE(repaired.empty());
+    EXPECT_EQ(decoded.spriteObjects[0].spell_caster_pid, 0);
+    EXPECT_EQ(decoded.spriteObjects[0].spell_target_pid, 0);
+    EXPECT_EQ(decoded.spriteObjects[1].spell_caster_pid, Pid::actor(0).packed());
+    EXPECT_EQ(decoded.spriteObjects[1].spell_target_pid, 0);
+    EXPECT_EQ(deltaBytes(source).str(), wire.str());
+    source.spriteObjects[0].spell_caster_pid = 0;
+    source.spriteObjects[0].spell_target_pid = 0;
+    source.spriteObjects[1].spell_target_pid = 0;
+    EXPECT_EQ(repaired.str(), deltaBytes(source).str());
+    EXPECT_TRUE(decodeMM8OriginalIndoorDelta(repaired, base, context, &decoded).empty());
+
+    auto outdoorBase = std::make_unique<OutdoorLocation_MM8>();
+    OutdoorDelta_MM8 outdoor{};
+    outdoor.spriteObjects = {item};
+    Blob outdoorWire;
+    serialize(outdoor, &outdoorWire);
+    const Blob repairedOutdoor = decodeMM8OriginalOutdoorDelta(outdoorWire, *outdoorBase, context, &outdoor);
+    ASSERT_FALSE(repairedOutdoor.empty());
+    EXPECT_EQ(outdoor.spriteObjects[0].spell_caster_pid, 0);
+    EXPECT_EQ(outdoor.spriteObjects[0].spell_target_pid, 0);
 }
 
 UNIT_TEST(MM8MapDecode, OwnedAllBasesAndDeltasUseBoundedReaderAndRoundTripExactNativeWire) {

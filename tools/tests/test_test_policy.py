@@ -159,6 +159,21 @@ class SelectionTests(unittest.TestCase):
         value['checks'].append({'kind': 'unit', 'full': True, 'reason': 'Final common build'})
         self.assertEqual(self.errors(value, paths), [])
 
+    def test_final_and_checkpoint_ignore_unaffected_waivers(self):
+        # A one-word mm6_unaffected and mm8_unaffected let a final MM7 run skip the MM6 and MM8 full suites.
+        paths = ['src/Engine/Objects/Character.cpp']
+        for boundary in ('checkpoint', 'final'):
+            with self.subTest(boundary=boundary):
+                value = {'base': 'HEAD', 'title': 'mm7', 'boundary': boundary, 'reason': 'Frozen candidate',
+                         'steps': ['Fix'], 'mm6_unaffected': 'No', 'mm8_unaffected': 'No',
+                         'checks': [game('mm7', full=True), {'kind': 'unit', 'full': True, 'reason': 'Final common build'}]}
+                errors, affected, _ = policy.validate(value, paths)
+                self.assertEqual(affected, policy.TITLES)
+                self.assertIn('checkpoint/final runtime acceptance requires the full mm6 regular suite', errors)
+                self.assertIn('checkpoint/final runtime acceptance requires the full mm8 regular suite', errors)
+                value['checks'] += [game('mm6', full=True), game('mm8', full=True)]
+                self.assertEqual(policy.validate(value, paths)[0], [])
+
     def test_vendored_and_build_files_are_runtime_code(self):
         # A change to thirdparty/ validated with no checks, and a full unit suite for it was refused as tooling-only.
         for path in ['thirdparty/glm/glm.hpp', 'distribution/CMakeLists.txt', 'android/openenroth/jni/CMakeLists.txt']:
@@ -1023,10 +1038,10 @@ if is_game and sys.argv[sys.argv.index('--game') + 1] == 'mm7':
         self.assertEqual(peak, 1)
 
     def test_full_mm7_baseline_selection_finishes_before_any_mm8_discovery(self):
-        self.args.mm7_data = str(self.data)
+        self.args.mm7_data = self.args.mm6_data = str(self.data)
         value = self.shard_plan()
-        value.update(shared_reason='Explicit shared runtime dependency', mm6_unaffected='Declared fixture has no MM6 consumer')
-        value['checks'].append(game('mm7', full=True))
+        value.update(shared_reason='Explicit shared runtime dependency')
+        value['checks'] += [game('mm7', full=True), dict(game('mm6', full=True), expected_skips=value['checks'][1]['expected_skips'])]
         self.assertEqual(policy.validate(value, ['src/Engine/MM8/MM8Menu.cpp'])[0], [])
         receipt = self.run_parallel('baseline', value)
         events = self.events()

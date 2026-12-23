@@ -284,7 +284,9 @@ An isolated MM8 batch can use this shape, with the real base revision and applic
 For shared work, include an MM7 selection containing the three baseline names and relevant additional tests, plus
 targeted MM6 coverage. If MM6 cannot execute the change, supply a top-level `mm6_unaffected` explanation instead.
 That explanation cannot exempt edits to MM6-owned paths. MM6/MM7 work can similarly review MM8 out with
-`mm8_unaffected`. The active title and the MM7 shared baseline cannot be exempted. Unit checks use `kind: "unit"`
+`mm8_unaffected`. The active title and the MM7 shared baseline cannot be exempted. These explanations apply only
+at `batch` boundaries. A shared change at a `checkpoint` or `final` boundary needs every title's full suite.
+Unit checks use `kind: "unit"`
 and an exact-suite filter.
 Focused filters allow exact suite names and wildcard case names, without exclusions or wildcard suite names.
 

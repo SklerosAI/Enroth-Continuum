@@ -171,7 +171,7 @@ def validate(plan, paths):
     affected = owners | ({title} if title in TITLES and (owners or shared) else set())
     if shared:
         affected |= TITLES
-        for sibling in TITLES - {'mm7', title}:
+        for sibling in TITLES - {'mm7', title} if boundary == 'batch' else ():
             if text_field(plan, sibling + '_unaffected') and sibling not in owners:
                 affected.discard(sibling)
     checks = plan.get('checks', [])

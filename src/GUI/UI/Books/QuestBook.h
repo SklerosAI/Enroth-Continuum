@@ -12,6 +12,7 @@ struct GUIWindow_QuestBook : public GUIWindow_Book {
     virtual void Update() override;
 
  private:
+    GraphicsImage *_mm8Header = nullptr;
     int _startingQuestIdx = 0;
     int _currentPage = 0;
     int _currentPageQuests = 0;

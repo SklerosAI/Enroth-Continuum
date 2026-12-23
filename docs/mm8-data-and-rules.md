@@ -312,6 +312,22 @@ count. The verdicts below are about framing. Field meanings still need checking 
 | `dmonlist` | 152 bytes | 184 bytes | `MonsterDesc_MM8`, a 64-byte name. 198 records numbered from 1, as MM6 numbers its monsters. |
 | `dsounds` | 120 bytes | 152 bytes | `SoundInfo_MM8`, a 64-byte name, without MM7's sound-ID corrections. Ten voice sounds share id 0 with the `null` record, which keeps it. |
 
+## Native book text layout
+
+MM8's quest page uses `irbgrnd` and its `irb-2` header at the 640×480 canvas origin. Its `book2.fnt` title starts at
+absolute (175,60), rather than inheriting MM7's centered title. Quest body text uses `autonote.fnt` in (90,90,360,300),
+with divider bars at x150. The ordinary native page-fit comparison uses the 300 field after adding the current
+text origin and height. It is distinct from the full geometric bottom at 390.
+
+History and notes keep their native centered title frame (80,0,400,480) at y55 and body origin (90,90), width360.
+History cuts its 300-unit height to whole `autonote.fnt` lines. The map title uses (185,45,300,60), with the native
+264-square map canvas at (151,128) and coordinate text at (220,460). The title/body fonts remain native.
+
+`MM8CodexBooks.NativeQuestTextUsesItsOwnScrollCoordinatesAndHeader` checks actual book input, independently pinned
+native coordinates and glyph bounds, the header/divider artwork and page return. The exact hidden book capture
+uses one initialized game with declared native quest bits, history dates and note visibility, then reviews populated
+quest/history pages and all six note categories. These supplied visibility flags are not earned campaign progress.
+
 ## Text tables
 
 Line splitting into fixed arrays pads short rows and drops long ones, so an extra column doesn't make a parser

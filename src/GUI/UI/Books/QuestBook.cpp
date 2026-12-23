@@ -47,6 +47,7 @@ GUIWindow_QuestBook::GUIWindow_QuestBook() {
         pBtn_Book_2 = createMM6Tab(mm6::books::kNextPageTabY, BOOK_NEXT_PAGE, INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_DOWN), ui_book_button2_on);
     } else if (engine->gameTitle() == GameTitle::MM8) {
         ui_book_quests_background = assets->getIcon("irbgrnd");
+        _mm8Header = assets->getIcon("irb-2");
         ui_book_quest_div_bar = assets->getIcon("divbar");
         ui_book_button1_on = assets->getIcon("irt01r");
         ui_book_button2_on = assets->getIcon("irt02r");
@@ -106,6 +107,7 @@ void GUIWindow_QuestBook::Update() {
                    isButtonPressed(BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuests.size());
     } else if (isMM8) {
         render->DrawQuad2D(ui_book_quests_background, {0, 0});
+        render->DrawQuad2D(_mm8Header, {0, 0});
         render->DrawQuad2D(isButtonPressed(BOOK_PREV_PAGE) || !_startingQuestIdx ? ui_book_button1_off : ui_book_button1_on, {483, 39});
         render->DrawQuad2D(isButtonPressed(BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuests.size() ?
             ui_book_button2_off : ui_book_button2_on, {483, 91});
@@ -127,13 +129,13 @@ void GUIWindow_QuestBook::Update() {
         }
     }
 
-    // for title
-    const Recti titleFrame = isMM8 ? Recti(48, 0, 360, 480) : isMM6 ? mm6::books::kTitleFrame : pViewport;
-    DrawTitleText(assets->pFontBookTitle.get(), 0, 22, isMM8 ? colorTable.Black : ui_book_quests_title_color,
-                  localization->str(LSTR_CURRENT_QUESTS), 3, titleFrame);
-
-    // for other text
-    Recti questbook_window(48, 70, 360, 264);
+    if (isMM8) {
+        DrawText(assets->pFontBookTitle.get(), {175, 60}, colorTable.Black, localization->str(LSTR_CURRENT_QUESTS), Recti(0, 0, 640, 480));
+    } else {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_quests_title_color,
+            localization->str(LSTR_CURRENT_QUESTS), 3, isMM6 ? mm6::books::kTitleFrame : pViewport);
+    }
+    Recti questbook_window = isMM8 ? Recti(90, 90, 360, 300) : Recti(48, 70, 360, 264);
 
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_NEXT_PAGE && (_startingQuestIdx + _currentPageQuests) < _activeQuests.size()) {
         pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
@@ -162,7 +164,7 @@ void GUIWindow_QuestBook::Update() {
             break;
         }
 
-        render->DrawQuad2D(ui_book_quest_div_bar, {100, (questbook_window.y + pTextHeight) + 12});
+        render->DrawQuad2D(ui_book_quest_div_bar, {isMM8 ? 150 : 100, (questbook_window.y + pTextHeight) + 12});
         questbook_window.y = (questbook_window.y + pTextHeight) + 24;
     }
 }

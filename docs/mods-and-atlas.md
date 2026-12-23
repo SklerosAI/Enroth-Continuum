@@ -523,7 +523,8 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
 - The shared setting `gameplay.fix_persistent_artifact_loot` defaults on. It keeps unlooted corpses that carry artifacts
   or relics through map refills, even with All Artifacts off. The corpse of a monster with a chance to drop an
   artifact stays through saves and refills until the party loots it. Its item is rolled when the party opens the
-  corpse, so Fortune's Turn can still reroll it.
+  corpse, so Fortune's Turn can still reroll it. These corpses have no cap. Each refill brings the monster back and
+  keeps the old corpse, so a map refilled again and again without looting gains one corpse per such monster each time.
   A refilled chest too full for a kept artifact gives up one of its fresh non-artifact items to make room.
   Fixed locations in shipped maps are reserved from random rolls before the party visits them.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with

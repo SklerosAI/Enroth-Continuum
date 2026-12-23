@@ -95,6 +95,35 @@ void initializeMixed() {
     setIdentity(order[4], base()); // Fifth fixed participant is also registered.
 }
 
+void prepareVictoryCertificate(EngineController &game) {
+    game.runGameRoutine([] {
+        initializeMixed();
+        pParty->pCharacters.front().name = "Certificate captain";
+        pParty->pCharacters.front().experience = 365000;
+        pParty->pCharacters[1].name = "Other member";
+        pParty->pCharacters[1].experience = 99000000;
+    });
+    moveToCouncil(game);
+    game.runGameRoutine([] { pParty->playing_time = Time::fromTicks(0x21c00) + Duration::fromDays(30); });
+}
+
+void expectVictoryCertificate(const AccessibleVector<std::string> &lines) {
+    const auto &captain = pParty->pCharacters.front();
+    EXPECT_CONTAINS(lines, localization->str(LSTR_CONGRATULATIONS));
+    EXPECT_CONTAINS(lines, localization->format(LSTR_S_THE_LEVEL_U_S, captain.name, captain.GetBaseLevel(), localization->className(captain)));
+    auto withoutWhitespace = [](std::string text) {
+        std::erase_if(text, ascii::isSpace);
+        return text;
+    };
+    const std::string narrative = withoutWhitespace(localization->str(static_cast<LstrId>(676)));
+    ASSERT_FALSE(narrative.empty());
+    EXPECT_TRUE(std::ranges::any_of(lines, [&](const std::string &line) { return withoutWhitespace(line) == narrative; }));
+    EXPECT_CONTAINS(lines, fmt::format("{} 0 {}, 1 {}, 2 {} ", localization->str(LSTR_TOTAL_TIME), localization->str(LSTR_YEARS),
+        localization->str(LSTR_MONTH), localization->str(LSTR_DAYS)));
+    EXPECT_TRUE(std::ranges::none_of(lines, [](const std::string &line) { return line.contains("Other member"); }));
+    EXPECT_CONTAINS(lines, localization->format(LSTR_YOUR_SCORE_LU, 12166));
+}
+
 bool takesPromotion(const mm8::ClassFormIdentity &identity) {
     return identity == base() || identity == mm8::ClassFormIdentity{14, std::nullopt};
 }
@@ -571,35 +600,30 @@ GAME_TEST(MM8DragonPromotions, DISABLED_DragonPromotionCapture) {
     EXPECT_FALSE(window->grabsMouse());
 }
 
+GAME_TEST(MM8DragonPromotions, VictoryCertificateDrawsTheHeroAndScore) {
+    // The certificate scores the first party member before the epilogue awards experience.
+    Fixture fixture(game, true);
+    prepareVictoryCertificate(game);
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    moveToCave(game, [&] { expectVictoryCertificate(text.flatten()); });
+    test.stopTaping();
+}
+
 GAME_TEST(MM8DragonPromotions, DISABLED_VictoryCertificateCapture) {
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
     ASSERT_NE(path, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(path));
     Fixture fixture(game, true);
-    game.runGameRoutine([] {
-        initializeMixed();
-        pParty->pCharacters.front().name = "Certificate captain";
-        pParty->pCharacters.front().experience = 365000;
-        pParty->pCharacters[1].name = "Other member";
-        pParty->pCharacters[1].experience = 99000000;
-    });
-    moveToCouncil(game);
-    game.runGameRoutine([] { pParty->playing_time = Time::fromTicks(0x21c00) + Duration::fromDays(30); });
+    prepareVictoryCertificate(game);
     auto text = tapes.allGUIWindowsText();
     test.startTaping();
+    game.tick();
     moveToCave(game, [&] {
         writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
-        const auto lines = text.flatten();
-        const auto &captain = pParty->pCharacters.front();
-        EXPECT_TRUE(std::ranges::any_of(lines, [&](const std::string &line) {
-            return line == localization->format(static_cast<LstrId>(129), captain.name,
-                captain.GetBaseLevel(), localization->className(captain));
-        }));
-        EXPECT_FALSE(std::ranges::any_of(lines, [](const std::string &line) { return line.contains("Other member"); }));
-        EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string &line) {
-            return line == localization->format(static_cast<LstrId>(94), 12166);
-        })); // Original score uses only the first occupied member, before the story's100000XP reward.
+        expectVictoryCertificate(text.flatten());
     });
     test.stopTaping();
     EXPECT_FALSE(window->isVisible());

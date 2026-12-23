@@ -27,10 +27,12 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -894,11 +896,27 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_14_FourLords) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
-    // Coming home to Ravenshore with the lords freed plays the ending, and the epilogue sends the council where the
-    // party's alliances say.
+    // The ending returns the party to Ravenshore and leaves the main menu and the pre-finale save usable.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
-    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("pbp.odm"));
+    ASSERT_TRUE(fc::has(56));
+    ASSERT_FALSE(fc::has(228));
+    ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
+    const MapId planes = pMapTable->GetMapInfo("pbp.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ASSERT_EQ(engine->_currentLoadedMapId, planes);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quicksave wraps to the first slot.
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_QUICK_SAVE));
+    game.tick();
+    constexpr std::string_view preFinaleSlot = "quicksave0.mm8";
+    constexpr std::string_view preFinalePath = "saves/quicksave0.mm8";
+    ASSERT_TRUE(ufs->exists(preFinalePath));
+    const auto preFinaleBytes = Blob::copy(ufs->read(preFinalePath));
+    const auto preFinale = journey_test::saved(preFinaleSlot);
+    ASSERT_EQ(preFinale->header().mapName(), "pbp.odm");
+    ASSERT_TRUE(preFinale->party()._questBits[static_cast<QuestBit>(56)]);
+    ASSERT_FALSE(preFinale->party()._questBits[static_cast<QuestBit>(228)]);
+
     const auto expectedHouses = fc::epilogueHouses(fc::councilHouses());
     auto houses = tapes.custom(fc::councilHouses);
     auto ending = tapes.questBit(static_cast<QuestBit>(228));
@@ -909,39 +927,97 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
     auto total = tapes.totalExperience();
     auto screens = tapes.screen();
     auto maps = tapes.map();
+    auto position = tapes.custom([] { return pParty->pos.xy(); });
+    auto movies = tapes.videoRequests();
+    auto farewell = tapes.messageBoxes();
+    const std::string farewellText = fmt::format("{}\n \n{}\n \n{}", localization->str(static_cast<LstrId>(151)),
+        localization->str(static_cast<LstrId>(118)), localization->str(static_cast<LstrId>(167)));
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 506, "d10.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out02.odm", SCREEN_GAMEOVER_WINDOW));
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
     ASSERT_TRUE(ufs->exists("MM8_Win.Pcx"));
+    game.tick();
+    EXPECT_CONTAINS(movies.flatten(), "wingame");
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
     EXPECT_EQ(total.delta(), 0);
+    EXPECT_MISSES(farewell.flatten(), farewellText);
     game.tick(51); // The certificate ignores input for its first five seconds.
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW); // The farewell follows.
+    ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+    EXPECT_CONTAINS(farewell.flatten(), farewellText);
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
-    game.skipLoadingScreen(); // The party returns to Ravenshore's start.
+    game.skipLoadingScreen();
     game.tick();
     test.stopTaping();
     EXPECT_EQ(ending, tape(false, true));
-    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("pbp.odm"), pMapTable->GetMapInfo("d10.blv"), pMapTable->GetMapInfo("out02.odm")));
+    EXPECT_EQ(maps, tape(planes, pMapTable->GetMapInfo("d10.blv"), ravenshore));
     EXPECT_EQ(ended, tape(true));
     EXPECT_EQ(lords, tape(std::array{true, true, true, true}));
     ASSERT_NO_FATAL_FAILURE(fc::expectCoalition(alliances, roster));
+    EXPECT_EQ(movies.flatten(), tape<std::string>("wingame"));
     EXPECT_EQ(houses.back(), expectedHouses);
     EXPECT_EQ(total.delta(), 100000 * static_cast<int64_t>(pParty->pCharacters.size()));
     EXPECT_CONTAINS(screens, SCREEN_GAMEOVER_WINDOW);
+    EXPECT_EQ(screens.frontBack(), tape(SCREEN_GAME, SCREEN_GAME));
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
+    ASSERT_EQ(engine->_currentLoadedMapId, ravenshore);
+    const auto start = MapDestination(ravenshore, MAP_START_POINT_PARTY).resolvePlacement();
+    ASSERT_TRUE(start);
+    EXPECT_EQ(position.back(), start->pos.xy());
+
+    auto menus = tapes.custom([] { return GetCurrentMenuID(); });
+    test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-ending"));
+    EXPECT_CONTAINS(screens, SCREEN_MENU);
+    ASSERT_EQ(menus.back(), MENU_MAIN);
+    const auto finishedBytes = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto filesBeforeCredits = profileSaveFiles();
+    auto music = tapes.music();
+    auto quads = tapes.hudQuads();
+    game.pressGuiButton("MainMenu_Credits");
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+    game.tick();
+    const auto scroll = quads.flatten().filter([](const DrawnQuad &quad) { return quad.texture.empty() && quad.position.x == 389; });
+    ASSERT_GE(scroll.size(), 2u);
+    EXPECT_LT(scroll.back().position.y, scroll.front().position.y);
+    EXPECT_CONTAINS(menus, MENU_CREDITSPROC);
+    EXPECT_CONTAINS(music.flatten(), MUSIC_CREDITS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+        game.tick();
+    ASSERT_EQ(menus.back(), MENU_MAIN);
+    EXPECT_TRUE(profileSaveFiles() == filesBeforeCredits);
+
+    ASSERT_TRUE(ufs->read(preFinalePath).str() == preFinaleBytes.str());
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, preFinaleSlot));
+    EXPECT_CONTAINS(screens, SCREEN_LOADGAME);
+    EXPECT_EQ(screens.back(), SCREEN_GAME);
+    EXPECT_EQ(maps.back(), planes);
+    EXPECT_TRUE(ended.back());
+    EXPECT_FALSE(ending.back());
+    EXPECT_EQ(total.back(), total.front());
+
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    test.stopTaping();
+    EXPECT_CONTAINS(screens, SCREEN_PARTY_CREATION);
+    EXPECT_EQ(maps.back(), pMapTable->GetMapInfo("out01.odm"));
+    EXPECT_FALSE(ending.back());
+    EXPECT_FALSE(ended.back());
+    EXPECT_TRUE(ufs->read(preFinalePath).str() == preFinaleBytes.str());
+    EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == finishedBytes.str());
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_16_VerifyEnding) {
-    // The epilogue survives relaunch and a return to Ravenshore. Quitting to the credits preserves the save.
+    // The epilogue survives relaunch and a return to Ravenshore without replaying the movie or granting XP again.
     namespace fc = fresh_campaign;
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
@@ -952,11 +1028,13 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_16_VerifyEnding) {
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 503, "d09.blv"));
     const auto xp = fc::experience();
     auto screens = tapes.screen();
+    auto movies = tapes.videoRequests();
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out02.odm"));
     test.stopTaping();
     EXPECT_MISSES(screens, SCREEN_GAMEOVER_WINDOW);
+    EXPECT_MISSES(movies.flatten(), "wingame");
     EXPECT_EQ(fc::experience(), xp);
     EXPECT_EQ(fc::councilHouses(), houses);
     EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == primary.str());

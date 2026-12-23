@@ -960,20 +960,32 @@ void FinalInitialization() {
 }
 
 void MM7_LoadLods() {
-    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), engine->gameTitle(),
-                              engine->config->gameplay.FixDataFiles.value(), engine->config->gameplay.FixMM8JuggernautRadius.value(),
-                              engine->config->gameplay.FixMM8TrashPerception.value(), engine->config->gameplay.FixMM8HeartDepartureRewards.value(),
-                              engine->config->gameplay.FixMM8GuardHostilityReload.value(), engine->config->gameplay.FixMM8DragonHuntingTopic.value(),
-                              engine->config->gameplay.FixMM8CauriRescue.value(), engine->config->gameplay.FixMM8DysonRecruitment.value(),
-                              engine->config->gameplay.FixMM8EntranceFacing.value(), engine->config->gameplay.FixMM8SecretPerception.value(),
-                              engine->config->gameplay.FixMM8BlackmailWererats.value(),
-                              engine->config->gameplay.FixMM8GuardCalmDown.value(), engine->config->gameplay.FixMM8RavenshoreEvents.value(),
-                              engine->config->gameplay.FixMM8SilverDustCargo.value(), engine->config->gameplay.FixMM8CargoRefusal.value(),
-                              engine->config->gameplay.FixMM8TempleProphecies.value(), engine->config->gameplay.FixMM8TrollHomeClearing.value(),
-                              engine->config->gameplay.FixMM8WyvernHornPrice.value(),
-                              engine->config->gameplay.FixMM8VoltylBorder.value(), engine->config->gameplay.FixMM8ScoreBackground.value(),
-                              engine->config->gameplay.FixMM8MonsterPalettes.value(), engine->config->gameplay.FixMM8EventSkills.value(),
-                              engine->config->gameplay.FixMM8ArenaTorches.value(),
+    const GameTitle title = engine->gameTitle();
+    const auto &gameplay = engine->config->gameplay;
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), title,
+                              title == GameTitle::MM6 && gameplay.FixDataFiles.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8JuggernautRadius.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8TrashPerception.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8HeartDepartureRewards.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8GuardHostilityReload.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8DragonHuntingTopic.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8CauriRescue.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8DysonRecruitment.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8EntranceFacing.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8SecretPerception.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8BlackmailWererats.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8GuardCalmDown.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8RavenshoreEvents.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8SilverDustCargo.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8CargoRefusal.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8TempleProphecies.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8TrollHomeClearing.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8WyvernHornPrice.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8VoltylBorder.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8ScoreBackground.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8MonsterPalettes.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8EventSkills.value(),
+                              title == GameTitle::MM8 && gameplay.FixMM8ArenaTorches.value(),
                               engine->config->graphics.WorldTextureScale.value());
 
     // TODO(captainurist):
@@ -1077,7 +1089,7 @@ void Engine::SecondaryInitialization() {
     pSpellStats = new SpellStats();
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 spell table.");
-    pSpellStats->Initialize(engine->resources()->eventsData("spells.txt"), gameTitle(), config->gameplay.FixMM8AcidBurst.value());
+    pSpellStats->Initialize(engine->resources()->eventsData("spells.txt"), gameTitle(), gameTitle() == GameTitle::MM8 && config->gameplay.FixMM8AcidBurst.value());
     if (gameTitle() == GameTitle::MM6)
         mm6::loadSpellCosts(mm6::decodeSpellCosts(engine->resources()->eventsData("spells.txt")));
 

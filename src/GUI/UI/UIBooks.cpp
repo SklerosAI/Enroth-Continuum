@@ -82,7 +82,7 @@ void GUIWindow_Book::initializeMM8BookTabs() {
 }
 
 void GUIWindow_Book::drawMM8BookTabs() {
-    if (_mm8BookTabImages.front().empty() || !engine->config->gameplay.FixMM8BookTabs.value())
+    if (engine->gameTitle() != GameTitle::MM8 || _mm8BookTabImages.front().empty() || !engine->config->gameplay.FixMM8BookTabs.value())
         return;
     const int64_t frame = std::max<int64_t>(0, animTimer->time().realtimeMilliseconds() - _mm8BookTabsStartedAtMs) / 100;
     for (size_t tab = 0; tab < mm8BookTabs.size(); ++tab) {

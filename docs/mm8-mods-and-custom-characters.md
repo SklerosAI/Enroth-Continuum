@@ -822,6 +822,11 @@ Options may be disabled without discarding compatible state. Unsupported future 
 of selecting an older backup that loses collection or storage. Ordinary-file controls include a disabled write and
 fresh re-enabled continuation. No installed delivery is claimed.
 
+With `gameplay.fix_mm8_seer_quest_item_ownership` enabled (the default), the Seer also checks dismissed recruits,
+Storage and the party's map records for items on her native quest list. An item deposited in an opened chest
+still has an owner. Some elemental planes have spare Hearts in unopened chests with no reachable interaction,
+so unopened chests do not block recovery for the native quest list. Artifact and side-errand recovery count all chests.
+
 Vendor refresh covers each MM8 shop/guild service and its relevant school inventories, once per visit. Tab switching
 does not refresh again. Closed/banned houses remain refused. Normal deadlines apply again when the option is off.
 

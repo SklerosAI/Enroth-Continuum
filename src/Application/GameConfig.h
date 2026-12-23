@@ -655,6 +655,9 @@ class GameConfig : public Config {
             "Anointed Herb Potion or Bone of Doom while its quest is open, and exclude the Dagger Wound delivery. "
             "Disable to retain the native quest item list."};
 
+        Bool FixMM8SeerQuestItemOwnership = {this, "fix_mm8_seer_quest_item_ownership", true,
+            "MM8 only. The Seer checks retained recruits, Storage and visited maps before replacing a native quest item."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};

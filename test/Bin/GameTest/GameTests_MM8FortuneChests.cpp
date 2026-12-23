@@ -6,6 +6,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,10 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/EvtInstruction.h"
@@ -44,6 +49,7 @@
 
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Snapshots/SnapshotSerialization.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/Exception.h"
@@ -186,6 +192,97 @@ static std::optional<Pointi> goldCell(int chestId) {
         if (entry.zone() == INVENTORY_ZONE_GRID && entry->isGold())
             return entry.geometry().topLeft();
     return std::nullopt;
+}
+
+static std::vector<int> groundItemsAt(Vec3f spot) {
+    // Indices of the items lying on the ground under a spawn point, in the order of pSpriteObjects.
+    std::vector<int> result;
+    for (int i = 0; i < static_cast<int>(pSpriteObjects.size()); ++i) {
+        const SpriteObject &sprite = pSpriteObjects[i];
+        if (sprite.uObjectDescID && !(sprite.uAttributes & SPRITE_MISSILE) && sprite.containing_item.itemId != ITEM_NULL &&
+            (sprite.vPosition.xy() - spot.xy()).length() < 64)
+            result.push_back(i);
+    }
+    return result;
+}
+
+static std::optional<std::vector<std::vector<ItemId>>> hoard(MapId map, std::span<const Vec3f> spots) {
+    // The items on the ground under each spawn point of a hoard, while the party is on its map.
+    if (engine->_currentLoadedMapId != map)
+        return std::nullopt;
+    std::vector<std::vector<ItemId>> result;
+    for (Vec3f spot : spots) {
+        std::vector<ItemId> &items = result.emplace_back();
+        for (int sprite : groundItemsAt(spot))
+            items.push_back(pSpriteObjects[sprite].containing_item.itemId);
+    }
+    return result;
+}
+
+static std::vector<ItemId> partyArtifacts() {
+    // The artifacts the party holds, in packs, on bodies and on the cursor, sorted.
+    std::vector<ItemId> result;
+    for (const Character &character : pParty->pCharacters)
+        for (InventoryConstEntry entry : character.inventory.entries())
+            if (mm8::artifactCollectionIndex(entry->itemId) >= 0)
+                result.push_back(entry->itemId);
+    if (mm8::artifactCollectionIndex(pParty->pPickedItem.itemId) >= 0)
+        result.push_back(pParty->pPickedItem.itemId);
+    std::ranges::sort(result);
+    return result;
+}
+
+static void saveAndQuickLoad(EngineController &game) {
+    // Saves the game where the party stands and quick-loads that save. The test harness keeps no MM8 save slots, so
+    // the quick load reads the captured session.
+    Blob bytes;
+    game.runGameRoutine([&] {
+        const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+        const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+        const auto dates = snapshotMM8DateSchedule();
+        const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+            engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Hoard", dates};
+        serialize(captureMM8FreshSession(source, engine->_mm8SessionResources->view()), &bytes);
+        mm8::testing::setLoadGameOverride([&bytes](std::string_view slot) {
+            mm8::beginSessionRestore(bytes, engine->_mm8SessionResources->view(), slot);
+            return true;
+        });
+    });
+    ScopeGuard reset([] { mm8::testing::setLoadGameOverride({}); });
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    game.tick();
+    game.goToGame();
+}
+
+static void pickUpGroundItem(EngineController &game, int sprite) {
+    // Steps up to an item on the ground, looks at it and clicks it.
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f item = pSpriteObjects[sprite].vPosition;
+    for (int distance : {200, 120, 300}) {
+        for (int heading = 0; heading < 360; heading += 45) {
+            Vec3f stand = item + Vec3f::fromPolar(distance, heading * 512 / 90, 0);
+            int sector = 0;
+            int face = -1;
+            stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face) + 1;
+            if (face < 0 || !hasIndoorFloor(stand) || pIndoor->faces[face].Pressure_Plate() ||
+                Check_LOS_Obscurred_Indoors(item, stand + Vec3f(0, 0, pParty->eyeLevel)))
+                continue;
+            const Vec3f aim = item - stand - Vec3f(0, 0, pParty->eyeLevel);
+            const int pitch = std::lround(std::atan2(aim.z, aim.xy().length()) * 180 / std::numbers::pi);
+            pParty->velocity = {};
+            game.teleportTo(map, stand, (heading + 180) % 360, pitch);
+            try {
+                game.pointMouseAtSprite(sprite);
+            } catch (const Exception &) {
+                continue; // The item is out of view from here, or behind a wall.
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            return;
+        }
+    }
+    throw Exception("No spot near ground item {} lets the party pick it up", sprite);
 }
 
 GAME_TEST(MM8FortuneChests, RerollKeepsAuthoredItemsAndTakeClosesEligibility) {
@@ -864,6 +961,119 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }
+}
+
+GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsItsFloorHoardUntilThePartyTakesIt) {
+    // A Dragon Cave refill rolled a new artifact on each of the three floor spots of its hoard. With All Artifacts off
+    // the artifacts the party left there were gone, and with the mod on each spot held two. The refill should leave
+    // every untaken artifact where it lay, and a spot the party emptied stays empty.
+    const std::array<Vec3f, 3> spots = {Vec3f(-15616, -6016, 2800), Vec3f(-15872, -6528, 2800), Vec3f(-16256, -6784, 2800)};
+    const MapId cave = pMapTable->GetMapInfo("d17.blv");
+    const MapId gorge = pMapTable->GetMapInfo("out05.odm");
+    auto &fix = engine->config->gameplay.FixPersistentArtifactLoot;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (const auto &[fixed, allArtifacts] : {std::pair(true, false), std::pair(true, true), std::pair(false, false)}) {
+        SCOPED_TRACE(fmt::format("fixed={} allArtifacts={}", fixed, allArtifacts));
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        MM8AllArtifactsFlag mod(allArtifacts);
+        engine->config->debug.NoActors.setValue(true); // The cave's dragons would attack the party.
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        game.teleportTo(cave, Vec3f(223, -8, 170), 191); // Where the Garrote Gorge door puts the party.
+        ScopedRollback refill(&pMapTable->pInfos[cave].respawnIntervalDays, 0u); // The cave refills on every visit.
+        auto hoardTape = tapes.custom([&] { return hoard(cave, spots); });
+        auto partyTape = tapes.custom([] { return partyArtifacts(); });
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        const std::vector<std::vector<ItemId>> rolled = *hoardTape.back();
+        for (const std::vector<ItemId> &spot : rolled)
+            ASSERT_EQ(spot.size(), 1);
+        const auto refillCave = [&] {
+            useDungeonFace(game, 501);
+            game.pressGuiButton("Transition_Yes");
+            finishDungeonTransition(game, gorge);
+            useDungeonFace(game, 502);
+            game.pressGuiButton("Transition_Yes");
+            finishDungeonTransition(game, cave);
+        };
+        refillCave();
+        const std::vector<std::vector<ItemId>> refilled = *hoardTape.back();
+        ASSERT_EQ(refilled[0].size(), 1);
+        pickUpGroundItem(game, groundItemsAt(spots[0]).front());
+        refillCave();
+
+        EXPECT_EQ(mapTape, tape(cave, gorge, cave, gorge, cave));
+        EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), refilled[0]));
+        if (fixed) {
+            const std::vector<std::vector<ItemId>> taken = {{}, rolled[1], rolled[2]};
+            EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, std::nullopt, rolled, taken, std::nullopt, taken));
+        } else {
+            for (const std::vector<ItemId> &spot : hoardTape.back().value())
+                EXPECT_EQ(spot.size(), 1); // Every refill rolls each spot again, the emptied one too.
+        }
+    }
+}
+
+GAME_TEST(MM8FortuneChests, EscatonsPalaceHoardSurvivesTwoRefillsAndAReload) {
+    // An Escaton's Palace refill rolled a new artifact on each of its seven floor spots, the emptied ones too. With
+    // three taken, two refills and a save and reload in between should leave the other four where they lay and the
+    // emptied spots empty.
+    const std::array<Vec3f, 7> spots = {Vec3f(-1216, 4048, 0), Vec3f(-1376, 4496, 0), Vec3f(128, -3072, 0), Vec3f(1280, -3072, 0),
+                                        Vec3f(3712, 3584, 0), Vec3f(96, -2016, 0), Vec3f(-32, -1792, 0)};
+    const MapId palace = pMapTable->GetMapInfo("d35.blv");
+    const MapId plane = pMapTable->GetMapInfo("pbp.odm");
+    engine->config->debug.NoDamage.setValue(true); // The palace's guards attack the party.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.teleportTo(palace, Vec3f(-704, -5312, 1), 90); // Where the Plane Between Planes door leaves the party.
+    ScopedRollback refill(&pMapTable->pInfos[palace].respawnIntervalDays, 0u); // The palace refills on every visit.
+    auto hoardTape = tapes.custom([&] { return hoard(palace, spots); });
+    auto partyTape = tapes.custom([] { return partyArtifacts(); });
+    auto mapTape = tapes.map();
+    test.startTaping();
+    game.tick();
+
+    const std::vector<std::vector<ItemId>> rolled = *hoardTape.back();
+    for (const std::vector<ItemId> &spot : rolled)
+        ASSERT_EQ(spot.size(), 1);
+    for (int spot : {0, 2, 4}) {
+        ASSERT_EQ(groundItemsAt(spots[spot]).size(), 1);
+        pickUpGroundItem(game, groundItemsAt(spots[spot]).front());
+    }
+    const auto refillPalace = [&] {
+        useDungeonFace(game, 501);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, plane);
+        useDungeonFace(game, 501);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, palace);
+    };
+    refillPalace();
+    saveAndQuickLoad(game);
+    refillPalace();
+
+    std::vector<std::vector<ItemId>> left = rolled;
+    std::vector<ItemId> taken;
+    for (int spot : {0, 2, 4}) {
+        taken.push_back(rolled[spot][0]);
+        left[spot].clear();
+    }
+    std::ranges::sort(taken);
+    std::vector<std::vector<ItemId>> afterFirst = rolled;
+    afterFirst[0].clear();
+    std::vector<std::vector<ItemId>> afterSecond = afterFirst;
+    afterSecond[2].clear();
+    std::vector<ItemId> heldFirst = {rolled[0][0]};
+    std::vector<ItemId> heldSecond = {rolled[0][0], rolled[2][0]};
+    std::ranges::sort(heldSecond);
+    EXPECT_EQ(mapTape, tape(palace, plane, palace, plane, palace));
+    EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, afterFirst, afterSecond, left, std::nullopt, left,
+                                                                                std::nullopt, left));
+    EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), heldFirst, heldSecond, taken));
 }
 
 GAME_TEST(MM8FortuneChests, WizardEyeShowsArtifactsInPurple) {

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -18,6 +19,7 @@
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ObjectTable.h"
 
 #include "Utility/Exception.h"
@@ -54,8 +56,39 @@ bool isPreplacedRandomArtifact(GameTitle title, ItemId itemId) {
     return false;
 }
 
+/**
+ * @param itemId                        Item.
+ * @return                              Whether the running title's item table classes the item as an artifact, a
+ *                                      relic or a special item, of which a world holds one copy.
+ */
+static bool isUniqueItem(ItemId itemId) {
+    return itemId >= ITEM_FIRST_VALID && itemId <= ITEM_LAST_TABLE_ROW && pItemTable->items[itemId].rarity != RARITY_COMMON;
+}
+
 static bool isGroundItem(const SpriteObject &sprite) {
     return sprite.uObjectDescID && !(sprite.uAttributes & (SPRITE_MISSILE | SPRITE_REMOVED));
+}
+
+/**
+ * @param attributes                    Attributes of a ground item.
+ * @param initialPosition               Where the item was created.
+ * @param artifactSpawns                What `refillArtifactSpawns` returned for the map.
+ * @return                              Whether an artifact spawn point placed the item and the party never moved it.
+ */
+static bool isSpawnedArtifact(SpriteAttributes attributes, Vec3f initialPosition, std::span<const Vec3f> artifactSpawns) {
+    return !(attributes & SPRITE_DROPPED_BY_PLAYER) && std::ranges::contains(artifactSpawns, initialPosition);
+}
+
+std::vector<Vec3f> refillArtifactSpawns(const MapData &mapData, std::span<const SpawnPoint> spawns) {
+    std::vector<Vec3f> result;
+    for (const SpawnPoint &spawn : spawns)
+        if (refillKeepsSpawnedArtifact(mapData, spawn))
+            result.push_back(spawn.position);
+    return result;
+}
+
+bool refillKeepsSpawnedArtifact(const MapData &mapData, const SpawnPoint &spawn) {
+    return engine->config->gameplay.FixPersistentArtifactLoot.value() && isArtifactSpawn(mapData, spawn);
 }
 
 static SpriteObject groundSprite(const Item &item, Vec3f position, int sectorId) {
@@ -69,10 +102,14 @@ static SpriteObject groundSprite(const Item &item, Vec3f position, int sectorId)
     return sprite;
 }
 
-void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept) {
+void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites,
+                            std::span<const Vec3f> artifactSpawns, RefillArtifacts *kept) {
     const bool keepMapLoot = allArtifactsModEnabled();
     for (const SpriteObject &sprite : sprites) {
-        if (!keepMapLoot || !isGroundItem(sprite) || !isArtifactOrRelicItem(sprite.containing_item.itemId))
+        if (!isGroundItem(sprite) || sprite.containing_item.itemId == ITEM_NULL)
+            continue;
+        if (!isSpawnedArtifact(sprite.uAttributes, sprite.initialPosition, artifactSpawns) &&
+            !(keepMapLoot && isArtifactOrRelicItem(sprite.containing_item.itemId)))
             continue;
         SpriteObject &copy = kept->groundItems.emplace_back(sprite);
         copy.spriteId = pItemTable->items[sprite.containing_item.itemId].spriteId; // MM8 map records can hold a stale sprite.
@@ -96,7 +133,7 @@ void collectRefillArtifacts(std::span<const Actor> actors, std::span<const Sprit
 }
 
 RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::span<const SpriteObject_MM7> sprites,
-                                       std::span<const Chest_MM7> chests) {
+                                       std::span<const Chest_MM7> chests, std::span<const Vec3f> artifactSpawns) {
     const bool mm8 = engine->gameTitle() == GameTitle::MM8;
     auto worldItem = [mm8](const Item_MM7 &record) {
         Item item;
@@ -130,8 +167,10 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
     }
     std::vector<SpriteObject> grounded;
     for (const SpriteObject_MM7 &record : sprites) {
-        if (!keepMapLoot || !record.objectDescId || (SpriteAttributes(record.uAttributes) & (SPRITE_MISSILE | SPRITE_REMOVED)) ||
-            !holdsArtifact(record.containing_item))
+        const SpriteAttributes attributes(record.uAttributes);
+        if (!record.objectDescId || (attributes & (SPRITE_MISSILE | SPRITE_REMOVED)) ||
+            (!(keepMapLoot && holdsArtifact(record.containing_item)) &&
+             !isSpawnedArtifact(attributes, record.initialPosition.toFloat(), artifactSpawns)))
             continue;
         SpriteObject &sprite = grounded.emplace_back();
         if (mm8)
@@ -141,7 +180,25 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
     }
 
     RefillArtifacts result;
-    collectRefillArtifacts(holders, grounded, &result);
+    collectRefillArtifacts(holders, grounded, artifactSpawns, &result);
+    if (engine->config->gameplay.FixPersistentArtifactLoot.value()) {
+        std::set<ItemId> &unique = result.uniqueItemsBefore.emplace();
+        auto note = [&](int itemId) {
+            if (isUniqueItem(static_cast<ItemId>(itemId)))
+                unique.insert(static_cast<ItemId>(itemId));
+        };
+        for (const Chest_MM7 &chest : chests)
+            for (const Item_MM7 &record : chest.items)
+                note(record.itemId);
+        for (const SpriteObject_MM7 &record : sprites)
+            if (record.objectDescId && !(SpriteAttributes(record.uAttributes) & (SPRITE_MISSILE | SPRITE_REMOVED)))
+                note(record.containing_item.itemId);
+        for (const Actor_MM7 &record : actors) {
+            note(record.carriedItemId);
+            for (const Item_MM7 &item : record.items)
+                note(item.itemId);
+        }
+    }
     if (!keepMapLoot)
         return result;
     for (int chestId = 0; chestId < static_cast<int>(chests.size()); ++chestId)
@@ -176,6 +233,17 @@ static std::set<ItemId> mapArtifacts() {
 }
 
 void restoreRefillArtifacts(const RefillArtifacts &kept) {
+    if (kept.uniqueItemsBefore) {
+        for (int i = 0; i < static_cast<int>(pSpriteObjects.size()); ++i) {
+            SpriteObject &sprite = pSpriteObjects[i];
+            if (isGroundItem(sprite) && isUniqueItem(sprite.containing_item.itemId) &&
+                !kept.uniqueItemsBefore->contains(sprite.containing_item.itemId)) {
+                sprite.containing_item.Reset(); // MM8 keeps the record when the map is left, and its next load shows the item again.
+                SpriteObject::Remove(i);
+            }
+        }
+    }
+
     std::set<ItemId> onCorpses;
     for (const Actor &corpse : kept.corpses) {
         if (isArtifactOrRelicItem(corpse.carriedItemId))
@@ -195,7 +263,7 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
         Actor &restored = pActors.emplace_back(corpse);
         restored.id = pActors.size() - 1;
     }
-    const std::set<ItemId> present = mapArtifacts();
+    std::set<ItemId> present = mapArtifacts();
     for (const auto &[chestId, item] : kept.chestItems) {
         if (present.contains(item.itemId))
             continue;
@@ -212,7 +280,7 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
         inventory.stash(item);
     }
     for (const SpriteObject &sprite : kept.groundItems)
-        if (!present.contains(sprite.containing_item.itemId))
+        if (present.insert(sprite.containing_item.itemId).second)
             pSpriteObjects.push_back(sprite);
 }
 

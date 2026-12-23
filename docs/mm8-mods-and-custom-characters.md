@@ -788,7 +788,10 @@ shows them as purple minimap dots and marks possible artifact loot in lilac with
 `gameplay.fix_potential_artifact_minimap`. With the default `gameplay.fix_persistent_artifact_loot`, artifact-bearing
 corpses and unlooted artifact-capable corpses survive refills and reloads in either mode. Artifact-capable corpse
 loot is rolled at inspection, with rerolls available through Fortune's Turn. Artifacts placed in shipped maps are
-excluded before the party visits those maps, alongside the twelve native starting reservations.
+excluded before the party visits those maps, alongside the twelve native starting reservations. The same setting
+keeps the artifacts that the fourteen tier-seven floor spawn points of Dragon Cave, Castle of Fire, War Camp, Escaton's
+Palace and Old Loeb's Cave roll on the first visit. Each stays through every refill until the party takes it, in
+either mode, and its spot never rolls another.
 Actual generation continues to set the native generated bit. Fortune previews restore temporary reservations.
 
 [MM8ArtifactCollection](../src/Engine/MM8/MM8ArtifactCollection.h) owns the separate initialized collection state and

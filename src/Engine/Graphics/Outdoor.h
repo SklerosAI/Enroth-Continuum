@@ -43,7 +43,8 @@ struct OutdoorLocation {
     void PrepareActorsDrawList();
     void CreateDebugLocation();
     void Release();
-    void Load(std::string_view filename, int days_played, int respawn_interval_days, bool *outdoors_was_respawned);
+    void Load(std::string_view filename, int days_played, int respawn_interval_days, bool *outdoors_was_respawned,
+              bool *outdoors_was_refilled);
 
     int UpdateDiscoveredArea(Vec2i gridPos);
     bool IsMapCellFullyRevealed(signed int a2, signed int a3);
@@ -54,7 +55,7 @@ struct OutdoorLocation {
 
     bool Initialize(std::string_view filename, int days_played,
                     int respawn_interval_days,
-                    bool * outdoors_was_respawned);
+                    bool * outdoors_was_respawned, bool *outdoors_was_refilled);
     // bool Release2();
 
     /**

@@ -299,14 +299,14 @@ double OutdoorLocation::GetFogDensityByTime() {
 //----- (00488F5C) --------------------------------------------------------
 bool OutdoorLocation::Initialize(std::string_view filename, int days_played,
                                  int respawn_interval_days,
-                                 bool *outdoors_was_respawned) {
+                                 bool *outdoors_was_respawned, bool *outdoors_was_refilled) {
     decal_builder->Reset(0);
     engine->particle_engine->ResetParticles();
 
     if (!filename.empty()) {
         Release();
 
-        Load(filename, days_played, respawn_interval_days, outdoors_was_respawned);
+        Load(filename, days_played, respawn_interval_days, outdoors_was_respawned, outdoors_was_refilled);
 
         if (isMapUnderwater(engine->gameTitle(), engine->_currentLoadedMapId))
             SetUnderwaterFog();
@@ -507,7 +507,8 @@ void OutdoorLocation::Release() {
     viewparams->location_minimap = nullptr;
 }
 
-void OutdoorLocation::Load(std::string_view filename, int days_played, int respawn_interval_days, bool *outdoors_was_respawned) {
+void OutdoorLocation::Load(std::string_view filename, int days_played, int respawn_interval_days, bool *outdoors_was_respawned,
+                           bool *outdoors_was_refilled) {
     // TODO(captainurist): figure out whether we still need the underwater tint and mist color below.
     //if (engine->IsUnderwater()) {
     //    pPaletteManager->pPalette_tintColor[0] = 0x10;
@@ -550,6 +551,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     }
     const OutdoorLocation_MM7 &base = location;
     reconstruct(location, this, engine->gameTitle());
+    const std::vector<Vec3f> artifactSpawns = refillArtifactSpawns(pMapTable->pInfos[pMapTable->GetMapInfo(filename)], pSpawnPoints);
 
     // ****************.ddm file*********************//
 
@@ -591,14 +593,14 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                 }
                 keptArtifacts.emplace();
                 if (parked) {
-                    collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                    collectRefillArtifacts(parked->actors, parked->sprites, artifactSpawns, &*keptArtifacts);
                 } else {
                     std::vector<Actor> actors(delta.actors.size());
                     for (size_t i = 0; i < actors.size(); ++i)
                         reconstruct(delta.actors[i], &actors[i]);
                     std::vector<SpriteObject> sprites;
                     reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &sprites);
-                    collectRefillArtifacts(actors, sprites, &*keptArtifacts);
+                    collectRefillArtifacts(actors, sprites, artifactSpawns, &*keptArtifacts);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
@@ -657,6 +659,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         // 56-byte tail. Keep their exact decoded bytes for the later writer.
         mm6DeltaBytes = std::move(delta.wire.bytes);
         *outdoors_was_respawned = respawnInitial || respawnTimed;
+        *outdoors_was_refilled = respawnTimed;
         mm6::restoreParkedMap(ddm_filename, *outdoors_was_respawned);
         if (*outdoors_was_respawned)
             settleRespawnedCarriedArtifacts(carriedBefore);
@@ -705,13 +708,14 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         }
 
         assert(respawnInitial + respawnTimed <= 1);
+        *outdoors_was_refilled = respawnTimed;
 
         if (respawnInitial) {
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
             carriedBefore = carriedArtifacts(delta.actors);
-            keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+            keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests, artifactSpawns);
             if (!allArtifactsModEnabled() && engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
                 mm8::refundUnseenChestArtifacts(delta.chests);
             auto header = delta.header;
@@ -2118,6 +2122,7 @@ static void loadAndPrepareODMInternal(MapId mapid, bool bLoading) {
 
     MapData *mapData;
     bool outdoor_was_respawned;
+    bool outdoor_was_refilled = false;
     unsigned int respawn_interval = 0;
     std::string mapFilename;
 
@@ -2131,7 +2136,8 @@ static void loadAndPrepareODMInternal(MapId mapid, bool bLoading) {
     respawn_interval = mapData->respawnIntervalDays;
 
     pOutdoor->weather.flags &= ~MAP_WEATHER_FOGGY;
-    pOutdoor->Initialize(mapFilename, pParty->GetPlayingTime().toDays() + 1, respawn_interval, &outdoor_was_respawned);
+    pOutdoor->Initialize(mapFilename, pParty->GetPlayingTime().toDays() + 1, respawn_interval, &outdoor_was_respawned,
+                         &outdoor_was_refilled);
 
     if (!(engineFlags & ENGINE_LOADING_SAVEGAME)) {
         Actor::InitializeActors();
@@ -2145,7 +2151,7 @@ static void loadAndPrepareODMInternal(MapId mapid, bool bLoading) {
 
             if (spawn->type == OBJECT_Actor)
                 SpawnEncounter(mapData, spawn, 0, 0, 0);
-            else
+            else if (!outdoor_was_refilled || !refillKeepsSpawnedArtifact(*mapData, *spawn))
                 SpawnRandomTreasure(mapData, spawn);
         }
         RespawnGlobalDecorations();

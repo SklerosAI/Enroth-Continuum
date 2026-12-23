@@ -391,7 +391,8 @@ GAME_TEST(MM6ZChestHeadless, ScopedFirstOutdoorMapAndRollback) {
         engine->_currentLoadedMapId = firstMap;
         uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
         bool respawned = false;
-        pOutdoor->Load("oute3.odm", 1, 0, &respawned);
+        bool refilled = false;
+        pOutdoor->Load("oute3.odm", 1, 0, &respawned, &refilled);
         mm6::ScopedChestMapLoadOptIn optIn;
         committed = mm6::tryActiveChestMapLoad(GameTitle::MM6, firstMap, pMapTable, pItemTable, pParty);
     });

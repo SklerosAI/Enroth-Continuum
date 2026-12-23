@@ -527,6 +527,13 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   keeps the old corpse, so a map refilled again and again without looting gains one corpse per such monster each time.
   A refilled chest too full for a kept artifact gives up one of its fresh non-artifact items to make room.
   Fixed locations in shipped maps are reserved from random rolls before the party visits them.
+- The same setting keeps the artifacts that a map's artifact spawn points put on its floor, with the mod on or off.
+  A spawn point whose every roll is an artifact (`isArtifactSpawn`) rolls on the first visit only. MM8's Dragon Cave,
+  Castle of Fire, War Camp, Escaton's Palace and Old Loeb's Cave have the shipped ones. The artifact it rolled stays
+  where it lay through every refill until the party takes it, and the spot never rolls another. One the party picks
+  up and drops again follows the rule for dropped items above. A refill also takes away the map's own copy of an
+  artifact, relic or special item on its floor when the map no longer holds it, so the party's Zokarr's Axe from
+  MM7's Nighon Tunnels never comes back as a second one.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
   it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). The Dragon
   Caves' red dragon comes back without Hermes' Sandals once the party looted them. On a first visit a monster loses one

@@ -519,9 +519,15 @@
     },
     "artifact-refill-with-mod": {
       "path": "src/Engine/Objects/RefillArtifacts.cpp",
-      "code": "void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept)",
+      "code": "void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, std::span<const Vec3f> artifactSpawns, RefillArtifacts *kept)",
       "change": "6eb8c6681 retains artifacts through refills while the mod is on",
       "decision": "OWNER-DECISIONS-2026-12-22.md B20 correction"
+    },
+    "artifact-spawn-refill": {
+      "path": "src/Engine/Graphics/Indoor.cpp",
+      "code": "} else if (!indoor_was_refilled || !refillKeepsSpawnedArtifact(*mapData, *spawn)) {",
+      "change": "keeps the artifacts of artifact spawn points through refills and never rolls them again",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B94"
     },
     "artifact-minimap-dots": {
       "path": "src/GUI/UI/UIGame.cpp",
@@ -1868,7 +1874,7 @@
       "test": "MM8FortuneChests.DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse",
       "setup": {
         "path": "test/Bin/GameTest/GameTests_MM8FortuneChests.cpp",
-        "code": "fix.setValue(fixed);"
+        "code": "fix.setValue(fixed); MM8AllArtifactsFlag mod(allArtifacts); engine->config->debug.NoDamage.setValue(true);"
       },
       "checks": [
         "std::pair(true, false), std::pair(false, false), std::pair(true, true)",

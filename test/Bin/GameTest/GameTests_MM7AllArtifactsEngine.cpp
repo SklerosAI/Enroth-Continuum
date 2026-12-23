@@ -123,6 +123,44 @@ std::vector<ItemId> chestArtifacts(int chestId) {
     return result;
 }
 
+int groundItem(ItemId itemId) {
+    // Index of the first item of the kind lying on the ground, -1 for none.
+    for (int i = 0; i < static_cast<int>(pSpriteObjects.size()); ++i)
+        if (pSpriteObjects[i].uObjectDescID && !(pSpriteObjects[i].uAttributes & SPRITE_MISSILE) && pSpriteObjects[i].containing_item.itemId == itemId)
+            return i;
+    return -1;
+}
+
+void pickUpGroundItem(EngineController &game, int sprite) {
+    // Steps up to an item on the ground, looks at it and clicks it.
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f item = pSpriteObjects[sprite].vPosition;
+    for (int distance : {200, 120, 300}) {
+        for (int heading = 0; heading < 360; heading += 45) {
+            Vec3f stand = item + Vec3f::fromPolar(distance, heading * 512 / 90, 0);
+            int sector = 0;
+            int face = -1;
+            const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face);
+            if (face < 0 || floor <= -29000 || Check_LOS_Obscurred_Indoors(item, Vec3f(stand.x, stand.y, floor + pParty->eyeLevel)))
+                continue;
+            stand.z = floor + 1;
+            const Vec3f aim = item - stand - Vec3f(0, 0, pParty->eyeLevel);
+            const int pitch = std::lround(std::atan2(aim.z, aim.xy().length()) * 180 / std::numbers::pi);
+            pParty->velocity = {};
+            game.teleportTo(map, stand, (heading + 180) % 360, pitch);
+            try {
+                game.pointMouseAtSprite(sprite);
+            } catch (const Exception &) {
+                continue; // The item is out of view from here.
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            return;
+        }
+    }
+    throw Exception("No spot near ground item {} lets the party pick it up", sprite);
+}
+
 }  // namespace
 
 GAME_TEST(MM7AllArtifactsEngine, DisabledModeLeavesCollectionStateUntouched) {
@@ -972,6 +1010,38 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
         EXPECT_EQ(sandalsTape, tape<std::optional<bool>>(true, false, std::nullopt, false));
         EXPECT_EQ(takenTape, tape(false, true));
         EXPECT_EQ(generatedTape.size(), 1);
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, NighonTunnelsRefillBringsZokarrsAxeBackOnlyWhileItLiesThere) {
+    // A Nighon Tunnels refill put Zokarr's Axe back on the tunnel floor after the party had taken it, a second axe. An
+    // axe the party left there should still be there after the refill, and a taken one should not come back.
+    for (bool taken : {false, true}) {
+        SCOPED_TRACE(taken);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true); // The tunnels' monsters would attack the party.
+        game.startNewGame();
+        game.teleportTo(MAP_NIGHON_TUNNELS, Vec3f(18816, 14592, 1), 0); // Where the axe lies.
+        ScopedRollback refill(&pMapTable->pInfos[MAP_NIGHON_TUNNELS].respawnIntervalDays, 0u); // The tunnels refill on every visit.
+        auto axeTape = tapes.mapItemCount(ITEM_SPECIAL_ZOKARRS_AXE);
+        auto heldTape = tapes.totalItemCount(ITEM_SPECIAL_ZOKARRS_AXE);
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        if (taken) {
+            const int axe = groundItem(ITEM_SPECIAL_ZOKARRS_AXE);
+            ASSERT_GE(axe, 0);
+            pickUpGroundItem(game, axe);
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the tunnels as the party leaves them.
+        game.tick();
+        game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+        game.teleportTo(MAP_NIGHON_TUNNELS, Vec3f(18816, 14592, 1), 0);
+
+        EXPECT_EQ(mapTape, tape(MAP_NIGHON_TUNNELS, MAP_EMERALD_ISLAND, MAP_NIGHON_TUNNELS));
+        EXPECT_EQ(axeTape, taken ? tape(1, 0) : tape(1, 0, 1));
+        EXPECT_EQ(heldTape, taken ? tape(0, 1) : tape(0));
     }
 }
 

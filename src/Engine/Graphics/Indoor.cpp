@@ -340,7 +340,8 @@ void IndoorLocation::toggleLight(signed int sLightID, unsigned int bToggle) {
 }
 
 //----- (00498E0A) --------------------------------------------------------
-void IndoorLocation::Load(std::string_view filename, int num_days_played, int respawn_interval_days, bool *indoor_was_respawned) {
+void IndoorLocation::Load(std::string_view filename, int num_days_played, int respawn_interval_days, bool *indoor_was_respawned,
+                          bool *indoor_was_refilled) {
     decal_builder->Reset(0);
     engine->particle_engine->ResetParticles();
 
@@ -362,6 +363,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         reconstructMM6IndoorBase(base, this);
 
         std::string dlv_filename = fmt::format("{}.dlv", filename.substr(0, filename.size() - 4));
+        const std::vector<Vec3f> artifactSpawns = refillArtifactSpawns(pMapTable->pInfos[pMapTable->GetMapInfo(filename)], pSpawnPoints);
         MM6IndoorRuntimeDelta delta;
         std::optional<RefillArtifacts> keptArtifacts;
         std::optional<std::set<ItemId>> carriedBefore;
@@ -401,7 +403,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                 }
                 keptArtifacts.emplace();
                 if (parked) {
-                    collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                    collectRefillArtifacts(parked->actors, parked->sprites, artifactSpawns, &*keptArtifacts);
                 } else {
                     std::vector<Actor> actors(delta.actors.size());
                     for (size_t i = 0; i < actors.size(); ++i)
@@ -409,7 +411,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                     const Blob &groundItems = delta.wire.section(MM6IndoorSectionKind::GroundItems).bytes;
                     std::vector<SpriteObject> sprites;
                     reconstructMM6GroundItems(std::span(static_cast<const std::uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &sprites);
-                    collectRefillArtifacts(actors, sprites, &*keptArtifacts);
+                    collectRefillArtifacts(actors, sprites, artifactSpawns, &*keptArtifacts);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
@@ -440,6 +442,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         std::memcpy(mm6DeltaBytes.data(), retained.data(), retained.size());
         lastVisitTime = mm6::mapLastVisit(mm6DeltaBytes);
         *indoor_was_respawned = respawnInitial || respawnTimed;
+        *indoor_was_refilled = respawnTimed;
         mm6::restoreParkedMap(dlv_filename, *indoor_was_respawned);
         if (*indoor_was_respawned)
             settleRespawnedCarriedArtifacts(carriedBefore);
@@ -460,6 +463,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         reconstruct(static_cast<const IndoorLocation_MM7 &>(location), this);
     }
     const IndoorLocation_MM7 &base = location;
+    const std::vector<Vec3f> artifactSpawns = refillArtifactSpawns(pMapTable->pInfos[pMapTable->GetMapInfo(filename)], pSpawnPoints);
 
     std::string dlv_filename = fmt::format("{}.dlv", filename.substr(0, filename.size() - 4));
 
@@ -500,13 +504,14 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     }
 
     assert(respawnInitial + respawnTimed <= 1);
+    *indoor_was_refilled = respawnTimed;
 
     if (respawnInitial) {
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
         carriedBefore = carriedArtifacts(delta.actors);
-        keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+        keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests, artifactSpawns);
         if (!allArtifactsModEnabled() && mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
             mm8::refundUnseenChestArtifacts(delta.chests);
         auto header = delta.header;
@@ -1175,6 +1180,7 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
     bool v28;                       // zf@81
     bool alertStatus;                        // [sp+404h] [bp-10h]@1
     bool indoor_was_respawned = true;                      // [sp+40Ch] [bp-8h]@1
+    bool indoor_was_refilled = false;
     std::string mapFilename;
 
     pGameLoadingUI_ProgressBar->Reset(8);
@@ -1194,7 +1200,7 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
 
 
     pStationaryLightsStack->uNumLightsActive = 0;
-    pIndoor->Load(mapFilename, pParty->GetPlayingTime().toDays() + 1, respawn_interval, &indoor_was_respawned);
+    pIndoor->Load(mapFilename, pParty->GetPlayingTime().toDays() + 1, respawn_interval, &indoor_was_respawned, &indoor_was_refilled);
     if (!(engineFlags & ENGINE_LOADING_SAVEGAME)) {
         Actor::InitializeActors();
         SpriteObject::InitializeSpriteObjects();
@@ -1206,7 +1212,7 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
             auto spawn = &pIndoor->pSpawnPoints[i];
             if (spawn->type == OBJECT_Actor) {
                 SpawnEncounter(mapData, spawn, 0, 0, 0);
-            } else {
+            } else if (!indoor_was_refilled || !refillKeepsSpawnedArtifact(*mapData, *spawn)) {
                 SpawnRandomTreasure(mapData, spawn);
             }
         }
@@ -2077,6 +2083,32 @@ int DropTreasureAt(ItemTreasureLevel trs_level, RandomItemType trs_type, Vec3f p
     return a1.Create(0, 0, 0, 0);
 }
 
+/**
+ * @param mapData                       Map of the spawn point.
+ * @param spawn                         Item spawn point.
+ * @return                              Treasure levels that the spawn point's roll picks from.
+ */
+static Segment<ItemTreasureLevel> randomTreasureLevels(const MapData &mapData, const SpawnPoint &spawn) {
+    switch (engine->gameTitle()) {
+    case GameTitle::MM6:
+        if (const auto range = mm6::chestTreasureLevelRangeForMarker(-std::to_underlying(spawn.treasureLevel), mapData.mapTreasureLevel))
+            return *range;
+        throw Exception("MM6 spawn point treasure level {} is outside the original table", std::to_underlying(spawn.treasureLevel));
+    case GameTitle::MM8: {
+        // GOG44EA87..44EABF shares the native chest range table, including level7 on map levels0/1.
+        const auto range = mm8::chestTreasureRange(-std::to_underlying(spawn.treasureLevel), std::to_underlying(mapData.mapTreasureLevel));
+        return {static_cast<ItemTreasureLevel>(range.front()), static_cast<ItemTreasureLevel>(range.back())};
+    }
+    case GameTitle::MM7:
+        break;
+    }
+    return RemapTreasureLevel(spawn.treasureLevel, mapData.mapTreasureLevel);
+}
+
+bool isArtifactSpawn(const MapData &mapData, const SpawnPoint &spawn) {
+    return spawn.type == OBJECT_Sprite && randomTreasureLevels(mapData, spawn).front() == ITEM_TREASURE_LEVEL_7;
+}
+
 void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn) {
     assert(spawn->type == OBJECT_Sprite);
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -2088,15 +2120,7 @@ void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn) {
     spawnedObject.containing_item.Reset();
 
     int typeRandom = grng->random(100);
-    ItemTreasureLevel levelRandom;
-    if (engine->gameTitle() == GameTitle::MM8) {
-        // GOG44EA87..44EABF shares the native chest range table, including level7 on map levels0/1.
-        const auto range = mm8::chestTreasureRange(-std::to_underlying(spawn->treasureLevel),
-            std::to_underlying(mapData->mapTreasureLevel));
-        levelRandom = static_cast<ItemTreasureLevel>(grng->randomSample(range));
-    } else {
-        levelRandom = grng->randomSample(RemapTreasureLevel(spawn->treasureLevel, mapData->mapTreasureLevel));
-    }
+    ItemTreasureLevel levelRandom = grng->randomSample(randomTreasureLevels(*mapData, *spawn));
     if (levelRandom != ITEM_TREASURE_LEVEL_7) {
         // TODO(pskelton): configurable thresholds for treasure
         // [0, 20) -- nothing

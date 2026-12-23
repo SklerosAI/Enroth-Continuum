@@ -226,7 +226,8 @@ struct IndoorLocation {
     }
 
     void Release();
-    void Load(std::string_view filename, int num_days_played, int respawn_interval_days, bool *indoor_was_respawned);
+    void Load(std::string_view filename, int num_days_played, int respawn_interval_days, bool *indoor_was_respawned,
+              bool *indoor_was_refilled);
     void Draw();
 
     /**
@@ -346,6 +347,14 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
 int SpawnEncounterMonsters(MapData *mapData, int encIndex);
 int DropTreasureAt(ItemTreasureLevel trs_level, RandomItemType trs_type, Vec3f pos, uint16_t facing);
 void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn);
+
+/**
+ * @param mapData                       Map of the spawn point.
+ * @param spawn                         Spawn point.
+ * @return                              Whether the spawn point places an item and every roll it makes is an artifact,
+ *                                      like the hoards on the floors of MM8's Dragon Cave and Escaton's Palace.
+ */
+bool isArtifactSpawn(const MapData &mapData, const SpawnPoint &spawn);
 
 void FindBillboardsLightLevels_BLV();
 

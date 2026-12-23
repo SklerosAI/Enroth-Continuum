@@ -9,8 +9,12 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/SpawnPoint.h"
+
+#include "Library/Geometry/Vec.h"
 
 struct Actor_MM7;
+struct MapData;
 struct Chest_MM7;
 struct SpriteObject_MM7;
 
@@ -22,6 +26,10 @@ struct RefillArtifacts {
     std::vector<SpriteObject> groundItems; // Items on the ground, and the items of monsters and corpses where they stood.
 
     std::vector<Actor> corpses;
+
+    /** Artifacts, relics and special items anywhere on the map before the refill, while
+     *  `gameplay.fix_persistent_artifact_loot` is on. The refilled map's own copies of other such items go. */
+    std::optional<std::set<ItemId>> uniqueItemsBefore;
 };
 
 /**
@@ -47,28 +55,51 @@ bool isArtifactOrRelicItem(ItemId itemId);
 bool isPreplacedRandomArtifact(GameTitle title, ItemId itemId);
 
 /**
- * Keeps artifact-bearing corpses and locked treasure rolls. With All Artifacts enabled, also keeps ground artifacts
- * and releases artifacts from discarded actors onto the ground.
+ * @param mapData                       Map.
+ * @param spawns                        The map's spawn points.
+ * @return                              Positions of the map's artifact spawn points (`isArtifactSpawn`) while
+ *                                      `gameplay.fix_persistent_artifact_loot` is on, nothing while it's off.
+ */
+std::vector<Vec3f> refillArtifactSpawns(const MapData &mapData, std::span<const SpawnPoint> spawns);
+
+/**
+ * @param mapData                       Map.
+ * @param spawn                         One of the map's spawn points.
+ * @return                              Whether a timed refill skips the spawn point, so that the artifact its first
+ *                                      roll placed is the only one it ever places.
+ */
+bool refillKeepsSpawnedArtifact(const MapData &mapData, const SpawnPoint &spawn);
+
+/**
+ * Keeps artifact-bearing corpses, locked treasure rolls and the artifacts that artifact spawn points placed and the
+ * party left on the ground. With All Artifacts enabled, also keeps ground artifacts and releases artifacts from
+ * discarded actors onto the ground.
  *
  * @param actors                        The map's monsters before the refill.
  * @param sprites                       The map's sprite objects before the refill.
+ * @param artifactSpawns                What `refillArtifactSpawns` returned for the map.
  * @param[in,out] kept                  Artifacts the refill keeps.
  */
-void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept);
+void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites,
+                            std::span<const Vec3f> artifactSpawns, RefillArtifacts *kept);
 
 /**
- * Collects retained corpses and All Artifacts loot from MM7 and MM8 map deltas.
+ * Collects retained corpses, spawned artifacts and All Artifacts loot from MM7 and MM8 map deltas, and the unique
+ * items the map held.
  *
  * @param actors                        The map's monsters before the refill.
  * @param sprites                       The map's sprite objects before the refill.
  * @param chests                        The map's chests before the refill.
+ * @param artifactSpawns                What `refillArtifactSpawns` returned for the map.
  * @return                              Artifacts the refill keeps.
  */
 RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::span<const SpriteObject_MM7> sprites,
-                                       std::span<const Chest_MM7> chests);
+                                       std::span<const Chest_MM7> chests, std::span<const Vec3f> artifactSpawns);
 
 /**
- * Restores corpses and their saved loot to the refilled map. All Artifacts loot returns to its chest or the ground.
+ * Restores corpses and their saved loot to the refilled map. All Artifacts loot returns to its chest or the ground,
+ * and so do spawned artifacts. An artifact, relic or special item that the refilled map places on its ground goes
+ * when the map didn't hold it before the refill, because the party took it.
  *
  * @param kept                          Artifacts that `collectRefillArtifacts` collected.
  */

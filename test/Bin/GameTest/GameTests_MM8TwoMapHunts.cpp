@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 #include <numbers>
@@ -54,7 +55,7 @@ static int spawnLastHuntMonster(EngineController &game, MonsterId monster) {
             if (std::abs(target.z - stand.z) > 32 || !Check_LineOfSight(target + Vec3f(0, 0, 60), eyes))
                 continue;
             Actor *actor = game.spawnMonster(target, monster, SPAWN_DUMMY);
-            actor->hp = 1;
+            actor->hp = actor->monsterInfo.hp = 1;
             actor->monsterInfo.ac = 0;
             return actor->id;
         }
@@ -62,18 +63,64 @@ static int spawnLastHuntMonster(EngineController &game, MonsterId monster) {
     throw Exception("No walkable melee target position near the authored hunt arrival");
 }
 
+static bool aimAtHuntMonster(EngineController &game, int id, Vec3f stand) {
+    const Vec3f eyes = stand + Vec3f(0, 0, pParty->eyeLevel);
+    const Vec3f center = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 2.0f);
+    if (!Check_LineOfSight(center, eyes))
+        return false;
+    const Vec3f delta = center - eyes;
+    const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+    if (current_screen_type != SCREEN_GAME) {
+        game.goToGame();
+        return false;
+    }
+    try {
+        game.pointMouseAtActor(id);
+        return true;
+    } catch (const Exception &) {
+        return false;
+    }
+}
+
+static bool findHuntMonsterApproach(EngineController &game, int id) {
+    const Vec3f target = pActors[id].pos;
+    if ((target - pParty->pos).length() <= 380 && aimAtHuntMonster(game, id, pParty->pos))
+        return true;
+    for (int yaw = 0; yaw < 2048; yaw += 256) {
+        Vec3f stand = target + Vec3f::fromPolar(256, yaw, 0);
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+            int sector = 0;
+            int face = -1;
+            stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &face) + 1;
+            if (face < 0 || !hasIndoorFloor(stand) || (pIndoor->faces[face].attributes & FACE_PRESSURE_PLATE))
+                continue;
+        } else {
+            bool water;
+            int face;
+            stand.z = ODM_GetFloorLevel(stand, &water, &face) + 1;
+            if (water)
+                continue;
+        }
+        if (std::abs(stand.z - target.z) <= 128 && aimAtHuntMonster(game, id, stand))
+            return true;
+    }
+    return false;
+}
+
 static void killLastHuntMonster(EngineController &game, int id) {
     ASSERT_LT(id, std::ssize(pActors));
     ASSERT_EQ(pActors[id].hp, 1);
-    const Vec3f delta = pActors[id].pos - pParty->pos;
-    const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw);
-    game.pointMouseAtActor(id);
+    ASSERT_TRUE(findHuntMonsterApproach(game, id)) << "No melee approach to hunt actor " << id;
     for (int frame = 0; frame < 160 && pActors[id].hp > 0; ++frame) {
         if (!pParty->pCharacters[0].timeToRecovery)
             game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
+    for (int frame = 0; frame < 100 && pActors[id].hp == 0 && pParty->pCharacters[0].timeToRecovery; ++frame)
+        game.tick(); // An MM8 party with nobody ready cannot use the exit.
 }
 
 static void crossHuntDoor(EngineController &game, int event, MapId destination) {

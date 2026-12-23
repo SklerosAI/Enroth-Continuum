@@ -459,7 +459,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM6SideQuests.h
         MM7CampaignChain.h
         MM7CombatHarness.h
-        SummonTestHelpers.h)
+        SummonTestHelpers.h
         RendererBenchmarkForTest.h
         RendererBitmapIntegrityForTest.h
         WorldTextureStateForTest.h)

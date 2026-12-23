@@ -410,7 +410,7 @@ def cstr(raw):
 class Lod:
     def __init__(self, path):
         self.path = path
-        self.data = open(path, 'rb').read()
+        self.data = Path(path).read_bytes()
         signature, version, description, self.headerSize, self.headerUnk, self.directories = \
             struct.unpack_from('<4s80s80sIII', self.data, 0)
         if signature != b'LOD\0' or self.directories != 1:
@@ -438,14 +438,21 @@ class Lod:
         return name.lower() in self.byName
 
     def raw(self, name):
-        entry = self.byName[name.lower()]
+        return self.raw_entry(self.byName[name.lower()])
+
+    def raw_entry(self, entry):
         return self.data[entry['offset']:entry['offset'] + entry['size']]
 
     def normalized(self, name):
+        return self.normalize_entry(self.raw(name))
+
+    def normalize_entry(self, blob):
         """The entry with a language header cut back to the 48-byte form, as lod::convertLanguageEntry does."""
-        blob = self.raw(name)
         if self.version == MM8_LOD_VERSION:
-            return blob[:16] + blob[LANGUAGE_NAME_SIZE:]
+            if len(blob) < LANGUAGE_HEADER_SIZE:
+                raise ValueError('Short MM8 language payload header')
+            short_name = blob[:15].split(b'\0', 1)[0].ljust(16, b'\0')
+            return short_name + blob[LANGUAGE_NAME_SIZE:]
         return blob
 
     def payload(self, name):
@@ -988,7 +995,7 @@ def build(root, repo):
         header_names = collections.Counter()
         decode_errors = []
         for entry in lod.entries:
-            raw = lod.raw(entry['name'])
+            raw = lod.raw_entry(entry)
             if lod.version == MM8_LOD_VERSION:
                 header_name = cstr(raw[:LANGUAGE_NAME_SIZE])
                 if header_name == entry['name']:
@@ -996,12 +1003,12 @@ def build(root, repo):
                 else:
                     header_names['differs only in case' if header_name.lower() == entry['name'].lower() else
                                  'differs'] += 1
-            normalized = lod.normalized(entry['name'])
-            kind = classify_payload(normalized)
             try:
+                normalized = lod.normalize_entry(raw)
+                kind = classify_payload(normalized)
                 payload = decode_maybe_compressed(normalized) if kind == 'compressed' else normalized
                 content = content_kind(entry['name'], payload) if kind in ('compressed', 'raw') else kind
-            except zlib.error:
+            except (ValueError, zlib.error):
                 content = 'decompress-error'
                 decode_errors.append(entry['name'])
             kinds[content] += 1
@@ -1021,7 +1028,7 @@ def build(root, repo):
             'decodeErrors': decode_errors,
         }
         archive = archives[name]
-        if (archive['caseInsensitiveCollisions'] or archive['subdirectories'] or archive['outOfBounds'] or
+        if (not archive['directoryInBounds'] or archive['caseInsensitiveCollisions'] or archive['subdirectories'] or archive['outOfBounds'] or
                 archive['decodeErrors'] or header_names['differs']):
             unclassified.append({'catalog': name, 'reason': 'archive framing, naming or payload errors'})
     vids = {}

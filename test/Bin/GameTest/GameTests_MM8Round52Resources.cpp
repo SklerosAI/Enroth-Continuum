@@ -62,8 +62,7 @@ static std::set<int> reachableSpriteFrames() {
 }
 
 GAME_TEST(MM8ResourceProviders, ReachableSpritesResolve) {
-    // Every frame of every sprite animation MM8 can draw finds all its images in sprites.lod, and the engine reaches
-    // as many frames and images as the private resource ledger counts.
+    // The native sprite ledger excludes the eight optional Arena frames and their eight borrowed images.
     createClassProfileHero(game);
     const std::set<int> frames = reachableSpriteFrames();
     std::set<GraphicsImage *> images;
@@ -81,12 +80,13 @@ GAME_TEST(MM8ResourceProviders, ReachableSpritesResolve) {
         }
     }
     EXPECT_EQ(missing, std::vector<std::string>());
-    EXPECT_EQ(frames.size(), 7373);
-    EXPECT_EQ(images.size(), 8823);
+    const size_t borrowedTorchFrames = engine->resources()->hasMM8ArenaTorch() ? 8 : 0;
+    EXPECT_EQ(frames.size(), 7367 + borrowedTorchFrames);
+    EXPECT_EQ(images.size(), 8823 + borrowedTorchFrames);
 }
 
 GAME_TEST(MM8ResourceProviders, IconAnimationsAndItemPicturesResolve) {
-    // Every icon animation MM8 code draws and every item picture is an image in icons.lod.
+    // The live item table adds three Arcomage ring pictures to the 620 native item rows with pictures.
     createClassProfileHero(game);
     std::vector<std::string> missing;
     for (std::string_view animation : {"spell21", "spell27", "sp109", "spell96", "turnhour", "turnstart", "turnstop"}) {
@@ -111,7 +111,7 @@ GAME_TEST(MM8ResourceProviders, IconAnimationsAndItemPicturesResolve) {
             missing.push_back(icon);
     }
     EXPECT_EQ(missing, std::vector<std::string>());
-    EXPECT_EQ(pictures, 620);
+    EXPECT_EQ(pictures, 623);
 }
 
 GAME_TEST(MM8ResourceProviders, SoundIdsReachTheirSamples) {

@@ -663,6 +663,7 @@ GAME_TEST(MM8Round52Custom, NativeLichSetGivesARecruitWithALookTheLichFace) {
     auto drawn = tapes.custom([] { return registeredMM8Portrait(pParty->pCharacters[1], 0) != nullptr; });
     auto quads = tapes.hudQuads();
     test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(lich_test::choose(game, lich_test::initialEvent));
     game.goToGame();
     game.tick();

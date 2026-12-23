@@ -659,6 +659,7 @@ def build(root, repo):
         if name == 'dsft.bin':
             frames, eframes, records, eframe_values, trailing = decode_sprite_frame_table(blob)
             decoded[name] = records
+            sprite_frame_index = eframe_values
             flags = 0
             for r in records:
                 flags |= r['flags'] & 0xFFFFFFFF
@@ -731,9 +732,10 @@ def build(root, repo):
                            'reachable': reachable})
 
     frames = decoded['dsft.bin']
-    first_frame = {}
-    for i, frame in enumerate(frames):
-        first_frame.setdefault(frame['spriteName'].lower(), i)
+    indexed_frame = {}
+    for i in sprite_frame_index:
+        if i < len(frames):
+            indexed_frame.setdefault(frames[i]['spriteName'].lower(), i)
     reachable_frames = {}  # First frame of a reachable sprite group, and why.
     declist = decoded['ddeclist.bin']
     for i, dec in enumerate(declist):
@@ -746,15 +748,15 @@ def build(root, repo):
     for i, monster in enumerate(decoded['dmonlist.bin']):
         for k in range(8):
             group = monster['sprite%d' % k].lower()
-            ok = group in first_frame
+            ok = group in indexed_frame
             ref('spriteGroup', 'dmonlist.bin %d' % (i + 1), group, 'dsft.bin', ok, bool(group))
             if ok:
-                reachable_frames.setdefault(first_frame[group], 'dmonlist.bin %d' % (i + 1))
+                reachable_frames.setdefault(indexed_frame[group], 'dmonlist.bin %d' % (i + 1))
     for name in CODE_SPRITE_GROUPS:
-        ok = name in first_frame
+        ok = name in indexed_frame
         ref('spriteGroup', 'engine code', name, 'dsft.bin', ok)
         if ok:
-            reachable_frames.setdefault(first_frame[name], 'engine code')
+            reachable_frames.setdefault(indexed_frame[name], 'engine code')
     for start in sorted(reachable_frames):
         ref('spriteFrame', reachable_frames[start], str(start), 'dsft.bin', start < len(frames))
     reachable_frame_set = set()

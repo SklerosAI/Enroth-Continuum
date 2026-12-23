@@ -391,10 +391,10 @@ GAME_TEST(MM8CustomReorder, PendingFirstAidChargesItsOriginalCasterAfterSlotComp
     EXPECT_EQ(mana, tape(std::array{100, 100}, std::array{100 - cost, 100}));
 }
 
-GAME_TEST(MM8CustomReorder, ElementalCountsAgainstItsSummonerAfterSlotCompaction) {
-    // An Expert's existing Elemental still occupies that member's only summon slot after an Inn dismissal.
+GAME_TEST(MM8CustomReorder, WispCountsAgainstItsSummonerAfterSlotCompaction) {
+    // An Expert's existing Wisp still occupies that member's only summon slot after an Inn dismissal.
     ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
-    teachReorderSpell(2, CLASS_MM8_PRIEST_OF_LIGHT, SKILL_LIGHT, MASTERY_EXPERT, SPELL_LIGHT_SUMMON_ELEMENTAL, 10);
+    teachReorderSpell(2, CLASS_MM8_PRIEST_OF_LIGHT, SKILL_LIGHT, MASTERY_EXPERT, SPELL_LIGHT_SUMMON_WISP, 10);
     auto summoners = tapes.custom([] {
         std::vector<Pid> result;
         for (const Actor &actor : pActors)
@@ -406,7 +406,7 @@ GAME_TEST(MM8CustomReorder, ElementalCountsAgainstItsSummonerAfterSlotCompaction
     auto mana = tapes.custom([] { return pParty->pCharacters.rosterAt(2).mana; });
     test.startTaping();
     game.tick();
-    game.castSpell(2, SPELL_LIGHT_SUMMON_ELEMENTAL);
+    game.castSpell(2, SPELL_LIGHT_SUMMON_WISP);
     game.tick();
     ASSERT_EQ(summoners, tape(std::vector<Pid>{}, std::vector{Pid(OBJECT_Character, 2)}));
     ASSERT_NO_FATAL_FAILURE(recover(game, 2));
@@ -414,11 +414,11 @@ GAME_TEST(MM8CustomReorder, ElementalCountsAgainstItsSummonerAfterSlotCompaction
     ASSERT_NO_FATAL_FAILURE(dismissMemberAhead(game));
     ASSERT_NO_FATAL_FAILURE(rehireMemberAtEnd(game));
     game.goToGame();
-    game.castSpell(1, SPELL_LIGHT_SUMMON_ELEMENTAL);
+    game.castSpell(1, SPELL_LIGHT_SUMMON_WISP);
     game.tick();
     EXPECT_EQ(summoners, tape(std::vector<Pid>{}, std::vector{Pid(OBJECT_Character, 2)}));
     EXPECT_CONTAINS(status, localization->str(LSTR_THIS_CHARACTER_CANT_SUMMON_ANY_MORE));
-    const int cost = pSpellDatas[SPELL_LIGHT_SUMMON_ELEMENTAL].mana_per_skill[MASTERY_EXPERT];
+    const int cost = pSpellDatas[SPELL_LIGHT_SUMMON_WISP].mana_per_skill[MASTERY_EXPERT];
     EXPECT_EQ(mana, tape(100, 100 - cost));
 }
 

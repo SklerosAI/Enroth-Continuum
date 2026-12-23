@@ -22,7 +22,6 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
-#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -165,7 +164,7 @@ GAME_TEST(MM8Round52Data, CalendarDrawsTheLocalizedExitButton) {
     game.tick();
     pressAction(game, INPUT_ACTION_OPEN_CALENDAR);
     EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
-    EXPECT_TRUE(art.flatten().contains(std::string(mm8SharedExitIcon)));
+    EXPECT_TRUE(art.flatten().contains(std::string("c_close_up")));
     EXPECT_EQ(missingArt(art), std::vector<std::string>());
 }
 

@@ -175,7 +175,8 @@ void BaseRenderer::PrepareDecorationsRenderList_ODM() {
                     frame = pSpriteFrameTable->GetFrame(decor_desc->uSpriteID,
                         v6 + Duration::fromTicks(v7));
 
-                    if (config->graphics.SeasonsChange.value()) {
+                    if (config->graphics.SeasonsChange.value() &&
+                        (engine->gameTitle() != GameTitle::MM8 || !config->gameplay.FixMM8DecorationSeason.value())) {
                         frame = LevelDecorationChangeSeason(decor_desc, v6 + Duration::fromTicks(v7), pParty->uCurrentMonth);
                     }
 

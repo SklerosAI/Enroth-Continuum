@@ -31,9 +31,13 @@ GAME_TEST(MM8WindowInput, ResizedFullscreenAndRestoredWindowReachTheRecordTabs) 
     // The record's tabs stay clickable when the window mode changes and gameplay renders above 640x480.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    engine->config->graphics.RenderWidth.setValue(800);
-    engine->config->graphics.RenderHeight.setValue(600);
-    engine->config->graphics.RenderFilter.setValue(2);
+    auto &graphics = engine->config->graphics;
+    const Sizei originalWindow = window->size();
+    const Sizei originalRender(graphics.RenderWidth.value(), graphics.RenderHeight.value());
+    const int originalFilter = graphics.RenderFilter.value();
+    graphics.RenderWidth.setValue(800);
+    graphics.RenderHeight.setValue(600);
+    graphics.RenderFilter.setValue(2);
     auto modes = tapes.custom([] { return window->windowMode(); });
     auto presented = tapes.custom([] { return render->GetPresentDimensions(); });
     auto internal = tapes.custom([] { return render->GetRenderDimensions(); });
@@ -44,9 +48,9 @@ GAME_TEST(MM8WindowInput, ResizedFullscreenAndRestoredWindowReachTheRecordTabs) 
     game.tick();
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
     game.tick(2); // The action opens the record from the next frame's message queue.
-    ASSERT_EQ(screen.back(), SCREEN_CHARACTERS);
+    EXPECT_EQ(screen.back(), SCREEN_CHARACTERS);
     clickWindow(game, {48, 352});
-    ASSERT_EQ(tabs.back(), WINDOW_CHARACTER_STATS);
+    EXPECT_EQ(tabs.back(), WINDOW_CHARACTER_STATS);
     game.pressAndReleaseKey(PlatformKey::KEY_F11);
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_F11);
@@ -66,7 +70,10 @@ GAME_TEST(MM8WindowInput, ResizedFullscreenAndRestoredWindowReachTheRecordTabs) 
     EXPECT_EQ(internal, tape(Sizei(800, 600)));
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS));
     test.stopTaping();
-    game.resizeWindow(640, 480);
+    graphics.RenderWidth.setValue(originalRender.w);
+    graphics.RenderHeight.setValue(originalRender.h);
+    graphics.RenderFilter.setValue(originalFilter);
+    game.resizeWindow(originalWindow.w, originalWindow.h);
     game.tick();
 }
 

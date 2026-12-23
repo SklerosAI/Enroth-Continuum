@@ -758,27 +758,34 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     /** Engine builds that write retention notices in their profiles. */
     private static let retainingBuilds: [GameBuild] = [.mm6, .fork, .mm8]
 
-    private func presentQuarantinedSaves(includeAcknowledged: Bool = false) {
+    /**
+     * @param includeAcknowledged       Whether the player opened the review, which also lists acknowledged notices.
+     * @param returning                 Build that just exited, whose notices are offered first.
+     */
+    private func presentQuarantinedSaves(includeAcknowledged: Bool = false, returning: GameBuild? = nil) {
         guard game == nil, !recordingFinalizing, !saveRepairRunning else { return }
         let environment = ProcessInfo.processInfo.environment
-        let notices = Self.retainingBuilds.flatMap { build -> [(GameBuild, SaveQuarantineNotice)] in
+        let found = Self.retainingBuilds.flatMap { build -> [SaveQuarantineNotice] in
             guard let profile = build.profilePath(environment: environment, supportPath: supportPath) else { return [] }
-            return SaveQuarantine.pending(in: profile, game: build.dataTitle, includeAcknowledged: includeAcknowledged).map { (build, $0) }
+            return SaveQuarantine.pending(in: profile, game: build.dataTitle, includeAcknowledged: includeAcknowledged)
+        }
+        let notices = SaveQuarantine.reviewOrder(found, returningGame: returning?.dataTitle).compactMap { notice in
+            Self.retainingBuilds.first { $0.dataTitle == notice.game }.map { ($0, notice) }
         }
         guard !notices.isEmpty else {
             if includeAcknowledged { sendState(message: "There are no retained saves to review.") }
             return
         }
         var (build, notice) = notices[0]
-        if includeAcknowledged && notices.count > 1 {
+        if notices.count > 1 {
             let selection = NSAlert()
-            selection.messageText = "Choose one retained save"
+            selection.messageText = includeAcknowledged ? "Choose one retained save" : "\(notices.count) retained saves are waiting for review"
             selection.informativeText = "Each send requires its own file and destination review."
             let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 28))
             picker.addItems(withTitles: notices.map { "\($0.0.displayName) \($0.1.originalName) · \($0.1.transaction.lastPathComponent)" })
             selection.accessoryView = picker
             selection.addButton(withTitle: "Review")
-            selection.addButton(withTitle: "Cancel")
+            selection.addButton(withTitle: includeAcknowledged ? "Cancel" : "Keep All for Later")
             guard selection.runModal() == .alertFirstButtonReturn else { return }
             (build, notice) = notices[picker.indexOfSelectedItem]
         }
@@ -854,7 +861,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             }
         }
         sendState(message: message + warningText)
-        if Self.retainingBuilds.contains(build) { presentQuarantinedSaves() }
+        if Self.retainingBuilds.contains(build) { presentQuarantinedSaves(returning: build) }
     }
 
     private func checkRecordingHealth() {

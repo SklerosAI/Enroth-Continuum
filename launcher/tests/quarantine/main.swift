@@ -48,11 +48,23 @@ _ = try transaction(5, original: "autosave.ec6", game: "mm6", reason: "The game 
 _ = try transaction(6, original: "crashsave.mm7.bak", game: "mm7")
 _ = try transaction(7, original: "save003.mm7", game: "mm6")
 _ = try transaction(8, original: "save004.mm8", game: "mm9")
+let mm6Written = Date(timeIntervalSince1970: 1_000_000)
+try manager.setAttributes([.modificationDate: mm6Written], ofItemAtPath: root.appendingPathComponent("save-0005/notice.json").path)
 let mm6 = SaveQuarantine.pending(in: profile, game: "mm6")
 precondition(mm6.map(\.originalName) == ["autosave.ec6"])
 precondition(mm6[0].game == "mm6" && mm6[0].reason == "The game could not read this save.")
+precondition(mm6[0].retainedAt == mm6Written)
 let mm7 = SaveQuarantine.pending(in: profile, game: "mm7")
 precondition(mm7.map(\.originalName) == ["crashsave.mm7.bak"] && mm7[0].reason.isEmpty)
 precondition(SaveQuarantine.pending(in: profile).isEmpty)
 precondition(SaveQuarantine.pending(in: profile, game: "mm9").isEmpty)
+// Returning from MM7 kept showing an older MM6 notice, while the save MM7 had just retained waited behind it.
+func listed(_ game: String, _ name: String, _ seconds: TimeInterval) -> SaveQuarantineNotice {
+    SaveQuarantineNotice(transaction: root, file: root.appendingPathComponent(name), originalName: name, byteCount: 3, game: game,
+                         retainedAt: Date(timeIntervalSince1970: seconds))
+}
+let waiting = [listed("mm6", "old.ec6", 100), listed("mm7", "older.mm7", 50), listed("mm8", "newest.mm8", 400),
+               listed("mm7", "newer.mm7", 300)]
+precondition(SaveQuarantine.reviewOrder(waiting, returningGame: "mm7").map(\.originalName) == ["newer.mm7", "older.mm7", "newest.mm8", "old.ec6"])
+precondition(SaveQuarantine.reviewOrder(waiting, returningGame: nil).map(\.originalName) == ["newest.mm8", "newer.mm7", "old.ec6", "older.mm7"])
 print("Atlas local quarantine boundaries passed")

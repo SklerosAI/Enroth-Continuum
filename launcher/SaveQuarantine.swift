@@ -9,6 +9,7 @@ struct SaveQuarantineNotice {
     let byteCount: UInt64
     var game = "mm8"
     var reason = "" // Empty when the notice omits a usable reason.
+    var retainedAt = Date.distantPast // When the notice was written.
 
     func acknowledge() throws {
         let marker = transaction.appendingPathComponent("acknowledged")
@@ -62,8 +63,24 @@ enum SaveQuarantine {
             guard let retained = metadata(file, directory: false), retained.st_size >= 0,
                   UInt64(retained.st_size) == count.uint64Value else { return nil }
             let reason = (value["reason"] as? String).flatMap { $0.utf8.count <= 512 ? $0 : nil } ?? ""
+            let written = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9)
             return SaveQuarantineNotice(transaction: transaction, file: file, originalName: original, byteCount: count.uint64Value,
-                                        game: game, reason: reason)
+                                        game: game, reason: reason, retainedAt: written)
         }
+    }
+
+    /**
+     * @param notices                   Pending notices of every game.
+     * @param returningGame             Game ID of the game that just exited, or nil when the player opened the review.
+     * @return                          The returning game's notices, then the others, each newest first.
+     */
+    static func reviewOrder(_ notices: [SaveQuarantineNotice], returningGame: String?) -> [SaveQuarantineNotice] {
+        notices.enumerated().sorted { lhs, rhs in
+            let lhsReturning = lhs.element.game == returningGame
+            let rhsReturning = rhs.element.game == returningGame
+            if lhsReturning != rhsReturning { return lhsReturning }
+            if lhs.element.retainedAt != rhs.element.retainedAt { return lhs.element.retainedAt > rhs.element.retainedAt }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 }

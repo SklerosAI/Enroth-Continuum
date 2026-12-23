@@ -156,27 +156,27 @@ GAME_TEST(MM8CampaignQuestItems, WeaponsMerchantRefusesTheQuestSword) {
 }
 
 GAME_TEST(MM8CampaignQuestItems, SeerReplacesAnErrandItemAfterAMapRefillRemovesIt) {
-    // The Seer refuses while a discarded potion still lies on the island and replaces it once the island refills.
+    // The Seer refuses while a discarded report still lies on the island and replaces it once the island refills.
     ASSERT_NO_FATAL_FAILURE(startCampaignQuestHero(game));
-    constexpr ItemId potion = static_cast<ItemId>(616);
-    constexpr QuestBit open = static_cast<QuestBit>(109);
-    constexpr QuestBit lost = static_cast<QuestBit>(245);
-    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, potion));
+    constexpr ItemId report = static_cast<ItemId>(602);
+    constexpr QuestBit open = static_cast<QuestBit>(117);
+    constexpr QuestBit lost = static_cast<QuestBit>(282);
+    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, report));
     pParty->_questBits.set(open);
-    pParty->_questBits.set(lost); // The party already started the errand and took the potion.
+    pParty->_questBits.set(lost); // The party already accepted the report from Arion.
     const MapId island = engine->_currentLoadedMapId;
     auto maps = tapes.map();
     auto ground = tapes.custom([=] {
-        return engine->_currentLoadedMapId == island ? seer_test::droppedCopies(potion) : -1;
+        return engine->_currentLoadedMapId == island ? seer_test::droppedCopies(report) : -1;
     });
-    auto copies = tapes.custom([] { return seer_test::carriedCopies(potion); });
+    auto copies = tapes.custom([] { return seer_test::carriedCopies(report); });
     auto answer = tapes.custom([] { return current_npc_text; });
     auto active = tapes.questBit(open);
     auto eligibility = tapes.questBit(lost);
     auto gold = tapes.gold();
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, potion));
+    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, report));
     ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldOntoOpenGround(game));
     ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
     ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));

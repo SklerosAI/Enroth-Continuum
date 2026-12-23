@@ -30,6 +30,8 @@
 #include "Library/LodFormats/LodSprite.h"
 #include "Library/Logger/Logger.h"
 #include "Library/FileSystem/Interface/FileSystem.h"
+#include "Library/FileSystem/Lowercase/LowercaseFileSystem.h"
+#include "Library/FileSystem/Native/NativeFileSystem.h"
 
 #include "Utility/Math/Float.h"
 #include "Utility/Exception.h"
@@ -207,7 +209,9 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     if (gameTitle == GameTitle::MM6) {
         if (const char *root = std::getenv("ENROTH_MM6_ARCOMAGE_MM7_DATA"); root && *root) {
             try {
-                _arcomageIcons.open(Path(root) / "data/icons.lod");
+                NativeFileSystem rootFs{Path(root)};
+                LowercaseFileSystem lowerFs(&rootFs);
+                _arcomageIcons.open(lowerFs.read("data/icons.lod"));
                 if (!_arcomageIcons.exists("layout.pcx") || !_arcomageIcons.exists("sprites.pcx"))
                     throw std::runtime_error("missing inherited Arcomage artwork");
             } catch (const std::exception &e) {

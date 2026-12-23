@@ -26,6 +26,8 @@
 
 #include "Media/AudioBufferDataSource.h"
 
+#include "Library/FileSystem/Lowercase/LowercaseFileSystem.h"
+#include "Library/FileSystem/Native/NativeFileSystem.h"
 #include "Library/Logger/Logger.h"
 
 #include "Engine/Snapshots/TableSerialization.h"
@@ -492,9 +494,11 @@ void AudioPlayer::Initialize() {
     if (engine->gameTitle() == GameTitle::MM6) {
         if (const char *root = std::getenv("ENROTH_MM6_ARCOMAGE_MM7_DATA"); root && *root) {
             try {
-                LodReader events(Path(root) / "data/events.lod");
+                NativeFileSystem rootFs{Path(root)};
+                LowercaseFileSystem lowerFs(&rootFs);
+                LodReader events(lowerFs.read("data/events.lod"));
                 deserialize(lod::decodeMaybeCompressed(events.read("dsounds.bin")), &_arcomageSoundList, GameTitle::MM7);
-                _arcomageSoundArchive.open(Path(root) / "sounds/audio.snd");
+                _arcomageSoundArchive.open(lowerFs.read("sounds/audio.snd"));
             } catch (const std::exception &e) {
                 _arcomageSoundArchive.close();
                 MM_WARNING("MM6 Arcomage sounds unavailable: {}", e.what());

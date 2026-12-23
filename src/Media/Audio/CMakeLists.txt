@@ -30,6 +30,8 @@ target_link_libraries(media_audio
         utility
         media_audio_archive
         library_snd
+        library_filesystem_lowercase
+        library_filesystem_native
         application
         # PRIVATE # TODO(captainurist): should be private
         OpenAL::OpenAL)

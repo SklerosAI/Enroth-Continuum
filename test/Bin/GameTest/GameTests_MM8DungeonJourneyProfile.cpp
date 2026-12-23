@@ -35,6 +35,12 @@ static constexpr std::array<Vec2f, 8> templeApproach = {{
 }};
 
 static constexpr HouseId supplyTavern = static_cast<HouseId>(107);
+static constexpr HouseId trainingHall = static_cast<HouseId>(89);
+static constexpr HouseId townTemple = static_cast<HouseId>(74);
+static constexpr std::array<Vec2f, 13> questStreetToTemple = {{
+    {12508, 6240}, {12508, 5800}, {12000, 5800}, {10528, 5500}, {8000, 5500}, {8000, 6240}, {6000, 6240},
+    {5800, 7600}, {5800, 8800}, {8400, 9450}, {8700, 9450}, {9050, 9450}, {9350, 9450},
+}};
 static constexpr int templeCampRations = 6; // Two combat retreats and one return camp at two rations each.
 static constexpr std::array<Vec2f, 14> portalToTavern = {{
     journey_test::eastPortalApproach, {9470, 6240}, {6000, 6240}, {5800, 7600}, {5800, 8800}, {8400, 9450},
@@ -69,6 +75,38 @@ static void reverseLeg(EngineController &game, std::string_view name, const std:
     auto reverse = points;
     std::ranges::reverse(reverse);
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, name, reverse));
+}
+
+static void walkStreets(EngineController &game, std::string_view name, std::span<const Vec2f> points) {
+    // walkTo side-steps both ways around townsfolk standing in the street, and unlike walkLeg it doesn't stop to fight.
+    journey_test::phase(name);
+    for (Vec2f point : points)
+        ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, point));
+}
+
+static bool houseOpen(HouseId house) {
+    const HouseData &venue = houseTable[house];
+    const Time now = pParty->GetPlayingTime();
+    const Time midnight = Time::fromDays(now.toDays());
+    const Time open = midnight + Duration::fromHours(venue.uOpenTime);
+    const Time close = midnight + Duration::fromHours(venue.uCloseTime);
+    return venue.uCloseTime > venue.uOpenTime ? now >= open && now <= close : now <= close || now >= open;
+}
+
+static void waitForOpening(EngineController &game, HouseId house) {
+    if (houseOpen(house))
+        return;
+    journey_test::tap(game, PlatformKey::KEY_R);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    for (int hour = 0; hour < 24 && !houseOpen(house); ++hour) {
+        game.pressGuiButton("Rest_Wait1Hour");
+        game.tick();
+        for (int frame = 0; frame < 200 && currentRestType != REST_NONE; ++frame)
+            game.tick();
+        ASSERT_EQ(currentRestType, REST_NONE);
+    }
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_TRUE(houseOpen(house));
 }
 
 static void acceptQuest(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
@@ -142,17 +180,8 @@ static void returnThroughIslandPortals(EngineController &game) {
 }
 
 static void buyCampFood(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "portal-to-supply-tavern", std::span(portalToTavern).subspan(1)));
-    const HouseData &venue = houseTable[supplyTavern];
-    const Time now = pParty->GetPlayingTime();
-    const Time midnight = Time::fromDays(now.toDays());
-    if (now > midnight + Duration::fromHours(venue.uCloseTime) && now < midnight + Duration::fromHours(venue.uOpenTime)) {
-        journey_test::tap(game, PlatformKey::KEY_R);
-        ASSERT_EQ(current_screen_type, SCREEN_REST);
-        game.pressGuiButton("Rest_WaitTillDawn");
-        game.tick();
-        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
-    }
+    ASSERT_NO_FATAL_FAILURE(walkStreets(game, "portal-to-supply-tavern", std::span(portalToTavern).subspan(1)));
+    ASSERT_NO_FATAL_FAILURE(waitForOpening(game, supplyTavern));
     ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, supplyTavern));
     if (currentHouseNpc == -1) {
         const auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
@@ -162,7 +191,7 @@ static void buyCampFood(EngineController &game, TestController &test, CommonTape
     }
     ASSERT_GE(currentHouseNpc, 0);
     ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
-    ASSERT_EQ(venue.fPriceMultiplier, templeCampRations);
+    ASSERT_EQ(houseTable[supplyTavern].fPriceMultiplier, templeCampRations);
     constexpr int baseFoodPrice = 2;
     const int price = std::max(1, PriceCalculator::applyMerchantDiscount(&pParty->activeCharacter(), baseFoodPrice));
     auto food = tapes.food();
@@ -192,7 +221,9 @@ static void outbound(EngineController &game, TestController &test, CommonTapeRec
     if (pParty->GetFood() < templeCampRations) {
         ASSERT_NO_FATAL_FAILURE(returnThroughIslandPortals(game));
         ASSERT_NO_FATAL_FAILURE(buyCampFood(game, test, tapes));
-        ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "supply-tavern-to-portal", portalToTavern));
+        auto toPortal = portalToTavern;
+        std::ranges::reverse(toPortal);
+        ASSERT_NO_FATAL_FAILURE(walkStreets(game, "supply-tavern-to-portal", toPortal));
         ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
         ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
         ASSERT_NO_FATAL_FAILURE(crossIslandGates(game));
@@ -275,7 +306,7 @@ static void pointAtBookChest(EngineController &game) {
 }
 
 static bool needsRest() {
-    return std::ranges::any_of(pParty->pCharacters, [](const Character &member) { return member.health < member.GetMaxHealth() / 2; });
+    return std::ranges::any_of(pParty->pCharacters, [](const Character &member) { return member.health < member.GetMaxHealth() * 2 / 3; });
 }
 
 static void climbToEntrance(EngineController &game) {
@@ -406,9 +437,43 @@ static void claim(EngineController &game, TestController &test, CommonTapeRecord
     journey_test::closeToGame(game);
 }
 
+static void healAilingMembers(EngineController &game) {
+    if (std::ranges::none_of(pParty->pCharacters, ailing))
+        return;
+    ASSERT_NO_FATAL_FAILURE(walkStreets(game, "quest-street-to-temple", questStreetToTemple));
+    ASSERT_NO_FATAL_FAILURE(waitForOpening(game, townTemple));
+    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, townTemple));
+    if (currentHouseNpc == -1) {
+        const auto priest = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(priest, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", priest - houseNpcs.begin()));
+        game.tick();
+    }
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        const Character &member = pParty->pCharacters[active];
+        if (!ailing(member))
+            continue;
+        if (pParty->activeCharacterIndex() != active)
+            journey_test::tap(game, static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + active));
+        ASSERT_EQ(pParty->activeCharacterIndex(), active);
+        const int64_t gold = pParty->GetGold();
+        ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_TEMPLE_HEAL));
+        game.tick(); // The healer's queued Escape returns to the main dialogue, where a digit selects the next member.
+        EXPECT_LT(pParty->GetGold(), gold);
+        EXPECT_FALSE(ailing(member));
+        EXPECT_EQ(member.health, member.GetMaxHealth());
+    }
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    auto toQuestStreet = questStreetToTemple;
+    std::ranges::reverse(toQuestStreet);
+    ASSERT_NO_FATAL_FAILURE(walkStreets(game, "temple-to-quest-street", toQuestStreet));
+}
+
 static void trainEarnedLevel(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
-    journey_test::tap(game, PlatformKey::KEY_DIGIT_1);
-    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, static_cast<HouseId>(89)));
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0)
+        journey_test::tap(game, PlatformKey::KEY_DIGIT_1); // The active member's own digit opens the character screen instead.
+    ASSERT_NO_FATAL_FAILURE(waitForOpening(game, trainingHall));
+    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, trainingHall));
     if (currentHouseNpc == -1) {
         const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
         ASSERT_NE(owner, houseNpcs.end());
@@ -521,6 +586,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "returned-quest-item-save"));
     ASSERT_NO_FATAL_FAILURE(dj::claim(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "quest-reward-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::healAilingMembers(game));
     ASSERT_NO_FATAL_FAILURE(dj::trainEarnedLevel(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "earned-training-save"));
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), retained.str());

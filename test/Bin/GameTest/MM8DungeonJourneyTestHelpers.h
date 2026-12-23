@@ -292,6 +292,16 @@ inline void checkpoint(EngineController &game, std::string_view label) {
     EXPECT_EQ(saved->party().uNumDeaths, 0);
 }
 
+/**
+ * @param member                        Party member to check.
+ * @return                              Whether the member carries an ailment that native rest retains, so that rest
+ *                                      restores only part of their HP and SP.
+ */
+inline bool ailing(const Character &member) {
+    return member.conditions.hasAny({CONDITION_ZOMBIE, CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM,
+        CONDITION_POISON_SEVERE, CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE});
+}
+
 inline void camp(EngineController &game) {
     journey_test::phase("ordinary-camp");
     ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
@@ -305,6 +315,9 @@ inline void camp(EngineController &game) {
     ASSERT_GE(food, meal);
     game.pressGuiButton("Rest_RestAndHeal");
     game.tick();
+    std::vector<int> sleepingMaxHealth;
+    for (const Character &member : pParty->pCharacters)
+        sleepingMaxHealth.push_back(member.GetMaxHealth()); // Sleep displaces an ailment's stat penalty. Regeneration fills to this.
     for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
         game.tick();
     ASSERT_EQ(remainingRestTime, 0_ticks);
@@ -312,13 +325,12 @@ inline void camp(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
     ASSERT_GE(pParty->GetPlayingTime(), before + Duration::fromHours(8)); // An interrupted rest cannot donate recovery.
     EXPECT_EQ(pParty->GetFood(), food - meal);
-    for (const Character &member : pParty->pCharacters) {
-        const bool ailing = member.conditions.hasAny({CONDITION_ZOMBIE, CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM,
-            CONDITION_POISON_SEVERE, CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE});
-        if (ailing) {
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        const Character &member = pParty->pCharacters[active];
+        if (ailing(member)) {
             // Native rest retains these ailments and can restore only part of max HP/MP. It does not cure poison.
             EXPECT_GT(member.health, 0);
-            EXPECT_LE(member.health, member.GetMaxHealth());
+            EXPECT_LE(member.health, sleepingMaxHealth[active]);
             EXPECT_GE(member.mana, 0);
             EXPECT_LE(member.mana, member.GetMaxMana());
         } else {

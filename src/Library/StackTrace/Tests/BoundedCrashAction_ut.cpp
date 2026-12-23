@@ -106,6 +106,17 @@ UNIT_TEST(BoundedCrashAction, AFinishedActionLeavesTheProcessToTheCrashHandler) 
     }, testing::ExitedWithCode(0), "bounded-action-ran\nhandler-continued");
 }
 
+#ifndef _WINDOWS
+UNIT_TEST(BoundedCrashAction, TheCrashReasonIsPrintedBeforeTheAction) {
+    // A crash inside the crash save ended the process before anything was printed.
+    EXPECT_EXIT({
+        StackTraceOnCrash handler(nullptr, STACK_TRACE_LOAD_SYMBOLS_ON_CRASH);
+        BoundedCrashAction action(recordCrashAction, std::chrono::seconds(5));
+        std::raise(SIGSEGV);
+    }, testing::KilledBySignal(SIGSEGV), "Crashed because of .*\nbounded-action-ran");
+}
+#endif
+
 UNIT_TEST(BoundedCrashAction, NormalDestructionDisarmsAndJoinsTheWatchdog) {
     // A watchdog must not kill a healthy process after the game has returned normally.
     EXPECT_EXIT({

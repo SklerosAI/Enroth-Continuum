@@ -80,11 +80,6 @@ static void warmUpCpptrace() {
     (void) cpptrace::generate_trace(0, 1).to_string();
 }
 
-static void printCrashTrace(std::string_view reason) {
-    printCrashHeader(reason);
-    printTrace(stackTraceToString());
-}
-
 #ifdef _WINDOWS
 
 namespace cpptrace {
@@ -181,11 +176,11 @@ static std::string traceFromContext(const CONTEXT &crashContext, const void *exc
  */
 static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
         char reason[128];
         std::snprintf(reason, sizeof(reason), "exception %#lx at %p",
                       exceptionInfo->ExceptionRecord->ExceptionCode, exceptionInfo->ExceptionRecord->ExceptionAddress);
         printCrashHeader(reason);
+        BoundedCrashAction::invokeCurrent();
         printTrace(traceFromContext(*exceptionInfo->ContextRecord, exceptionInfo->ExceptionRecord->ExceptionAddress));
         runCrashCallback();
     }
@@ -197,8 +192,9 @@ static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
 
 static void onAbort(int signal) {
     if (!crashHandled.test_and_set()) {
+        printCrashHeader("abort()");
         BoundedCrashAction::invokeCurrent();
-        printCrashTrace("abort()");
+        printTrace(stackTraceToString());
         runCrashCallback();
     }
     // Returning is fine here, abort() goes on to terminate the process.
@@ -206,8 +202,9 @@ static void onAbort(int signal) {
 
 static void onTerminate() {
     if (!crashHandled.test_and_set()) {
+        printCrashHeader("std::terminate()");
         BoundedCrashAction::invokeCurrent();
-        printCrashTrace("std::terminate()");
+        printTrace(stackTraceToString());
         runCrashCallback();
     }
     std::abort(); // Ends the process, as returning from a terminate handler is undefined behavior.
@@ -215,8 +212,9 @@ static void onTerminate() {
 
 static void __cdecl onPureCall() {
     if (!crashHandled.test_and_set()) {
+        printCrashHeader("pure virtual function call");
         BoundedCrashAction::invokeCurrent();
-        printCrashTrace("pure virtual function call");
+        printTrace(stackTraceToString());
         runCrashCallback();
     }
     std::abort(); // Ends the process, as a pure virtual call leaves nothing sane to continue with.
@@ -225,8 +223,9 @@ static void __cdecl onPureCall() {
 static void __cdecl onInvalidParameter(const wchar_t *expression, const wchar_t *function, const wchar_t *file,
                                        unsigned int line, uintptr_t reserved) {
     if (!crashHandled.test_and_set()) {
+        printCrashHeader("invalid parameter passed to a CRT function");
         BoundedCrashAction::invokeCurrent();
-        printCrashTrace("invalid parameter passed to a CRT function");
+        printTrace(stackTraceToString());
         runCrashCallback();
     }
     std::abort(); // Ends the process, as the CRT was handed garbage and can't carry on.
@@ -497,10 +496,10 @@ static void onSignal(int signal, siginfo_t *info, void *context) {
     // dump. A second thread raising the same signal never gets here, the default handler is back in place,
     // so the kernel kills the process and whatever was printed so far is all there is.
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
         char reason[128];
         std::snprintf(reason, sizeof(reason), "%s at %p", strsignal(info->si_signo), info->si_addr);
         printCrashHeader(reason);
+        BoundedCrashAction::invokeCurrent();
 #ifdef __APPLE__
         printTrace(traceFromContext(*static_cast<ucontext_t *>(context), info->si_signo, info->si_addr));
 #else

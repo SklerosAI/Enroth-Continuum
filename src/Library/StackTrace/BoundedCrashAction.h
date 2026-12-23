@@ -4,8 +4,8 @@
 #include <thread>
 
 /**
- * Runs one fatal-crash action before tracing, with a watchdog created while the process is healthy. The watchdog
- * stands down once the action returns.
+ * Runs one fatal-crash action after the crash reason is printed and before the trace, with a watchdog created
+ * while the process is healthy. The watchdog stands down once the action returns.
  */
 class BoundedCrashAction {
  public:

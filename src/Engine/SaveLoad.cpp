@@ -541,7 +541,8 @@ void doSavegame(std::string fileName, std::string_view title) {
     if (fileName.empty()) {
         for (int i = 0;; i++) { // New save, pick the first free numbered name.
             fileName = fmt::format("save{:03}.mm7", i);
-            if (!ufs->exists(fmt::format("saves/{}", fileName)))
+            const std::string path = fmt::format("saves/{}", fileName);
+            if (!ufs->exists(path) && !ufs->exists(path + ".bak"))
                 break;
         }
     }

@@ -713,7 +713,8 @@ durable, the autosave, quicksave and crash save slots move an existing primary o
 the profile's `quarantined-saves/save-NNNN` folder with a `notice.json`. Atlas reports those files. A manual slot with
 an unreadable primary refuses the save and keeps both files. An unreadable backup behind a valid primary is retained
 the same way in every slot. A valid backup is never moved, and a slot left with only its backup can be saved again
-with that backup kept. Files named `<file>.unreadable-N` from older builds stay where they are.
+with that backup kept. A new save takes the first number with neither a save nor a backup. Files named
+`<file>.unreadable-N` from older builds stay where they are.
 `src/Engine/MM7/MM7AtomicSaveFile.cpp`, `src/Engine/MM7/MM7SaveValidation.cpp`.
 
 ## Runtime paths and save migration

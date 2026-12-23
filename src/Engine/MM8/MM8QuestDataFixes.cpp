@@ -32,6 +32,14 @@ struct Script {
     int leave = -1;
     int calmJump = -1;
 };
+struct CargoOffer {
+    int event;
+    int reopenBit;
+};
+constexpr std::array<CargoOffer, 4> cargoOffers = {{
+    {250, 252}, {262, 258}, {264, 256}, {266, 257},
+}};
+
 constexpr std::array<Script, 15> scripts = {{
     {"global.evt", "ce9f2511a3ad2a1b442259df8e8e2d3e0e685987d02ef0e1dc6864159b353dac"},
     {"d05.evt", "4d927f8fe38c8e96f8a979bae2990b992d23e3a1c5ffd7d9699ea02ddf92a0d3"},
@@ -213,6 +221,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                 if (record.opcode != 17 || record.bytes.size() != 11 || key != 16)
                     return std::nullopt;
                 cargoClear = record.bytes;
+                if (const auto offer = std::ranges::find(cargoOffers, record.event, &CargoOffer::event); offer != cargoOffers.end())
+                    cargoClear = variable(record.event, 7, 17, 16, offer->reopenBit);
             } else if (record.step == 8) {
                 if (record.opcode != 14 || record.bytes.size() != 12 || key != 21 || byte(record.bytes, 11) != 10)
                     return std::nullopt;

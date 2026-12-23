@@ -356,8 +356,8 @@ UNIT_TEST(MM8QuestDataFixes, CargoRefusalChecksThePriceBeforeAnyQuestBit) {
     const std::string original(data->textData("global.evt").str());
     const std::initializer_list<int> topics = {250, 252, 254, 256, 258, 260, 262, 264, 266};
     for (const auto &[dust, hash] : {
-            std::tuple{false, "df0cc0a46087f11958b86b26de6b3174c903b35254b663316af14eec9289a60a"},
-            std::tuple{true, "bc8ecb82c1aca4459689da0ddf27e925de6c680c6e1dc324c47b36692d50d5c8"}}) {
+            std::tuple{false, "b91b1096ce6f7bbb91952a9b8212b69a44698d3c88ef69f19eb36795a7f14e6f"},
+            std::tuple{true, "693a6009bd23595d12bcfcc7bc61497dbbc710de265c76db88c636d6ba08d033"}}) {
         SCOPED_TRACE(dust);
         const auto patch = [dust](GameTitle title, std::string_view bytes) {
             return mm8::patchedQuestDataFile(title, "global.evt", bytes, false, false, false, false, false, false, false,

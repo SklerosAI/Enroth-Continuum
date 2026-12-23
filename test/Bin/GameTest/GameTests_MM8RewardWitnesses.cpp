@@ -627,3 +627,53 @@ GAME_TEST(MM8RewardWitnesses, CargoTopicOneGoldShortKeepsEveryQuestBit) {
         }
     }
 }
+
+GAME_TEST(MM8RewardWitnesses, CargoPurchasesClearTheBitThatReopensTheOffer) {
+    // Four cargo purchases cleared the wrong quest bit and left their offers open.
+    namespace rw = reward_witness_test;
+    struct CargoBits {
+        int event;
+        QuestBit reopened;
+        QuestBit previouslyCleared;
+    };
+    constexpr std::array<CargoBits, 4> cargoBits = {{
+        {250, static_cast<QuestBit>(252), static_cast<QuestBit>(251)},
+        {262, static_cast<QuestBit>(258), static_cast<QuestBit>(267)},
+        {264, static_cast<QuestBit>(256), static_cast<QuestBit>(265)},
+        {266, static_cast<QuestBit>(257), static_cast<QuestBit>(266)},
+    }};
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    for (const CargoBits &bits : cargoBits) {
+        SCOPED_TRACE(bits.event);
+        const auto row = std::ranges::find(rw::topicRewards, bits.event, &rw::TopicReward::event);
+        ASSERT_NE(row, rw::topicRewards.end());
+        const QuestBit bought = static_cast<QuestBit>(250 + row->reward - 643);
+        const QuestBit withdrawn = static_cast<QuestBit>(row->latch);
+        pParty->_questBits.reset(bought);
+        pParty->_questBits.set(withdrawn);
+        pParty->_questBits.set(bits.reopened);
+        pParty->_questBits.set(bits.previouslyCleared);
+        pParty->SetGold(row->price, true);
+        ASSERT_NO_FATAL_FAILURE(rw::meetTopicNpc(game, *row));
+
+        auto reopened = tapes.questBit(bits.reopened);
+        auto previouslyCleared = tapes.questBit(bits.previouslyCleared);
+        auto purchase = tapes.questBit(bought);
+        auto offerWithdrawn = tapes.questBit(withdrawn);
+        auto offered = tapes.custom([slot = row->slot] { return topicButton(slot) != nullptr; });
+        auto items = tapes.totalItemCount(static_cast<ItemId>(row->reward));
+        auto gold = tapes.gold();
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(pressTopic(game, row->slot));
+        test.stopTaping();
+
+        EXPECT_EQ(reopened, tape(true, false));
+        EXPECT_EQ(previouslyCleared, tape(true));
+        EXPECT_EQ(purchase, tape(false, true));
+        EXPECT_EQ(offerWithdrawn, tape(true));
+        EXPECT_EQ(offered, tape(true, false));
+        EXPECT_EQ(items, tape(0, 1));
+        EXPECT_EQ(gold, tape(row->price, 0));
+    }
+}

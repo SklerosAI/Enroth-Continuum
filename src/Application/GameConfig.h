@@ -680,9 +680,9 @@ class GameConfig : public Config {
             "instead, so Journey kept selling the dust at full price. Modified scripts remain as supplied. Read at resource "
             "initialization."};
         Bool FixMM8CargoRefusal = {this, "fix_mm8_cargo_refusal", true,
-            "MM8 only. A trade cargo seller in a recognized original global script who refuses a party short of gold "
-            "leaves every quest bit as it was. In vanilla the topic cleared a cargo quest bit before it checked the gold, "
-            "so a refusal could withdraw the offer. Modified scripts remain as supplied. Read at resource initialization."};
+            "MM8 only. Trade cargo topics in the recognized original global script leave quest bits alone when the party "
+            "is short of gold. A successful purchase clears the quest bit that reopened the offer. Modified scripts "
+            "remain as supplied. Read at resource initialization."};
         Bool FixMM8TempleProphecies = {this, "fix_mm8_temple_prophecies", true,
             "MM8 only. Walking out of the Abandoned Temple in a recognized original script marks the Prophecies of the "
             "Snake found when any party member carries them. In vanilla only the active member's pack counted. Modified "

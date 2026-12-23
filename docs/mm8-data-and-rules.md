@@ -1806,14 +1806,15 @@ after one sale, as the other cargo sellers do. See [the correction](../src/Engin
 
 Each of those nine topics clears a cargo quest bit at step 7, before step 8 compares the party's gold with the price,
 so a party one gold short still loses that bit. In events 252 to 260 the cleared bit is the one whose CanShow step
-offers the topic again after a purchase withdrew it, and the refusal then withdraws the offer. Quest bits 250 to 267
+offers the topic again after a purchase withdrew it. Quest bits 250 to 267
 are read and written only by global events 250 to 267 in the 62 MM8 scripts. The patched `global.evt` in
 [the GrayFace patch reference](mm8-grayface-patch-reference.md) changes none of these events. Default-on
 `gameplay.fix_mm8_cargo_refusal` reorders steps 7 to 9 of each topic in the recognized original `global.evt` so the
-price check comes first and the clear runs only on a purchase, still before the purchase's own quest bit writes. A
-refusal then changes no quest bit. See
+price check comes first and the clear runs only on a purchase, still before the purchase's own quest bit writes.
+Successful purchases in events 250, 262, 264 and 266 clear their CanShow reopen bits 252, 258, 256 and 257,
+respectively. With both cargo fixes enabled, all nine offers withdraw after purchase. See
 [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
-[the refusal](../test/Bin/GameTest/GameTests_MM8RewardWitnesses.cpp).
+[the purchase and refusal tests](../test/Bin/GameTest/GameTests_MM8RewardWitnesses.cpp).
 
 The Abandoned Temple's map-leave event, d05 event 10, finds the Prophecies of the Snake, item 652: unless quest bit 136
 is already set, it compares the item and on a match sets bit 136 and clears the journal bit 135. Its compare runs for

@@ -257,8 +257,8 @@ def build_ledger(folder):
     declist = text.get('ddeclist.bin')
     decorations = {}
     for i in range(struct.unpack_from('<I', declist, 0)[0]):
-        record = declist[4 + 84 * i:4 + 84 * (i + 1)]
-        decorations.setdefault(cstr(record[:32]), struct.unpack_from('<H', record, 72)[0])
+        entry = declist[4 + 84 * i:4 + 84 * (i + 1)]
+        decorations.setdefault(cstr(entry[:32]), struct.unpack_from('<H', entry, 72)[0])
     frames = sprite_frames(text.get('dsft.bin'))
     banks = [tile_table(text.get(n)) for n in ('dtile.bin', 'dtile2.bin', 'dtile3.bin')]
 

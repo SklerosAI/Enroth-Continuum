@@ -1039,8 +1039,9 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_15_Ending) {
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 506, "d10.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out02.odm", SCREEN_GAMEOVER_WINDOW));
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+    for (int frame = 0; frame < 10 && !ufs->exists("MM8_Win.Pcx"); ++frame)
+        game.tick(); // The ending movie plays first, then the certificate is drawn and saved.
     ASSERT_TRUE(ufs->exists("MM8_Win.Pcx"));
-    game.tick();
     EXPECT_CONTAINS(movies.flatten(), "wingame");
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();

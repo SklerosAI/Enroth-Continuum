@@ -369,6 +369,8 @@ static constexpr std::array<std::string_view, 3> mm8FortuneStorageProfileFilters
     mm8FortuneStorageProfileWriteFilter, "MM8FortuneStorageProfile.DISABLED_ContinueProfile",
     "MM8FortuneStorageProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8ArtifactCorpseProfileWriteFilter = "MM8ArtifactCorpseProfile.DISABLED_WriteProfile";
+static constexpr std::string_view mm8ArtifactCorpseProfileReadFilter = "MM8ArtifactCorpseProfile.DISABLED_VerifyProfile";
 static constexpr std::string_view mm8FortuneArtifactProfileWriteFilter = "MM8FortuneArtifactProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneArtifactProfileFilters = {
     mm8FortuneArtifactProfileWriteFilter, "MM8FortuneArtifactProfile.DISABLED_VerifyDisabledProfile",
@@ -1282,7 +1284,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneHeapTreeProfileWriteFilter ||
-            filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter || filter == mm8FortuneStorageProfileWriteFilter ||
+            filter == mm8ArtifactCorpseProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter ||
+            filter == mm8StorageProfileWriteFilter || filter == mm8FortuneStorageProfileWriteFilter ||
             std::ranges::contains(mm8ModStateProfileFilters, filter) ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8MapNoteEditProfileWriteFilter ||
@@ -1332,7 +1335,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8RecruitOfferProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
             filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
-        const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter || filter == mm8PetProfileReadFilter ||
+        const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter || filter == mm8ArtifactCorpseProfileReadFilter || filter == mm8PetProfileReadFilter ||
             std::ranges::contains(mm8FamilyProgressionFilters, filter) ||
             std::ranges::contains(mm8InventoryOwnershipProfileFilters, filter) ||
             std::ranges::contains(mm8NpcOwnershipProfileFilters, filter) || std::ranges::contains(mm8SaveBoundariesFilters, filter) ||

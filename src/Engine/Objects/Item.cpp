@@ -18,6 +18,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/ItemEnchantment.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/HouseTable.h"
@@ -296,10 +297,13 @@ bool Item::GenerateArtifact() {
         if (collectionMode)
             mm8::initializeArtifactCollection(pParty);
         std::vector<int> available;
-        for (int i = 0; i < 43; ++i)
-            if (!mm8::artifactUnavailable(static_cast<ItemId>(500 + i), pParty->mm8GeneratedArtifacts,
-                    pParty->mm8ArtifactCollection, collectionMode))
+        for (int i = 0; i < 43; ++i) {
+            const ItemId candidate = static_cast<ItemId>(500 + i);
+            if (engine->config->gameplay.FixPersistentArtifactLoot.value() && isPreplacedRandomArtifact(GameTitle::MM8, candidate))
+                continue;
+            if (!mm8::artifactUnavailable(candidate, pParty->mm8GeneratedArtifacts, pParty->mm8ArtifactCollection, collectionMode))
                 available.push_back(i);
+        }
         if (available.empty())
             return false;
         MM8ItemRecord record = captureCurrentMM8Item(*this);

@@ -13,6 +13,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "ArtifactCorpseTestHelpers.h"
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Viewport.h"
@@ -825,8 +827,8 @@ GAME_TEST(MM7AllArtifactsEngine, RefillKeepsAnArtifactLeftInAChest) {
 }
 
 GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse) {
-    // A refill of the Dragon's Lair threw away a relic on the ground and an artifact on a dragon's corpse. With All
-    // Artifacts on both should be on the ground of the refilled lair, and with the mod off both are gone.
+    // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
+    // Artifacts keeps the separate ground relic.
     for (bool allArtifacts : {false, true}) {
         SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
         test.prepareForNextTest();
@@ -846,6 +848,7 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         auto nickTape = tapes.mapItemCount(ITEM_RELIC_OLD_NICK);
         auto mapTape = tapes.map();
         test.startTaping();
+        game.tick();
 
         pParty->setHoldingItem(Item(ITEM_RELIC_OLD_NICK)); // Declared fixture: the party holds a relic.
         game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
@@ -864,8 +867,8 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
 
         EXPECT_EQ(mapTape, tape(MAP_DRAGONS_LAIR, MAP_EMERALD_ISLAND, MAP_DRAGONS_LAIR));
-        EXPECT_EQ(corpseTape, tape(0, 1, 0));
-        EXPECT_EQ(puckTape, allArtifacts ? tape(0, 1) : tape(0));
+        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(puckTape, tape(0));
         EXPECT_EQ(nickTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }
 }
@@ -1087,4 +1090,54 @@ GAME_TEST(MM7AllArtifactsEngine, LegacyOwnershipMigratesAndNewLedgerRoundTrips) 
     EXPECT_EQ(restored->artifactCollectionVersion, 1);
     for (ItemId itemId : allSpawnableArtifacts())
         EXPECT_EQ(restored->isArtifactCollected[itemId], migrated->isArtifactCollected[itemId]);
+}
+
+GAME_TEST(MM7AllArtifactsEngine, UnlootedArtifactRollSurvivesRefillAndQuickLoad) {
+    // Refilling a map discarded an unclaimed artifact roll from a dead monster.
+    ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", "1");
+    game.startNewGame();
+    engine->config->debug.NoDamage.setValue(true);
+    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
+    ASSERT_NE(dragon, nullptr);
+    dragon->hp = 1;
+    dragon->monsterInfo.ac = 0;
+    dragon->monsterInfo.treasureDropChance = 100;
+    dragon->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    dragon->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    constexpr ItemId artifact = ITEM_ARTIFACT_PUCK;
+    const int id = dragon->id;
+    auto corpse = tapes.custom([] {
+        return engine->_currentLoadedMapId == MAP_DRAGONS_LAIR ? std::optional(artifact_corpse_test::corpseWithLoot(artifact) >= 0) : std::nullopt;
+    });
+    auto owned = tapes.totalItemCount(artifact);
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, id));
+    ASSERT_EQ(corpse.back(), true);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    ASSERT_FALSE(save.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    ASSERT_EQ(corpse.back(), true);
+
+    ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGONS_LAIR].respawnIntervalDays, 0u);
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+    ASSERT_EQ(corpse.back(), true);
+    const int restored = artifact_corpse_test::corpseWithLoot(artifact);
+    ASSERT_GE(restored, 0);
+    faceActorFrom(game, restored, Vec3f(0, 250, 0));
+    game.pointMouseAtActor(restored);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_EQ(corpse, tape<std::optional<bool>>(false, true, std::nullopt, true, false));
+    EXPECT_EQ(owned, tape(0, 1));
 }

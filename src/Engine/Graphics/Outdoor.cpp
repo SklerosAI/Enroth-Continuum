@@ -586,19 +586,19 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                         throw Exception("The refilled MM6 map '{}' has no chest record left for an artifact", ddm_filename);
                     const std::vector<std::uint8_t> kept = mm6::encodeOutdoorDelta(fresh.wire);
                     fresh = decodeMM6OutdoorDelta(Blob::copy(kept.data(), kept.size()));
-                    keptArtifacts.emplace();
-                    if (parked) {
-                        collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
-                    } else {
-                        std::vector<Actor> actors(delta.actors.size());
-                        for (size_t i = 0; i < actors.size(); ++i)
-                            reconstruct(delta.actors[i], &actors[i]);
-                        std::vector<SpriteObject> sprites;
-                        reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &sprites);
-                        collectRefillArtifacts(actors, sprites, &*keptArtifacts);
-                    }
                 } else if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
                     mm6::refundRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), &mm6::chestTitleState().generatedArtifactFlags);
+                }
+                keptArtifacts.emplace();
+                if (parked) {
+                    collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                } else {
+                    std::vector<Actor> actors(delta.actors.size());
+                    for (size_t i = 0; i < actors.size(); ++i)
+                        reconstruct(delta.actors[i], &actors[i]);
+                    std::vector<SpriteObject> sprites;
+                    reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &sprites);
+                    collectRefillArtifacts(actors, sprites, &*keptArtifacts);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
@@ -711,9 +711,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
             carriedBefore = carriedArtifacts(delta.actors);
-            if (allArtifactsModEnabled())
-                keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
-            else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
+            keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+            if (!allArtifactsModEnabled() && engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
                 mm8::refundUnseenChestArtifacts(delta.chests);
             auto header = delta.header;
             auto fullyRevealedCells = delta.fullyRevealedCells;
@@ -1967,7 +1966,7 @@ void UpdateActors_ODM() {
             }
         }
 
-        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor && !actor.carriesItem()) {
+        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor && !actor.keepsCorpse()) {
             actor.aiState = Removed;
             continue;
         }

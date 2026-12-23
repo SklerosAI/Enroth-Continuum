@@ -17,6 +17,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
@@ -190,7 +191,8 @@ std::optional<ItemId> seerLostArtifact(const Party &party) {
     for (size_t index = 0; index < wanted.size(); ++index) {
         const ItemId item = static_cast<ItemId>(500 + index);
         const ItemRarity rarity = pItemTable->items[item].rarity;
-        const bool reserved = std::ranges::contains(nativeReservedArtifacts, std::to_underlying(item));
+        const bool reserved = std::ranges::contains(nativeReservedArtifacts, std::to_underlying(item)) ||
+            (engine->config->gameplay.FixPersistentArtifactLoot.value() && isPreplacedRandomArtifact(GameTitle::MM8, item));
         wanted[index] = (rarity == RARITY_ARTIFACT || rarity == RARITY_RELIC) && !party.mm8ArtifactRecovery.sold[index] &&
             (party.mm8ArtifactRecovery.held[index] || (party.mm8GeneratedArtifacts[index] && !reserved));
     }

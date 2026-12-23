@@ -442,14 +442,16 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   (`Party::setHoldingItem`), into a character's inventory through `Party::addItemToParty`, or straight from a chest grab
   (`Chest.cpp`). Selling, dropping or storing it later does not clear the bit.
 - Once every eligible artifact is collected, tier-six rolls fall back to ordinary loot.
-- A timed refill keeps every artifact and relic on the map (`RefillArtifacts.h`). One in a chest goes back into the
-  refilled chest, one on the ground stays where it lay, and one on a corpse or carried by a monster lands on the ground
-  where the body stood. Without the mod a refill throws them away and they stay generated, so they don't roll again.
+- A timed refill keeps artifacts and relics in their chests or in place on the ground (`RefillArtifacts.h`).
+  An artifact carried by a living monster remains available after refill.
+- The shared setting `gameplay.fix_persistent_artifact_loot` defaults on. It keeps unlooted corpses that carry artifacts
+  or relics through map refills, even with All Artifacts off. A monster with a chance to drop an artifact rolls its
+  item at death. The item or empty result stays with the corpse through saves and refills until the party loots it.
+  Fixed locations in shipped maps are reserved from random rolls before the party visits them.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
   it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). The Dragon
   Caves' red dragon comes back without Hermes' Sandals once the party looted them. On a first visit a monster loses one
-  the title's generated list already holds. Two shipped MM7 records carry one, that dragon and a Priest of the Moon with
-  the Cloak of the Sheep in the Temple of Baa. No MM6 or MM8 record does.
+  the title's generated list already holds. A retained corpse's artifact stays with the corpse when its source respawns.
 - Wizard Eye at any mastery shows every artifact and relic on the map as a purple dot on the minimap, on the ground, on
   a corpse (instead of its yellow dot) and in a chest. A chest's dot sits at `Chest::position`, the center of the faces
   that open it, or at the first decoration that opens it when no face does. A chest whose faces lie apart shows none.
@@ -527,7 +529,7 @@ its queued rewards and a pending enchantment reroll without granting them.
 
 | Source | What Reroll repeats | What stays |
 |---|---|---|
-| Dead monster with an ungenerated random reward | Gold dice, item-drop chance, treasure level and type | Take grants it once and removes the corpse. Previews restore the artifact ledger. |
+| Dead monster with an ungenerated random reward eligible for Fortune's Turn | Gold dice, item-drop chance, treasure level and type | Take grants it once and removes the corpse. Previews restore the artifact ledger. |
 | Clicked heap, decoration or face that yields a random item | The item, at the event's treasure level and type | The event ran once and its other effects don't repeat. Take puts the item in hand. |
 | Randomized bookshelf rewards | Authored item choices, including duplicate and empty edges | Gates, use counts and exhaustion run once. Fixed and quest rewards stay unchanged. |
 | Monthly town-hall bounty | The monster, from that hall's normal eligible pool | The monthly deadline. A killed or claimed bounty can't be rerolled. |
@@ -535,8 +537,9 @@ its queued rewards and a pending enchantment reroll without granting them.
 | MM6 Circus prize trades, global events 129 to 134 | The item, at the trade's treasure level and item type | The pyramid or keg is consumed once. Take or Escape puts the selected item in hand. |
 | Successful Enchant Item on a regular weapon | The special enchantment, from the spell's weapon and mastery pool | The cast's mana and recovery, charged once, and the weapon |
 
-Monsters with carried or stored items or gold, fixed drops, authored gold, failed casts, broken items, armor,
-deterministic weapon effects and ground items that already exist keep their normal path. Starting a new MM7 game with
+Artifact-capable monster treasure is already rolled at death with the shared persistence fix enabled and is collected
+by clicking the corpse. Monsters with carried or stored items or gold, fixed drops, authored gold, failed casts,
+broken items, armor, deterministic weapon effects and ground items that already exist keep their normal path. Starting a new MM7 game with
 the mod on arms a one-time test setup. On the first visit to Emerald Isle's Dragon's Lair in that session the first live
 dragon is already a lootable corpse. Loading another save cancels it.
 
@@ -705,8 +708,8 @@ rolls. Either picker still skips every generated artifact. With the mod on:
   the mod on or off. Taking it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear
   the mark.
 - A timed refill keeps every artifact and relic on the map, indoors and outdoors. One in a chest goes back into the
-  refilled chest record (`mm6::keepRespawnedChestItems`), one on the ground stays where it lay, and one on a corpse
-  lands on the ground where the corpse lay. Without the mod a refill throws them away.
+  refilled chest record (`mm6::keepRespawnedChestItems`) and one on the ground stays where it lay. Corpse retention
+  follows the shared persistent loot fix in either mode.
 - Wizard Eye shows the artifacts and relics of the map as purple minimap dots, as in MM7.
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).

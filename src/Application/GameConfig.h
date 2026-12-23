@@ -630,6 +630,10 @@ class GameConfig : public Config {
             "MM8 only. Club treasure is picked from the items tagged as clubs, as the GrayFace patch does. "
             "In vanilla no item matched a Club treasure request, so monsters meant to drop clubs dropped a Longsword."};
 
+        Bool FixPersistentArtifactLoot = {this, "fix_persistent_artifact_loot", true,
+            "Roll artifact-capable monster treasure once when the monster dies and keep the corpse through refills until looted. "
+            "Also keep corpses carrying artifacts and exclude preplaced artifacts from random drops in all three games."};
+
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "
             "as the GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest "

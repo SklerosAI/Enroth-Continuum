@@ -762,8 +762,8 @@ GAME_TEST(MM8FortuneChests, RefillKeepsAnArtifactLeftInAChest) {
 }
 
 GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse) {
-    // A refill of the Dragon Cave threw away a relic on the ground and an artifact on a dragon's corpse. With All
-    // Artifacts on both should be on the ground of the refilled cave, and with the mod off both are gone.
+    // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
+    // Artifacts keeps the separate ground relic.
     constexpr ItemId artifact = ITEM_ARTIFACT_PUCK; // An artifact in MM8 too.
     constexpr ItemId relic = ITEM_RELIC_PHYNAXIAN_CROWN; // A relic in MM8.
     const MapId cave = pMapTable->GetMapInfo("d17.blv");
@@ -788,6 +788,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         auto relicTape = tapes.mapItemCount(relic);
         auto mapTape = tapes.map();
         test.startTaping();
+        game.tick();
 
         Item held;
         mm8::setItemIdIntoNull(&held, relic); // A native relic record, which the cave's saved delta can store.
@@ -809,8 +810,8 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
-        EXPECT_EQ(corpseTape, tape(0, 1, 0));
-        EXPECT_EQ(artifactTape, allArtifacts ? tape(0, 1) : tape(0));
+        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }
 }
@@ -968,4 +969,26 @@ GAME_TEST(MM8FortuneChests, ChestOpensWithItsNativeLootAndNoRerollWhileFortunesT
     }
     ASSERT_EQ(layouts.size(), 2u);
     EXPECT_EQ(layouts[1], layouts[0]);
+}
+
+GAME_TEST(MM8FortuneChests, AuthoredAndStartingReservationsExhaustRandomArtifacts) {
+    // An unvisited fixed carrier could leave its artifact eligible for a second copy from random treasure.
+    MM8AllArtifactsFlag mod;
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    for (int item : mm8::nativeReservedArtifacts)
+        ASSERT_TRUE(pParty->mm8GeneratedArtifacts[item - 500]);
+    pParty->mm8GeneratedArtifacts.fill(true); // Declared fixture: the party already knows all other candidates.
+    for (int item : {510, 512, 532})
+        pParty->mm8GeneratedArtifacts[item - 500] = false;
+
+    Item offer;
+    auto generated = tapes.custom([] { return std::ranges::count(pParty->mm8GeneratedArtifacts, true); });
+    test.startTaping();
+    game.tick();
+    game.runGameRoutine([&] { EXPECT_FALSE(offer.GenerateArtifact()); });
+    game.tick();
+
+    EXPECT_EQ(offer.itemId, ITEM_NULL);
+    EXPECT_EQ(generated, tape(std::ptrdiff_t{40}));
 }

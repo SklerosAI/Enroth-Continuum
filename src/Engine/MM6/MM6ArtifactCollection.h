@@ -9,6 +9,7 @@
 #include "Engine/MM6/MM6ArtifactCollectionSection.h"
 #include "Engine/MM6/MM6ChestSeedAndOwnership.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Party.h"
 
 namespace mm6 {
@@ -34,7 +35,8 @@ inline void initializeArtifactCollection() {
  * @return                              The artifacts the random artifact rolls skip besides the generated ones, with no
  *                                      cap of 13 on the generated ones, or `nullptr` outside an MM6 game. With the All
  *                                      Artifacts mod these are the collected ones. Without it they are the ones the
- *                                      party picked up, or all 30 once it picked up 13.
+ *                                      party picked up, or all 30 once it picked up 13. Both modes also skip
+ *                                      artifacts already placed in the world while the persistent loot fix is on.
  */
 inline const std::array<std::uint8_t, 30> *collectedArtifactExclusion() {
     if (!engine || !pParty || engine->gameTitle() != GameTitle::MM6)
@@ -48,6 +50,11 @@ inline const std::array<std::uint8_t, 30> *collectedArtifactExclusion() {
         excluded = owner.initialized ? owner.collected : scanPartyOwnedChestArtifacts(GameTitle::MM6, *pParty).value();
         if (std::ranges::count(excluded, 1) >= 13)
             excluded.fill(1);
+    }
+    if (engine->config->gameplay.FixPersistentArtifactLoot.value()) {
+        for (int index = 0; index < excluded.size(); ++index)
+            if (isPreplacedRandomArtifact(GameTitle::MM6, static_cast<ItemId>(400 + index)))
+                excluded[index] = 1;
     }
     return &excluded;
 }

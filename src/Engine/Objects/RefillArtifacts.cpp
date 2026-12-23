@@ -41,6 +41,19 @@ bool isArtifactOrRelicItem(ItemId itemId) {
     return rarity == RARITY_ARTIFACT || rarity == RARITY_RELIC;
 }
 
+bool isPreplacedRandomArtifact(GameTitle title, ItemId itemId) {
+    const int id = std::to_underlying(itemId);
+    switch (title) {
+    case GameTitle::MM6:
+        return id == 400 || (id >= 412 && id <= 414);
+    case GameTitle::MM7:
+        return false;
+    case GameTitle::MM8:
+        return id == 510 || id == 512 || id == 532;
+    }
+    return false;
+}
+
 static bool isGroundItem(const SpriteObject &sprite) {
     return sprite.uObjectDescID && !(sprite.uAttributes & (SPRITE_MISSILE | SPRITE_REMOVED));
 }
@@ -57,14 +70,23 @@ static SpriteObject groundSprite(const Item &item, Vec3f position, int sectorId)
 }
 
 void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept) {
+    const bool keepMapLoot = allArtifactsModEnabled();
     for (const SpriteObject &sprite : sprites) {
-        if (!isGroundItem(sprite) || !isArtifactOrRelicItem(sprite.containing_item.itemId))
+        if (!keepMapLoot || !isGroundItem(sprite) || !isArtifactOrRelicItem(sprite.containing_item.itemId))
             continue;
         SpriteObject &copy = kept->groundItems.emplace_back(sprite);
         copy.spriteId = pItemTable->items[sprite.containing_item.itemId].spriteId; // MM8 map records can hold a stale sprite.
         copy.uObjectDescID = pObjectTable->ObjectIDByItemID(copy.spriteId);
     }
     for (const Actor &actor : actors) {
+        if ((actor.aiState == Dead || actor.aiState == Dying) &&
+            ((actor.attributes & ACTOR_CORPSE_LOOT_ROLLED) || actor.mayRollArtifactLoot() ||
+             (engine->config->gameplay.FixPersistentArtifactLoot.value() && actor.carriesArtifact()))) {
+            kept->corpses.push_back(actor);
+            continue;
+        }
+        if (!keepMapLoot)
+            continue;
         if (isArtifactOrRelicItem(actor.carriedItemId))
             kept->groundItems.push_back(groundSprite(droppedCarriedItem(actor.carriedItemId), actor.pos, actor.sectorId));
         for (const Item &item : actor.items)
@@ -86,9 +108,19 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
     };
     auto holdsArtifact = [](const Item_MM7 &record) { return isArtifactOrRelicItem(static_cast<ItemId>(record.itemId)); };
 
+    const bool keepMapLoot = allArtifactsModEnabled();
+    const bool keepCorpses = engine->config->gameplay.FixPersistentArtifactLoot.value();
     std::vector<Actor> holders;
     for (const Actor_MM7 &record : actors) {
-        if (!isArtifactOrRelicItem(static_cast<ItemId>(record.carriedItemId)) && !std::ranges::any_of(record.items, holdsArtifact))
+        const bool corpse = static_cast<AIState>(record.aiState) == Dead || static_cast<AIState>(record.aiState) == Dying;
+        const bool rolled = ActorAttributes(record.attributes) & ACTOR_CORPSE_LOOT_ROLLED;
+        const bool hasArtifact = isArtifactOrRelicItem(static_cast<ItemId>(record.carriedItemId)) ||
+            std::ranges::any_of(record.items, holdsArtifact);
+        const bool eligible = corpse && keepCorpses && (hasArtifact ||
+            (static_cast<ItemTreasureLevel>(record.monsterInfo.treasureLevel) == ITEM_TREASURE_LEVEL_6 &&
+             static_cast<RandomItemType>(record.monsterInfo.treasureType) == RANDOM_ITEM_ANY &&
+             record.monsterInfo.treasureDropChance > 0));
+        if (!eligible && !(corpse && rolled) && !(keepMapLoot && hasArtifact))
             continue;
         Actor &actor = holders.emplace_back();
         if (mm8)
@@ -98,7 +130,7 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
     }
     std::vector<SpriteObject> grounded;
     for (const SpriteObject_MM7 &record : sprites) {
-        if (!record.objectDescId || (SpriteAttributes(record.uAttributes) & (SPRITE_MISSILE | SPRITE_REMOVED)) ||
+        if (!keepMapLoot || !record.objectDescId || (SpriteAttributes(record.uAttributes) & (SPRITE_MISSILE | SPRITE_REMOVED)) ||
             !holdsArtifact(record.containing_item))
             continue;
         SpriteObject &sprite = grounded.emplace_back();
@@ -110,6 +142,8 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
 
     RefillArtifacts result;
     collectRefillArtifacts(holders, grounded, &result);
+    if (!keepMapLoot)
+        return result;
     for (int chestId = 0; chestId < static_cast<int>(chests.size()); ++chestId)
         for (const Item_MM7 &record : chests[chestId].items)
             if (holdsArtifact(record))
@@ -142,6 +176,26 @@ static std::set<ItemId> mapArtifacts() {
 }
 
 void restoreRefillArtifacts(const RefillArtifacts &kept) {
+    std::set<ItemId> onCorpses;
+    for (const Actor &corpse : kept.corpses) {
+        if (isArtifactOrRelicItem(corpse.carriedItemId))
+            onCorpses.insert(corpse.carriedItemId);
+        for (const Item &item : corpse.items)
+            if (isArtifactOrRelicItem(item.itemId))
+                onCorpses.insert(item.itemId);
+    }
+    for (Actor &actor : pActors) {
+        if (onCorpses.contains(actor.carriedItemId))
+            actor.carriedItemId = ITEM_NULL;
+        for (Item &item : actor.items)
+            if (onCorpses.contains(item.itemId))
+                item.Reset();
+    }
+    for (const Actor &corpse : kept.corpses) {
+        Actor &restored = pActors.emplace_back(corpse);
+        restored.id = pActors.size() - 1;
+        restored.rollPersistentCorpseLoot();
+    }
     const std::set<ItemId> present = mapArtifacts();
     for (const auto &[chestId, item] : kept.chestItems) {
         if (present.contains(item.itemId))

@@ -10,6 +10,7 @@
 #include "MM8FortuneTestHelpers.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/MM8FortunesTurn.h"
@@ -34,7 +35,8 @@ inline int expectedArtifact(const std::array<bool, 43> &ledger) {
     // A generated artifact never rolls again, whatever else the ledger says.
     std::vector<int> available;
     for (int ordinal = 0; ordinal < 43; ++ordinal)
-        if (!ledger[ordinal] && !pParty->mm8GeneratedArtifacts[ordinal])
+        if (!ledger[ordinal] && !pParty->mm8GeneratedArtifacts[ordinal] &&
+            !isPreplacedRandomArtifact(GameTitle::MM8, static_cast<ItemId>(500 + ordinal)))
             available.push_back(500 + ordinal);
     if (available.empty())
         throw Exception("Artifact input fixture requires an available native artifact");
@@ -43,6 +45,9 @@ inline int expectedArtifact(const std::array<bool, 43> &ledger) {
 
 inline std::array<int, 2> prepareCorpses(EngineController &game) {
     // Declared encounter/acquisition fixture. Both deaths still use ordinary physical attack input.
+    const bool fix = engine->config->gameplay.FixPersistentArtifactLoot.value();
+    engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix));
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     std::array<int, 2> actors;

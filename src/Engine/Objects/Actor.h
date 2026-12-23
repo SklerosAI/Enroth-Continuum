@@ -112,6 +112,10 @@ class Actor {
      *                                  slots, which looting its corpse hands to the party.
      */
     bool carriesItem() const;
+    bool carriesArtifact() const;
+    bool keepsCorpse() const;
+    bool mayRollArtifactLoot() const;
+    void rollPersistentCorpseLoot();
 
     static void _SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
                               bool can_target_party);
@@ -129,7 +133,8 @@ class Actor {
      * @offset 0x402CED
      */
     static void playSound(unsigned int uActorID, ActorSound uSoundID);
-    static void Die(unsigned int uActorID);
+    enum class DeathLoot { Roll, Defer };
+    static void Die(unsigned int uActorID, DeathLoot loot = DeathLoot::Roll);
     static void resurrect(unsigned int uActorID);
     static void AI_Bored(unsigned int uActorID, Pid uObjID,
                          AIDirection *a4);

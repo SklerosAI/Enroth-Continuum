@@ -394,21 +394,21 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                         throw Exception("The refilled MM6 map '{}' has no chest record left for an artifact", dlv_filename);
                     fresh.wire.replaceSection(MM6IndoorSectionKind::Chests, Blob::fromString(std::move(refilled)));
                     fresh = decodeMM6IndoorRuntimeDelta(serializeMM6Indoor(fresh.wire), base);
-                    keptArtifacts.emplace();
-                    if (parked) {
-                        collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
-                    } else {
-                        std::vector<Actor> actors(delta.actors.size());
-                        for (size_t i = 0; i < actors.size(); ++i)
-                            reconstruct(delta.actors[i], &actors[i]);
-                        const Blob &groundItems = delta.wire.section(MM6IndoorSectionKind::GroundItems).bytes;
-                        std::vector<SpriteObject> sprites;
-                        reconstructMM6GroundItems(std::span(static_cast<const std::uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &sprites);
-                        collectRefillArtifacts(actors, sprites, &*keptArtifacts);
-                    }
                 } else if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
                     mm6::refundRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
                                                        &mm6::chestTitleState().generatedArtifactFlags);
+                }
+                keptArtifacts.emplace();
+                if (parked) {
+                    collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                } else {
+                    std::vector<Actor> actors(delta.actors.size());
+                    for (size_t i = 0; i < actors.size(); ++i)
+                        reconstruct(delta.actors[i], &actors[i]);
+                    const Blob &groundItems = delta.wire.section(MM6IndoorSectionKind::GroundItems).bytes;
+                    std::vector<SpriteObject> sprites;
+                    reconstructMM6GroundItems(std::span(static_cast<const std::uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &sprites);
+                    collectRefillArtifacts(actors, sprites, &*keptArtifacts);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
@@ -505,9 +505,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
         carriedBefore = carriedArtifacts(delta.actors);
-        if (allArtifactsModEnabled())
-            keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
-        else if (mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
+        keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+        if (!allArtifactsModEnabled() && mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
             mm8::refundUnseenChestArtifacts(delta.chests);
         auto header = delta.header;
         auto visibleOutlines = delta.visibleOutlines;
@@ -1082,7 +1081,7 @@ void BLV_UpdateActors() {
             actor.velocity.x = 0;
             actor.velocity.y = 0;
             if (pIndoor->faces[uFaceID].attributes & FACE_INDOOR_SKY) {
-                if (actor.aiState == Dead && !actor.carriesItem())
+                if (actor.aiState == Dead && !actor.keepsCorpse())
                     actor.aiState = Removed;
             }
         }

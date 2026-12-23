@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+
+#include "ArtifactCorpseTestHelpers.h"
 #include "BookshelfForTest.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
@@ -164,7 +166,7 @@ void captureNativeFortunePopup(EngineController &game, const char *variable) {
     writeOffscreenCapture(path, frame);
 }
 
-int makeCorpse(EngineController &game) {
+int makeCorpse(EngineController &game, ItemTreasureLevel level = ITEM_TREASURE_LEVEL_5) {
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
@@ -178,7 +180,7 @@ int makeCorpse(EngineController &game) {
     actor->monsterInfo.goldDiceRolls = 2;
     actor->monsterInfo.goldDiceSides = 6;
     actor->monsterInfo.treasureDropChance = 100;
-    actor->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    actor->monsterInfo.treasureLevel = level;
     actor->monsterInfo.treasureType = RANDOM_ITEM_ANY;
     return actor->id;
 }
@@ -747,7 +749,7 @@ GAME_TEST(MM8FortunesTurn, DISABLED_CapturePendingOffersAndBothHudSwitches) {
 GAME_TEST(MM8FortunesTurn, PreviewUsesTheNativeGameplayEndpointAndDoesNotPublishArtifactOrItemOwnership) {
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
-    const int actor = makeCorpse(game);
+    const int actor = makeCorpse(game, ITEM_TREASURE_LEVEL_6);
     const auto originalArtifacts = pParty->mm8GeneratedArtifacts;
     auto *random = application->component<EngineRandomComponent>();
     const auto before = random->captureGameplayState();
@@ -1939,7 +1941,7 @@ GAME_TEST(MM8FortunesTurn, CorpsePreviewShowsTheNameStatsAndDescriptionOfTheWeap
     // A corpse's weapon offer should show the weapon's identified name, its attack and damage line and its description.
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
-    const int actor = makeCorpse(game);
+    const int actor = makeCorpse(game, ITEM_TREASURE_LEVEL_6);
     pActors[actor].monsterInfo.treasureType = RANDOM_ITEM_WEAPON;
     auto texts = tapes.drawnTexts();
     test.startTaping();
@@ -1969,7 +1971,7 @@ GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificatio
     // Showing, rerolling and taking a Fortune preview should never identify an item that needs identification.
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
-    const int actor = makeCorpse(game);
+    const int actor = makeCorpse(game, ITEM_TREASURE_LEVEL_6);
     pActors[actor].monsterInfo.treasureType = RANDOM_ITEM_WEAPON; // Declared weapon-only drop.
     const auto needsIdentification = [](const Item &item) {
         return item.itemId != ITEM_NULL && pItemTable->items[item.itemId].identifyAndRepairDifficulty > 0;
@@ -2862,4 +2864,59 @@ GAME_TEST(MM8FortunesTurn, TakenTrashHeapOfferIsTheItemTheHeapGivesWithOtherLoot
     ASSERT_EQ(shown.size(), 3); // None, the offer, none.
     EXPECT_EQ(shown[1], static_cast<ItemId>(held[1].rawDword(MM8ItemDword::NUMBER)));
     EXPECT_EQ(consumed, tape(0, 1));
+}
+
+GAME_TEST(MM8ArtifactCorpseProfile, DISABLED_WriteProfile) {
+    // The unlooted artifact roll had no record to reload after saving the game.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    constexpr ItemId artifact = static_cast<ItemId>(531);
+    constexpr int preplaced = 510;
+    const int actor = makeCorpse(game, ITEM_TREASURE_LEVEL_6);
+    pActors[actor].monsterInfo.ac = 0;
+    pParty->mm8GeneratedArtifacts.fill(true); // Declared fixture: only the random candidate and an unvisited map's artifact are unset.
+    pParty->mm8GeneratedArtifacts[preplaced - 500] = false;
+    pParty->mm8GeneratedArtifacts[std::to_underlying(artifact) - 500] = false;
+    auto rolled = tapes.custom([=] { return pActors.at(actor).items[2].itemId; });
+    auto owned = tapes.totalItemCount(artifact);
+    auto reserved = tapes.custom([] { return pParty->mm8GeneratedArtifacts[preplaced - 500]; });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, actor));
+    EXPECT_EQ(rolled, tape(ITEM_NULL, artifact));
+    EXPECT_EQ(owned, tape(0));
+    EXPECT_EQ(reserved, tape(false));
+    test.stopTaping();
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+}
+
+GAME_TEST(MM8ArtifactCorpseProfile, DISABLED_VerifyProfile) {
+    // The corpse's saved roll survives a fresh load and an island refill, then transfers exactly once by click.
+    FortuneLaunch launch;
+    constexpr ItemId artifact = static_cast<ItemId>(531);
+    const auto checkpoint = fortune_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *checkpoint));
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ScopedRollback refill(&pMapTable->pInfos[island].respawnIntervalDays, 0u);
+    auto corpse = tapes.custom([=] {
+        return engine->_currentLoadedMapId == island ? std::optional(artifact_corpse_test::corpseWithLoot(artifact) >= 0) : std::nullopt;
+    });
+    auto owned = tapes.totalItemCount(artifact);
+    auto popupShown = tapes.custom([] { return monsterLootPopupOpen(); });
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(corpse.back(), true);
+
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    ASSERT_EQ(corpse.back(), true);
+    const int actor = artifact_corpse_test::corpseWithLoot(artifact);
+    ASSERT_GE(actor, 0);
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, actor));
+
+    EXPECT_EQ(corpse, tape<std::optional<bool>>(true, std::nullopt, true, false));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(popupShown, tape(false));
 }

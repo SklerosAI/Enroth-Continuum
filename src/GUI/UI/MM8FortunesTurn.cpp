@@ -20,6 +20,7 @@
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
@@ -329,6 +330,10 @@ bool takeFortuneOffer(const std::string &key) {
         const bool collectionMode = mods::allArtifactsEnabled(engine->gameTitle());
         if (collectionMode)
             initializeArtifactCollection(pParty);
+        if (engine->config->gameplay.FixPersistentArtifactLoot.value() && isPreplacedRandomArtifact(GameTitle::MM8, item.itemId)) {
+            engine->_statusBar->setEvent("This artifact already exists. Reroll this reward.");
+            return false;
+        }
         if (artifactUnavailable(item.itemId, pParty->mm8GeneratedArtifacts, pParty->mm8ArtifactCollection, collectionMode)) {
             engine->_statusBar->setEvent(collectionMode && pParty->mm8ArtifactCollection.collected[artifactCollectionIndex(item.itemId)] ?
                 "This artifact has already been collected. Reroll this reward." :

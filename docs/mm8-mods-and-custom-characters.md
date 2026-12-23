@@ -779,10 +779,11 @@ Test travel away/back, respawn, save/reload, mod disable/re-enable and combinati
 
 The exact MM8 All Artifacts opt-in keeps the native random pool of 43 artifacts, IDs500–542. Native mode excludes
 generated or reserved artifacts. Collection mode also excludes the independent collected history, so no roll makes a
-second copy of an artifact. A timed refill keeps every artifact and relic on the map, in its chest, on the ground, or
-on the ground where a corpse lay (`RefillArtifacts.h`), and Wizard Eye shows them as purple minimap dots, as in MM7.
-It introduces no larger pool or invented numeric cap.
-Actual generation continues to set the native generated bit; Fortune previews restore those temporary reservations.
+second copy of an artifact. A timed refill keeps artifacts and relics left in chests or on the ground, and Wizard Eye
+shows them as purple minimap dots. With the default `gameplay.fix_persistent_artifact_loot`, artifact-bearing corpses
+and resolved artifact-capable corpse rolls survive refills and reloads in either mode. Artifacts placed in shipped
+maps are excluded before the party visits those maps, alongside the twelve native starting reservations.
+Actual generation continues to set the native generated bit. Fortune previews restore temporary reservations.
 
 [MM8ArtifactCollection](../src/Engine/MM8/MM8ArtifactCollection.h) owns the separate initialized collection state and
 pure availability policy. Initial adoption uses physically owned item IDs, never generated bits or pending previews.

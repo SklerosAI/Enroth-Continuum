@@ -6,10 +6,10 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/SpriteObject.h"
 
-class Actor;
 struct Actor_MM7;
 struct Chest_MM7;
 struct SpriteObject_MM7;
@@ -21,7 +21,7 @@ struct RefillArtifacts {
     std::vector<std::pair<int, Item>> chestItems; // Index of the chest and the item it held.
     std::vector<SpriteObject> groundItems; // Items on the ground, and the items of monsters and corpses where they stood.
 
-    bool empty() const { return chestItems.empty() && groundItems.empty(); }
+    std::vector<Actor> corpses;
 };
 
 /**
@@ -39,8 +39,16 @@ bool allArtifactsModEnabled();
 bool isArtifactOrRelicItem(ItemId itemId);
 
 /**
- * Adds the artifacts and relics of a map's monsters, corpses and ground items to `kept`. An item a monster holds goes
- * on the floor where the monster stands.
+ * @param title                         Running title.
+ * @param itemId                        Candidate from the random pool.
+ * @return                              Whether a shipped map places the candidate and the title does not already
+ *                                      reserve it at the start of a game.
+ */
+bool isPreplacedRandomArtifact(GameTitle title, ItemId itemId);
+
+/**
+ * Keeps artifact-bearing corpses and locked treasure rolls. With All Artifacts enabled, also keeps ground artifacts
+ * and releases artifacts from discarded actors onto the ground.
  *
  * @param actors                        The map's monsters before the refill.
  * @param sprites                       The map's sprite objects before the refill.
@@ -49,7 +57,7 @@ bool isArtifactOrRelicItem(ItemId itemId);
 void collectRefillArtifacts(std::span<const Actor> actors, std::span<const SpriteObject> sprites, RefillArtifacts *kept);
 
 /**
- * MM7 and MM8 map deltas. Collects the artifacts and relics of a map's monsters, corpses, ground items and chests.
+ * Collects retained corpses and All Artifacts loot from MM7 and MM8 map deltas.
  *
  * @param actors                        The map's monsters before the refill.
  * @param sprites                       The map's sprite objects before the refill.
@@ -60,8 +68,7 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
                                        std::span<const Chest_MM7> chests);
 
 /**
- * Puts the kept artifacts back into the refilled map, each one the refilled map doesn't already hold. A chest item goes
- * into its chest, on its grid or else on a later page, and a ground item onto the ground.
+ * Restores corpses and their saved loot to the refilled map. All Artifacts loot returns to its chest or the ground.
  *
  * @param kept                          Artifacts that `collectRefillArtifacts` collected.
  */

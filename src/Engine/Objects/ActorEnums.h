@@ -121,6 +121,7 @@ enum class ActorAttribute : uint32_t {
     ACTOR_HAS_ITEM = 0x00800000,
     ACTOR_HOSTILE = 0x01000000,
     ACTOR_MM8_UNICORN_KING = 0x02000000, // MM8 only. Shows only at the hours mm8::updateUnicornKing allows.
+    ACTOR_CORPSE_LOOT_ROLLED = 0x04000000, // Fork-owned. The corpse's rolled item is in items[2], which may be empty.
 };
 using enum ActorAttribute;
 MM_DECLARE_FLAGS(ActorAttributes, ActorAttribute)

@@ -43,6 +43,7 @@
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/NPC.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -231,6 +232,7 @@ bool Actor::IsNotAlive() {
 
 //----- (004086E9) --------------------------------------------------------
 void Actor::SetRandomGoldIfTheresNoItem() {
+    const bool lootRolled = attributes & ACTOR_CORPSE_LOOT_ROLLED;
     if (engine->gameTitle() == GameTitle::MM8) {
         Item gold = items[3];
         Item treasure = items[2];
@@ -245,7 +247,7 @@ void Actor::SetRandomGoldIfTheresNoItem() {
             }
         }
         // GrayFace M36 skips the native early treasure draw at GOG0x40924E; cached gold still belongs to inspection.
-        if (!engine->config->gameplay.FixMM8TelepathyLoot.value() && grng->random(100) < monsterInfo.treasureDropChance &&
+        if (!lootRolled && !engine->config->gameplay.FixMM8TelepathyLoot.value() && grng->random(100) < monsterInfo.treasureDropChance &&
             monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
             pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &treasure);
         items[3] = std::move(gold);
@@ -265,11 +267,12 @@ void Actor::SetRandomGoldIfTheresNoItem() {
             }
         }
     }
-    if (grng->random(100) < this->monsterInfo.treasureDropChance) {
-        if (this->monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
-            pItemTable->generateItem(this->monsterInfo.treasureLevel,
-                                     this->monsterInfo.treasureType,
-                                     &this->items[2]);
+    if (!lootRolled && grng->random(100) < monsterInfo.treasureDropChance && monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
+        if (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixPersistentArtifactLoot.value() &&
+            monsterInfo.treasureLevel == ITEM_TREASURE_LEVEL_6 && monsterInfo.treasureType == RANDOM_ITEM_ANY)
+            items[2] = mm6::generateTitleItem(monsterInfo.treasureLevel, monsterInfo.treasureType);
+        else
+            pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &items[2]);
     }
     this->attributes |= ACTOR_HAS_ITEM;
 }
@@ -2037,8 +2040,29 @@ static void dropMM8DeathReagents(const Actor &actor) {
     }
 }
 
+bool Actor::mayRollArtifactLoot() const {
+    return engine->config->gameplay.FixPersistentArtifactLoot.value() && carriedItemId == ITEM_NULL &&
+        monsterInfo.treasureLevel == ITEM_TREASURE_LEVEL_6 && monsterInfo.treasureType == RANDOM_ITEM_ANY &&
+        monsterInfo.treasureDropChance > 0;
+}
+
+void Actor::rollPersistentCorpseLoot() {
+    if (!mayRollArtifactLoot() || (attributes & ACTOR_CORPSE_LOOT_ROLLED))
+        return;
+
+    const bool inspectionRolledItem = ActorHasItem() &&
+        (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8TelepathyLoot.value());
+    if (!inspectionRolledItem && items[2].itemId == ITEM_NULL && grng->random(100) < monsterInfo.treasureDropChance) {
+        if (engine->gameTitle() == GameTitle::MM6)
+            items[2] = mm6::generateTitleItem(monsterInfo.treasureLevel, monsterInfo.treasureType);
+        else
+            pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &items[2]);
+    }
+    attributes |= ACTOR_CORPSE_LOOT_ROLLED;
+}
+
 //----- (00402D6E) --------------------------------------------------------
-void Actor::Die(unsigned int uActorID) {
+void Actor::Die(unsigned int uActorID, DeathLoot loot) {
     Actor *actor = &pActors[uActorID];
 
     actor->currentActionTime = 0_ticks;
@@ -2087,6 +2111,9 @@ void Actor::Die(unsigned int uActorID) {
                                      actor->pos + Vec3f(0, 0, 16), grng->random(200) + 200, 1, true, 0, &drop);
         }
     }
+
+    if (loot == DeathLoot::Roll)
+        actor->rollPersistentCorpseLoot();
 
     if (actor->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_EXPLODE) {
         Actor::Explode(uActorID);
@@ -2608,8 +2635,14 @@ void Actor::UpdateAnimation() {
         case Dead:
             pSpriteFrameTable->InitializeSprite(spriteIds[ANIM_Dead]);
             if (pSpriteFrameTable->pSpriteSFrames[spriteIds[ANIM_Dead]].sprites[0] == nullptr) {
-                aiState = Removed;
-                dropCarriedItems(*this);
+                if ((attributes & ACTOR_CORPSE_LOOT_ROLLED) || mayRollArtifactLoot() ||
+                    (engine->config->gameplay.FixPersistentArtifactLoot.value() && carriesArtifact())) {
+                    pSpriteFrameTable->InitializeSprite(spriteIds[ANIM_Standing]);
+                    currentActionAnimation = ANIM_Standing;
+                } else {
+                    aiState = Removed;
+                    dropCarriedItems(*this);
+                }
             } else {
                 currentActionAnimation = ANIM_Dead;
             }
@@ -3354,7 +3387,8 @@ void Actor::InitializeActors() {
             if (!bPit || evil)
                 if (actor->IsPeasant()) actor->ResetAggressor();  // ~0x80000
 
-        actor->ResetHasItem();  // ~0x800000
+        if (!(actor->attributes & ACTOR_CORPSE_LOOT_ROLLED))
+            actor->ResetHasItem();  // ~0x800000
         if (actor->attributes & ACTOR_UNKNOW9)
             Actor::_4031C1_update_job_never_gets_called(i, pParty->uCurrentHour,
                                                         1);
@@ -4000,7 +4034,7 @@ void StatusBarItemFound(int64_t num_gold_found, std::string_view item_unidentifi
 //----- (00426A5A) --------------------------------------------------------
 void Actor::LootActor() {
     // Match the ordinary interaction router even for a queued/stale direct call after receipt compaction.
-    if (engine->gameTitle() == GameTitle::MM8 && aiState != Dead)
+    if (aiState != Dead && (engine->gameTitle() == GameTitle::MM8 || (attributes & ACTOR_CORPSE_LOOT_ROLLED)))
         return;
     if (engine->gameTitle() == GameTitle::MM8)
         mm8::noteLootedUnicornKing(*this);
@@ -4068,7 +4102,15 @@ void Actor::LootActor() {
         this->Remove();
         return;
     }
-    if (this->ActorHasItem()) {
+    const bool lootRolled = attributes & ACTOR_CORPSE_LOOT_ROLLED;
+    if (lootRolled) {
+        if (items[2].itemId != ITEM_NULL) {
+            StatusBarItemFound(foundGold, pItemTable->items[items[2].itemId].unidentifiedName);
+            if (!pParty->addItemToParty(&items[2]))
+                pParty->setHoldingItem(items[2]);
+            items[2].Reset();
+        }
+    } else if (this->ActorHasItem()) {
         if (this->items[3].itemId != ITEM_NULL) {
             Dst = this->items[3];
             this->items[3].Reset();
@@ -4118,7 +4160,7 @@ void Actor::LootActor() {
         }
         this->items[1].Reset();
     }
-    if (!itemFound || grng->random(100) < 90) {  // for repeatedly get gold and item
+    if (lootRolled || !itemFound || grng->random(100) < 90) {  // for repeatedly get gold and item
         this->Remove();
     }
 }
@@ -4127,8 +4169,17 @@ bool Actor::carriesItem() const {
     return carriedItemId != ITEM_NULL || std::ranges::any_of(items, [](const Item &item) { return item.itemId != ITEM_NULL; });
 }
 
+bool Actor::carriesArtifact() const {
+    return isArtifactOrRelicItem(carriedItemId) ||
+        std::ranges::any_of(items, [](const Item &item) { return isArtifactOrRelicItem(item.itemId); });
+}
+
+bool Actor::keepsCorpse() const {
+    return (attributes & ACTOR_CORPSE_LOOT_ROLLED) || carriesItem() || mayRollArtifactLoot();
+}
+
 bool Actor::canRerollLoot() const {
-    if (!fortunesTurnSwitchedOn() || current_screen_type != SCREEN_GAME || aiState != Dead || ActorHasItem() ||
+    if ((attributes & ACTOR_CORPSE_LOOT_ROLLED) || !fortunesTurnSwitchedOn() || current_screen_type != SCREEN_GAME || aiState != Dead || ActorHasItem() ||
         carriedItemId != ITEM_NULL ||
         ((monsterInfo.treasureDropChance == 0 || monsterInfo.treasureLevel == ITEM_TREASURE_LEVEL_INVALID) &&
          (monsterInfo.goldDiceRolls == 0 || monsterInfo.goldDiceSides == 0)))

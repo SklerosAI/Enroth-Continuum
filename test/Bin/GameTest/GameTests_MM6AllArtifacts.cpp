@@ -12,6 +12,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "ArtifactCorpseTestHelpers.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
@@ -21,6 +23,8 @@
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
+#include "Engine/MM6/MM6RandomTreasure.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
@@ -33,6 +37,7 @@
 #include "Library/Environment/Interface/Environment.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
 
 #include "MM6CampaignChain.h"
@@ -307,8 +312,8 @@ GAME_TEST(MM6AllArtifacts, RefillKeepsAnArtifactLeftInAChest) {
 }
 
 GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmCorpse) {
-    // A refill of the Dragon's Lair threw away a relic on the ground and an artifact on a Great Wyrm's corpse. With the
-    // All Artifacts mod both should be on the ground of the refilled lair, and without the mod both are gone.
+    // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
+    // Artifacts keeps the separate ground relic.
     constexpr ItemId artifact = static_cast<ItemId>(400);
     constexpr ItemId relic = static_cast<ItemId>(420);
     for (bool modOn : {false, true}) {
@@ -329,6 +334,7 @@ GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmC
         auto relicTape = tapes.mapItemCount(relic);
         auto mapTape = tapes.map();
         test.startTaping();
+        game.tick();
 
         pParty->setHoldingItem(Item(relic)); // Declared fixture: the party holds a relic.
         game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
@@ -344,8 +350,8 @@ GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmC
         enterMM6SideQuestDungeon(game, "outc3.odm", 93, "zddb01.blv"); // Out to the lair's door and back in.
 
         EXPECT_EQ(mapTape, tape(lair, pMapTable->GetMapInfo("outc3.odm"), lair));
-        EXPECT_EQ(corpseTape, tape(0, 1, 0));
-        EXPECT_EQ(artifactTape, modOn ? tape(0, 1) : tape(0));
+        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, modOn ? tape(1, 0, 1) : tape(1, 0));
     }
 }
@@ -490,4 +496,78 @@ GAME_TEST(MM6AllArtifactsHeadless, DISABLED_LedgerComesBackInFreshProcess) {
         mm6::disarmFirstMapManualSave();
         mm6::testing::setNativeProfileRootForTest({});
     });
+}
+
+GAME_TEST(MM6AllArtifacts, UnvisitedFixedChestExcludesItsArtifactFromRandomLoot) {
+    // Random treasure could generate an artifact from an unvisited dungeon's fixed chest.
+    ScopedAllArtifacts mod(true);
+    startNewGameThroughInput(game);
+    auto generated = tapes.custom([] { return mm6::chestTitleState().generatedArtifactFlags[0]; });
+    test.startTaping();
+    game.tick();
+
+    mm6::chestTitleState().lcgState = 1256; // Tier-six luck that picks item 400 when it is eligible.
+    const Item item = mm6::generateTitleItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY);
+    game.tick();
+
+    EXPECT_NE(item.itemId, static_cast<ItemId>(400));
+    EXPECT_EQ(generated, tape(uint8_t{0}));
+}
+
+GAME_TEST(MM6AllArtifacts, UnlootedWyrmRollSurvivesRefillAndQuickLoad) {
+    // A Great Wyrm's treasure roll used to disappear if its corpse refilled before the party clicked it.
+    ScopedAllArtifacts mod(false);
+    std::string profile = (std::filesystem::temp_directory_path() / "mm6-restart-artifact-corpse-XXXXXX").string();
+    ASSERT_NE(mkdtemp(profile.data()), nullptr);
+    const auto root = std::filesystem::canonical(profile);
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(root); });
+    MM_AT_SCOPE_EXIT(mm6::testing::setNativeProfileRootForTest({}); std::filesystem::remove_all(root));
+    startNewGameThroughInput(game);
+    engine->config->debug.NoDamage.setValue(true);
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f position = pParty->pos;
+    const int yaw = pParty->_viewYaw * 90 / 512;
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *wyrm = game.spawnMonster(position + ahead * 350, static_cast<MonsterId>(39), SPAWN_DUMMY);
+    ASSERT_NE(wyrm, nullptr);
+    wyrm->hp = 1;
+    wyrm->monsterInfo.ac = 0;
+    wyrm->monsterInfo.treasureDropChance = 100;
+    wyrm->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    wyrm->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    const int id = wyrm->id;
+    auto corpse = tapes.custom([=] {
+        return engine->_currentLoadedMapId == map ? std::optional(artifact_corpse_test::corpseWithLoot(merlin) >= 0) : std::nullopt;
+    });
+    auto owned = tapes.totalItemCount(merlin);
+    test.startTaping();
+    game.tick();
+
+    mm6::chestTitleState().lcgState = merlinLuck;
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, id));
+    ASSERT_EQ(corpse.back(), true);
+    ScopedRollback refill(&pMapTable->pInfos[map].respawnIntervalDays, 0u);
+    game.teleportTo(pMapTable->GetMapInfo("oracle.blv"), Vec3f(-1408, 900, -512), 90);
+    game.teleportTo(map, position, yaw);
+    ASSERT_EQ(corpse.back(), true);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    ASSERT_FALSE(save.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    ASSERT_EQ(corpse.back(), true);
+    const int restored = artifact_corpse_test::corpseWithLoot(merlin);
+    ASSERT_GE(restored, 0);
+    game.teleportTo(map, pActors[restored].pos - Vec3f(280, 0, 0), 0);
+    game.pointMouseAtActor(restored);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_EQ(corpse, tape<std::optional<bool>>(false, true, std::nullopt, true, false));
+    EXPECT_EQ(owned, tape(0, 1));
 }

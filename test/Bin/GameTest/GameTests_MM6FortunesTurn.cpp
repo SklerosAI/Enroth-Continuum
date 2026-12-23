@@ -266,14 +266,15 @@ static void loadFromEscapeMenu(EngineController &game, int slot) {
 }
 
 GAME_TEST(MM6FortunesTurn, CorpseLootRerolls) {
-    // With Fortune's Turn a dead monster's loot shows in a popup. Reroll rolls it again without marking the artifact it
-    // showed, and Take gives the shown gold and item to the party and removes the corpse.
+    // With the persistent artifact fix disabled, the legacy preview can show an unclaimed artifact. Take gives the
+    // selected gold and item to the party and removes the corpse.
     for (bool reroll : {true, false}) {
         SCOPED_TRACE(fmt::format("reroll={}", reroll));
         test.prepareForNextTest();
         ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
         ScopedEnv artifacts("ENROTH_MM6_ALL_ARTIFACTS", "1");
         startNewGameThroughInput(game);
+        engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
         engine->config->debug.NoDamage.setValue(true); // The wyrm breathes on the party.
         const int wyrmId = spawnWyrm(game);
         auto screenTape = tapes.screen();

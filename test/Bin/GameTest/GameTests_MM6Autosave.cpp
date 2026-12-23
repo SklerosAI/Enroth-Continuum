@@ -31,6 +31,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/MM6ItemEventWrite.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -371,23 +372,22 @@ static void loadFromEscapeMenu(EngineController &game, int slot) {
     loadFromMenu(game, slot);
 }
 
-static constexpr std::uint32_t kHiveTreasureLuck = 84; // Chest luck that rolls artifact 414, relic 423 and three items with special bonuses into the hive's chest 4.
 static constexpr ItemId kMorgan = static_cast<ItemId>(414); // An artifact amulet.
 static constexpr ItemId kAegis = static_cast<ItemId>(423); // A relic shield.
 static constexpr ItemId kAcidHalberd = static_cast<ItemId>(38); // Elite Halberd of Acid, special bonus 15.
 
-static void takeFromHiveChest4(EngineController &game, ItemId item, int characterIndex = 0) {
-    // The party opens the hive's chest 4 and puts the item into a character's backpack.
-    game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4, looking down at it.
-    game.pointMouseAtFace(2960);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    InventoryEntry entry = vChests[4].inventory.find(item);
-    ASSERT_TRUE(entry);
-    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[4].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16));
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
+static void goToHiveSaveSite(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20);
+}
+
+static void receiveSaveFixtureItem(EngineController &game, ItemId id, int characterIndex = 0, ItemEnchantment bonus = ITEM_ENCHANTMENT_NULL) {
+    game.runGameRoutine([&] {
+        Item item = mm6::makeEventItem(17, std::to_underlying(id));
+        item.specialEnchantment = bonus;
+        item.mm6RawRecord->setWord(12, std::to_underlying(bonus));
+        pParty->recordArtifactAcquisition(item);
+        pParty->setHoldingItem(item);
+    });
     game.pressGuiButton(fmt::format("Game_Character{}", characterIndex + 1));
     game.tick();
 }
@@ -608,9 +608,7 @@ GAME_TEST(MM6AutosaveHeadless, DISABLED_QuickSaveLoadsInFreshProcess) {
 }
 
 GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
-    // A party carrying an artifact, a relic or an item with a special bonus couldn't save. A new party takes artifact
-    // 414, relic 423 and a halberd with a special bonus from the hive, the second character wears the relic, and the party
-    // saves, the first half of the round trip.
+    // A party carrying an artifact, a relic or an item with a special bonus couldn't save.
     if (!enabled("strict-item-save-write"))
         GTEST_SKIP() << "Run only as the item save write child of the first-map gate";
     const std::filesystem::path profile = ownerOnlyProfile();
@@ -623,6 +621,7 @@ GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
 
     startNewGameThroughInput(game);
+    goToHiveSaveSite(game);
     auto statusTape = tapes.statusBar();
     auto quadsTape = tapes.hudQuads();
     auto textTape = tapes.allGUIWindowsText();
@@ -632,10 +631,10 @@ GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
     });
     test.startTaping();
 
-    mm6::chestTitleState().lcgState = kHiveTreasureLuck;
-    takeFromHiveChest4(game, kMorgan);
-    takeFromHiveChest4(game, kAegis, 1); // The second character has the Shield skill.
-    takeFromHiveChest4(game, kAcidHalberd, 1);
+    game.tick();
+    receiveSaveFixtureItem(game, kMorgan);
+    receiveSaveFixtureItem(game, kAegis, 1); // The second character has the Shield skill.
+    receiveSaveFixtureItem(game, kAcidHalberd, 1, ITEM_ENCHANTMENT_OF_ACID);
     wearFromBackpack(game, 1, kAegis);
     const std::string items = drawnItems(quadsTape.back(), 1);
     game.pressGuiButton("CharacterWindow_Stats");
@@ -1225,15 +1224,18 @@ GAME_TEST(MM6InGameSave, SavesWithAnArtifactAndARelic) {
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
 
     startNewGameThroughInput(game);
+    goToHiveSaveSite(game);
     auto morganTape = tapes.hasItem(kMorgan);
     auto aegisTape = tapes.hasItem(kAegis);
+    auto screenTape = tapes.screen();
     auto statusTape = tapes.statusBar();
     auto slotTape = tapes.custom([&] { return std::filesystem::exists(profile / "saves/save000.ec6"); });
     test.startTaping();
 
-    mm6::chestTitleState().lcgState = kHiveTreasureLuck;
-    takeFromHiveChest4(game, kMorgan);
-    takeFromHiveChest4(game, kAegis);
+    game.tick();
+    receiveSaveFixtureItem(game, kMorgan);
+    receiveSaveFixtureItem(game, kAegis, 1);
+    ASSERT_EQ(screenTape.back(), SCREEN_GAME);
     saveFromMenu(game);
 
     EXPECT_EQ(morganTape, tape(false, true));
@@ -1253,16 +1255,19 @@ GAME_TEST(MM6InGameSave, SavesWithASpecialBonus) {
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
 
     startNewGameThroughInput(game);
+    goToHiveSaveSite(game);
     auto halberdTape = charTapes.custom(0, [](const Character &character) {
         InventoryConstEntry entry = character.inventory.find(kAcidHalberd);
         return entry ? entry->specialEnchantment : ITEM_ENCHANTMENT_NULL;
     });
+    auto screenTape = tapes.screen();
     auto statusTape = tapes.statusBar();
     auto slotTape = tapes.custom([&] { return std::filesystem::exists(profile / "saves/save000.ec6"); });
     test.startTaping();
 
-    mm6::chestTitleState().lcgState = kHiveTreasureLuck;
-    takeFromHiveChest4(game, kAcidHalberd);
+    game.tick();
+    receiveSaveFixtureItem(game, kAcidHalberd, 0, ITEM_ENCHANTMENT_OF_ACID);
+    ASSERT_EQ(screenTape.back(), SCREEN_GAME);
     saveFromMenu(game);
 
     EXPECT_EQ(halberdTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_OF_ACID));

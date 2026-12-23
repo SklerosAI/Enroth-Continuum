@@ -106,10 +106,12 @@ void pirateLeaderFell(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game));
 }
 
+void clearRavenshoreWolves(EngineController &game);
+
 const std::vector<BossGate> &bossGates() {
     static const std::vector<BossGate> gates = {
         {"d06.blv", 6, {{KILL_CHECK_UNIQUE_NAME, 1}}, 0, {}, 6},
-        {"d08.blv", 6, monsters({85, 86, 87}), 0, bits({141}), 140},
+        {"d08.blv", 6, monsters({85, 86, 87}), 0, clearRavenshoreWolves, 140},
         {"d12.blv", 6, monsters({31, 32, 33, 106, 107, 108}), 0, bits({131}), 130},
         {"d16.blv", 9, monsters({43, 44, 45}), 0, bits({159}), 158},
         {"d17.blv", 9, monsters({190, 191, 192, 70, 71, 72}), 0, bits({156}), 155},
@@ -444,6 +446,20 @@ int timerFrames(std::span<const EvtInstruction> function) {
     if (timer == function.end())
         throw Exception("The gate runs on no timer");
     return timer->data.timer_descr.alt_halfmin_interval * 10;
+}
+
+void clearRavenshoreWolves(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(arrive(game, "out02.odm"));
+    const std::vector<int> wolves = standingMatches(monsters({85, 86, 87}));
+    ASSERT_FALSE(wolves.empty());
+    for (int wolf : wolves)
+        ASSERT_NO_FATAL_FAILURE(strikeDown(game, wolf));
+
+    const QuestBit firstClear = static_cast<QuestBit>(141);
+    const int frames = timerFrames(engine->_localEventMap.function(132));
+    for (int frame = 0; frame < 2 * frames + 20 && !pParty->_questBits[firstClear]; ++frame)
+        game.tick();
+    ASSERT_TRUE(pParty->_questBits[firstClear]);
 }
 
 void playBossGate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const BossGate &gate) {

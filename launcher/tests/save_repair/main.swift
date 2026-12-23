@@ -73,7 +73,7 @@ let candidateBytes = try Data(contentsOf: candidate.file)
 let originalBytes = try Data(contentsOf: original.file)
 precondition(candidateBytes == Data("separate candidate".utf8) && originalBytes == Data("bad".utf8))
 precondition(candidate.sha256 == digest(candidateBytes))
-precondition(Set(transport.requests[0].keys) == Set(["formatVersion", "fileName", "byteCount", "sha256", "failure", "buildID", "saveBase64"]))
+precondition(Set(transport.requests[0].keys) == Set(["formatVersion", "game", "fileName", "byteCount", "sha256", "failure", "buildID", "saveBase64"]))
 precondition(transport.requests[0]["saveBase64"] as? String == originalBytes.base64EncodedString())
 precondition(transport.requests[0]["buildID"] as? String == build)
 expectFailure("reused consent") { _ = try SaveRepair.send(review, consent: consent, transport: transport) }

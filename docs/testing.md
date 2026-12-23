@@ -752,8 +752,8 @@ writer. One ordinary hero creates a real manual save, from which explicit trunca
 The actual Load menu first leaves those files in place with the fix off, then moves them aside with the fix on,
 retaining their exact bytes and the healthy primary. The logical backup slot remains visible and is actually loaded.
 This does not establish semantic corruption classification or a repair service. The Foundation-only Atlas fixture
-in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal and symlink
-refusal using caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
+in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal, symlink refusal
+and that each game's scan returns only its own notices, using caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
 
 `MM7SaveRetention.*` and `MM8SaveRetention.*` in `GameTests_SaveRetention.cpp` are regular tests.
 `NativeSaveProfileForTest` moves the running game onto an owner-only native profile in the system temp folder for the

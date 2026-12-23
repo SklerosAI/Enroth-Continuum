@@ -151,8 +151,8 @@ durable. Writing any slot retains an unreadable backup behind a valid primary. A
 Opening MM8's Load menu also moves fully read files with a malformed native envelope or header out of the active saves
 folder, when `gameplay.fix_mm8_quarantine_damaged_saves` is enabled (the default). A valid backup stays usable.
 Compatibility refusals, missing runtime resources, unreadable files and unclassified semantic failures are not
-quarantined there. The Save menu does not initiate quarantine. Atlas reports retained files when it starts or returns
-from MM8 and offers Show File. Acknowledging that notice retains the save. The optional Fix with Claude scaffold
+quarantined there. The Save menu does not initiate quarantine. Atlas reports retained files of all three games when it
+starts or returns from MM6, MM7 or MM8 and offers Show File. Acknowledging that notice retains the save. The optional Fix with Claude scaffold
 requires a new per-save review and explicit Send this save action. Without a configured CLI/destination it remains
 disabled. Returned candidates stay separate and unvalidated. See [the launcher](../launcher/README.md#optional-per-save-mm8-repair-scaffold).
 

@@ -341,7 +341,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
         let fileMenu = submenu("File")
         fileMenu.addItem(item("Close Window", #selector(NSWindow.performClose(_:)), "w"))
-        let repairItem = item("Review Retained MM8 Saves…", #selector(reviewRetainedMM8Saves(_:)))
+        let repairItem = item("Review Retained Saves…", #selector(reviewRetainedSaves(_:)))
         repairItem.target = self
         fileMenu.addItem(repairItem)
 
@@ -751,52 +751,58 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         return session
     }
 
-    @objc private func reviewRetainedMM8Saves(_ sender: Any?) {
+    @objc private func reviewRetainedSaves(_ sender: Any?) {
         presentQuarantinedSaves(includeAcknowledged: true)
     }
 
+    /** Games whose engine retains unreadable saves in its profile's `quarantined-saves` folder. */
+    private static let retainingBuilds: [GameBuild] = [.mm6, .fork, .mm8]
+
     private func presentQuarantinedSaves(includeAcknowledged: Bool = false) {
-        guard game == nil, !recordingFinalizing, !saveRepairRunning,
-              let profile = GameBuild.mm8.profilePath(environment: ProcessInfo.processInfo.environment, supportPath: supportPath) else { return }
-        let notices = SaveQuarantine.pending(in: profile, includeAcknowledged: includeAcknowledged)
+        guard game == nil, !recordingFinalizing, !saveRepairRunning else { return }
+        let environment = ProcessInfo.processInfo.environment
+        let notices = Self.retainingBuilds.flatMap { build -> [(GameBuild, SaveQuarantineNotice)] in
+            guard let profile = build.profilePath(environment: environment, supportPath: supportPath) else { return [] }
+            return SaveQuarantine.pending(in: profile, game: build.dataTitle, includeAcknowledged: includeAcknowledged).map { (build, $0) }
+        }
         guard !notices.isEmpty else {
-            if includeAcknowledged { sendState(message: "There are no retained MM8 saves to review.") }
+            if includeAcknowledged { sendState(message: "There are no retained saves to review.") }
             return
         }
-        var notice = notices[0]
+        var (build, notice) = notices[0]
         if includeAcknowledged && notices.count > 1 {
             let selection = NSAlert()
-            selection.messageText = "Choose one retained MM8 save"
+            selection.messageText = "Choose one retained save"
             selection.informativeText = "Each send requires its own file and destination review."
             let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 360, height: 28))
-            picker.addItems(withTitles: notices.map { "\($0.originalName) · \($0.transaction.lastPathComponent)" })
+            picker.addItems(withTitles: notices.map { "\($0.0.displayName) \($0.1.originalName) · \($0.1.transaction.lastPathComponent)" })
             selection.accessoryView = picker
             selection.addButton(withTitle: "Review")
             selection.addButton(withTitle: "Cancel")
             guard selection.runModal() == .alertFirstButtonReturn else { return }
-            notice = notices[picker.indexOfSelectedItem]
+            (build, notice) = notices[picker.indexOfSelectedItem]
         }
         let alert = NSAlert()
-        alert.messageText = "An unreadable MM8 save was moved aside"
+        alert.messageText = "An unreadable \(build.displayName) save was moved aside"
         alert.informativeText = "\(notice.originalName) was removed from the Load list. Its original bytes are retained locally. Your other saves were kept."
         alert.addButton(withTitle: "Fix with Claude…")
         alert.addButton(withTitle: "Show File")
         alert.addButton(withTitle: "Keep for Later")
         let result = alert.runModal()
         if result == .alertFirstButtonReturn {
-            reviewSaveRepair(notice)
+            reviewSaveRepair(notice, build: build)
         } else if result == .alertSecondButtonReturn {
             NSWorkspace.shared.activateFileViewerSelecting([notice.file])
             try? notice.acknowledge()
         }
     }
 
-    private func reviewSaveRepair(_ notice: SaveQuarantineNotice) {
+    private func reviewSaveRepair(_ notice: SaveQuarantineNotice, build: GameBuild) {
         do {
-            let manifest = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Helpers/MM8-BUILD-INFO.txt")
-            let build = try SaveRepair.buildID(from: manifest)
+            let manifest = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Helpers/\(build.helperName)-BUILD-INFO.txt")
+            let identity = try SaveRepair.buildID(from: manifest)
             let configuration = supportPath.appendingPathComponent("MM8 Save Repair.json")
-            let review = try SaveRepair.review(notice, buildID: build, configurationFile: configuration)
+            let review = try SaveRepair.review(notice, buildID: identity, configurationFile: configuration)
             let alert = NSAlert()
             alert.messageText = "Send this one save to the configured model?"
             alert.informativeText = review.disclosure
@@ -816,7 +822,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                         try? notice.acknowledge()
                         let completion = NSAlert()
                         completion.messageText = "An unvalidated candidate was retained separately"
-                        completion.informativeText = "The model's candidate has not been checked by MM8 and may be unusable. The original was kept. Nothing was installed or loaded.\nCandidate SHA-256: \(candidate.sha256)"
+                        completion.informativeText = "The model's candidate has not been checked by \(build.displayName) and may be unusable. The original was kept. Nothing was installed or loaded.\nCandidate SHA-256: \(candidate.sha256)"
                         completion.addButton(withTitle: "Show Candidate")
                         completion.addButton(withTitle: "OK")
                         if completion.runModal() == .alertFirstButtonReturn {
@@ -848,7 +854,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             }
         }
         sendState(message: message + warningText)
-        if build == .mm8 { presentQuarantinedSaves() }
+        if Self.retainingBuilds.contains(build) { presentQuarantinedSaves() }
     }
 
     private func checkRecordingHealth() {

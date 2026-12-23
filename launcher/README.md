@@ -236,9 +236,11 @@ fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstr
 
 ## Optional per-save MM8 repair scaffold
 
-The retained-save alert offers **Fix with Claude…**. The native File menu's **Review Retained MM8 Saves…** also lists
+MM6, MM7 and MM8 retain unreadable saves in their profile's `quarantined-saves` folder with the same notice. Atlas
+scans all three profiles when it starts and after MM6, MM7 or MM8 exits, and names the game in its alert. The
+retained-save alert offers **Fix with Claude…**. The native File menu's **Review Retained Saves…** also lists
 acknowledged files. Choosing that option prepares a local review. It does not send a file. The review names the
-selected filename, byte count, SHA-256, failure reason, MM8 source commit, declared Anthropic / Claude Opus 5.5
+game, the selected filename, byte count, SHA-256, failure reason, the game's source commit, declared Anthropic / Claude Opus 5.5
 destination, configured model identifier, pinned CLI and API budget. Only **Send this save** authorizes one attempt.
 Cancel, Show File and Keep for Later perform no transfer. No remembered or global send approval exists.
 

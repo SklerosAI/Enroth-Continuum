@@ -5,6 +5,7 @@
 #include "MM8ChestTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -18,6 +19,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ObjectTable.h"
 
+#include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
 
 static constexpr int kBracadaChestFace = 3152;
@@ -115,7 +117,7 @@ static void spacePicksUpGoldBesideTheWall(EngineController &game, TestController
     EXPECT_EQ(remaining, tape(true, false));
 }
 
-static void useChestThroughScenery(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const ChestApproach &approach) {
+static void useChestThroughScenery(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const ChestApproach &approach, bool fixed) {
     game.pointMouseAtFace(approach.faceId);
     const Vec3f center = pOutdoor->faces[approach.faceId].boundingBox.center();
     LevelDecoration tree;
@@ -136,12 +138,13 @@ static void useChestThroughScenery(EngineController &game, TestController &test,
     game.tick();
     ASSERT_EQ(pointed.front(), treePid);
     pressSpace(game);
-    ASSERT_EQ(chest.back(), approach.chestId);
+    ASSERT_EQ(chest.back(), fixed ? approach.chestId : -1);
     game.goToGame();
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2); // The viewport message is processed on the next frame.
-    EXPECT_EQ(chest, tape(-1, approach.chestId, -1, approach.chestId));
-    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST));
+    test.stopTaping();
+    EXPECT_EQ(chest, fixed ? tape(-1, approach.chestId, -1, approach.chestId) : tape(-1));
+    EXPECT_EQ(screen, fixed ? tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST) : tape(SCREEN_GAME));
 }
 
 static OutdoorTerrain daggerWoundWithRidge() {
@@ -195,13 +198,21 @@ GAME_TEST(MM8InteractionOcclusion, SpacePicksUpGoldBesideAWall) {
 GAME_TEST(MM7FaceReach, SceneryLetsSpaceAndClicksUseAChest) {
     // A tree in front of a chest could swallow the input meant for the chest.
     startAtBracadaChest(game);
-    useChestThroughScenery(game, test, tapes, kBracadaApproach);
+    useChestThroughScenery(game, test, tapes, kBracadaApproach, true);
 }
 
 GAME_TEST(MM8InteractionOcclusion, SceneryLetsSpaceAndClicksUseAChest) {
     // A tree in front of a chest could swallow the input meant for the chest.
-    ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
-    useChestThroughScenery(game, test, tapes, kDaggerWoundApproach);
+    auto &obstruction = engine->config->gameplay.FixDecorationInteractionObstruction;
+    const bool initial = obstruction.value();
+    MM_AT_SCOPE_EXIT(obstruction.setValue(initial));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        obstruction.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
+        ASSERT_NO_FATAL_FAILURE(useChestThroughScenery(game, test, tapes, kDaggerWoundApproach, fixed));
+    }
 }
 
 GAME_TEST(MM7FaceReach, GoldPileBehindDuneKeepsItsReach) {

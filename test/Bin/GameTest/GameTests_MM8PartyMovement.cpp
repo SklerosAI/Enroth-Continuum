@@ -1,5 +1,6 @@
 #include <array>
 #include <functional>
+#include <initializer_list>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonFaceTestHelpers.h"
@@ -148,58 +149,76 @@ GAME_TEST(MM8PartyMovement, IndoorKeysMoveAndTurnThePartyAtNativeSpeeds) {
 
 GAME_TEST(MM8PartyMovement, SteppingOntoAbandonedTempleRampPlateMovesTheDoors) {
     // The Abandoned Temple's ramp plate left the doors alone until the party reached the flat top of the ramp.
-    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
-    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    engine->config->settings.AlwaysRun.setValue(false);
-    const MapId temple = pMapTable->GetMapInfo("d05.blv");
-    ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
-    game.teleportTo(temple, Vec3f(-430, -512, 33), 0); // The flat floor west of the ramp plate.
-
+    auto &rampPlates = engine->config->gameplay.FixIndoorRampPlates;
+    const bool initial = rampPlates.value();
+    MM_AT_SCOPE_EXIT(rampPlates.setValue(initial));
     constexpr std::array doorIds = {94, 95, 96, 97, 98, 99};
-    const auto allDoorsOpen = [&] {
-        return std::ranges::all_of(doorIds, [](int id) {
-            return std::ranges::find(pIndoor->doors, id, &BLVDoor::doorId)->state == DOOR_OPEN;
-        });
-    };
-    for (int id : doorIds)
-        switchDoorAnimation(id, DOOR_ACTION_OPEN); // The door positions after stepping on each of the six opening plates.
-    for (int frame = 0; frame < 100 && !allDoorsOpen(); ++frame)
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        rampPlates.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        engine->config->settings.AlwaysRun.setValue(false);
+        const MapId temple = pMapTable->GetMapInfo("d05.blv");
+        ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
+        game.teleportTo(temple, Vec3f(-430, -512, 33), 0); // The flat floor west of the ramp plate.
+
+        const auto allDoorsOpen = [&] {
+            return std::ranges::all_of(doorIds, [](int id) {
+                return std::ranges::find(pIndoor->doors, id, &BLVDoor::doorId)->state == DOOR_OPEN;
+            });
+        };
+        for (int id : doorIds)
+            switchDoorAnimation(id, DOOR_ACTION_OPEN); // The door positions after stepping on each of the six opening plates.
+        for (int frame = 0; frame < 100 && !allDoorsOpen(); ++frame)
+            game.tick();
+        ASSERT_TRUE(allDoorsOpen());
+
+        auto doors = tapes.doorStates({94, 95, 96, 97, 98, 99});
+        auto floor = tapes.custom([] { return pParty->floor_face_id; });
+        auto x = tapes.custom([] { return pParty->pos.x; });
+        test.startTaping();
         game.tick();
-    ASSERT_TRUE(allDoorsOpen());
+        ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x >= -242; }));
+        test.stopTaping();
 
-    auto doors = tapes.doorStates({94, 95, 96, 97, 98, 99});
-    auto floor = tapes.custom([] { return pParty->floor_face_id; });
-    auto x = tapes.custom([] { return pParty->pos.x; });
-    test.startTaping();
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x >= -242; }));
-    test.stopTaping();
-
-    EXPECT_EQ(floor, tape(1, 2));
-    EXPECT_LT(x.max(), -128); // The flat plate on top starts here.
-    EXPECT_EQ(doors, tape({DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN},
-                          {DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING}));
+        EXPECT_EQ(floor, fixed ? tape(1, 2) : tape(1));
+        EXPECT_LT(x.max(), -128); // The flat plate on top starts here.
+        const std::initializer_list<DoorState> open = {DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN};
+        EXPECT_EQ(doors, fixed ? tape(open, {DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING}) : tape(open));
+    }
 }
 
 GAME_TEST(MM8PartyMovement, AShallowPlaneOfEarthRampCountsAsGrounded) {
     // The party could walk down this Plane of Earth ramp without the ramp registering as its floor.
-    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
-    engine->config->settings.AlwaysRun.setValue(false);
-    engine->config->gameplay.FixIndoorRampPlates.setValue(false);
-    const MapId earth = pMapTable->GetMapInfo("eleme.blv");
-    game.teleportTo(earth, Vec3f(0, 0, 49), 90); // The shipped entrance.
-    game.goToGame();
-    game.teleportTo(earth, Vec3f(2100, 560, 312), 180); // On the gentler ramp east of the one under test.
+    auto &groundSlope = engine->config->gameplay.FixIndoorGroundSlope;
+    auto &rampPlates = engine->config->gameplay.FixIndoorRampPlates;
+    const bool initialGroundSlope = groundSlope.value();
+    const bool initialRampPlates = rampPlates.value();
+    MM_AT_SCOPE_EXIT(groundSlope.setValue(initialGroundSlope); rampPlates.setValue(initialRampPlates));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        groundSlope.setValue(fixed);
+        rampPlates.setValue(false);
+        ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+        engine->config->settings.AlwaysRun.setValue(false);
+        const MapId earth = pMapTable->GetMapInfo("eleme.blv");
+        game.teleportTo(earth, Vec3f(0, 0, 49), 90); // The shipped entrance.
+        game.goToGame();
+        game.teleportTo(earth, Vec3f(2100, 560, 312), 180); // On the gentler ramp east of the one under test.
 
-    auto floor = tapes.custom([] { return pParty->floor_face_id; });
-    auto hp = charTapes.hps();
-    test.startTaping();
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x <= 1900; }));
-    test.stopTaping();
+        auto floor = tapes.custom([] { return pParty->floor_face_id; });
+        auto hp = charTapes.hps();
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x <= 1900; }));
+        test.stopTaping();
 
-    EXPECT_EQ(floor, tape(120, 119));
-    EXPECT_EQ(hp.size(), 1u);
+        EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(120));
+        EXPECT_EQ(hp.size(), 1u);
+    }
 }
 
 GAME_TEST(MM8PartyMovement, JumpOutdoorsRisesAndLandsWhereItLeft) {

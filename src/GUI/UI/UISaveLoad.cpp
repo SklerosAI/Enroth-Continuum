@@ -237,8 +237,8 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
 
         if (slot.refusal.empty() || !slot.header.locationName.empty()) { // A refused save may have no readable header.
             // Draw map name
-            GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
-                                     pMapTable->pInfos[pMapTable->GetMapInfo(slot.header.locationName)].name, 3, titleRect);
+            if (const MapId map = saveSlotMapId(slot.header.locationName); map != MAP_INVALID)
+                GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, pMapTable->pInfos[map].name, 3, titleRect);
 
             // Draw date
             CivilTime time = slot.header.playingTime.toCivilTime();
@@ -342,6 +342,13 @@ void GUIWindow_SaveLoad::createMM8Buttons(std::string_view prefix, std::string_v
     pBtnDownArrow = CreateButton(fmt::format("{}_Down", prefix), {283, 418}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0,
         INPUT_ACTION_INVALID, "", {ui_ar_dn_dn, assets->getIcon("ar_dn_up"), assets->getIcon("ar_dn_ht")});
     CreateButton(fmt::format("{}_Scroll", prefix), {283, 225}, {16, 192}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadScroll, 0);
+}
+
+MapId saveSlotMapId(std::string_view fileName) {
+    for (MapId map : pMapTable->pInfos.indices())
+        if (ascii::noCaseEquals(pMapTable->pInfos[map].fileName, fileName))
+            return map;
+    return MAP_INVALID;
 }
 
 Pointi saveLoadPressedPosition(const GUIButton *button, Pointi mm7Position) {

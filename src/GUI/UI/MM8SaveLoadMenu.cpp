@@ -115,7 +115,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             if (!name.ends_with(".dod") && quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
                 retainMalformedSlot(*profile, name);
             const auto &header = candidate->file.session->header();
-            if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
+            if (saveSlotMapId(header.mapName()) == MAP_INVALID)
                 continue; // A raw archived map without a current runtime definition cannot be shown or loaded.
             slot.header = slotHeader(header);
             const auto &packet = candidate->file.session->originalPacket();

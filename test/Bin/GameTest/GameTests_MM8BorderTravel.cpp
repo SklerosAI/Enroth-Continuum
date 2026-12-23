@@ -317,7 +317,7 @@ GAME_TEST(MM8BorderTravel, ReturningToRavenshoreAfterTheLastLordPlaysTheEndingMo
     test.startTaping();
     game.tick();
     game.pressGuiButton("Transition_Yes");
-    for (int frame = 0; frame < 100 && current_screen_type != SCREEN_VIDEO && current_screen_type != SCREEN_GAMEOVER_WINDOW; ++frame)
+    for (int frame = 0; frame < 100 && current_screen_type != SCREEN_VIDEO; ++frame)
         game.tick(); // Cross the border and load Ravenshore before its arrival event presents the ending.
 
     EXPECT_EQ(scene.back(), std::tuple(SCREEN_VIDEO, true, true));

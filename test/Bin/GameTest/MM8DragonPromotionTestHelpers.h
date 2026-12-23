@@ -147,6 +147,8 @@ inline void moveToCave(EngineController &game, const std::function<void()> &cert
     // Selected D09exit501 placement. Actual Out02OnMapReload3 owns the complete story and its cinematic.
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(12894, -12153, 257), 270);
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+    for (int frame = 0; frame < 10 && !ufs->exists("MM8_Win.Pcx"); ++frame)
+        game.tick(); // The ending movie plays first, then the certificate is drawn and saved.
     ASSERT_TRUE(ufs->exists("MM8_Win.Pcx"));
     ASSERT_FALSE(ufs->exists("MM7_Win.Pcx"));
     if (certificateReady)

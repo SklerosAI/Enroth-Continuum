@@ -114,7 +114,7 @@ UNIT_TEST(MM7AtomicSaveFile, StartupRootRequiresNativeMm7Directory) {
 
   const auto symlink = profile.root() / "linked-profile";
   std::filesystem::create_directory_symlink(profile.root(), symlink);
-  mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, symlink);
+  EXPECT_EQ(mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, symlink), canonical);
   EXPECT_EQ(mm7::startupNativeProfileRoot(), canonical);
   const auto file = profile.root() / "profile-file";
   std::ofstream(file) << "not a folder";

@@ -13,12 +13,18 @@
 
 namespace mm7 {
 
-// Startup supplies the resolved user path after initializing its user filesystem.
-// RAM and other titles clear the context. The read-only result is available only
-// while that path is still an ordinary native directory; callers must not use
-// the result as authority to bypass the atomic file helper's own path checks.
-void setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
-                                 const std::filesystem::path &userPath);
+/**
+ * Resolves the MM7 profile folder once at startup. RAM user data and other titles clear it. The rechecked result of
+ * `startupNativeProfileRoot` is available only while that folder is still an ordinary native directory. Callers must
+ * not use it as authority to bypass the atomic file helper's own path checks.
+ *
+ * @param title                         Running game title.
+ * @param ramFsUserData                 Whether user data lives in RAM.
+ * @param userPath                      User path from the command line or the default.
+ * @return                              Folder the user path resolves to, following links. Empty when there is none.
+ */
+std::optional<std::filesystem::path> setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
+                                                                 const std::filesystem::path &userPath);
 std::optional<std::filesystem::path> startupNativeProfileRoot();
 
 // Content validation is supplied by the caller so the native file transaction

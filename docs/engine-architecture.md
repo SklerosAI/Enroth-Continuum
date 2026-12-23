@@ -218,7 +218,8 @@ Entry points are in [SaveLoad.h](../src/Engine/SaveLoad.h): `loadGame`, `saveGam
 - MM7 saves are `.mm7` files. Loads are preflighted by `mm7::preflightNativeSaveStructure`. When a native profile root
   is set, `writeMm7Save` writes the slot through `mm7::writeAtomicSaveSlot`
   ([MM7AtomicSaveFile.h](../src/Engine/MM7/MM7AtomicSaveFile.h)), otherwise it writes to `ufs` directly. A profile
-  folder that links to another folder resolves to its target. A non-RAM profile with no native root logs a warning.
+  folder that links to another folder resolves to its target once at startup, and both `ufs` and the writer use that
+  target. A non-RAM profile with no native root logs a warning.
 - MM6 branches out at the top of each entry point. `loadGame` calls `mm6::loadFirstMapManualSlot`
   ([MM6FirstMapManualSave.h](../src/Engine/MM6/MM6FirstMapManualSave.h)). `doSavegame` and `autoSave` call
   `mm6SaveFromMenu` and `mm6AutoSave` in [MM6SaveLoadMenu.cpp](../src/GUI/UI/MM6SaveLoadMenu.cpp). `saveNewGame`

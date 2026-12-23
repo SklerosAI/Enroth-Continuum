@@ -173,10 +173,11 @@ void GameStarter::initialize() {
             throw Exception("MM8 native profile could not be confirmed before filesystem initialization: {}", mm8::startupSessionProfileRefusal());
         _options.userPath = Path::fromNative(profile->native());
     }
+    if (const auto profile = mm7::setStartupNativeProfileRoot(_options.gameTitle, _options.ramFsUserData,
+                                                             std::filesystem::path(_options.userPath.native())))
+        _options.userPath = Path::fromNative(profile->native()); // The user filesystem and the atomic writer stay on this folder if the link is retargeted.
     _fsStarter.initUserFs(_options.ramFsUserData, _options.userPath);
     MM_INFO("Using user path '{}'.", ufs->displayPath(""));
-    mm7::setStartupNativeProfileRoot(_options.gameTitle, _options.ramFsUserData,
-                                    std::filesystem::path(_options.userPath.native()));
     if (_options.gameTitle == GameTitle::MM6)
         mm6::setStartupNativeProfileRoot(_options.ramFsUserData, std::filesystem::path(_options.userPath.native()));
 

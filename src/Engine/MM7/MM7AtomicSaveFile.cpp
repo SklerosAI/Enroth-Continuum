@@ -29,14 +29,15 @@ static std::optional<std::filesystem::path> nativeProfileRoot(const std::filesys
   return canonical;
 }
 
-void setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
-                                 const std::filesystem::path &userPath) {
+std::optional<std::filesystem::path> setStartupNativeProfileRoot(GameTitle title, bool ramFsUserData,
+                                                                 const std::filesystem::path &userPath) {
   startupRoot.reset();
   if (title != GameTitle::MM7 || ramFsUserData)
-    return;
+    return std::nullopt;
   startupRoot = nativeProfileRoot(userPath);
   if (!startupRoot)
     MM_WARNING("MM7 profile '{}' is not a native folder, saves are written without the atomic writer", userPath.string());
+  return startupRoot;
 }
 
 std::optional<std::filesystem::path> startupNativeProfileRoot() {

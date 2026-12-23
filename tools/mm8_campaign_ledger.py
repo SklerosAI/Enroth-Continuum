@@ -579,6 +579,7 @@ def build_ledger(text, maps_archive):
             for topic in sorted(set(topic_links) | set(topic_rows) | {event for name, event in events if name == "global"})
         },
         "prerequisites": prerequisites,
+        "item_sources": {item: sorted(sources) for item, sources in sorted(item_sources.items())},
         "event_index": event_index,
         "script_files": authored_files,
         "table_row_counts": {"quests.txt": len(quest_rows), "npctopic.txt": len(topic_rows), "npctext.txt": len(reply_rows),

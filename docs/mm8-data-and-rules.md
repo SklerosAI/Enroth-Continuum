@@ -706,10 +706,8 @@ Default-on `gameplay.fix_space_wall_candidates` makes MM7 and MM8 skip an event 
 Space ray. The winning wall shields the event, and a separate usable item, face, actor or decoration can still win
 the Space selection. The original MM7 and MM8 executables reject that mismatched ray at `0x4C121C` and `0x4C1456`.
 
-Default-on `gameplay.fix_face_terrain_reach` shields faces behind outdoor hills when the ordinary Space or viewport
-click could otherwise reach them. Space checks the face after its ordinary ray test. A click checks the ray up to the
-face intersection within mouse interaction depth. Billboards retain their ordinary reach, and hover and ranged
-targeting keep their ordinary pick depths. The terrain rule applies to all three titles.
+Outdoor Space and viewport clicks use the ordinary interaction distance for faces and billboards on either side
+of a hill. Face geometry still shields events from both inputs.
 
 Default-on `gameplay.fix_decoration_interaction_obstruction` lets MM7 and MM8 Space see faces through decoration
 billboards and lets a viewport click pass through scenery with no event or intrinsic interaction. Decorations

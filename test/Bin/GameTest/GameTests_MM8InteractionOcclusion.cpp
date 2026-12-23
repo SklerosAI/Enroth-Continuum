@@ -199,34 +199,6 @@ GAME_TEST(MM8InteractionOcclusion, SceneryLetsSpaceAndClicksUseAChest) {
     useChestThroughScenery(game, test, tapes, kDaggerWoundApproach);
 }
 
-GAME_TEST(MM8InteractionOcclusion, RidgeBlocksChestSpaceAndClickWithinReach) {
-    // Space and a click could open the Dagger Wound chest through a rise.
-    ASSERT_NO_FATAL_FAILURE(startAtDaggerWoundChest(game));
-    auto chest = tapes.custom(chestWindow);
-    auto screen = tapes.screen();
-    test.startTaping();
-    game.tick();
-    pressSpace(game);
-    ASSERT_EQ(chest.back(), 0);
-    game.goToGame();
-
-    const ScopedRollback ridge(&pOutdoor->pTerrain, daggerWoundWithRidge());
-    for (bool terrainCheck : {true, false}) {
-        engine->config->gameplay.FixFaceTerrainReach.setValue(terrainCheck);
-        game.teleportTo(engine->_currentLoadedMapId, onGround(Vec3f(-19212, 4872, 0)), 180, -29);
-        game.pointMouseAtFace(kDaggerWoundChestFace);
-        pressSpace(game);
-        EXPECT_EQ(chest.back(), terrainCheck ? -1 : 0);
-        game.goToGame();
-        game.pressAndReleaseButton(BUTTON_LEFT);
-        game.tick(2);
-        EXPECT_EQ(chest.back(), terrainCheck ? -1 : 0);
-        game.goToGame();
-    }
-    EXPECT_EQ(chest, tape(-1, 0, -1, 0, -1, 0, -1));
-    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
-}
-
 GAME_TEST(MM7FaceReach, GoldPileBehindDuneKeepsItsReach) {
     // Space and a click can pick up a gold pile within reach on the far side of the dune.
     startAtBracadaChest(game);

@@ -206,9 +206,6 @@ class GameConfig : public Config {
         Bool FixSpaceWallCandidates = {this, "fix_space_wall_candidates", true,
             "MM7 and MM8 only. Space skips a face whose pick ray hits another face first, so it can use the next visible object."};
 
-        Bool FixFaceTerrainReach = {this, "fix_face_terrain_reach", true,
-            "Outdoor terrain shields faces within Space or click range. Items, decorations and actors keep their normal reach."};
-
         Bool FixDecorationInteractionObstruction = {this, "fix_decoration_interaction_obstruction", true,
             "MM7 and MM8 only. Scenery cannot mask a face from Space or take a viewport click. Decorations with an event "
             "or an intrinsic interaction can still be used."};

@@ -867,8 +867,9 @@ them with the first gate, and rewrites no save.
 `MM8ObjectInteraction.*` stands the party in front of a d20 door, shelf, button, floor item and friendly actor and a d32
 chest, 24 units of view depth on either side of MM8's 512 reach. It checks the status bar while pointing, Space and a
 click at both depths, an actor in front of a shelf taking the Space, and the Dagger Wound barrel, whose click reach counts
-its radius and whose Space reach doesn't. A d25 exit door whose middle is behind a hall wall shows Space and a click
-landing on that wall, which says "Nothing here", while Space in front of the door offers to leave.
+its radius and whose Space reach doesn't. When a hall wall hides the d25 exit door, Space skips the door and a click
+on the wall says "Nothing here". Space in front of the door offers to leave. The MM7 and MM8
+`SpacePicksUpGoldBesideAWall` cases check that a wall also leaves another reachable target available to Space.
 
 `MM8MovingWorld.*` rides the Plane of Earth lift down its shaft and back up from its own plate floor, and watches the
 Arena's six platforms rise and sink on their timers, where a timer that fires while its platform moves leaves it alone.

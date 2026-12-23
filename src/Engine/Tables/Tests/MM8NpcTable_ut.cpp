@@ -14,6 +14,7 @@
 #include "Engine/GameTitle.h"
 #include "Engine/Tables/NPCTable.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
 #include "Utility/String/Transformations.h"
@@ -193,4 +194,16 @@ UNIT_TEST(MM8NpcTable, FixtureUsesExplicitIdsAndColumnSpecificTailPolicies) {
     stats->InitializeNPCNews(Blob::fromString("header\r\n50\tlast\tignored\r\n0\tfirst"));
     EXPECT_EQ(stats->pCatchPhrases[50], "last");
     EXPECT_EQ(stats->pCatchPhrases[0], "first");
+}
+
+UNIT_TEST(MM8NpcTable, EmptyJoinCellIsFalseAndMissingRequiredNumericTailIsRejected) {
+    // A missing join cell could be dereferenced before the parser detects the missing dialogue IDs.
+    const auto stats = std::make_unique<NPCStats>();
+    const auto definitions = Blob::fromString("header\r\nheader\r\n1\tFirst\t10\t0\t0\t0\t0\t0\t0\t\t0\t0\t0\t0\t0\t0"
+                                             "\r\n2\tSecond\t11\t0\t0\t0\t0\t0\t0\ty\t0\t0\t0\t0\t0\t0");
+    ASSERT_NO_THROW(stats->InitializeNPCData(definitions, GameTitle::MM8));
+    EXPECT_FALSE(stats->pOriginalNPCData[1].canJoin);
+    EXPECT_TRUE(stats->pOriginalNPCData[2].canJoin);
+    const auto truncated = Blob::fromString("header\r\nheader\r\n1\tFirst\t10\t0\t0\t0\t0\t0\t0");
+    EXPECT_THROW(stats->InitializeNPCData(truncated, GameTitle::MM8), Exception);
 }

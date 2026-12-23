@@ -125,7 +125,7 @@ void NPCStats::InitializeNPCData(const Blob &npcData, GameTitle title) {
         npc.house = static_cast<HouseId>(fromString<int>(tokens[6]));
         npc.profession = static_cast<NpcProfession>(fromString<int>(tokens[7]));
         npc.greetingIndex = fromString<int>(tokens[8]);
-        npc.canJoin = tokens[9][0] == 'y' ? 1 : 0;
+        npc.canJoin = tokens[9].starts_with('y');
         npc.dialogue_1_evt_id = fromString<int>(tokens[10]);
         npc.dialogue_2_evt_id = fromString<int>(tokens[11]);
         npc.dialogue_3_evt_id = fromString<int>(tokens[12]);

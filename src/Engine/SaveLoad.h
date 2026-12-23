@@ -102,3 +102,4 @@ void setMainMenuAutosaveQuickLoadOverride(bool enabled);
 void quickSaveGame();
 void quickLoadGame();
 std::string getCurrentQuickSave();
+const std::string &quickSaveDisplayName();

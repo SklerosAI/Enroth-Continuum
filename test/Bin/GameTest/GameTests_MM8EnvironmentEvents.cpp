@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8EnvironmentTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
@@ -1010,6 +1012,52 @@ GAME_TEST(MM8EnvironmentEvents, OtherPedestalsCastTheirSpellsAtGrandmasterLevelF
         EXPECT_EQ(resistanceTape.size(), 2);
         EXPECT_EQ(resistanceTape.delta(), 20);
     }
+}
+
+GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPedestalImmolationBurnsInsideTheTempleOfTheSun) {
+    // An Immolation aura with no party caster could crash when it hit a monster inside the temple.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const Vec3f pedestal(15632, -9312, 873);
+    arrive(game, "out07.odm", pedestal - Vec3f(250, 0, 0));
+    const MapId temple = pMapTable->GetMapInfo("d22.blv");
+    const auto buff = [] { return pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION]; };
+    auto source = tapes.custom([=] { return std::pair(buff().Active(), buff().caster); });
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick();
+    const int decoration = decorationAt(pedestal);
+    ASSERT_EQ(decorationEvent(decoration), 538);
+    clickDecoration(game, decoration);
+    walkThroughTempleDoor(game, temple);
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("out07.odm"), temple));
+    ASSERT_EQ(source.back(), std::pair(true, -1));
+
+    const auto guard = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.group == 39 || actor.group == 40; });
+    ASSERT_NE(guard, pActors.end());
+    const MonsterId guardKind = guard->monsterInfo.id;
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    const std::array<Vec3f, 4> offsets = {Vec3f(150, 0, 0), Vec3f(-150, 0, 0), Vec3f(0, 150, 0), Vec3f(0, -150, 0)};
+    const auto placement = std::ranges::find_if(offsets, [](Vec3f offset) { return hasIndoorFloor(pParty->pos + offset); });
+    ASSERT_NE(placement, offsets.end());
+    Actor *target = game.spawnMonster(pParty->pos + *placement, guardKind, SPAWN_DUMMY | SPAWN_FRIENDLY);
+    target->hp = target->monsterInfo.hp = 1000;
+    const auto health = actorTapes.hp(target->id);
+    const auto mana = charTapes.mp(0);
+    const auto screen = tapes.screen();
+    test.startTaping();
+    game.tick();
+    const Time deadline = pParty->GetPlayingTime() + Duration::fromMinutes(5);
+    for (int frame = 0; frame < 120 && health.back() == 1000 && pParty->GetPlayingTime() <= deadline && current_screen_type == SCREEN_GAME; ++frame)
+        game.tick();
+    test.stopTaping();
+    EXPECT_LT(health.back(), 1000);
+    EXPECT_EQ(mana.delta(), 0);
+    EXPECT_EQ(screen, tape(SCREEN_GAME));
+    EXPECT_EQ(source.back(), std::pair(true, -1));
 }
 
 GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {

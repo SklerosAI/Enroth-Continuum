@@ -24,6 +24,7 @@
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8SaveThumbnail.h"
@@ -143,8 +144,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
             slot.header.name = localization->str(LSTR_AUTOSAVE);
         else if (isCrashAutosaveSlot(name))
             slot.header.name = crashAutosaveTitle();
-        else if (ascii::noCaseStartsWith(name, "quicksave"))
-            slot.header.name = localization->str(LSTR_QUICKSAVE);
+        else if (ascii::noCaseStartsWith(name, quickSaveFileNamePrefix))
+            slot.header.name = quickSaveDisplayName();
         if (slot.header.name.empty())
             slot.header.name = name.substr(0, name.size() - 4);
         slots.push_back(std::move(slot));

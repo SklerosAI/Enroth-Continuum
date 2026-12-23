@@ -678,6 +678,7 @@ enum class LstrId {
     LSTR_TEMP_MIGHT = 674,                               // "Temp Might"
     LSTR_GOOD_ENDING = 675,                              // "Splendid job!  With the activation of the Gate, a thousand worlds lie at your..."
     LSTR_EVIL_ENDING = 676,                              // "Brilliant!  The completion of the Heavenly Forge has provided enough Ancient..."
+    LSTR_MM8_QUICKSAVE = 748,
 
     // OpenEnroth string IDs, past every title's global.txt. MM8's runs to 757.
     LSTR_FMT_S_STOLE_D_ITEM             = 1000,  // "%s stole %s!"

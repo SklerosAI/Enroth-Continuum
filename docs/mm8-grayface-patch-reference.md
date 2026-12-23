@@ -242,7 +242,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O2 | Events ran incorrectly with every member inactive | engine | bounded accepted | MM8 entry picks one implicit recipient. Native-off redraws per command. |
 | O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | O4 | Save and load slot not preserved | interface | unchecked | Default-on `fix_mm8_remember_save_slots` restores each menu's selected file to a visible row. |
-| O5 | Windows XP needed a compatibility mode | crash | n/a | |
+| O5 | Windows XP needed a compatibility mode | crash | n/a | The fork starts its own native helper and reads MM8 assets through `PathResolver`. `MM8Headless.CreationWalksAndOpensHouse` covers the replacement startup. |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | mm8 | `fix_mm8_inactive_scroll_readers`, recovering and non-turn readers refused, native-off control |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | bounded accepted | See R9 acceptance note below. |
 | O8 | Protection from Magic didn't stop Poison | engine | bounded accepted | Paid charges, original poison attacks and native-off equipment order pass. |
@@ -250,10 +250,10 @@ Ours says where our engine stands today and what MM8 needs:
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master gate; actual offhand Expert refusal and higher-mastery contacts pass |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | Skill-percent rank-ten/thirty actual contact endpoints pass |
 | O12 | Haste failed with dead and weak members at once | engine | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o12) |
-| O13 | Buggy autosave and quicksave name localization | interface | n/a | |
+| O13 | Buggy autosave and quicksave name localization | interface | mm8 | Save filenames are locale-independent. Default-on `gameplay.fix_mm8_localized_quicksave_name` binds the quicksave label to MM8 string 748. The Load menu reads the current labels for the generated slots. |
 | O14 | Temporary resistance bonuses didn't work | engine | bounded accepted | Unsigned stored bonuses reach native stats and actual Fire damage. |
-| O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
-| O16 | Mok's delay before videos replaced | interface | n/a | |
+| O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | replacement | `MM8-Rel.exe` 0x493BED–0x493C97 passes the Immolation owner to 0x4378EC. The fork resolves external Immolation before damage dispatch. The Murmurwoods pedestal and Temple of the Sun input regression awaits a run. |
+| O16 | Mok's delay before videos replaced | interface | n/a | The FFmpeg movie starts after decode setup. `MM8Media.LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning` covers a real script click, playback and later dismissal. |
 | O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | bounded accepted | Native and corrected MM8 artifact damage bounds pass typed and actual-hit controls. |
 | O18 | Elderaxe dealt Fire instead of Water | engine | bounded accepted | Actual native504 hits use Water by default and native Fire when disabled. |
 | O19 | Herald's Boots swiftness didn't work | engine | bounded accepted | Actual native518 equip/attack shares the nonstacking Swift bucket. |

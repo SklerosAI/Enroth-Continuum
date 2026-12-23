@@ -26,10 +26,12 @@
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SaveThumbnail.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
@@ -371,17 +373,47 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
     for (PlatformKey name : {PlatformKey::KEY_B, PlatformKey::KEY_C, PlatformKey::KEY_D, PlatformKey::KEY_E, PlatformKey::KEY_F,
                              PlatformKey::KEY_G, PlatformKey::KEY_H, PlatformKey::KEY_I, PlatformKey::KEY_J, PlatformKey::KEY_K})
         ASSERT_NO_FATAL_FAILURE(saveThroughPanel(game, name));
+
+    ASSERT_EQ(readPreviewSave("autosave.mm8")->header().title(), localization->str(LSTR_AUTOSAVE));
+
+    const std::string autosave = "a-current";
+    const std::string quicksave = "q-current";
+    auto *resources = engine->resources();
+    std::string global(resources->eventsData("global.txt").str());
+    const auto changeLabel = [&](LstrId id, std::string_view label) {
+        const std::string prefix = fmt::format("\r\n{}\t", std::to_underlying(id));
+        const size_t row = global.find(prefix);
+        ASSERT_NE(row, std::string::npos);
+        const size_t begin = row + prefix.size();
+        const size_t end = global.find("\r\n", begin);
+        ASSERT_NE(end, std::string::npos);
+        global.replace(begin, end - begin, label);
+    };
+    ASSERT_NO_FATAL_FAILURE(changeLabel(LSTR_AUTOSAVE, autosave));
+    ASSERT_NO_FATAL_FAILURE(changeLabel(LSTR_MM8_QUICKSAVE, "q-earlier"));
+    Localization currentLocale;
+    const auto useLocale = [&] {
+        currentLocale.initialize(GameTitle::MM8, global, resources->eventsData("class.txt").str(),
+                                 resources->eventsData("skilldes.txt").str(), resources->eventsData("stats.txt").str());
+    };
+    useLocale();
+    auto *previousLocale = localization;
+    localization = &currentLocale;
+    MM_AT_SCOPE_EXIT(localization = previousLocale);
+
+    engine->config->gameplay.QuickSavesCount.setValue(4);
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
-    game.tick(8);
-    game.runGameRoutine([] { autoSave(); }); // The save that travel writes before the party leaves a map.
-    ASSERT_TRUE(ufs->exists("saves/autosave.mm8"));
+    game.tick();
+    ASSERT_EQ(readPreviewSave("quicksave0.mm8")->header().title(), "q-earlier");
+
+    ASSERT_NO_FATAL_FAILURE(changeLabel(LSTR_MM8_QUICKSAVE, quicksave));
+    useLocale();
     const std::string newSave = localization->str(LSTR_NEW_SAVE);
-    const std::string autosave = localization->str(LSTR_AUTOSAVE);
-    const std::string quicksave = localization->str(LSTR_QUICKSAVE);
 
     {
         // The save panel leaves autosave and quicksave out and starts on its new save row.
         test.startTaping();
+        game.tick();
         ASSERT_NO_FATAL_FAILURE(openPanel(game, true));
         pressPanelButton(game, "SaveMenu_Down");
         pressPanelButton(game, "SaveMenu_Down");
@@ -402,6 +434,7 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
     {
         // The load panel opens on the quicksave just made, and its arrows and bar scroll the twelve slots.
         test.startTaping();
+        game.tick();
         ASSERT_NO_FATAL_FAILURE(openPanel(game, false));
         pressPanelButton(game, "LoadMenu_Up");
         pressPanelButton(game, "LoadMenu_Up");

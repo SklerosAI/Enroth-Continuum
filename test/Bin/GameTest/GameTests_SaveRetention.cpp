@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -16,6 +17,9 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SessionRng.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UISaveLoad.h"
@@ -83,6 +87,54 @@ static void quickLoadBackupOnlyQuickSave(EngineController &game, TestController 
     EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm7.bak"}));
     EXPECT_EQ(loaded.back(), "quicksave0.mm7");
     EXPECT_EQ(screen.back(), SCREEN_GAME);
+}
+
+static std::vector<bool> weekdayStates(const TestMultiTape<std::string> &text) {
+    // Whether each frame drew a weekday name, with repeats folded.
+    std::vector<bool> result;
+    for (const auto &frame : text) {
+        const bool drawn = std::ranges::any_of(frame, [](const std::string &line) {
+            for (unsigned day = 0; day < 7; day++)
+                if (line.contains(localization->dayName(day)))
+                    return true;
+            return false;
+        });
+        if (result.empty() || result.back() != drawn)
+            result.push_back(drawn);
+    }
+    return result;
+}
+
+static int loadMenuRow(std::string_view fileName) {
+    // Row of a slot in the open Load menu, -1 when the menu doesn't list it.
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, fileName, &SavegameSlot::fileName);
+    return found == slots.end() ? -1 : static_cast<int>(found - slots.begin());
+}
+
+static void rewriteMM8Save(const NativeSaveProfileForTest &profile, const std::string &name, bool unterminatedTitle,
+                           std::optional<int64_t> playingTicks, bool newerRng) {
+    // Rewrites the header and the gameplay RNG leaf of an MM8 save in place.
+    MM8SaveEnvelope envelope;
+    deserialize(Blob::fromString(profile.read("saves/" + name)), &envelope);
+    MM8SessionHeader header;
+    deserialize(envelope.read("header.bin"), &header);
+    if (playingTicks)
+        header.setPlayingTimeTicks(*playingTicks);
+    Blob headerBytes;
+    serialize(header, &headerBytes);
+    std::string headerText(headerBytes.str());
+    if (unterminatedTitle)
+        std::fill_n(headerText.begin(), 20, 'X'); // The title field is 20 bytes.
+    envelope.upsert("header.bin", Blob::fromString(std::move(headerText)));
+    if (newerRng) {
+        std::string rng(envelope.read(MM8_SESSION_RNG_ENTRY).str());
+        rng[4] = static_cast<char>(rng[4] + 1); // The leaf's version word.
+        envelope.upsert(MM8_SESSION_RNG_ENTRY, Blob::fromString(std::move(rng)));
+    }
+    Blob bytes;
+    serialize(envelope, &bytes);
+    profile.write("saves/" + name, std::string(bytes.str()));
 }
 
 static std::string mm7SaveTitle(const NativeSaveProfileForTest &profile, const std::string &name) {
@@ -254,6 +306,36 @@ GAME_TEST(MM7SaveRetention, LoadMenuShowsTheBackupItLoads) {
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+GAME_TEST(MM7SaveRetention, LoadMenuLeavesOutADateBeforeTheCalendar) {
+    // Selecting a save whose header held a negative game time read a weekday name out of bounds in the Load menu.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    saveIntoMM7Slot(game, 0, true);
+    saveIntoMM7Slot(game, 0, true);
+    ASSERT_EQ(saveNames(profile), (std::set<std::string>{"save000.mm7", "save001.mm7"}));
+    SaveGame_MM7 damaged;
+    deserialize(Blob::fromString(profile.read("saves/save000.mm7")), &damaged);
+    damaged.header.playingTime = -Time::fromDays(1).ticks();
+    Blob damagedBytes;
+    serialize(damaged, &damagedBytes);
+    profile.write("saves/save000.mm7", std::string(damagedBytes.str()));
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    for (const char *name : {"save000.mm7", "save001.mm7"}) {
+        const int row = loadMenuRow(name);
+        ASSERT_NE(row, -1);
+        game.pressGuiButton(fmt::format("LoadMenu_Slot{}", row));
+        game.tick(2);
+    }
+
+    EXPECT_EQ(weekdayStates(text), std::vector<bool>({false, true}));
+}
+
 GAME_TEST(MM7SaveRetention, QuickLoadInGameLoadsAQuickSaveLeftWithItsBackup) {
     // F9 in the game refused a quick save slot that had only its valid backup left.
     quickLoadBackupOnlyQuickSave(game, test, tapes, false);
@@ -316,6 +398,33 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {
     using Retained = std::map<std::string, std::pair<std::string, std::uintmax_t>>;
     EXPECT_EQ(retained, tape(Retained(), Retained{{"quicksave0.mm8", {"mm8", oversizedSaveBytes}}}));
     EXPECT_MISSES(status, std::string("MM8 save could not be confirmed."));
+}
+
+GAME_TEST(MM8SaveRetention, LoadMenuLeavesOutADateBeforeTheCalendar) {
+    // Selecting a save from a newer game whose header held a negative game time read a weekday name out of bounds.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The quick save goes into quicksave0.mm8.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    saveClassProfile(game, true);
+    rewriteMM8Save(profile, "save000.mm8", false, -Time::fromDays(1).ticks(), true);
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3); // The menu dispatches clicks after presenting the current frame.
+    ASSERT_EQ(loadMenuRefusal("save000.mm8"), std::string("MM8 save needs a newer gameplay RNG reader"));
+    for (const char *name : {"save000.mm8", "quicksave0.mm8"}) {
+        const int row = loadMenuRow(name);
+        ASSERT_NE(row, -1);
+        game.pressGuiButton(fmt::format("LoadMenu_Slot{}", row));
+        game.tick(2);
+    }
+
+    EXPECT_EQ(weekdayStates(text), std::vector<bool>({false, true}));
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {

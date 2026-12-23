@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -227,6 +229,16 @@ void GUIWindow_SaveLoad::scrollWithMouse(Pointi mousePos) {
     pAudioPlayer->playUISound(SOUND_StartMainChoice02);
 }
 
+/**
+ * @param time                      Game time read from a save header.
+ * @return                          Whether `toCivilTime` gives a calendar date for it. A damaged header can hold a
+ *                                  negative time or one too large to convert.
+ */
+static bool hasCalendarDate(Time time) {
+    return time.ticks() >= 0 && time.ticks() <= std::numeric_limits<int64_t>::max() / Duration::GAME_SECONDS_IN_REALTIME_SECOND &&
+           time.toHours() / 24 <= std::numeric_limits<int>::max();
+}
+
 void GUIWindow_SaveLoad::drawSaveLoad() {
     const bool mm6 = engine->gameTitle() == GameTitle::MM6;
     const bool mm8 = engine->gameTitle() == GameTitle::MM8;
@@ -249,18 +261,20 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
                 GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, pMapTable->pInfos[map].name, 3, titleRect);
 
             // Draw date
-            CivilTime time = slot.header.playingTime.toCivilTime();
-            titleRect.y = frameRect.y + (mm8 ? 310 : mm6 ? 274 : 261);
-            std::string str = fmt::format(
-                "{} {}:{:02} {}\n{} {} {}",
-                localization->dayName(time.dayOfWeek - 1),
-                time.hourAmPm,
-                time.minute,
-                localization->amPm(time.isPm),
-                time.day,
-                localization->monthName(time.month - 1),
-                time.year);
-            GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, str, 3, titleRect);
+            if (hasCalendarDate(slot.header.playingTime)) {
+                CivilTime time = slot.header.playingTime.toCivilTime();
+                titleRect.y = frameRect.y + (mm8 ? 310 : mm6 ? 274 : 261);
+                std::string str = fmt::format(
+                    "{} {}:{:02} {}\n{} {} {}",
+                    localization->dayName(time.dayOfWeek - 1),
+                    time.hourAmPm,
+                    time.minute,
+                    localization->amPm(time.isPm),
+                    time.day,
+                    localization->monthName(time.month - 1),
+                    time.year);
+                GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, str, 3, titleRect);
+            }
         }
     }
 

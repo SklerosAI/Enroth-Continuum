@@ -38,6 +38,5 @@ extern ActiveOverlayList *pActiveOverlayList;
 namespace mm8 {
 /** Native travel visibility uses bit0 of record+0x0E. Handle0 is absent, not memory before the overlay bank. */
 void validateOverlayHandle(int handle);
-void releaseBuffOverlay(ActiveOverlayList *overlays, uint16_t handle);
 void setTravelOverlayHidden(ActiveOverlayList *overlays, uint16_t handle, bool hidden);
 }

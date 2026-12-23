@@ -124,11 +124,3 @@ void mm8::validateOverlayHandle(int handle) {
         throw Exception("MM8 overlay handle is outside its owned native bank");
 }
 
-void mm8::releaseBuffOverlay(ActiveOverlayList *overlays, uint16_t handle) {
-    // Some personal buffs use this WORD as metadata (Hammerhands uses skill level), not an allocated handle.
-    // Release only an owned record rather than reproduce the native out-of-bank write for higher words.
-    if (handle == 0 || handle > overlays->pOverlays.size())
-        return;
-    overlays->pOverlays[handle - 1].Reset();
-    overlays->mm8Redraw = 1;
-}

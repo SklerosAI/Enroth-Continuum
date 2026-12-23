@@ -2109,6 +2109,7 @@ void checkNativeConditionPortraits(EngineController &game, TestController &test,
     ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
     ASSERT_NO_FATAL_FAILURE(fillPaperdollParty());
     auto &hero = pParty->pCharacters[0];
+    const int health = hero.health;
     auto quads = tapes.hudQuads();
     auto mood = tapes.custom([&] { return hero.portrait; });
     engine->config->debug.NoDamage.setValue(true);
@@ -2121,6 +2122,7 @@ void checkNativeConditionPortraits(EngineController &game, TestController &test,
         for (auto [condition, frame] : conditions) {
             SCOPED_TRACE(std::to_underlying(condition));
             hero.conditions.resetAll();
+            hero.health = condition == CONDITION_UNCONSCIOUS ? 0 : health; // Regeneration wakes a member who still has hit points.
             hero.portrait = PORTRAIT_NORMAL;
             hero.portraitTimePassed = 0_ticks;
             hero.portraitTimeLength = Duration::fromRealtimeSeconds(60);
@@ -2136,6 +2138,7 @@ void checkNativeConditionPortraits(EngineController &game, TestController &test,
         }
     }
     hero.conditions.resetAll();
+    hero.health = health;
 }
 
 } // namespace

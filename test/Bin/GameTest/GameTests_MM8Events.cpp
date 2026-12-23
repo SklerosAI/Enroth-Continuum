@@ -648,6 +648,8 @@ GAME_TEST(MM8Events, PreparedNativeSetRefusesAFifthScalarChangeBeforeAnyRecipien
 }
 
 GAME_TEST(MM8Events, ClassInstructionUsesTheFifthFixedActivePartyAndSingleRandomSelections) {
+    const bool oldRandom = engine->config->gameplay.FixMM8RandomEventTargets.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandom));
     game.goToMainMenu();
     createHero(game);
     game.goToGame();
@@ -675,6 +677,7 @@ GAME_TEST(MM8Events, ClassInstructionUsesTheFifthFixedActivePartyAndSingleRandom
         EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Add, 5)).type, EVT_FLOW_NEXT);
         EXPECT_EQ(pParty->pCharacters.rosterAt(7).classType, CLASS_MM8_CHAMPION);
         resetMembers();
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(false); // The fix hands an able leader the step without a draw.
         auto *random = application->component<EngineRandomComponent>();
         const auto before = random->captureGameplayState();
         const size_t chosen = grng->random(static_cast<int>(members.size()));
@@ -697,6 +700,8 @@ GAME_TEST(MM8Events, ClassInstructionUsesTheFifthFixedActivePartyAndSingleRandom
 }
 
 GAME_TEST(MM8Events, UnboundRegisteredClassRefusesTheWholeInstructionAndNeverAliasesItsNativeShadow) {
+    const bool oldRandom = engine->config->gameplay.FixMM8RandomEventTargets.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandom));
     game.goToMainMenu();
     createHero(game);
     game.goToGame();
@@ -750,6 +755,7 @@ GAME_TEST(MM8Events, UnboundRegisteredClassRefusesTheWholeInstructionAndNeverAli
         // The ordinary topic check must use the same nonaliasing rule, even when a shadow would satisfy it.
         for (size_t roster : members)
             pParty->pCharacters.rosterAt(roster).mm8ClassForm = ref;
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(false); // The fix hands an able leader the step without a draw.
         auto *random = application->component<EngineRandomComponent>();
         const auto before = random->captureGameplayState();
         (void)grng->random(static_cast<int>(members.size()));

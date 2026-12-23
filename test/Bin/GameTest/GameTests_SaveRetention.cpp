@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -18,6 +19,7 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UISaveLoad.h"
 
+#include "Library/Json/Json.h"
 #include "Library/Snapshots/SnapshotSerialization.h"
 
 #include "Utility/Exception.h"
@@ -31,6 +33,27 @@ static std::set<std::string> saveNames(const NativeSaveProfileForTest &profile) 
     for (const auto &[name, bytes] : profile.saves())
         result.insert(name);
     return result;
+}
+
+static constexpr std::uintmax_t oversizedSaveBytes = 64 * 1024 * 1024 + 1; // One byte over the size limit of every title.
+
+static std::map<std::string, std::pair<std::string, std::uintmax_t>> retainedSizes(const NativeSaveProfileForTest &profile) {
+    // Original file name mapped to the notice's game ID and the size of the retained file.
+    std::map<std::string, std::pair<std::string, std::uintmax_t>> result;
+    if (!std::filesystem::exists(profile.root() / "quarantined-saves"))
+        return result;
+    for (const auto &transaction : std::filesystem::directory_iterator(profile.root() / "quarantined-saves")) {
+        const Json notice = Json::parse(profile.read(fmt::format("quarantined-saves/{}/notice.json", transaction.path().filename().string())));
+        const std::string file = notice.at("file").get<std::string>();
+        result.emplace(file, std::pair(notice.at("game").get<std::string>(), std::filesystem::file_size(transaction.path() / file)));
+    }
+    return result;
+}
+
+static bool fitsSizeLimit(const NativeSaveProfileForTest &profile, const std::string &name) {
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(profile.root() / "saves" / name, error);
+    return !error && size < oversizedSaveBytes;
 }
 
 static std::string mm7SaveTitle(const NativeSaveProfileForTest &profile, const std::string &name) {
@@ -142,6 +165,58 @@ GAME_TEST(MM7SaveRetention, LoadMenuLoadsASlotLeftWithItsBackup) {
     EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"}));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm7");
+}
+
+GAME_TEST(MM7SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {
+    // A quick save file over the size limit refused every later quick save into its slot.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    ASSERT_EQ(saveNames(profile), std::set<std::string>{"quicksave0.mm7"});
+    std::filesystem::resize_file(profile.root() / "saves/quicksave0.mm7", oversizedSaveBytes);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm7 again.
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto fits = tapes.custom([&] { return fitsSizeLimit(profile, "quicksave0.mm7"); });
+    auto retained = tapes.custom([&] { return retainedSizes(profile); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm7"}));
+    EXPECT_EQ(fits, tape(false, true));
+    using Retained = std::map<std::string, std::pair<std::string, std::uintmax_t>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"quicksave0.mm7", {"mm7", oversizedSaveBytes}}}));
+    EXPECT_MISSES(status, localization->str(LSTR_ERROR));
+}
+
+GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {
+    // A quick save file over the size limit refused every later quick save into its slot.
+    createClassProfileHero(game);
+    NativeSaveProfileForTest profile;
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    ASSERT_EQ(saveNames(profile), std::set<std::string>{"quicksave0.mm8"});
+    std::filesystem::resize_file(profile.root() / "saves/quicksave0.mm8", oversizedSaveBytes);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm8 again.
+    auto names = tapes.custom([&] { return saveNames(profile); });
+    auto fits = tapes.custom([&] { return fitsSizeLimit(profile, "quicksave0.mm8"); });
+    auto retained = tapes.custom([&] { return retainedSizes(profile); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+
+    EXPECT_EQ(names, tape(std::set<std::string>{"quicksave0.mm8"}));
+    EXPECT_EQ(fits, tape(false, true));
+    using Retained = std::map<std::string, std::pair<std::string, std::uintmax_t>>;
+    EXPECT_EQ(retained, tape(Retained(), Retained{{"quicksave0.mm8", {"mm8", oversizedSaveBytes}}}));
+    EXPECT_MISSES(status, std::string("MM8 save could not be confirmed."));
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {

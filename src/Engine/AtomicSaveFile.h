@@ -86,7 +86,8 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
  * Atomically installs a save. A valid primary replaces the backup. An existing valid backup survives when the
  * slot has no valid primary.
  *
- * Fixed slots move unreadable files to `quarantined-saves` after the new save is staged durably. Numbered slots
+ * Fixed slots move unreadable files to `quarantined-saves` after the new save is staged durably, files over the size
+ * limit included. Numbered slots
  * move an unreadable backup there when the primary is valid and refuse other overwrites of unreadable files.
  * A failure after the primary rename throws `CommitUncertain` with the original error nested. A write waits a few
  * seconds for another game process writing the same profile, then refuses.

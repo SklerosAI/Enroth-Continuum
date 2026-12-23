@@ -2,6 +2,9 @@
 #include "MM6SaveThumbnailSection.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -71,13 +74,39 @@ void validateNumberedSlot(std::span<const std::uint8_t> bytes,
     detail::validateNumberedSlotShell(bytes, validate);
 }
 
-V5FirstMapSlotState snapshot(const std::filesystem::path &root,
-                             std::string_view slotName) {
-    const auto saved = detail::snapshotSaveSlotForRollback(root, slotName);
-    return {saved.primary, saved.backup};
+constexpr atomic_save::SlotPolicy slotPolicy = {".ec6", 64 * 1024 * 1024, "mm6"};
+
+/**
+ * @param path                          Primary or backup file of a slot.
+ * @return                              Its bytes, empty bytes for a file over the size limit, nothing for no file.
+ */
+std::optional<std::vector<std::uint8_t>> slotFile(const std::filesystem::path &path) {
+    const auto status = std::filesystem::symlink_status(path);
+    if (status.type() == std::filesystem::file_type::not_found)
+        return std::nullopt;
+    if (!std::filesystem::is_regular_file(status))
+        throw std::runtime_error("MM6 save path is not a regular file");
+    const std::uintmax_t size = std::filesystem::file_size(path);
+    if (size > slotPolicy.maximumBytes)
+        return std::vector<std::uint8_t>(); // Fails validation like an empty file. The writer retains it unread.
+    std::vector<std::uint8_t> bytes(static_cast<size_t>(size));
+    std::ifstream input(path, std::ios::binary);
+    if (!input || (size && !input.read(reinterpret_cast<char *>(bytes.data()), bytes.size())) ||
+        input.peek() != std::char_traits<char>::eof())
+        throw std::runtime_error("cannot read complete MM6 save file");
+    return bytes;
 }
 
-constexpr atomic_save::SlotPolicy slotPolicy = {".ec6", 64 * 1024 * 1024, "mm6"};
+V5FirstMapSlotState snapshot(const std::filesystem::path &root,
+                             std::string_view slotName) {
+    const auto saves = root / "saves";
+    const auto status = std::filesystem::symlink_status(saves);
+    if (status.type() == std::filesystem::file_type::not_found)
+        return {};
+    if (!std::filesystem::is_directory(status))
+        throw std::runtime_error("MM6 saves path is not a native directory");
+    return {slotFile(saves / std::string(slotName)), slotFile(saves / (std::string(slotName) + ".bak"))};
+}
 
 atomic_save::SaveBytesValidator readable(const SaveCandidateValidator &validate) {
     return [&validate](std::span<const std::uint8_t> bytes) {

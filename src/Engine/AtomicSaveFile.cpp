@@ -230,6 +230,19 @@ static std::optional<std::vector<std::uint8_t>> readPinnedFile(int fd, const std
   return bytes;
 }
 
+/**
+ * @return                              Whether both describe the same file with the same size and modification time.
+ */
+static bool sameUnmodifiedFile(const struct stat &a, const struct stat &b) {
+#ifdef __APPLE__
+  const timespec &aTime = a.st_mtimespec, &bTime = b.st_mtimespec;
+#else
+  const timespec &aTime = a.st_mtim, &bTime = b.st_mtim;
+#endif
+  return a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_size == b.st_size && aTime.tv_sec == bTime.tv_sec &&
+         aTime.tv_nsec == bTime.tv_nsec;
+}
+
 static std::optional<std::vector<std::uint8_t>> readOwnedFile(const std::filesystem::path &path, std::uintmax_t maximumBytes) {
   const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
   if (fd < 0)
@@ -315,10 +328,16 @@ bool isFixedSaveSlot(std::string_view slotName) {
 }
 
 #ifndef _WIN32
-/** `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`. */
+/**
+ * `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`.
+ *
+ * @param oversized                     Status of a file over the size limit that may move unread while it is still
+ *                                      that file, unmodified. Null refuses files over the limit.
+ */
 static std::optional<std::filesystem::path> retainLockedSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                                  const SlotPolicy &policy, std::string_view reason,
-                                                                 const RetainedFileCheck &check, const RetentionFault &fault) {
+                                                                 const RetainedFileCheck &check, const RetentionFault &fault,
+                                                                 const struct stat *oversized) {
   const std::filesystem::path saves = profileRoot / "saves";
   const std::filesystem::path source = saves / std::string(fileName);
   const int pinned = ::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
@@ -328,17 +347,27 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     int fd;
     ~Closer() { ::close(fd); }
   } closer{pinned};
-  const std::optional<std::vector<std::uint8_t>> bytes = readPinnedFile(pinned, source, policy.maximumBytes);
-  if (!bytes || !check(*bytes))
+  struct stat original = {};
+  if (::fstat(pinned, &original) != 0)
     return std::nullopt;
+  const bool unread = oversized && S_ISREG(original.st_mode) && static_cast<std::uintmax_t>(original.st_size) > policy.maximumBytes;
+  std::optional<std::vector<std::uint8_t>> bytes;
+  if (unread) {
+    struct stat endpoint = {};
+    if (original.st_uid != ::geteuid() || !sameUnmodifiedFile(original, *oversized) || ::lstat(source.c_str(), &endpoint) != 0 ||
+        !sameUnmodifiedFile(endpoint, original))
+      return std::nullopt;
+  } else {
+    bytes = readPinnedFile(pinned, source, policy.maximumBytes);
+    if (!bytes || !check(*bytes))
+      return std::nullopt;
+  }
+  const std::uintmax_t byteCount = unread ? static_cast<std::uintmax_t>(original.st_size) : bytes->size();
   const std::filesystem::path root = profileRoot / "quarantined-saves";
   if (std::filesystem::create_directory(root))
     std::filesystem::permissions(root, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
   if (!isPrivateDirectory(root))
     return std::nullopt;
-  struct stat original = {};
-  if (::fstat(pinned, &original) != 0)
-    throw std::system_error(errno, std::generic_category(), "read save permissions before moving");
   if (::fchmod(pinned, S_IRUSR | S_IWUSR) != 0 || ::fsync(pinned) != 0)
     throw std::system_error(errno, std::generic_category(), "make retained save private before moving");
   struct ModeRestore {
@@ -365,7 +394,7 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
   const std::filesystem::path destination = transaction / std::string(fileName);
   const std::filesystem::path notice = transaction / "notice.json";
   const Json metadata = {{"formatVersion", 1}, {"game", policy.game}, {"file", fileName},
-                         {"byteCount", bytes->size()}, {"reason", reason}};
+                         {"byteCount", byteCount}, {"reason", reason}};
   std::ofstream output(notice, std::ios::binary | std::ios::trunc);
   output << metadata.dump(2) << '\n';
   output.close();
@@ -381,7 +410,9 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     fault(RetentionStep::AfterNoticeWritten);
   if (::rename(source.c_str(), destination.c_str()) < 0)
     throw std::system_error(errno, std::generic_category(), "retain save file");
-  if (readOwnedFile(destination, policy.maximumBytes) != bytes) {
+  struct stat moved = {};
+  if (unread ? ::lstat(destination.c_str(), &moved) != 0 || !sameUnmodifiedFile(moved, original)
+             : readOwnedFile(destination, policy.maximumBytes) != bytes) {
     if (std::filesystem::exists(std::filesystem::symlink_status(source)) || ::rename(destination.c_str(), source.c_str()) != 0) {
       pending.commit(); // The moved file stays retained with its notice.
       modeRestore.fd = -1;
@@ -418,7 +449,7 @@ std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path 
   if (!savesDirectoryExists(saves))
     return std::nullopt;
   const SavesLock lock(saves);
-  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check, fault);
+  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check, fault, nullptr);
 #endif
 }
 
@@ -481,10 +512,16 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   struct ExistingFile {
     std::vector<std::uint8_t> bytes;
     bool valid = false;
+    std::optional<struct stat> oversized;
   };
   const auto inspect = [&](const std::filesystem::path &path) -> std::optional<ExistingFile> {
     if (!regularFileExists(path))
       return std::nullopt;
+    struct stat status = {};
+    if (::lstat(path.c_str(), &status) != 0)
+      throw std::system_error(errno, std::generic_category(), "inspect save file");
+    if (static_cast<std::uintmax_t>(status.st_size) > policy.maximumBytes)
+      return ExistingFile{{}, false, status};
     ExistingFile file{readBoundedFile(path, policy)};
     file.valid = !file.bytes.empty() && validate(file.bytes);
     return file;
@@ -509,7 +546,8 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   const auto retain = [&](const std::string &fileName, const ExistingFile &file) {
     const auto retained = retainLockedSaveFile(profileRoot, fileName, policy,
                                          "The game could not read this save when it wrote a new save into its slot.",
-                                         [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); }, {});
+                                         [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); }, {},
+                                         file.oversized ? &*file.oversized : nullptr);
     if (!retained)
       throw std::runtime_error("unreadable save file could not be retained");
   };

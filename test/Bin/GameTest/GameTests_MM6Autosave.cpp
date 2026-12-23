@@ -2060,6 +2060,49 @@ GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreRetained) {
     });
 }
 
+GAME_TEST(MM6InGameSave, QuickSaveReplacesAnOversizedQuickSave) {
+    // A quick save file over the size limit refused every later quick save into its slot.
+    constexpr std::uintmax_t oversized = 64 * 1024 * 1024 + 1; // One byte over the size limit.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::filesystem::path quickSave = profile / "saves/quicksave0.ec6";
+    ASSERT_TRUE(std::filesystem::exists(quickSave));
+    std::filesystem::resize_file(quickSave, oversized);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.ec6 again.
+    auto fitsTape = tapes.custom([&] { return std::filesystem::file_size(quickSave) < oversized; });
+    auto keptTape = tapes.custom([&] {
+        // The retained files by their notices, with their sizes instead of their bytes.
+        std::map<std::string, std::uintmax_t> result;
+        if (std::filesystem::exists(profile / "quarantined-saves"))
+            for (const auto &transaction : std::filesystem::directory_iterator(profile / "quarantined-saves")) {
+                const Json notice = Json::parse(fileText(transaction.path() / "notice.json"));
+                const std::string file = notice.at("file").get<std::string>();
+                result.emplace(fmt::format("{} {}", notice.at("game").get<std::string>(), file), std::filesystem::file_size(transaction.path() / file));
+            }
+        return result;
+    });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+
+    EXPECT_EQ(fitsTape, tape(false, true));
+    using Kept = std::map<std::string, std::uintmax_t>;
+    EXPECT_EQ(keptTape, tape(Kept(), Kept{{"mm6 quicksave0.ec6", oversized}}));
+    EXPECT_FALSE(std::filesystem::exists(profile / "saves/quicksave0.ec6.bak"));
+    EXPECT_MISSES(statusTape, std::string("This game can't be saved here yet"));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
 GAME_TEST(MM6InGameLoad, LoadMenuLoadsASlotFromItsValidBackup) {
     // A slot whose save had gone bad was left out of the Load menu, even with a valid backup next to it.
     const std::filesystem::path profile = createTempProfile();

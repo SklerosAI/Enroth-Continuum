@@ -143,7 +143,9 @@ handlers, still apply.
 Every title retains unreadable saves through `atomic_save::retainSaveFile`. Each file is moved into its own owner-only
 `quarantined-saves/save-NNNN` directory in the same profile, with a `notice.json` that names the game, the file, its
 size and the reason. The file is pinned and checked before anything is created, and its bytes are checked again
-after the move. A refused move leaves no folder behind. Files are never deleted by this process.
+after the move. A file larger than the slot's size limit is moved without being read. Its identity, size and
+modification time are checked instead. A refused move leaves no folder behind. Files are never deleted by this
+process.
 
 Writing an autosave, quicksave or crash save retains the slot's unreadable primary or backup once the new save is
 durable. Writing any slot retains an unreadable backup behind a valid primary. A valid backup is never retained.

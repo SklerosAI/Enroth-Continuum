@@ -23,6 +23,7 @@
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Evt/MM6QuestBitState.h"
 #include "Engine/Evt/MM8EvtRules.h"
+#include "Engine/Evt/MM8TwoMapHunts.h"
 #include "Engine/Evt/MM8ClassEventFeedback.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8CharacterClass.h"
@@ -2198,6 +2199,13 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         }
         case EVENT_IsActorKilled: {
             if (engine->gameTitle() == GameTitle::MM8) {
+                if (engine->config->gameplay.FixMM8TwoMapHunts.value()) {
+                    if (auto branch = mm8TwoMapHuntBranch(_context, _events, ir.step)) {
+                        if (branch->firstClear)
+                            (void) executeInstruction(*branch->firstClear);
+                        return {EVT_FLOW_JUMP, branch->nextStep};
+                    }
+                }
                 if (mm8IsActorKilled(pActors, GetAlertStatus(), ir.data.actor_descr.policy, ir.data.actor_descr.param,
                                      ir.data.actor_descr.num, ir.data.actor_descr.invisible_as_dead))
                     return {EVT_FLOW_JUMP, ir.target_step};

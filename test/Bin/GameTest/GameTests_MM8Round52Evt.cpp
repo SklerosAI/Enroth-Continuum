@@ -1,11 +1,14 @@
 #include <algorithm>
+#include <string>
 #include <tuple>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInstruction.h"
@@ -14,6 +17,8 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "Utility/ScopeGuard.h"
 
 static const QuestBit dragonsFirstFound = static_cast<QuestBit>(156); // Set the first time a hunt map is found clear.
 static const QuestBit dragonsSecondFound = static_cast<QuestBit>(155); // Set when the other hunt map is found clear.
@@ -74,6 +79,7 @@ GAME_TEST(MM8TriggerHeaders, LeavingTheDragonCaveRunsItsSlainDragonsCheck) {
         return std::tuple(engine->_currentLoadedMapId, !!pParty->_questBits[dragonsFirstFound], !!pParty->_questBits[dragonsSecondFound]);
     });
     test.startTaping();
+    game.tick();
     walkThroughCaveFace(game, caveWayOut, dragonValley(), nullptr);
 
     EXPECT_EQ(found.front(), std::tuple(dragonCave(), false, false));
@@ -83,6 +89,10 @@ GAME_TEST(MM8TriggerHeaders, LeavingTheDragonCaveRunsItsSlainDragonsCheck) {
 GAME_TEST(MM8TriggerHeaders, TheDragonCaveKeepsItsHiddenHatchlingsAndItsHuntOpen) {
     // Leaving the Dragon Cave with its dragons slain summons hatchlings and disables them. Back in the cave the party
     // sees none of them, and they keep the cave's own check from finishing the hunt.
+    auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
+    const bool fixed = huntFix.value();
+    ScopeGuard restore([&] { huntFix.setValue(fixed); });
+    huntFix.setValue(false);
     startInDragonValley(game);
     const DungeonFaceInput door = walkThroughCaveFace(game, caveDoor, dragonCave(), nullptr);
     killEveryCountedDragon();
@@ -103,6 +113,7 @@ GAME_TEST(MM8TriggerHeaders, TheDragonCaveKeepsItsHiddenHatchlingsAndItsHuntOpen
         }));
     });
     test.startTaping();
+    game.tick();
     const DungeonFaceInput wayOut = walkThroughCaveFace(game, caveWayOut, dragonValley(), nullptr);
     walkThroughCaveFace(game, caveDoor, dragonCave(), &door);
     EXPECT_EQ(hatchlings.back(), 223); // MM8-Rel.exe spawns as many, the script's count byte.
@@ -112,4 +123,23 @@ GAME_TEST(MM8TriggerHeaders, TheDragonCaveKeepsItsHiddenHatchlingsAndItsHuntOpen
     EXPECT_EQ(hatchlings.front(), 0);
     EXPECT_EQ(awakeHatchlings, tape(0, -1, 0, -1));
     EXPECT_EQ(found.back(), std::tuple(dragonValley(), true, false));
+    test.stopTaping();
+
+    huntFix.setValue(true);
+    for (Actor &actor : pActors) {
+        const int monster = std::to_underlying(actor.monsterInfo.id);
+        if (monster >= 190 && monster <= 192 && !actor.IsNotAlive())
+            Actor::Die(actor.id); // The valley's kills are a fixture for loading the cave's legacy parked actors.
+    }
+    const auto &gorgeCheck = engine->_localEventMap.instruction(131, 17);
+    const std::string message = engine->_levelStrings.at(gorgeCheck.data.text_id);
+    auto completed = tapes.questBit(dragonsSecondFound);
+    auto shown = tapes.custom([&] { return engine->_statusBar->get() == message; });
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 240 && !completed.back(); ++frame)
+        game.tick(); // Garrote Gorge's next hunt check reads the cave's parked state.
+    test.stopTaping();
+    EXPECT_EQ(completed, tape(false, true));
+    EXPECT_CONTAINS(shown, true);
 }

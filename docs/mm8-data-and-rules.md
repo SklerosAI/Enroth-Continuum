@@ -694,6 +694,14 @@ and aggregate colour and contrast of the adjacent bookcase bitmap. The same worl
 
 ## Events and strings
 
+The default-on `gameplay.fix_mm8_two_map_hunts` requires both halves of the Dire Wolf Den and Ravenshore, Ogre Fortress
+and Alvar, Dragon Hunter's Camp and Garrote Gorge, and Dragon Cave and Garrote Gorge hunts to be clear. The original
+leave and timer events keep their quest gates and completion messages. They use the active map's actors and the
+other map's parked `.dlv` or `.ddm` actor records. An unvisited map has yet to generate its encounters, so its initial
+delta cannot count as a clear. Existing saves can carry disabled summons planted by the original checks. The fixed
+checks recognize those actors by their saved state and spawn origin. Turning the option off restores the original
+half-bit and summon scripts.
+
 `.str` files are unchanged. Every MM8 `.evt` file frames cleanly under MMExtension's MM8 instruction layouts, and
 `EvtInstruction::parse` reads them all with `GameTitle::MM8`. The MM8 differences, and where they stand:
 

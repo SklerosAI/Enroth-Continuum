@@ -474,7 +474,13 @@ GAME_TEST(MM8MapTimers, RavenshoreTellsThePartyTheWolfHuntIsDoneOnItsTenMinuteCh
     // Ravenshore checks on the wolf hunt every ten minutes. Once the den's wolves are dead and none is left in
     // Ravenshore, the first check after the party arrives finishes the hunt and shows its message on the status bar.
     const bool noActors = engine->config->debug.NoActors.value();
-    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
+    const bool fixed = huntFix.value();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoActors.setValue(noActors);
+        huntFix.setValue(fixed);
+    });
+    huntFix.setValue(false);
     createClassProfileHero(game);
     engine->config->debug.NoActors.setValue(true); // Ravenshore loads empty, so none of its wolves is alive.
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
@@ -494,6 +500,7 @@ GAME_TEST(MM8MapTimers, RavenshoreTellsThePartyTheWolfHuntIsDoneOnItsTenMinuteCh
     auto clearedTape = tapes.questBit(denCleared);
     auto timeTape = tapes.time();
     test.startTaping();
+    game.tick();
     for (int frame = 0; frame < 250 && !pParty->_questBits[huntDone]; ++frame)
         game.tick(); // Ravenshore checks on the hunt ten minutes after the party arrives.
     test.stopTaping();

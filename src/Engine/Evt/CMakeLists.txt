@@ -8,6 +8,7 @@ set(ENGINE_EVENTS_SOURCES
         MM8ClassEventFeedback.cpp
         MM8EvtDialect.cpp
         MM8EvtRules.cpp
+        MM8TwoMapHunts.cpp
         MM6ConditionVariables.cpp
         MM6SkillEvent.cpp
         MM6MapByteState.cpp
@@ -40,6 +41,7 @@ set(ENGINE_EVENTS_HEADERS
         MM8ClassEventFeedback.h
         MM8EvtDialect.h
         MM8EvtRules.h
+        MM8TwoMapHunts.h
         EvtInterpreter.h
         EvtContext.h
         EvtContinuation.h

@@ -919,6 +919,10 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenTellsAPartyWalkingOutWithEveryWolfDeadTha
     // A party that walks out of the Dire Wolf Den once Ravenshore's wolves and every wolf of the den are dead finishes
     // the hunt, and the den's message is still on the status bar when Ravenshore has loaded. While a wolf of the den
     // lives, walking out says nothing.
+    auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
+    const bool fixed = huntFix.value();
+    ScopeGuard restore([&] { huntFix.setValue(fixed); });
+    huntFix.setValue(false);
     createDungeonParty(game);
     const auto arrivals = nativeDungeonArrivals();
     const MapId den = pMapTable->GetMapInfo("d08.blv");
@@ -949,6 +953,7 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenTellsAPartyWalkingOutWithEveryWolfDeadTha
         return std::pair(engine->_currentLoadedMapId, engine->_statusBar->get() == message);
     });
     test.startTaping();
+    game.tick();
     for (bool wolvesDead : {false, true}) {
         SCOPED_TRACE(wolvesDead);
         if (engine->_currentLoadedMapId != den)
@@ -977,6 +982,10 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenTellsAPartyWalkingOutWithEveryWolfDeadTha
 GAME_TEST(MM8DungeonTravel, DireWolfDenLeaveMessageShowsForTwoSecondsOnceRavenshoreIsPlayable) {
     // The den's leave message counted its two seconds from the walk out, so the loading screen used up most of them.
     // It shows for its two seconds from the first frame Ravenshore can be played.
+    auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
+    const bool fixed = huntFix.value();
+    ScopeGuard restore([&] { huntFix.setValue(fixed); });
+    huntFix.setValue(false);
     const DireWolfDenExit exit = prepareFinishedDireWolfHunt(game);
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     auto frames = tapes.custom([&] {
@@ -984,6 +993,7 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenLeaveMessageShowsForTwoSecondsOnceRavensh
         return std::tuple(playable, engine->_statusBar->get() == exit.message, platform->tickCount());
     });
     test.startTaping();
+    game.tick();
     walkOutOfDireWolfDen(game, exit);
     for (int frame = 0; frame < 40 && engine->_statusBar->get() == exit.message; ++frame)
         game.tick(); // The message counts down.
@@ -998,6 +1008,10 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenLeaveMessageShowsForTwoSecondsOnceRavensh
 
 GAME_TEST(MM8DungeonTravel, ClickInRavenshoreDismissesTheDireWolfDenLeaveMessage) {
     // A click clears the den's leave message before its two seconds are up.
+    auto &huntFix = engine->config->gameplay.FixMM8TwoMapHunts;
+    const bool fixed = huntFix.value();
+    ScopeGuard restore([&] { huntFix.setValue(fixed); });
+    huntFix.setValue(false);
     const DireWolfDenExit exit = prepareFinishedDireWolfHunt(game);
     walkOutOfDireWolfDen(game, exit);
     auto shown = tapes.custom([&] { return engine->_statusBar->get() == exit.message; });

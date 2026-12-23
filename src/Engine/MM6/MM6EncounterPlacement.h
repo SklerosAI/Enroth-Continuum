@@ -44,7 +44,7 @@ inline int fixedCos(int angle) {
     if (angle > TrigTableLookup::uIntegerPi)
         angle = TrigTableLookup::uIntegerDoublePi - angle;
     auto table = [](int index) {
-        return static_cast<int>(std::cos(index * std::numbers::pi / TrigTableLookup::uIntegerPi) * 65536 + 0.5);
+        return static_cast<int>(std::lround(std::cos(index * std::numbers::pi / TrigTableLookup::uIntegerPi) * 65536));
     };
     if (angle >= TrigTableLookup::uIntegerHalfPi)
         return -table(TrigTableLookup::uIntegerPi - angle);

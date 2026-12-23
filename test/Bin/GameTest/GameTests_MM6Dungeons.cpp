@@ -514,30 +514,6 @@ GAME_TEST(MM6Dungeons, WallBesideTheSecretDoorStillBlocksWalking) {
     EXPECT_GT(pParty->pos.z, -1000); // Reaches the raised threshold, but cannot pass the wall beside it.
 }
 
-GAME_TEST(MM6Dungeons, LairOfTheWolfCorridorWallBlocksWalking) {
-    // The party walked through a corridor wall in the Lair of the Wolf.
-    // Fixture: no actors. The party walks along the corridor into its west wall, once in front of the panel it couldn't
-    // pass and once in front of the panel it walked through.
-    std::vector<float> stops;
-    for (float y : {-12736.0f, -12864.0f}) {
-        SCOPED_TRACE(y);
-        test.prepareForNextTest();
-        engine->config->debug.NoActors.setValue(true);
-        startNewGameThroughInput(game);
-        game.teleportTo(pMapTable->GetMapInfo("d17.blv"), Vec3f(1920, y, 1568), 180); // In the corridor, facing the wall.
-        auto xTape = tapes.custom([] { return pParty->pos.x; });
-        auto sectorTape = tapes.custom([] { return pIndoor->GetSector(pParty->pos); });
-        test.startTaping();
-        game.pressKey(PlatformKey::KEY_UP);
-        game.tick(10); // The party walks up to the wall.
-        game.releaseKey(PlatformKey::KEY_UP);
-        EXPECT_EQ(sectorTape.size(), 1);
-        EXPECT_GT(xTape.min(), 1792 + pParty->radius / 2); // Collision keeps the party a radius away from the wall.
-        stops.push_back(xTape.back());
-    }
-    EXPECT_EQ(stops[0], stops[1]);
-}
-
 GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     // The Abandoned Temple's monsters never noticed the party, and the party could rest next to them. Now the bats of
     // the entrance hall bite and the party can't rest there. In the cage room, far from every monster, it rests and

@@ -307,7 +307,7 @@ GAME_TEST(MM6Loot, GreatWyrmDropsMM6Artifact) {
 
     EXPECT_EQ(merlinTape, tape(false, true));
     EXPECT_EQ(generatedTape, tape(0, 1));
-    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_D_GOLD_AND_AN_ITEM_S, 1139, pItemTable->items[merlin].unidentifiedName));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_D_GOLD_AND_AN_ITEM_S, 1134, pItemTable->items[merlin].unidentifiedName));
 }
 
 GAME_TEST(MM6Loot, OracleTreasureIsMM6Item) {

@@ -67,6 +67,8 @@
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 std::vector<Chest> vChests;
 
 namespace {
@@ -656,15 +658,17 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     if (engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixChestPacking.value() && !chest.Initialized() && !rerollOnly) {
         const auto original = planChestPlacement(chest.inventory, order, cells);
         if (std::ranges::contains(original, false)) {
-            std::ranges::stable_sort(order, std::greater(), [&](int index) {
-                InventoryConstEntry entry = chest.inventory.entry(index);
-                return std::pair(isChestQuestItem(entry->itemId), entry->isGold() ? entry->goldAmount : entry->GetValue());
-            });
+            if (!acceptanceRed("chest-value")) {
+                std::ranges::stable_sort(order, std::greater(), [&](int index) {
+                    InventoryConstEntry entry = chest.inventory.entry(index);
+                    return std::pair(isChestQuestItem(entry->itemId), entry->isGold() ? entry->goldAmount : entry->GetValue());
+                });
+            }
             std::iota(compactCells.begin(), compactCells.end(), 0);
             const auto compactOrder = std::span(compactCells).first(uChestArea);
             const auto sorted = planChestPlacement(chest.inventory, order, cells);
             const auto packed = planChestPlacement(chest.inventory, order, compactOrder);
-            if (sorted < packed)
+            if (sorted < packed && !acceptanceRed("chest-compact"))
                 placementCells = compactOrder;
         }
     }
@@ -715,7 +719,7 @@ static bool putHeldItemIntoMM8Chest(Chest *chest) {
         return false; // 0x41FB4D looks for an empty record among the first width x height only, and says nothing.
 
     const Sizei footprint = pParty->pPickedItem.inventorySize();
-    const bool vertical = engine->config->gameplay.FixChestVerticalPlacement.value();
+    const bool vertical = engine->config->gameplay.FixChestVerticalPlacement.value() && !acceptanceRed("chest-column");
     for (int cell = 0; cell < cells; ++cell) {
         const Pointi position = vertical ? Pointi(cell / size.h, cell % size.h) : Pointi(cell % size.w, cell / size.w);
         if (chest->inventory.canAdd(position, footprint)) {

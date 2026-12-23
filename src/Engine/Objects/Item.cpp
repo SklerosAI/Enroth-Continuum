@@ -29,6 +29,8 @@
 #include "Utility/MapAccess.h"
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 Item *ptr_50C9A4_ItemToEnchant;
 
 ItemTable *pItemTable;  // 005D29E0
@@ -299,7 +301,7 @@ bool Item::GenerateArtifact() {
         std::vector<int> available;
         for (int i = 0; i < 43; ++i) {
             const ItemId candidate = static_cast<ItemId>(500 + i);
-            if (engine->config->gameplay.FixPersistentArtifactLoot.value() && isPreplacedRandomArtifact(GameTitle::MM8, candidate))
+            if (engine->config->gameplay.FixPersistentArtifactLoot.value() && isPreplacedRandomArtifact(GameTitle::MM8, candidate) && !acceptanceRed("mm8-reserve"))
                 continue;
             if (!mm8::artifactUnavailable(candidate, pParty->mm8GeneratedArtifacts, pParty->mm8ArtifactCollection, collectionMode))
                 available.push_back(i);

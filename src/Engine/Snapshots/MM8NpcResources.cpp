@@ -10,6 +10,8 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
+#include "Utility/AcceptanceRed.h"
+
 MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses) {
     if (title != GameTitle::MM8)
         throw Exception("MM8 NPC house bindings require the selected MM8 house provider");
@@ -27,7 +29,7 @@ MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGr
         throw Exception("MM8 NPC definitions require the selected native greeting, topic and news tables");
     auto result = makeMM8NpcHouseDomains(title, houses);
     for (size_t id = 1; id < greetings.size(); ++id) // Zero is NULL, supplied separately by makeMM8NpcContext.
-        if (!greetings[id].pGreeting1.empty() || !greetings[id].pGreeting2.empty() || (includeSilentGreetings && greetings[id].authored))
+        if (!greetings[id].pGreeting1.empty() || !greetings[id].pGreeting2.empty() || (includeSilentGreetings && greetings[id].authored && !acceptanceRed("silent-greeting")))
             result.greetings.push_back(static_cast<int>(id));
     for (size_t id = 1; id < topics.size(); ++id)
         if (!topics[id].pTopic.empty())

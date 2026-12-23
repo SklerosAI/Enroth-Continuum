@@ -22,6 +22,8 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Utility/AcceptanceRed.h"
+
 GUIWindow_Book::~GUIWindow_Book() {
     pAudioPlayer->playUISound(INTERFACE_SOUND_CLOSE_BOOK);
 
@@ -84,10 +86,12 @@ void GUIWindow_Book::initializeMM8BookTabs() {
 void GUIWindow_Book::drawMM8BookTabs() {
     if (_mm8BookTabImages.front().empty() || !engine->config->gameplay.FixMM8BookTabs.value())
         return;
-    const int64_t frame = std::max<int64_t>(0, animTimer->time().realtimeMilliseconds() - _mm8BookTabsStartedAtMs) / 100;
-    for (size_t tab = 0; tab < mm8BookTabs.size(); ++tab) {
-        const auto &images = _mm8BookTabImages[tab];
-        render->DrawQuad2D(images[frame % images.size()], mm8BookTabs[tab].position);
+    if (!acceptanceRed("b31", true)) {
+        const int64_t frame = std::max<int64_t>(0, animTimer->time().realtimeMilliseconds() - _mm8BookTabsStartedAtMs) / 100;
+        for (size_t tab = 0; tab < mm8BookTabs.size(); ++tab) {
+            const auto &images = _mm8BookTabImages[tab];
+            render->DrawQuad2D(images[frame % images.size()], mm8BookTabs[tab].position);
+        }
     }
 }
 

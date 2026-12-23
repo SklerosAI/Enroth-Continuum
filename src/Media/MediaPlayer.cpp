@@ -47,6 +47,8 @@ extern "C" {
 
 #include "GUI/GUIWindow.h"
 
+#include "Utility/AcceptanceRed.h"
+
 using namespace std::chrono_literals; // NOLINT
 
 OpenALSoundProvider *provider = nullptr;
@@ -427,7 +429,7 @@ class Movie : public IMovie {
             return Blob::share(video.last_frame);
         }
         last_resampled_frame_num++;
-        if (last_resampled_frame_num == video.stream->duration) {
+        if ((acceptanceRed("single-frame") ? last_resampled_frame_num + 1 == video.stream->duration : last_resampled_frame_num == video.stream->duration)) {
             if (looping) {
                 video.reset();
                 audio.reset();

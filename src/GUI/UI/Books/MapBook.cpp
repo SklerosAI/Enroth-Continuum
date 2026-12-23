@@ -39,6 +39,8 @@
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y);
 
 GraphicsImage *ui_book_map_background = nullptr;
@@ -361,7 +363,7 @@ void GUIWindow_MapBook::showWorldMap(bool show) {
 void GUIWindow_MapBook::drawWorldMap() {
     const WorldMapPage &page = worldMapPage();
     const GameTitle title = engine->gameTitle();
-    const bool framed = title == GameTitle::MM8 && engine->config->gameplay.FixMM8WorldMapFrame.value();
+    const bool framed = title == GameTitle::MM8 && engine->config->gameplay.FixMM8WorldMapFrame.value() && !acceptanceRed("map-fit");
     GraphicsImage *background = assets->getIcon(page.background);
     const Sizei mapSize = background->size();
     const Recti canvas = framed ? mm8WorldMapCanvas : Recti(page.position, mapSize);
@@ -381,7 +383,7 @@ void GUIWindow_MapBook::drawWorldMap() {
         const Recti town(position, icon->size());
         render->DrawQuad2D(icon, Recti(Pointi(), town.size()), Recti(project(town.topLeft()), project(town.bottomRight())));
     }
-    if (framed) {
+    if (framed && !acceptanceRed("mapframe", true)) {
         GraphicsImage *frame = assets->getIcon("wormap");
         render->DrawQuad2D(frame, Recti(Pointi(), frame->size()), mm8WorldMapFrame);
     }
@@ -397,7 +399,7 @@ void GUIWindow_MapBook::drawWorldMap() {
         drawExitButton();
         render->DrawQuad2D(ui_book_button7_off, pViewport.topLeft() + kMM7WorldMapTabOff);
     }
-    if (_worldMapMarker)
+    if (_worldMapMarker && !acceptanceRed("map-marker"))
         render->DrawQuad2D(game_ui_minimap_dirs[partyArrowOctant()], project(_worldMapMarker->position) - Pointi(3, 3), colorTable.Red);
 
     if (engine->_currentLoadedMapId == MAP_INVALID)
@@ -745,7 +747,7 @@ std::string GetMapBookHintText(int mouse_x, int mouse_y) {
 
     unsigned int pX = mouse_x;
     unsigned int pY = mouse_y;
-    const Pointi mapCenter = engine->gameTitle() == GameTitle::MM8 ? mm8NoteCanvas.center() : Pointi(229, 181); // MM8-Rel.exe 0x44231C.
+    const Pointi mapCenter = engine->gameTitle() == GameTitle::MM8 ? (acceptanceRed("book-hint") ? Pointi(229, 181) : mm8NoteCanvas.center()) : Pointi(229, 181); // MM8-Rel.exe 0x44231C.
 
     double v0 = 1.0 / (float)((signed int)viewparams->uMapBookMapZoom * 0.000015258789);
 

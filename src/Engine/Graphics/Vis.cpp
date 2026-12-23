@@ -23,6 +23,8 @@
 
 #include "Utility/Math/TrigLut.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static Vis_SelectionList Vis_static_sub_4C1944_stru_F8BDE8;
 
 Vis_SelectionFilter vis_anything_filter = {
@@ -113,9 +115,10 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
         return nullptr;
 
     Vis_ObjectInfo *nearest = SelectedPointersList.object_pointers[0];
-    if (nearest != target && engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSpaceWallCandidates.value())
-        return nullptr;
-
+    if (!acceptanceRed("b40")) {
+        if (nearest != target && engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSpaceWallCandidates.value())
+            return nullptr;
+    }
     if (engine->gameTitle() == GameTitle::MM6 && nearest != target) {
         const int center = pViewport.x + (pViewport.w - 1) / 2;
         float left = center + 50, right = center - 50;
@@ -162,7 +165,7 @@ bool Vis::IsPolygonOccludedByBillboard(RenderVertexSoft *vertices,
     int v13 = -1;
     // v5 = 0;
 
-    const bool ignoreDecorations = fixDecorationInteractionObstruction();
+    const bool ignoreDecorations = fixDecorationInteractionObstruction() && !acceptanceRed("foliage-space");
     for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i) {
         RenderBillboardD3D *billboard = render->pSortedBillboardRenderListD3D[i];
         if (ignoreDecorations && billboard->sParentBillboardID != -1 &&
@@ -861,6 +864,20 @@ bool Vis::isFacePartOfSelection(BLVFace *bvlFace, Vis_SelectionFilter *filter) {
 
 //----- (004C091D) --------------------------------------------------------
 bool Vis::DoesRayIntersectBillboard(float fDepth, unsigned int uD3DBillboardIdx) {
+    if (acceptanceRed("ridge") && uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+        int parent = render->pSortedBillboardRenderListD3D[uD3DBillboardIdx]->sParentBillboardID;
+        if (parent != -1 && pBillboardRenderList[parent].object_pid.type() == OBJECT_Sprite) {
+            const Vec3f camera(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
+            const Vec3f target = pBillboardRenderList[parent].worldPos + Vec3f(0, 0, 16);
+            const Vec3f segment = target - camera;
+            const float length = segment.length();
+            for (float step = 16; step < length - 16; step += 16) {
+                const Vec3f point = camera + segment * (step / length);
+                if (pOutdoor->pTerrain.heightByPos(point) > point.z)
+                    return false;
+            }
+        }
+    }
     // Too deep so never hit anyway
     if (render->pSortedBillboardRenderListD3D[uD3DBillboardIdx]->view_space_z > fDepth)
         return false;

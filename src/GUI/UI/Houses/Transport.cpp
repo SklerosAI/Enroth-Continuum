@@ -33,6 +33,8 @@
 
 #include "Utility/IndexedArray.h"
 
+#include "Utility/AcceptanceRed.h"
+
 struct TransportInfo {
     MapId uMapInfoID;
     std::array<unsigned char, 7> pSchedule;
@@ -246,7 +248,7 @@ void GUIWindow_Transport::transportDialogue() {
         if (engine->gameTitle() == GameTitle::MM8) {
             const int64_t originalDelay = isBoat(houseId()) ? 2500 : 1500;
             int64_t delay = originalDelay;
-            if (engine->config->gameplay.FixTravelSpeechDelay.value()) {
+            if (engine->config->gameplay.FixTravelSpeechDelay.value() && !acceptanceRed("travel-delay")) {
                 const int64_t farewell = houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
                 if (farewell > 0)
                     delay = std::min(farewell, originalDelay + 500);

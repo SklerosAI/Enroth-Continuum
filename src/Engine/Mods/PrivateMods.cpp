@@ -14,6 +14,8 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/System/Fs.h"
 
+#include "Utility/AcceptanceRed.h"
+
 namespace mm7::mods {
 namespace {
 
@@ -274,7 +276,7 @@ bool storageEnabled(GameTitle title, const char *flag) {
 }
 
 bool storageEnabled(GameTitle title) {
-    return storageEnabled(title, std::getenv("ENROTH_MM8_STORAGE"));
+    return storageEnabled(title, std::getenv(acceptanceRed("mod-storage") ? "ENROTH_MM8_ALL_ARTIFACTS" : "ENROTH_MM8_STORAGE"));
 }
 
 bool dragoonClassEnabled(GameTitle title, const char *flag) {
@@ -325,6 +327,6 @@ bool chestRerollEnabled(GameTitle title, const char *flag) {
     return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
 }
 bool chestRerollEnabled(GameTitle title) {
-    return chestRerollEnabled(title, std::getenv("ENROTH_MM8_CHEST_REROLL")) || monsterLootRerollEnabled(title);
+    return chestRerollEnabled(title, std::getenv("ENROTH_MM8_CHEST_REROLL")) || (!acceptanceRed("mod-reroll") && monsterLootRerollEnabled(title));
 }
 } // namespace mm8::mods

@@ -38,6 +38,8 @@
 #include "OpenALAudioDataSource.h"
 #include "OpenALSoundProvider.h"
 
+#include "Utility/AcceptanceRed.h"
+
 std::unique_ptr<AudioPlayer> pAudioPlayer;
 
 static constexpr std::array<float, 10> pSoundVolumeLevels = {{
@@ -117,7 +119,7 @@ void AudioPlayer::MusicResume() {
     if (!pCurrentMusicTrack) {
         return;
     }
-    if (engine->config->gameplay.FixMutedMusicResume.value() && uMusicVolume == 0.0f)
+    if (engine->config->gameplay.FixMutedMusicResume.value() && !acceptanceRed("muted-music") && uMusicVolume == 0.0f)
         return;
 
     _musicPaused = false;
@@ -234,7 +236,7 @@ void AudioPlayer::playUISound(InterfaceSound sound) {
 void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
     if (!bPlayerReady)
         return;
-    if (engine->gameTitle() == GameTitle::MM8)
+    if (engine->gameTitle() == GameTitle::MM8 && !acceptanceRed("key-chime"))
         eSoundID = mm8::nativeSharedSound(eSoundID); // No MM8 table names these MM7 numbers, only shared code plays them.
 
     //logger->Info("AudioPlayer: trying to load sound id {}", eSoundID);

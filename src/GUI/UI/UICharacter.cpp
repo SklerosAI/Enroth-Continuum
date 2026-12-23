@@ -69,6 +69,8 @@
 #include "Utility/Exception.h"
 #include "Utility/MapAccess.h"
 
+#include "Utility/AcceptanceRed.h"
+
 void CharacterUI_LoadPaperdollTextures();
 
 static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage *item_texture = nullptr, bool doZDraw = false);
@@ -2020,7 +2022,7 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
         CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
     render->ResetUIClipRect();
 
-    const bool highlightUnidentified = Cover_Strip || (engine->config->gameplay.FixRightClickInventoryTint.value() && isHoldingMouseRightButton());
+    const bool highlightUnidentified = Cover_Strip || (engine->config->gameplay.FixRightClickInventoryTint.value() && !acceptanceRed("right-tint", true) && isHoldingMouseRightButton());
     for (InventoryEntry entry : player->inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;
@@ -2618,7 +2620,7 @@ static bool admitRegisteredPaperdollChange(ItemSlot target, ItemSlot displaced =
 
 //----- (00468F8A) --------------------------------------------------------
 void OnPaperdollLeftClick() {
-    if (engine->gameTitle() == GameTitle::MM8 && !mm8PaperdollViewport.contains(mouse->position()))
+    if (engine->gameTitle() == GameTitle::MM8 && (!mm8PaperdollViewport.contains(mouse->position()) || (acceptanceRed("book-edge") && mouse->position().x < 476)))
         return;
     int mousex = mouse->position().x;
     int mousey = mouse->position().y;

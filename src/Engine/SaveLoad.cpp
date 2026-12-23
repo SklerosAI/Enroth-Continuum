@@ -60,6 +60,8 @@
 #include "Library/Logger/Logger.h"
 #include "Library/LodFormats/LodFormats.h"
 
+#include "Utility/AcceptanceRed.h"
+
 std::unordered_map<std::string, Blob> pMapDeltas;
 
 namespace {
@@ -347,6 +349,10 @@ std::pair<std::string, Blob> encodeCurrentMapDelta(Time visitTime) {
 }
 
 void parkCurrentMap() {
+    if (acceptanceRed("park-shoals") && engine->gameTitle() == GameTitle::MM8 && pMapTable->pInfos[engine->_currentLoadedMapId].fileName == "out15.odm") {
+        pMapDeltas.erase("out15.ddm");
+        return;
+    }
     const Time visitTime = pParty->GetPlayingTime();
     auto [deltaName, deltaBlob] = encodeCurrentMapDelta(visitTime);
     pMapDeltas.insert_or_assign(std::move(deltaName), std::move(deltaBlob));
@@ -624,7 +630,8 @@ void quickSaveGame() {
         }
         auto &index = engine->config->gameplay.QuickSavesCount;
         const int previous = index.value();
-        index.cycleIncrement();
+        if (!acceptanceRed("quick-rotate"))
+            index.cycleIncrement();
         const std::string &label = quickSaveDisplayName();
         const std::string &title = label.size() <= 19 && !label.contains('\0') ? label : localization->str(LSTR_QUICKSAVE);
         if (!mm8::saveSession(getCurrentQuickSave(), title, mm8::SessionSaveBoundary::QuickInput)) {
@@ -695,7 +702,7 @@ std::string getCurrentQuickSave() {
 }
 
 const std::string &quickSaveDisplayName() {
-    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8LocalizedQuicksaveName.value() &&
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8LocalizedQuicksaveName.value() && !acceptanceRed("quicksave-label") &&
         !localization->str(LSTR_MM8_QUICKSAVE).empty())
         return localization->str(LSTR_MM8_QUICKSAVE);
     return localization->str(LSTR_QUICKSAVE);

@@ -92,6 +92,8 @@
 
 #include "Library/Logger/Logger.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const EvtInstruction> instructions,
                                      const EvtInstruction &reward) {
     if (engine->gameTitle() != GameTitle::MM7 || context.source != EVT_SOURCE_GLOBAL ||
@@ -1409,6 +1411,14 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         case EVENT_Compare:
+            if (acceptanceRed("alliance") && engine->gameTitle() == GameTitle::MM8 && _context.source == EVT_SOURCE_MAP && _context.eventId == 201 &&
+                ir.data.variable_descr.type == VAR_QBits_QuestsDone) {
+                const std::string &map = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+                const int bit = ir.data.variable_descr.value;
+                if ((map == "d22.blv" && ir.step == 0 && bit == 19) ||
+                    (map == "d19.blv" && ((ir.step == 0 && bit == 27) || (ir.step == 2 && bit == 20))))
+                    return {EVT_FLOW_NEXT};
+            }
             if (isOriginalTidewaterMapEvent(_context, _events) && ir.step == 0) {
                 int chestId = -1;
                 if (engine->_persistentVariables.mapVars[tidewaterMapVariable] >= 1) {
@@ -2001,14 +2011,17 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_OnMapReload:
         case EVENT_OnLongTimer:
         case EVENT_OnMapLeave:
-            if (engine->gameTitle() == GameTitle::MM8)
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (acceptanceRed("evt02"))
+                    return {EVT_FLOW_STOP};
                 break;
-            if (engine->config->gameplay.FixEventTriggerHeaders.value())
+            }
+            if (engine->config->gameplay.FixEventTriggerHeaders.value() && !acceptanceRed("b44"))
                 break;
             return {EVT_FLOW_STOP};
         case EVENT_ToggleIndoorLight:
             if (engine->gameTitle() == GameTitle::MM8) {
-                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR && !acceptanceRed("b34-dispatch"))
                     mm8ToggleIndoorLightGroup(pIndoor->lights, ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
                 break;
             }
@@ -2676,11 +2689,11 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
         if (pParty->pCharacters.empty())
             throw Exception("Evt script cannot select a random member from an empty party");
         const bool fixedMM8 = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RandomEventTargets.value();
-        if (fixedMM8 && pParty->pCharacters.front().CanAct()) {
+        if (fixedMM8 && pParty->pCharacters.front().CanAct() && !acceptanceRed("b48-mm8")) {
             co_yield pParty->pCharacters.front();
             co_return;
         }
-        if (fixedMM8 || (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixMM6RandomEventTargets.value())) {
+        if (fixedMM8 || (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixMM6RandomEventTargets.value() && !acceptanceRed("b48-mm6"))) {
             std::vector<Character *> able;
             for (Character &member : pParty->pCharacters)
                 if (member.CanAct())

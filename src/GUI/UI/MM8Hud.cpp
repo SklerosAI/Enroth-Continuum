@@ -40,6 +40,8 @@
 
 #include "Utility/Math/TrigLut.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static int mm8LevitateIcon = -1;
 
 static bool fullScreenMM8Window() {
@@ -331,7 +333,7 @@ void drawMM8Hud() {
     drawImage(mm8HudBaseBar);
     if (!characterScreen) {
         if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION) {
-            const bool centered = engine->config->gameplay.FixMM8MinimapCentering.value();
+            const bool centered = engine->config->gameplay.FixMM8MinimapCentering.value() && !acceptanceRed("minimap-draw");
             GameUI_DrawMinimap(mm8HudMinimapDrawRect(centered), viewparams->uMinimapZoom);
         }
         render->SetUIClipRect(mm8HudCompassClipRect);

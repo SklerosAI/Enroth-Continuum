@@ -49,6 +49,8 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+#include "Utility/AcceptanceRed.h"
+
 struct MapTimer {
     Duration interval;
     Duration timeInsideDay;
@@ -926,6 +928,8 @@ void onMapLoad() {
             } else if (ir.opcode == EVENT_OnTimer || ir.opcode == EVENT_OnLongTimer) {
                 registerFixedMM8PeriodicTimer(trigger, ir);
             } else {
+                if (acceptanceRed("b34-reload") && trigger.eventId == 2 && pMapTable->pInfos[engine->_currentLoadedMapId].fileName == "d05.blv")
+                    continue;
                 runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId, Pid(), /* duringMapLoad = */ true), trigger.eventStep + 1);
             }
             if (epoch != mm8TimerMapEpoch)

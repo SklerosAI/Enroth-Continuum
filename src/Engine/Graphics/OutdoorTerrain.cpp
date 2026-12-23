@@ -9,6 +9,8 @@
 #include "Outdoor.h"
 #include "Engine/Data/TileEnumFunctions.h"
 
+#include "Utility/AcceptanceRed.h"
+
 OutdoorTerrain::OutdoorTerrain() {
     // Map is 127x127 squares.
     _heightMap = Image<uint8_t>::solid(0, 128, 128);
@@ -81,8 +83,8 @@ float OutdoorTerrain::heightByPos(const Vec3f &pos) const {
         }
 
         // A position rounded to the triangle's edge can span the full tile width.
-        assert(lpos >= 0 && lpos <= 512);
-        assert(rpos >= 0 && rpos <= 512);
+        assert(lpos >= 0 && (acceptanceRed("terrain-end") ? (lpos < 512) : lpos <= 512));
+        assert(rpos >= 0 && (acceptanceRed("terrain-end") ? (rpos < 512) : rpos <= 512));
 
         return originz + rpos * (rz - originz) / 512 + lpos * (lz - originz) / 512;
     } else {

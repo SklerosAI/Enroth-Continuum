@@ -18,6 +18,8 @@
 
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static constexpr int mm8PartySize = 5;
 
 bool mm8IsInteractiveDecoration(DecorationId id) {
@@ -94,7 +96,7 @@ void mm8ToggleIndoorLightGroup(std::span<BLVLight> lights, int group, bool enabl
     if (group < 0)
         return;
     for (BLVLight &light : lights) {
-        if (light.group != group)
+        if (!acceptanceRed("b34-group") && light.group != group)
             continue;
         if (enable) {
             light.uAtributes &= ~8;

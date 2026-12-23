@@ -16,6 +16,8 @@
 #include "Utility/String/Ascii.h"
 #include "Utility/Unaligned.h"
 
+#include "Utility/AcceptanceRed.h"
+
 // MM8-Rel.exe's save routine writes these fixed byte counts. Their payload meanings are not inferred here.
 static constexpr std::array<std::pair<std::string_view, size_t>, 7> requiredEntries = {{
     {"header.bin", 100}, {"party.bin", 598132}, {"clock.bin", 40}, {"overlay.bin", 1008},
@@ -139,7 +141,8 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         const auto &entry = _entries[i];
         if (!replacement && ascii::toLower(entry.name) == key)
             continue;
-        auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + _directoryPositions[i] * sizeof(LodEntry_MM6));
+        const size_t directoryPosition = acceptanceRed("original-directory") ? i : _directoryPositions[i];
+        auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + directoryPosition * sizeof(LodEntry_MM6));
         Blob payload = replacement && ascii::toLower(entry.name) == key ? Blob::share(*replacement) : _archive.subBlob(entry.offset, entry.size);
         record.dataSize = checkedWireSize(payload.size());
         plan.push_back({record, std::move(payload), i});
@@ -163,7 +166,7 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         if (_entries[i].size)
             physicalOrder.push_back(i);
     std::ranges::sort(physicalOrder, [&](size_t a, size_t b) { return _entries[a].offset < _entries[b].offset; });
-    size_t cursor = root.dataOffset + static_cast<size_t>(root.numItems) * sizeof(LodEntry_MM6);
+    size_t cursor = root.dataOffset + (acceptanceRed("original-directory") ? _entries.size() * sizeof(LodEntry_MM6) : static_cast<size_t>(root.numItems) * sizeof(LodEntry_MM6));
     for (size_t i : physicalOrder) {
         const auto &original = _entries[i];
         appendBytes(&bytes, _archive.str().substr(cursor, original.offset - cursor));
@@ -229,7 +232,7 @@ void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
             throw Exception("MM8 save envelope has an invalid entry at directory position {}", i);
         if (!names.insert(ascii::toLower(name)).second) {
             // The original game appends a second header.bin stub that holds only the map name. The sorted first one is the header.
-            if (ascii::toLower(name) != "header.bin" || std::exchange(nativeHeaderStubSeen, true))
+            if (acceptanceRed("original-header") || ascii::toLower(name) != "header.bin" || std::exchange(nativeHeaderStubSeen, true))
                 throw Exception("MM8 save envelope has duplicate entry '{}'", name);
             continue;
         }

@@ -48,6 +48,8 @@
 
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static std::function<void()> restorePreEventCheckpoint;
 static std::function<void()> restoreCompletionCheckpoint;
 
@@ -105,7 +107,7 @@ mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources
         engine->config->debug.NoActors.value() || engine->config->debug.NoDecorations.value())
         throw Exception("MM8 restore requires matching live resources without destructive debug filters");
     auto staged = std::make_unique<State>(bytes, resources, slotName);
-    if (engine->config->gameplay.FixMM8TrollPlateArmor.value())
+    if (engine->config->gameplay.FixMM8TrollPlateArmor.value() && !acceptanceRed("b55-restore"))
         moveTrollPlateToBackpacks(*staged->party, staged->inventory);
     validateMM8AppearanceParty(*staged->party, resources);
     if (application->component<EngineRandomComponent>()->type() != staged->session.rng().type)
@@ -188,7 +190,8 @@ void mm8::SessionRestore::restoreBeforeEvents() {
     if (!_state->worldBuilt || !gameTimer->isPaused())
         throw Exception("MM8 restore cannot run callbacks before its paused world is complete");
     restoreMM8DateSchedule(_state->session.dates());
-    application->component<EngineRandomComponent>()->restoreGameplayState(_state->session.rng());
+    if (!acceptanceRed("original-rng"))
+        application->component<EngineRandomComponent>()->restoreGameplayState(_state->session.rng());
     if (restorePreEventCheckpoint)
         restorePreEventCheckpoint();
 }

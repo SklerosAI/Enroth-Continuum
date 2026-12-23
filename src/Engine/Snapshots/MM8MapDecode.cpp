@@ -20,6 +20,8 @@
 #include "Utility/Streams/MemoryInputStream.h"
 #include "Utility/Unaligned.h"
 
+#include "Utility/AcceptanceRed.h"
+
 class MM8MapCursor {
  public:
     explicit MM8MapCursor(const Blob &blob) : _bytes(blob.str()) {}
@@ -203,7 +205,8 @@ static Blob repairOriginalGroundItemPids(const Blob &bytes, size_t spriteCountOf
                 continue;
             if (repaired.empty())
                 repaired = bytes.str();
-            writeUnaligned(uint32_t{}, repaired.data() + offset + pidOffset);
+            if (!acceptanceRed("original-pid"))
+                writeUnaligned(uint32_t{}, repaired.data() + offset + pidOffset);
         }
     }
     return Blob::fromString(std::move(repaired)).withDisplayPath(bytes.displayPath());

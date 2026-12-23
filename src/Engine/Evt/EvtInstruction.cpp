@@ -24,6 +24,8 @@
 #include "EvtEnumFunctions.h"
 #include "MM8EvtDialect.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static std::string getVariableSetStr(EvtVariable type, int value) {
     if (type >= VAR_MapPersistentVariable_0 && type <= VAR_MapPersistentVariable_74) {
         return fmt::format("MapVars[{}], {}", std::to_underlying(type) - std::to_underlying(VAR_MapPersistentVariable_0), value);
@@ -948,8 +950,13 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         if (mm8 && variable == VAR_Class) {
             if (raw >= 16)
                 throw Exception("MM8 evt class {} is outside its native class range", raw);
-            return std::to_underlying(*::mm8::engineClass(raw));
+            const Class target = *::mm8::engineClass(raw);
+            if (acceptanceRed("promotion-catalog") && (ir.opcode == EVENT_Add || ir.opcode == EVENT_Set) && target == CLASS_MM8_WAR_TROLL)
+                return std::to_underlying(CLASS_MM8_TROLL);
+            return std::to_underlying(target);
         }
+        if (acceptanceRed("quest-catalog") && mm8 && ir.opcode == EVENT_Subtract && variable == VAR_QBits_QuestsDone && raw == 166)
+            return 165;
         return raw;
     };
     const auto requireMM8 = [&] {
@@ -1262,6 +1269,8 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_SetActorGroup:  // TODO(yoctozepto): not present in used MM7 data
         case EVENT_ChangeGroup:  // TODO(yoctozepto): not present in used MM7 data
         case EVENT_ChangeGroupAlly:  // TODO(yoctozepto): not present in used MM7 data
+            if (acceptanceRed("group-opcode"))
+                break;
             throw Exception("Unsupported evt opcode {}", std::to_underlying(ir.opcode));
         case EVENT_NPCSetItem:
         case EVENT_SetActorItem:
@@ -1321,6 +1330,8 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_CharacterAnimation:
             requireSize(7);
             ir.who = readTarget();
+            if (acceptanceRed("evt01") && mm8 && ir.who == CHOOSE_ACTIVE)
+                ir.who = CHOOSE_PLAYER1;
             ir.data.speech_id = static_cast<SpeechId>(fromStream<uint8_t>(stream));
             break;
         case EVENT_OnDateTimer:
@@ -1387,7 +1398,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_RefundChestArtifacts:
-            if (gameTitle != GameTitle::MM6)
+            if (gameTitle != GameTitle::MM6 && !acceptanceRed("refund"))
                 throw Exception("Unknown evt type: {}", static_cast<uint8_t>(ir.opcode));
             requireSize(6);
             ir.data.chest_id = fromStream<uint8_t>(stream);

@@ -25,6 +25,8 @@
 #include "Utility/ScopeGuard.h"
 #include "Utility/String/Format.h"
 
+#include "Utility/AcceptanceRed.h"
+
 namespace mm8 {
 namespace {
 namespace fs = std::filesystem;
@@ -101,7 +103,7 @@ std::optional<fs::path> quarantineMalformedSave(const fs::path &profile, std::st
     return std::nullopt;
 #else
     if (!profile.is_absolute() || fs::canonical(profile) != profile.lexically_normal() ||
-        fileName.size() > 255 || !(fileName.ends_with(".mm8") || fileName.ends_with(".mm8.bak")) ||
+        fileName.size() > 255 || !(fileName.ends_with(".mm8") || fileName.ends_with(".mm8.bak") || (acceptanceRed("original-quarantine") && fileName.ends_with(".dod"))) ||
         fileName.find_first_of("/\\") != std::string_view::npos || fileName.find('\0') != std::string_view::npos)
         return std::nullopt;
     const auto saves = profile / "saves";

@@ -103,6 +103,8 @@
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 OutdoorLocation *pOutdoor = nullptr;
 ODMRenderParams *pODMRenderParams = nullptr;
 
@@ -778,9 +780,10 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
 
 //----- (0047EF60) --------------------------------------------------------
 int OutdoorLocation::UpdateDiscoveredArea(Vec2i gridPos) {
-    for (int i = -10; i < 10; i++) {
+    const int end = engine->gameTitle() == GameTitle::MM8 && acceptanceRed("reveal") ? 11 : 10;
+    for (int i = -10; i < end; i++) {
         int currYpos = gridPos.y + i - 20;
-        for (int j = -10; j < 10; j++) {
+        for (int j = -10; j < end; j++) {
             int currXpos = gridPos.x + j - 20;
             int distanceSquared = i * i + j * j;
             if (distanceSquared <= 100 && currYpos >= 0 && currYpos <= 87 && currXpos >= 0 && currXpos <= 87) {
@@ -1017,7 +1020,7 @@ void OutdoorLocation::PrepareActorsDrawList() {
 
 static float partyTerrainHeight(const Vec3f &pos, bool waterWalk) {
     float height = pOutdoor->pTerrain.heightByPos(pos);
-    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8OutdoorLiquidFloor.value()) {
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8OutdoorLiquidFloor.value() && !acceptanceRed("liquid")) {
         const auto flags = pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pos)).flags;
         height += mm8::outdoorPartyFloorOffset(static_cast<bool>(flags & TILE_WATER),
             static_cast<bool>(flags & TILE_BURN), waterWalk, mm8::partyLevitates());
@@ -1571,7 +1574,7 @@ void ODM_ProcessPartyActions() {
             partyNewPos.z = currentGroundLevel;
             if (partyAtHighSlope) {
                 Vec3f v98 = pOutdoor->pTerrain.normalByPos(partyNewPos);
-                const int slideGravity = engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSteepSlopeClimbing.value() ? 2 : 8;
+                const int slideGravity = engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSteepSlopeClimbing.value() && !acceptanceRed("climb") ? 2 : 8;
                 partyInputSpeed.z -= slideGravity * gameTimer->dt().ticks() * static_cast<int>(GetGravityStrength());
                 float dotp = std::abs(dot(partyInputSpeed, v98));
                 partyInputSpeed += dotp * v98;
@@ -1822,7 +1825,7 @@ void ODM_ProcessPartyActions() {
                     } else if (partyIsWalking) {
                         if (walkDelta >= 2) {
                             if (isModelWalk) {
-                                sound = engine->config->gameplay.FixOutdoorModelWalkSound.value() ? SOUND_WalkWood : SOUND_RunWood;
+                                sound = engine->config->gameplay.FixOutdoorModelWalkSound.value() && !acceptanceRed("footstep") ? SOUND_WalkWood : SOUND_RunWood;
                             } else {
                                 if (engine->gameTitle() == GameTitle::MM6) {
                                     const Pointi grid = worldToGrid(partyOldPosition);
@@ -1967,7 +1970,7 @@ void UpdateActors_ODM() {
             }
         }
 
-        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor && !actor.keepsCorpse()) {
+        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor && (!actor.keepsCorpse() || acceptanceRed("water-corpse"))) {
             actor.aiState = Removed;
             continue;
         }

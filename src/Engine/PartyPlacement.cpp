@@ -20,6 +20,8 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Serialization/Serialization.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point) {
     DecorationId decorationId = pDecorationTable->decorationId(toString(point));
     if (decorationId == DECORATION_NULL)
@@ -86,7 +88,7 @@ static std::optional<PartyPlacement> placementInsideEdge(MapStartPoint point) {
             for (float dy : {-clearance, 0.0f, clearance})
                 open = open && isOpenGround(spot + Vec2f(dx, dy));
         if (open)
-            return PartyPlacement(Vec3f(spot.x, spot.y, pOutdoor->pTerrain.heightByPos(Vec3f(spot.x, spot.y, 0))), yaw, 0, 0);
+            return PartyPlacement(Vec3f(spot.x, spot.y, pOutdoor->pTerrain.heightByPos(Vec3f(spot.x, spot.y, 0))), acceptanceRed("arrival-yaw") ? 0 : yaw, 0, 0);
     }
 }
 

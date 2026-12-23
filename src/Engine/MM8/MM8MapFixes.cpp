@@ -19,6 +19,8 @@
 #include "Utility/Sha256.h"
 #include "Utility/String/Ascii.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static constexpr uint32_t kOwnFaceExtra = 0x80000000; // Set on exactly the faces of these maps that have a face extra of their own.
 static constexpr uint32_t kChestFace = std::to_underlying(FACE_CLICKABLE) | kOwnFaceExtra;
 
@@ -182,6 +184,8 @@ static std::string churchOfEepDeltaFix(std::string_view original) {
 static std::string arenaTorchesFix(std::string_view original) {
     // Decoration 0 is the party start, decorations 1 to 31 are the torch01 wall torches.
     const MapFixBlvLayout blv(original);
+    if (acceptanceRed("arena-art"))
+        return std::string(original);
     std::string result(original);
     for (int decoration = 1; decoration <= 31; ++decoration)
         replaceUnsigned(&result, blv.decorationFlags(decoration), 2, std::to_underlying(LEVEL_DECORATION_INVISIBLE), 0);
@@ -189,6 +193,8 @@ static std::string arenaTorchesFix(std::string_view original) {
 }
 
 static std::string arenaTorchesDeltaFix(std::string_view original) {
+    if (acceptanceRed("arena-art"))
+        return std::string(original);
     std::string result(original);
     for (int decoration = 1; decoration <= 31; ++decoration)
         replaceUnsigned(&result, dlvDecorationFlags(293, decoration), 2, std::to_underlying(LEVEL_DECORATION_INVISIBLE), 0); // d42.blv has 293 faces.

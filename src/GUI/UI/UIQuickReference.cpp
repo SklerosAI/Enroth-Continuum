@@ -25,6 +25,8 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Utility/AcceptanceRed.h"
+
 GraphicsImage *ui_game_quickref_background = nullptr;
 
 GUIWindow_QuickReference::GUIWindow_QuickReference() : GUIWindow(WINDOW_QUICK_REFERENCE, {0, 0}, render->GetRenderDimensions()) {
@@ -84,7 +86,7 @@ std::string GUIWindow_QuickReference::reputationLine() {
         label = GetReputationString(reputation);
         displayedReputation = -static_cast<int64_t>(reputation);
     }
-    if (engine->config->gameplay.FixNumericReputation.value())
+    if (engine->config->gameplay.FixNumericReputation.value() && !acceptanceRed("rep-number"))
         label = fmt::format("{} ({})", label, displayedReputation);
     return fmt::format("{}: {::}{}\f00000", localization->str(LSTR_REPUTATION), color.tag(), label);
 }

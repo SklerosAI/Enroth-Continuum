@@ -22,6 +22,8 @@
 
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 bool allArtifactsModEnabled() {
     switch (engine->gameTitle()) {
     case GameTitle::MM6:
@@ -82,7 +84,8 @@ void collectRefillArtifacts(std::span<const Actor> actors, std::span<const Sprit
         if ((actor.aiState == Dead || actor.aiState == Dying) &&
             ((actor.attributes & ACTOR_CORPSE_LOOT_ROLLED) || actor.mayRollArtifactLoot() ||
              (engine->config->gameplay.FixPersistentArtifactLoot.value() && actor.carriesArtifact()))) {
-            kept->corpses.push_back(actor);
+            if (!acceptanceRed("corpse-refill"))
+                kept->corpses.push_back(actor);
             continue;
         }
         if (!keepMapLoot)

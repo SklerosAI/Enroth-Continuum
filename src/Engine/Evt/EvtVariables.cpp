@@ -44,6 +44,8 @@
 
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 /**
  * MM6 and MM7 log a variable the engine doesn't handle and go on. MM8 refuses it, because its unhandled variables are
  * the ones `mm8EvtVariable` couldn't give an engine meaning.
@@ -145,6 +147,9 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
     }
 
     const bool mm7Rules = !engine || engine->gameTitle() == GameTitle::MM7;
+    if (acceptanceRed("weekday-catalog") && engine && engine->gameTitle() == GameTitle::MM8 && var == VAR_DayOfWeek)
+        return false;
+
     switch (var) {
     case VAR_Sex:
         return isInRange(value, SEX_FIRST, SEX_LAST);

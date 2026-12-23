@@ -38,6 +38,8 @@
 
 #include "Utility/String/Format.h"
 
+#include "Utility/AcceptanceRed.h"
+
 #ifdef __ANDROID__
 
 StackTraceOnCrash::StackTraceOnCrash(void (*)(), StackTraceSymbolLoading) {}
@@ -48,6 +50,7 @@ StackTraceOnCrash::StackTraceOnCrash(void (*)(), StackTraceSymbolLoading) {}
 // inside a handler re-enters it - and one trace is what's actually useful.
 static std::atomic_flag crashHandled = ATOMIC_FLAG_INIT;
 
+static std::atomic<bool> skipAcceptanceCrashAction = false;
 static void (*crashCallback)() = nullptr;
 
 static void runCrashCallback() {
@@ -181,7 +184,8 @@ static std::string traceFromContext(const CONTEXT &crashContext, const void *exc
  */
 static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         char reason[128];
         std::snprintf(reason, sizeof(reason), "exception %#lx at %p",
                       exceptionInfo->ExceptionRecord->ExceptionCode, exceptionInfo->ExceptionRecord->ExceptionAddress);
@@ -197,7 +201,8 @@ static LONG WINAPI onStructuredException(EXCEPTION_POINTERS *exceptionInfo) {
 
 static void onAbort(int signal) {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         printCrashTrace("abort()");
         runCrashCallback();
     }
@@ -206,7 +211,8 @@ static void onAbort(int signal) {
 
 static void onTerminate() {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         printCrashTrace("std::terminate()");
         runCrashCallback();
     }
@@ -215,7 +221,8 @@ static void onTerminate() {
 
 static void __cdecl onPureCall() {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         printCrashTrace("pure virtual function call");
         runCrashCallback();
     }
@@ -225,7 +232,8 @@ static void __cdecl onPureCall() {
 static void __cdecl onInvalidParameter(const wchar_t *expression, const wchar_t *function, const wchar_t *file,
                                        unsigned int line, uintptr_t reserved) {
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         printCrashTrace("invalid parameter passed to a CRT function");
         runCrashCallback();
     }
@@ -497,7 +505,8 @@ static void onSignal(int signal, siginfo_t *info, void *context) {
     // dump. A second thread raising the same signal never gets here, the default handler is back in place,
     // so the kernel kills the process and whatever was printed so far is all there is.
     if (!crashHandled.test_and_set()) {
-        BoundedCrashAction::invokeCurrent();
+        if (!skipAcceptanceCrashAction)
+            BoundedCrashAction::invokeCurrent();
         char reason[128];
         std::snprintf(reason, sizeof(reason), "%s at %p", strsignal(info->si_signo), info->si_addr);
         printCrashHeader(reason);
@@ -546,6 +555,7 @@ static void installHandlers() {
 
 StackTraceOnCrash::StackTraceOnCrash(void (*callback)(), StackTraceSymbolLoading symbolLoading) {
     crashCallback = callback;
+    skipAcceptanceCrashAction = acceptanceRed("fatal");
 
     // Symbols resolve lazily, so the first trace is the one that opens debug info and allocates. Better done
     // here than inside a handler, with the process already broken.

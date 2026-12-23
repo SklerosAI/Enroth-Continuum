@@ -12,6 +12,8 @@
 
 #include "Engine/Graphics/ClippingFunctions.h"
 
+#include "Utility/AcceptanceRed.h"
+
 std::unique_ptr<Camera3D> pCamera3D;
 
 //----- (0043643E) --------------------------------------------------------
@@ -158,7 +160,7 @@ void Camera3D::CreateViewMatrixAndProjectionScale() {
 
 //----- (004374E8) --------------------------------------------------------
 void Camera3D::BuildViewFrustum() {
-    float HalfAngleX = (M_PI / 2.0) - (odm_fov_rad / 2.0);
+    float HalfAngleX = (acceptanceRed("fov") ? M_PI / 4.0 : (M_PI / 2.0) - (odm_fov_rad / 2.0));
     float HalfAngleY = (M_PI / 2.0) - (std::atan((pViewport.h / 2.0) / pCamera3D->ViewPlaneDistPixels));
 
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {

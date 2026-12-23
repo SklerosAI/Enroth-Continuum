@@ -13,6 +13,8 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
+#include "Utility/AcceptanceRed.h"
+
 static constexpr size_t headerSize = 24;
 static constexpr size_t maximumMtText = 64 * 1024;
 static constexpr uint32_t wireVersion = 1;
@@ -73,6 +75,8 @@ void decodeMM8SessionRng(const Blob &src, GameTitle title, GameplayRandomState *
     const uint32_t version = readRngWord(bytes + 4);
     if (version == 0 || readRngWord(bytes + 8) != wireTitle)
         throw Exception("Invalid MM8 gameplay RNG leaf version or title");
+    if (version != wireVersion && acceptanceRed("future-rng"))
+        throw Exception("Invalid MM8 gameplay RNG leaf version");
     if (version != wireVersion)
         throw mm8::SessionCompatibilityError("MM8 save needs a newer gameplay RNG reader");
     const uint32_t type = readRngWord(bytes + 12);

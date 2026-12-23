@@ -28,6 +28,8 @@
 
 #include "Utility/IndexedArray.h"
 
+#include "Utility/AcceptanceRed.h"
+
 void SetStartConditions();
 void SetStartGameData();
 void FillPlayerDeck();
@@ -3011,7 +3013,7 @@ void ArcomageGame::PrepareArcomage() {
 void SetStartConditions() {
     const ArcomageStartConditions *st_cond;
     st_cond = engine->gameTitle() == GameTitle::MM8 ?
-        &mm8::arcomageStartConditions(window_SpeakInHouse->houseId()) :
+        &mm8::arcomageStartConditions((acceptanceRed("arcomage-deal") ? static_cast<HouseId>(mm8::kFirstArcomageTavern) : window_SpeakInHouse->houseId())) :
         &start_conditions[engine->gameTitle() == GameTitle::MM6 ? HOUSE_TAVERN_HARMONDALE : window_SpeakInHouse->houseId()];
 
     // set start conditions

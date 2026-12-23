@@ -23,6 +23,8 @@
 
 #include "Application/GameOver.h"
 
+#include "Utility/AcceptanceRed.h"
+
 GUIWindow_GameOver::GUIWindow_GameOver(UIMessageType releaseEvent) : GUIWindow_GameOver(releaseEvent, &CreateWinnerCertificate) {
     this->sHint = fmt::format(
         "{}\n \n{}\n \n{}",
@@ -145,10 +147,12 @@ bool GUIWindow_MM8GameOver::toggleAndTestFinished() {
 void GUIWindow_MM8GameOver::playEndingMovie() {
     if (!std::exchange(_endingMovieDue, false))
         return;
-    gameTimer->setPaused(true); // The map load that opened the certificate restarted time.
-    pMediaPlayer->PlayFullscreenMovie("wingame"); // MM8-Rel.exe 0x4BFA20 plays it before it draws the certificate.
+    if (!acceptanceRed("ending-pause"))
+        gameTimer->setPaused(true); // The map load that opened the certificate restarted time.
+    if (!acceptanceRed("ending-movie"))
+        pMediaPlayer->PlayFullscreenMovie("wingame"); // MM8-Rel.exe 0x4BFA20 plays it before it draws the certificate.
     current_screen_type = SCREEN_GAMEOVER_WINDOW;
-    _acceptsInputAt = platform->tickCount() + 5000; // The five seconds start when the certificate shows, after the load and the movie.
+    _acceptsInputAt = (acceptanceRed("ending-lock") ? platform->tickCount() : platform->tickCount() + 5000); // The five seconds start when the certificate shows, after the load and the movie.
 }
 
 std::optional<EvtContinuation> GUIWindow_MM8GameOver::takeContinuation() {

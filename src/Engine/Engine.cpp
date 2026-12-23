@@ -141,6 +141,8 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+#include "Utility/AcceptanceRed.h"
+
 /*
 
 static bool b = false;
@@ -370,7 +372,7 @@ void Engine::StackPartyTorchLight() {
             // max is 800 * torchlight
             // min is 800
             int MinTorch = TorchLightDistance;
-            int MaxTorch = TorchLightDistance * pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].power;
+            int MaxTorch = (acceptanceRed("radius") ? TorchLightDistance : TorchLightDistance * pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].power);
 
             int torchLightFlicker = engine->config->graphics.TorchlightFlicker.value();
             if (torchLightFlicker > 0) {
@@ -392,7 +394,7 @@ void Engine::StackPartyTorchLight() {
 
         // TODO(pskelton): move this
         // if outdoors and its day turn off
-        if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && !pWeather->bNight)
+        if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && !pWeather->bNight && !acceptanceRed("daylight"))
             TorchLightDistance = 0;
 
         pParty->TorchLightLastIntensity = TorchLightDistance;
@@ -537,7 +539,7 @@ void Engine::onGameViewportClick() {
         return;
     }
 
-    const bool ignoreScenery = gameTitle() != GameTitle::MM6 && config->gameplay.FixDecorationInteractionObstruction.value();
+    const bool ignoreScenery = gameTitle() != GameTitle::MM6 && config->gameplay.FixDecorationInteractionObstruction.value() && !acceptanceRed("foliage-click");
     const Pointi position = mouse->position();
     auto pidAndDepth = PickMouse(config->gameplay.RangedAttackDepth.value(), position.x, position.y,
                                  ignoreScenery ? &vis_decoration_noevent_filter : &vis_anything_filter, &vis_face_filter);
@@ -1026,7 +1028,8 @@ void Engine::MM7_Initialize() {
 
     pDecorationTable = new DecorationTable;
     deserialize(engine->resources()->eventsData("ddeclist.bin"), pDecorationTable, gameTitle());
-    engine->resources()->addMM8ArenaTorch(pDecorationTable, pSpriteFrameTable);
+    if (!acceptanceRed("arena-provider"))
+        engine->resources()->addMM8ArenaTorch(pDecorationTable, pSpriteFrameTable);
 
     pObjectTable = new ObjectTable;
     deserialize(engine->resources()->eventsData("dobjlist.bin"), pObjectTable, gameTitle());

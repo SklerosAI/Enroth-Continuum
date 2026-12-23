@@ -38,6 +38,8 @@
 #include "Utility/String/Ascii.h"
 #include "Utility/Exception.h"
 
+#include "Utility/AcceptanceRed.h"
+
 std::array<int, 2> saveload_dlg_xs = {{82, 0}};
 std::array<int, 2> saveload_dlg_ys = {{60, 0}};
 std::array<int, 2> saveload_dlg_zs = {{460, 640}};
@@ -108,7 +110,7 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
         // was active when the save was made.
         if (ascii::noCaseEquals(slot.fileName, autosaveFileName)) {
             slot.header.name = localization->str(LSTR_AUTOSAVE);
-        } else if (isCrashAutosaveSlot(slot.fileName)) {
+        } else if (isCrashAutosaveSlot(slot.fileName) && !acceptanceRed("crash-label")) {
             slot.header.name = crashAutosaveTitle();
         } else if (ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix)) {
             slot.header.name = localization->str(LSTR_QUICKSAVE);
@@ -179,7 +181,7 @@ bool GUIWindow_SaveLoad::preselectSlot(std::string_view fileName) {
 }
 
 void GUIWindow_SaveLoad::preselectMM8Slot(const std::optional<std::string> &remembered) {
-    if (engine->config->gameplay.FixMM8RememberSaveSlots.value() && remembered && preselectSlot(*remembered))
+    if (engine->config->gameplay.FixMM8RememberSaveSlots.value() && remembered && !acceptanceRed("remember-slot") && preselectSlot(*remembered))
         return;
     preselectSlot(engine->_lastLoadedSaveFileName);
 }
@@ -424,7 +426,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     current_screen_type = SCREEN_LOADGAME;
     if (engine->gameTitle() == GameTitle::MM8) {
         frameRect = Recti(0, 0, 640, 480);
-        _slots = loadMenuSlots(true);
+        _slots = loadMenuSlots(!acceptanceRed("quarantine"));
         preselectMM8Slot(engine->_mm8SaveMenuSelections.load);
         createMM8Buttons("LoadMenu", "LoadMenu_Load", false);
         return;

@@ -134,6 +134,8 @@
 #include "GameWindowHandler.h"
 #include "GameMenu.h"
 
+#include "Utility/AcceptanceRed.h"
+
 /**
  * Sets the minimap zoom. An outdoor zoom is also stored in the config, an indoor one lasts until the next map load.
  *
@@ -1247,7 +1249,7 @@ void Game::processQueuedMessages() {
                 }
 
                 PartyFlags forbiddenSurface = PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER;
-                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RestOnWater.value())
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RestOnWater.value() && !acceptanceRed("rest"))
                     forbiddenSurface = PARTY_FLAG_AIRBORNE | PARTY_FLAG_WATER_DAMAGE | PARTY_FLAG_BURNING;
 
                 const bool hostile = engine->gameTitle() == GameTitle::MM6 ? mm6::hostileMonstersNearParty() : CheckActors_proximity();
@@ -1358,7 +1360,7 @@ void Game::processQueuedMessages() {
                     continue;
                 Character *character = &pParty->activeCharacter();
                 if (spellbookSelectedSpell == SPELL_NONE || spellbookSelectedSpell == character->uQuickSpell) {
-                    character->uQuickSpell = SPELL_NONE;
+                    character->uQuickSpell = engine->gameTitle() == GameTitle::MM8 && acceptanceRed("quickspell") ? static_cast<SpellId>(-1) : SPELL_NONE;
                     spellbookSelectedSpell = SPELL_NONE;
                     pAudioPlayer->playUISound(INTERFACE_SOUND_FIZZLE);
                     continue;

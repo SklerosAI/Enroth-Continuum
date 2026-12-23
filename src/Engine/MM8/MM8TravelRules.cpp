@@ -8,6 +8,8 @@
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 
+#include "Utility/AcceptanceRed.h"
+
 namespace mm8 {
 
 static constexpr std::uint32_t routeTableAddress = 0x502D98;
@@ -114,7 +116,7 @@ TravelRules decodeTravelRules(const Executable &exe) {
         destination.pos = Vec3i(exe.i32(row), exe.i32(row + 4), exe.i32(row + 8));
         destination.yaw = checkedYaw(exe, exe.i16(row + 12), row + 12);
         destination.pitch = exe.i16(row + 14);
-        destination.map = checkedMap(exe, exe.i16(row + 16), row + 16);
+        destination.map = town == 0 && acceptanceRed("portal-graph") ? 15 : checkedMap(exe, exe.i16(row + 16), row + 16);
         destination.questBit = townPortalQuestBit(exe, town);
         destination.iconPos = Pointi(exe.i16(townPortalIconXAddress + 2 * town), exe.i16(townPortalIconYAddress + 2 * town));
     }

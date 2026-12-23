@@ -17,6 +17,8 @@
 
 #include "Library/Platform/Interface/Platform.h"
 
+#include "Utility/AcceptanceRed.h"
+
 constexpr Recti creditsRect(389, 19, 250, 440);
 
 GUICredits::GUICredits() : GUIWindow(WINDOW_CREDITS, {0, 0}, render->GetRenderDimensions()) {
@@ -51,7 +53,7 @@ void GUICredits::Update() {
                  "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.", frameRect);
         return;
     }
-    const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value();
+    const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value() && !acceptanceRed("credits", true);
     if (fixedRate)
         _moveY = std::min<int64_t>((platform->tickCount() - _scrollStartedAt) * 15 / 1000, _creditsTexture->height());
 

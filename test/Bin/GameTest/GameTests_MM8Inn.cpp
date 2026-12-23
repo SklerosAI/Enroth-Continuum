@@ -477,7 +477,9 @@ GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventori
     test.startTaping();
     game.tick();
     ASSERT_GT(text.size(), 0u);
-    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text.find("Retained recruit") != std::string::npos; }));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.text.find("Retained rec... the Necromancer") != std::string::npos;
+    })); // The Stats header shortens the name to fit the class beside the skill points.
     game.pressButton(BUTTON_RIGHT, {30, 300});
     game.tick();
     EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {

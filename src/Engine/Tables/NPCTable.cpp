@@ -137,6 +137,9 @@ void NPCStats::InitializeNPCData(const Blob &npcData, GameTitle title) {
 }
 
 void NPCStats::InitializeNPCGreets(const Blob &npcGreets, GameTitle title) {
+    for (NPCGreeting &greeting : pNPCGreetings)
+        greeting.authored = false;
+
     // npcgreet.txt table structure: index | greeting 1 (localized) | greeting 2 (localized) |
     //                               notes (not localized, not used) | owner (not localized, not used).
     for (std::string_view line : split(npcGreets.str()).by("\r\n").drop(1).skip("")) {
@@ -145,8 +148,10 @@ void NPCStats::InitializeNPCGreets(const Blob &npcGreets, GameTitle title) {
             continue; // Trailing orphan row with no index column.
 
         int i = fromString<int>(tokens[0]); // File indices are 1-based.
-        pNPCGreetings.at(i).pGreeting1 = unquote(tokens[1]);
-        pNPCGreetings.at(i).pGreeting2 = unquote(tokens[2]);
+        NPCGreeting &greeting = pNPCGreetings.at(i);
+        greeting.pGreeting1 = unquote(tokens[1]);
+        greeting.pGreeting2 = unquote(tokens[2]);
+        greeting.authored = true;
     }
 
     // MM7's Spy-promotion event switches William Lasker to greeting 39, whose shipped text still addresses the

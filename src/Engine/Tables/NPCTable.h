@@ -88,6 +88,7 @@ NpcProfession selectAdditionalNpcProfession(const NPCProfessionChance &chance, G
 struct NPCGreeting {
     std::string pGreeting1;  // at first meet
     std::string pGreeting2;  // at latest meets
+    bool authored = false;
 };
 
 struct NPCStats {

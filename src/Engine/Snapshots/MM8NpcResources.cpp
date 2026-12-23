@@ -21,12 +21,13 @@ MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseDa
 }
 
 MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGreeting> greetings,
-    std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses) {
+    std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses,
+    bool includeSilentGreetings) {
     if (title != GameTitle::MM8 || greetings.size() != 206 || topics.size() != 1000 || news.size() != 300)
         throw Exception("MM8 NPC definitions require the selected native greeting, topic and news tables");
     auto result = makeMM8NpcHouseDomains(title, houses);
     for (size_t id = 1; id < greetings.size(); ++id) // Zero is NULL, supplied separately by makeMM8NpcContext.
-        if (!greetings[id].pGreeting1.empty() || !greetings[id].pGreeting2.empty())
+        if (!greetings[id].pGreeting1.empty() || !greetings[id].pGreeting2.empty() || (includeSilentGreetings && greetings[id].authored))
             result.greetings.push_back(static_cast<int>(id));
     for (size_t id = 1; id < topics.size(); ++id)
         if (!topics[id].pTopic.empty())

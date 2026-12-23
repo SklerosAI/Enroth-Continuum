@@ -13,14 +13,18 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8NpcResources.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Utility/ScopeGuard.h"
 
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8NpcScriptTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
@@ -30,6 +34,10 @@ struct NpcScriptWrite {
     int event = 0;
     EvtInstruction instruction;
 };
+
+static constexpr int guildGreeter = 58;
+static constexpr int silentGreeting = 144;
+static constexpr int guildGreetingFaceEvent = 15;
 
 static bool isNpcWrite(EvtOpcode opcode) {
     return opcode == EVENT_MoveNPC || opcode == EVENT_SetNPCGreeting || opcode == EVENT_SetNPCTopic ||
@@ -126,12 +134,14 @@ GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteNamesSomethingT
             ASSERT_GE(greeting, 0);
             ASSERT_LT(greeting, std::ssize(pNPCStats->pNPCGreetings));
             const NPCGreeting &lines = pNPCStats->pNPCGreetings[greeting];
-            if (greeting == 0)
+            if (greeting == 0) {
                 ++clearedGreetings;
-            else if (!lines.pGreeting1.empty() || !lines.pGreeting2.empty())
+            } else if (!lines.pGreeting1.empty() || !lines.pGreeting2.empty()) {
                 ++spokenGreetings;
-            else
+            } else {
+                EXPECT_TRUE(lines.authored);
                 silentGreetings.push_back(fmt::format("{}:{}", write.file, write.event));
+            }
         } else {
             ASSERT_GE(ir.data.npc_topic_descr.index, 0);
             ASSERT_LT(ir.data.npc_topic_descr.index, 6);
@@ -192,6 +202,7 @@ GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteLandsOnItsNpcOr
         } else {
             EXPECT_EQ(pNPCStats->pGroups[ir.data.npc_groups_descr.groups_id], ir.data.npc_groups_descr.group);
         }
+        EXPECT_NO_THROW((void) captureMM8NewSessionNpcs(engine->_mm8SessionResources->view().npcs, *pNPCStats));
     }
 }
 
@@ -237,4 +248,51 @@ GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNo
     }
     EXPECT_EQ(arrivals, 20);
     EXPECT_GT(departures, 0);
+}
+
+GAME_TEST(MM8NpcScriptDomains, DISABLED_SaveSilentGreeting) {
+    // The guild dialogue assigned a silent greeting that made the next manual save fail.
+    ASSERT_TRUE(engine->config->gameplay.FixMM8SilentNpcGreetingSaves.value());
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(npc_script_test::arriveOn(game, "d19.blv"));
+
+    const std::array roster = {pParty->pCharacters.rosterIdAt(0), size_t{34}};
+    game.runGameRoutine([&] {
+        pParty->pCharacters.setActiveRosterIds(roster);
+        auto &member = pParty->pCharacters[1];
+        member.conditions.resetAll();
+        member.health = member.GetMaxHealth();
+        GameUI_ReloadPlayerPortraits(1, member.uCurrentFace);
+    });
+    auto screens = tapes.screen();
+    auto greeted = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == guildGreeter; });
+    auto silent = tapes.custom([] { return pNPCStats->pNPCData[guildGreeter].greetingIndex == silentGreeting; });
+    test.startTaping();
+    game.tick();
+    useEventFace(game, guildGreetingFaceEvent, [&] { return greeted.back(); });
+    EXPECT_EQ(greeted, tape(false, true));
+    EXPECT_EQ(silent, tape(false, true));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(screens.back(), SCREEN_GAME);
+    test.stopTaping();
+
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+}
+
+GAME_TEST(MM8NpcScriptDomains, DISABLED_ReloadSilentGreeting) {
+    // Loading the ordinary save retains the guild's silent greeting.
+    ASSERT_TRUE(engine->config->gameplay.FixMM8SilentNpcGreetingSaves.value());
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    auto screens = tapes.screen();
+    auto greeting = tapes.custom([] { return pNPCStats->pNPCData[guildGreeter].greetingIndex; });
+    auto maps = tapes.custom([] { return engine->_currentLoadedMapId; });
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(screens, tape(SCREEN_GAME));
+    EXPECT_EQ(greeting, tape(silentGreeting));
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("d19.blv")));
 }

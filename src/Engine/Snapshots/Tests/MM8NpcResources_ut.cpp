@@ -169,6 +169,7 @@ UNIT_TEST(MM8NpcResources, SelectedStaticDefinitionsUseGreetingAndRawEventLabelI
     (*houses)[static_cast<HouseId>(200)].name = "Authored residence";
     source->pNPCGreetings[100].pGreeting1 = "First greeting";
     source->pNPCGreetings[101].pGreeting2 = "Later greeting only";
+    source->pNPCGreetings[102].authored = true;
     source->pNPCGreetings.back().pGreeting1 = "Last authored greeting";
     topics[170].pTopic = "Authored event label";
     topics[171].pText = "Question/message text alone does not define an event";
@@ -188,6 +189,15 @@ UNIT_TEST(MM8NpcResources, SelectedStaticDefinitionsUseGreetingAndRawEventLabelI
     EXPECT_EQ(captured.dword(550, 28), 101u);
     EXPECT_EQ(captured.dword(550, 60), 170u);
     EXPECT_EQ(captured.dword(550, 20), 200u);
+
+    auto withSilence = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, source->pCatchPhrases, *houses, true);
+    EXPECT_EQ(withSilence.greetings, (std::vector<int>{100, 101, 102, 205}));
+    const auto context = makeMM8NpcContext(GameTitle::MM8, *source, std::move(withSilence));
+    source->pNPCData[550].greetingIndex = 102;
+    EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source, domains), Exception);
+    EXPECT_EQ(captureMM8NewSessionNpcs(context, *source).dword(550, 28), 102u);
+    source->pNPCData[550].greetingIndex = 103;
+    EXPECT_THROW(captureMM8NewSessionNpcs(context, *source), Exception);
 }
 
 UNIT_TEST(MM8NpcResources, SelectedDefinitionSnapshotDoesNotExpandAfterStaticOrLiveEdits) {

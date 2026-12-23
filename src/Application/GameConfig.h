@@ -546,6 +546,9 @@ class GameConfig : public Config {
             "Move malformed native save containers aside without deleting them when the Load menu opens."};
         Bool FixMM8LocalizedQuicksaveName = {this, "fix_mm8_localized_quicksave_name", true,
             "MM8 only. Use the current game's localized quicksave label when writing and listing quicksaves."};
+        Bool FixMM8SilentNpcGreetingSaves = {this, "fix_mm8_silent_npc_greeting_saves", true,
+            "MM8 only. Accept explicitly defined silent NPC greetings when saving and loading. "
+            "Disable to use the port's text-only greeting definitions."};
         Bool FixCrashAutosaveOnAbort = {this, "fix_crash_autosave_on_abort", true,
             "Attempt the dedicated crash autosave on fatal exits, with a five-second process deadline."};
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,

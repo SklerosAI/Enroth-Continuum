@@ -745,6 +745,11 @@ Parsing alone never certifies the MM8 handlers. The [status page](mm8-status.md)
 admission remains closed. The title-locked source helper supports an explicitly selected isolated native profile,
 while the installed preview remains RAM-only.
 
+Default-on `gameplay.fix_mm8_silent_npc_greeting_saves` admits explicit numbered greeting rows with blank text to the
+frozen save domain. A Necromancers' Guild event assigns such a greeting. The greeting stays silent and its ID
+survives a save and reload. The resource bundle selects the option when it loads. Turning the option off restores
+the text-only definition rule. Missing table rows and live NPC edits do not add definitions.
+
 GrayFace S30 enables native event skill selectors `0x61..0x66`: Perception, Regeneration, Disarm Traps, Dodge,
 Unarmed and Identify Monster. Default-on `gameplay.fix_mm8_event_skills` admits their Compare, Set, Add and Subtract
 operations. Turning it off retains the native unhandled-selector no-op and default comparison. Regeneration uses

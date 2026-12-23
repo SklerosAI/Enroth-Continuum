@@ -13,13 +13,14 @@
 MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
 
 /**
- * Copies definitions from the selected static MM8 greeting/topic/news/house tables before live quest edits. Only
- * nonempty greetings/news, event-label pTopic rows and named houses define IDs; pText is not an event definition.
+ * Copies definitions from the selected static MM8 greeting/topic/news/house tables before live quest edits.
+ * Numbered greeting rows can define silence when enabled. News, event labels and house names require text.
  * Topic indices are raw native event IDs, not the one-based question/message text indices. No live NPC is read.
  * Zero remains NULL. Foreign titles, non-native table shapes and undefined nonzero greeting/topic tables refuse.
  */
 MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGreeting> greetings,
-    std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
+    std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses,
+    bool includeSilentGreetings = false);
 
 /**
  * Copies the matching MM8 authored table's 551 canonical rows and explicit ID domains. Native scalar payloads

@@ -26,6 +26,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Sounds.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
@@ -221,6 +222,19 @@ static void startArcomageMatch(EngineController &game) {
     ASSERT_EQ(std::ranges::count_if(am_Players[0].cards_at_hand, [](int card) { return card != -1; }), 6);
 }
 
+static void enterFirstArcomageTavern(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    if (houseNpcs.size() > 1) {
+        auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(proprietor, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
+        game.tick(2);
+    }
+}
+
 static void openFirstArcomageMatch(EngineController &game) {
     const auto doors = engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse);
     const auto door = std::ranges::find_if(doors, [](const EventTrigger &trigger) {
@@ -258,10 +272,11 @@ static void clickArcomageCard(EngineController &game, int slot, PlatformMouseBut
 }
 
 GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
+    // Playing, discarding and resigning should leave the duel responsive and return the party to the tavern.
     createArcomageHero(game);
-    openFirstArcomageMatch(game);
-    const int wins = pParty->uNumArcomageWins;
-    const int losses = pParty->uNumArcomageLoses;
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_NO_FATAL_FAILURE(enterFirstArcomageTavern(game));
+    ASSERT_NO_FATAL_FAILURE(startArcomageMatch(game));
     // Declared hand fixture: one ordinary turn-ending card and cards from all four atlas rows, including MM8 additions.
     max_tower_height = 100; // Keep the declared interaction fixture alive across ordinary AI responses.
     for (auto &player : am_Players) {
@@ -273,16 +288,21 @@ GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
     }
     constexpr std::array hand = {3, 28, 56, 87, 91, 101};
     std::ranges::copy(hand, am_Players[0].cards_at_hand);
-    const int quarry = am_Players[0].quarry_level;
-    auto turns = tapes.custom([] { return current_player_num; });
+    auto turns = tapes.custom([] { return pArcomageGame->_gameInProgress ? current_player_num : -1; });
+    auto quarry = tapes.custom([] { return am_Players[0].quarry_level; });
+    auto resigning = tapes.custom([] { return pArcomageGame->_gameInProgress && pArcomageGame->_checkExit; });
+    auto screen = tapes.screen();
+    auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
+    auto losses = tapes.custom([] { return pParty->uNumArcomageLoses; });
+    auto quads = tapes.hudQuads();
     test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
     game.tick(7); // The card effect runs at animation stage 15, before the AI's turn.
-    EXPECT_EQ(am_Players[0].quarry_level, quarry + 1);
+    EXPECT_EQ(quarry.delta(), 1);
     game.tick(100);
-    EXPECT_TRUE(pArcomageGame->_gameInProgress);
-    EXPECT_EQ(current_player_num, 0); // The actual AI has taken its intervening turn.
     EXPECT_EQ(turns, tape(0, 1, 0));
+    EXPECT_CONTAINS(quads.flatten(), [](const DrawnQuad &quad) { return quad.texture == "sprites.pcx" && quad.position == Pointi(8, 56); });
     int discardSlot = 0;
     while (discardSlot < 6 && !arcomageCardDefinitions()[am_Players[0].cards_at_hand[discardSlot]].can_be_discarded)
         ++discardSlot;
@@ -290,8 +310,6 @@ GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
     const int discard = am_Players[0].cards_at_hand[discardSlot];
     ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, discardSlot, BUTTON_RIGHT));
     game.tick(100);
-    EXPECT_TRUE(pArcomageGame->_gameInProgress);
-    EXPECT_EQ(current_player_num, 0);
     EXPECT_EQ(turns, tape(0, 1, 0, 1, 0));
     EXPECT_NE(am_Players[0].cards_at_hand[discardSlot], discard);
     test.stopTaping();
@@ -302,16 +320,20 @@ GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
         game.runGameRoutine([&] { frame = render->MakeFullScreenshot(); });
         writeOffscreenCapture(path, frame);
     }
+    test.startTaping();
+    game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
-    EXPECT_TRUE(pArcomageGame->_checkExit);
-    EXPECT_TRUE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(resigning, tape(false, true));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(30);
-    EXPECT_FALSE(pArcomageGame->_gameInProgress);
-    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
-    EXPECT_EQ(pParty->uNumArcomageWins, wins);
-    EXPECT_EQ(pParty->uNumArcomageLoses, losses + 1);
+    for (int frame = 0; frame < 30 && pArcomageGame->_gameInProgress; ++frame)
+        game.tick();
+    test.stopTaping();
+    EXPECT_EQ(turns, tape(0, 1, 0, 1, 0, -1));
+    EXPECT_EQ(resigning, tape(false, true, false));
+    EXPECT_EQ(screen, tape(SCREEN_HOUSE));
+    EXPECT_EQ(wins, tape(0));
+    EXPECT_EQ(losses, tape(0, 1));
 }
 
 GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
@@ -337,13 +359,18 @@ GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
 }
 
 GAME_TEST(MM8Arcomage, ResigningDuringCardAnimationDoesNotSkipTheReopenedHumanTurn) {
+    // Resigning mid-play could hand the next duel's opening turn to the opponent.
     createArcomageHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     auto turns = tapes.custom([] { return current_player_num; });
     for (int match = 0; match < 2; ++match) {
         SCOPED_TRACE(match);
-        if (match)
+        if (match) {
             test.startTaping();
-        ASSERT_NO_FATAL_FAILURE(openFirstArcomageMatch(game));
+            game.tick();
+        }
+        ASSERT_NO_FATAL_FAILURE(enterFirstArcomageTavern(game));
+        ASSERT_NO_FATAL_FAILURE(startArcomageMatch(game));
         if (match) {
             test.stopTaping();
             EXPECT_EQ(turns, tape(0)); // A stale interrupted animation must not grant the opponent an opening turn.
@@ -819,19 +846,6 @@ static void leaveArcomageTavern(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
-static void enterFirstArcomageTavern(EngineController &game) {
-    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
-    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
-    if (houseNpcs.size() > 1) {
-        auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
-        ASSERT_NE(proprietor, houseNpcs.end());
-        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
-        game.tick(2);
-    }
-}
-
 static void openFirstMM8ChampionshipProgress(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(enterFirstArcomageTavern(game));
     game.pressGuiButton("HouseDialogue_Option3");
@@ -1187,6 +1201,7 @@ GAME_TEST(MM8Arcomage, PlayedMatchesUpdateNativeVenueLedgerTotalsAndAwards) {
     // A played loss counts only as a loss. The first played win at an inn pays its fee and records the inn, and a
     // repeat win there only adds to the totals.
     createArcomageHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     pParty->SetGold(0);
     auto gold = tapes.gold();
     auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
@@ -1202,9 +1217,13 @@ GAME_TEST(MM8Arcomage, PlayedMatchesUpdateNativeVenueLedgerTotalsAndAwards) {
     auto lossesAward = charTapes.custom(0, [](const Character &character) {
         return !!character._achievedAwardsBits[static_cast<AwardId>(37)];
     });
+    auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick();
     for (MatchOutcome outcome : {MatchOutcome::LOSS, MatchOutcome::WIN, MatchOutcome::WIN})
         ASSERT_NO_FATAL_FAILURE(playFirstTavernMatch(game, outcome));
+    test.stopTaping();
+    EXPECT_CONTAINS(sounds.flatten(), mm8::nativeArcomageSound(SOUND_deal));
     EXPECT_EQ(gold, tape(0, 600)); // The first inn's native fee.
     EXPECT_EQ(wins, tape(0, 1, 2));
     EXPECT_EQ(losses, tape(0, 1));

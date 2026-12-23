@@ -1,14 +1,19 @@
 #include <algorithm>
+#include <chrono>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8JourneyTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8PromotionTestHelpers.h"
@@ -35,8 +40,10 @@
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/UIHouses.h"
 
@@ -53,6 +60,37 @@
 #include "Utility/ScopedRollback.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
+
+class HouseMovieFrameProbe final : public IMovie {
+ public:
+    explicit HouseMovieFrameProbe(PMovie movie) : _movie(std::move(movie)) {}
+
+    virtual unsigned int GetWidth() const override { return _movie->GetWidth(); }
+    virtual unsigned int GetHeight() const override { return _movie->GetHeight(); }
+    virtual bool Play(bool loop) override { return _movie->Play(loop); }
+    virtual bool Stop() override { return _movie->Stop(); }
+    virtual bool IsPlaying() const override { return _movie->IsPlaying(); }
+    virtual std::string GetFormat() override { return _movie->GetFormat(); }
+    virtual void PlayBink() override { _movie->PlayBink(); }
+    virtual bool prepare() override { return _movie->prepare(); }
+    virtual bool renderFrame() override { return _movie->renderFrame(); }
+
+    virtual Blob GetFrame() override {
+        Blob frame = _movie->GetFrame();
+        if (frame && frame.data() != _lastFrame.data()) {
+            _lastFrame = Blob::share(frame);
+            ++_decodedFrames;
+        }
+        return frame;
+    }
+
+    int decodedFrames() const { return _decodedFrames; }
+
+ private:
+    PMovie _movie;
+    Blob _lastFrame;
+    int _decodedFrames = 0;
+};
 
 static auto endingScene() {
     // What the player is looking at, whether a movie is open, and whether time is stopped.
@@ -477,4 +515,49 @@ GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
     EXPECT_NE(movies.front(), nullptr);
     EXPECT_EQ(movies.size(), 1u);
     EXPECT_EQ(playing, tape(true));
+}
+
+GAME_TEST(MM8Round52Media, ClickingAHouseTopicKeepsTheRoomMovieAdvancing) {
+    // Clicking the delivery introduction could restart the room movie.
+    constexpr HouseId deliveryHouse = static_cast<HouseId>(173);
+    constexpr int questGiver = 1;
+
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoVideo.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", deliveryHouse));
+    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, questGiver));
+    ASSERT_TRUE(pMediaPlayer->IsMoviePlaying());
+    auto movie = std::make_shared<HouseMovieFrameProbe>(pMovie_Track);
+    pMovie_Track = movie;
+
+    const std::string reply = pNPCTopics[8 - 1].pText;
+    auto replied = tapes.custom([reply] { return current_npc_text == reply; });
+    auto offered = tapes.custom([] { return pNPCStats->pNPCData[questGiver].dialogue_2_evt_id; });
+    auto scene = tapes.custom([] { return endingScene(); });
+    auto videos = tapes.videoRequests();
+    auto frames = tapes.custom([movie] { return pMovie_Track == movie ? movie->decodedFrames() : -1; });
+    const auto waitForFrame = [&](int next) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (frames.back() >= 0 && frames.back() < next && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // The decoder paces room frames against wall time.
+            game.tick();
+        }
+    };
+
+    test.startTaping();
+    game.tick();
+    waitForFrame(2);
+    ASSERT_EQ(frames.back(), 2);
+    ASSERT_NO_FATAL_FAILURE(pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_2));
+    EXPECT_EQ(replied, tape(false, true));
+    EXPECT_EQ(offered, tape(8u, 21u));
+    EXPECT_TRUE(videos.flatten().empty());
+    ASSERT_GE(frames.back(), 2);
+    const int nextFrame = frames.back() + 1;
+    waitForFrame(nextFrame);
+    test.stopTaping();
+
+    EXPECT_EQ(frames.back(), nextFrame);
+    EXPECT_EQ(scene, tape(std::tuple(SCREEN_HOUSE, true, true)));
 }

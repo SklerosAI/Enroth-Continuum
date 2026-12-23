@@ -573,10 +573,12 @@ GAME_TEST(MM8Media, LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning) {
         auto scene = tapes.custom([] { return movieScene(); });
         auto quest = tapes.questBit(rescue);
         auto pulled = tapes.custom([=] { return mapVariable(lair, 9); });
+        auto quads = tapes.hudQuads();
         test.startTaping();
         game.tick();
         clickEvent(game, 22); // The quest bit goes before the movie, the lever's map variable after it.
         ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+        EXPECT_CONTAINS(quads.back(), [](const DrawnQuad &quad) { return quad.texture.empty(); });
         leaveMovie(game, exit);
         test.stopTaping();
         EXPECT_EQ(videos.flatten(), tape<std::string>("savemino"));
@@ -622,10 +624,12 @@ GAME_TEST(MM8Media, DragonsRevengeReturnsToDeftclawWithHisReply) {
         auto replied = tapes.custom([reply] { return current_screen_type == SCREEN_HOUSE && current_npc_text == reply; });
         auto quest = tapes.questBit(allied);
         auto eggs = tapes.totalItemCount(egg);
+        auto quads = tapes.hudQuads();
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1));
         ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+        EXPECT_CONTAINS(quads.back(), [](const DrawnQuad &quad) { return quad.texture.empty(); });
         leaveMovie(game, exit);
         ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
         game.goToGame();

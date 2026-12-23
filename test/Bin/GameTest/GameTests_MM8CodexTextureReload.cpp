@@ -1,5 +1,3 @@
-#include <gmock/gmock.h>
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -84,6 +82,8 @@ GAME_TEST(MM8CodexTextureReload, ScriptedStaticToAnimationKeepsTheOriginalFacetK
             event_fix_test::record(host.event, 2, EVENT_Exit));
         ASSERT_NO_FATAL_FAILURE(event_fix_test::click(game, host));
     }
+    for (int frame = 0; frame < 3 && !(texture.contains(darkBrazier) && texture.contains(litBrazier)); ++frame)
+        game.tick();
     test.stopTaping();
 
     ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, island));
@@ -99,7 +99,10 @@ GAME_TEST(MM8CodexTextureReload, ScriptedStaticToAnimationKeepsTheOriginalFacetK
     EXPECT_EQ(map, tape(temple, island, temple));
     EXPECT_EQ(animated, tape(false, true, false));
     EXPECT_EQ(flipped, tape(false, true, false, true));
-    EXPECT_THAT(texture, testing::ElementsAre(originalBitmap, testing::AnyOf(darkBrazier, litBrazier), "", originalBitmap));
+    EXPECT_EQ(texture.filter([](const std::string &name) { return name != darkBrazier && name != litBrazier; }),
+              tape(originalBitmap, std::string(), originalBitmap));
+    EXPECT_CONTAINS(texture, darkBrazier);
+    EXPECT_CONTAINS(texture, litBrazier);
     EXPECT_EQ(gold, tape(gold.front()));
     EXPECT_EQ(hp, tape(hp.front()));
     EXPECT_EQ(mana, tape(mana.front()));

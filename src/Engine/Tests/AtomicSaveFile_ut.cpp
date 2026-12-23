@@ -105,6 +105,44 @@ UNIT_TEST(AtomicSaveFile, RefusedRetentionLeavesNoTransactionFolder) {
                  std::invalid_argument);
 }
 
+UNIT_TEST(AtomicSaveFile, FailedRetentionLeavesTheSaveAsItWas) {
+    // A retention that failed after creating its transaction folder left the save owner-only, or left an orphan notice.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    const auto primary = profile.root() / "saves/autosave.mm8";
+    const auto readable = std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+                          std::filesystem::perms::group_read | std::filesystem::perms::others_read;
+    std::filesystem::create_directory(profile.root() / "saves");
+    {
+        std::ofstream output(primary, std::ios::binary);
+        output << "bad";
+    }
+    std::filesystem::permissions(primary, readable);
+    const auto transactions = [&] {
+        const auto root = profile.root() / "quarantined-saves";
+        return std::filesystem::exists(root) ? std::distance(std::filesystem::directory_iterator(root), {}) : 0;
+    };
+    for (auto phase : {atomic_save::RetentionStep::AfterTransactionCreated, atomic_save::RetentionStep::AfterNoticeWritten}) {
+        EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "autosave.mm8", policy, "test", [](auto) { return true; },
+            [phase](auto step) {
+                if (step == phase)
+                    throw std::runtime_error("injected retention failure");
+            }), std::runtime_error);
+        EXPECT_EQ(readAtomicText(primary), "bad");
+        EXPECT_EQ(std::filesystem::status(primary).permissions() & std::filesystem::perms::all, readable);
+        EXPECT_EQ(transactions(), 0);
+    }
+    const auto changeAfterPinning = [&](auto) {
+        std::ofstream(primary, std::ios::binary | std::ios::app) << "!";
+        return true;
+    };
+    EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "autosave.mm8", policy, "test", changeAfterPinning),
+                 std::runtime_error);
+    EXPECT_EQ(readAtomicText(primary), "bad!");
+    EXPECT_EQ(std::filesystem::status(primary).permissions() & std::filesystem::perms::all, readable);
+    EXPECT_EQ(transactions(), 0);
+}
+
 UNIT_TEST(AtomicSaveFile, PlayerSlotRefusesUnreadablePrimaryAndKeepsAValidLoneBackup) {
     // A numbered slot with only its valid backup left refused every save into it.
     AtomicTestProfile profile;

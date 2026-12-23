@@ -39,6 +39,12 @@ using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
 /** Checks the bytes of the open save file before it is moved. */
 using RetainedFileCheck = std::function<bool(std::span<const std::uint8_t>)>;
 
+enum class RetentionStep {
+    AfterTransactionCreated,
+    AfterNoticeWritten,
+};
+using RetentionFault = std::function<void(RetentionStep)>;
+
 /**
  * Primary rename succeeded, but completion/sync did not. The original failure is nested. The runtime_error
  * diagnostic must be allocated before IO; copying it and capturing the current exception are noexcept.
@@ -63,13 +69,14 @@ bool isFixedSaveSlot(std::string_view slotName);
  * @param policy                        Slot policy with the game ID for the notice.
  * @param reason                        Player-facing reason for moving the file.
  * @param check                         Receives the pinned bytes and returns true to allow the move.
+ * @param fault                         Optional fault injection callback for tests.
  * @return                              Retained file path after a verified move. Empty if retention is refused.
  *                                      Filesystem errors can propagate, and so does a refusal while another game
  *                                      process keeps writing the profile's saves.
  */
 std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                     const SlotPolicy &policy, std::string_view reason,
-                                                    const RetainedFileCheck &check);
+                                                    const RetainedFileCheck &check, const RetentionFault &fault = {});
 
 /** Read-only primary/backup selection. Does not repair files, create directories or authorize a title/profile. */
 std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName,

@@ -318,7 +318,7 @@ bool isFixedSaveSlot(std::string_view slotName) {
 /** `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`. */
 static std::optional<std::filesystem::path> retainLockedSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                                  const SlotPolicy &policy, std::string_view reason,
-                                                                 const RetainedFileCheck &check) {
+                                                                 const RetainedFileCheck &check, const RetentionFault &fault) {
   const std::filesystem::path saves = profileRoot / "saves";
   const std::filesystem::path source = saves / std::string(fileName);
   const int pinned = ::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
@@ -336,8 +336,19 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     std::filesystem::permissions(root, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
   if (!isPrivateDirectory(root))
     return std::nullopt;
+  struct stat original = {};
+  if (::fstat(pinned, &original) != 0)
+    throw std::system_error(errno, std::generic_category(), "read save permissions before moving");
   if (::fchmod(pinned, S_IRUSR | S_IWUSR) != 0 || ::fsync(pinned) != 0)
     throw std::system_error(errno, std::generic_category(), "make retained save private before moving");
+  struct ModeRestore {
+    int fd;
+    mode_t mode;
+    ~ModeRestore() {
+      if (fd >= 0)
+        (void) ::fchmod(fd, mode);
+    }
+  } modeRestore{pinned, static_cast<mode_t>(original.st_mode & 07777)};
 
   std::filesystem::path transaction;
   for (int index = 0; index < 10000 && transaction.empty(); ++index) {
@@ -349,6 +360,8 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     return std::nullopt;
   PendingTransaction pending(transaction);
   std::filesystem::permissions(transaction, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+  if (fault)
+    fault(RetentionStep::AfterTransactionCreated);
   const std::filesystem::path destination = transaction / std::string(fileName);
   const std::filesystem::path notice = transaction / "notice.json";
   const Json metadata = {{"formatVersion", 1}, {"game", policy.game}, {"file", fileName},
@@ -364,14 +377,19 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
   syncPath(transaction, true);
   syncPath(root, true);
   syncPath(profileRoot, true);
+  if (fault)
+    fault(RetentionStep::AfterNoticeWritten);
   if (::rename(source.c_str(), destination.c_str()) < 0)
     throw std::system_error(errno, std::generic_category(), "retain save file");
-  pending.commit();
   if (readOwnedFile(destination, policy.maximumBytes) != bytes) {
-    if (!std::filesystem::exists(std::filesystem::symlink_status(source)))
-      std::filesystem::rename(destination, source);
+    if (std::filesystem::exists(std::filesystem::symlink_status(source)) || ::rename(destination.c_str(), source.c_str()) != 0) {
+      pending.commit(); // The moved file stays retained with its notice.
+      modeRestore.fd = -1;
+    }
     throw std::runtime_error("Save changed while being moved aside. Every file was retained.");
   }
+  pending.commit();
+  modeRestore.fd = -1;
   syncPath(destination, false);
   syncPath(transaction, true);
   syncPath(saves, true);
@@ -381,13 +399,14 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
 
 std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                     const SlotPolicy &policy, std::string_view reason,
-                                                    const RetainedFileCheck &check) {
+                                                    const RetainedFileCheck &check, const RetentionFault &fault) {
 #ifdef _WIN32
   (void)profileRoot;
   (void)fileName;
   (void)policy;
   (void)reason;
   (void)check;
+  (void)fault;
   return std::nullopt;
 #else
   std::string_view slotName = fileName;
@@ -399,7 +418,7 @@ std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path 
   if (!savesDirectoryExists(saves))
     return std::nullopt;
   const SavesLock lock(saves);
-  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check);
+  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check, fault);
 #endif
 }
 
@@ -490,7 +509,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   const auto retain = [&](const std::string &fileName, const ExistingFile &file) {
     const auto retained = retainLockedSaveFile(profileRoot, fileName, policy,
                                          "The game could not read this save when it wrote a new save into its slot.",
-                                         [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); });
+                                         [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); }, {});
     if (!retained)
       throw std::runtime_error("unreadable save file could not be retained");
   };

@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "Engine/AtomicSaveFile.h"
+
 #include "MM6SaveMetadata.h"
 
 namespace mm6 {
@@ -157,23 +159,16 @@ void restoreSaveSlotForRollback(const std::filesystem::path &profileRoot,
                                const SaveSlotRollbackSnapshot &snapshot);
 
 /**
- * Renames the primary or backup file of a slot to the first free `<file>.set-aside-N` next to it. The bytes stay as
- * they were, and no slot list shows the new name.
+ * Checks that a file of a numbered slot, the autosave, the crash autosave or a quick save is a v7 save with the exact
+ * v7 section shell, or a v5 save on the first map, then runs `validate` on it.
  *
- * @param profileRoot                   Native profile root.
- * @param fileName                      `<slot>.ec6` or `<slot>.ec6.bak`, an existing regular file in the saves folder.
- * @return                              Path the file was moved to.
+ * @param bytes                         Bytes of the file.
+ * @param validate                      Full semantic validator for one candidate.
  */
-std::filesystem::path setAsideSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName);
+void validateNumberedSlotShell(std::span<const std::uint8_t> bytes, const SaveCandidateValidator &validate);
 
-enum class AtomicSaveStep {
-    BeforeTempWrite,
-    AfterPartialTempWrite,
-    BeforeBackupReplace,
-    BeforePrimaryReplace,
-    AfterPrimaryReplaceBeforeDirectorySync,
-};
-using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
+using AtomicSaveStep = atomic_save::AtomicSaveStep;
+using AtomicSaveFault = atomic_save::AtomicSaveFault;
 
 // Deterministic fault seam for the filesystem unit tests.
 void writeAtomicSaveFile(const std::filesystem::path &profileRoot, std::string_view slotName,
@@ -194,12 +189,6 @@ void writeAtomicV5SaveFileForTest(const std::filesystem::path &profileRoot,
                                   std::span<const std::uint8_t> container,
                                   const SaveCandidateValidator &validate,
                                   const AtomicSaveFault &fault);
-// Low-level fault seam for the separate native first-map slot policy. It does
-// not establish an authorized profile root; the policy must do that first.
-void writeAtomicV5FirstMapNativeSaveFileForTest(
-    const std::filesystem::path &profileRoot, std::string_view slotName,
-    std::span<const std::uint8_t> container,
-    const SaveCandidateValidator &validate, const AtomicSaveFault &fault);
 void writeAtomicV6OutdoorSaveFileForTest(
     const std::filesystem::path &profileRoot, std::string_view slotName,
     std::span<const std::uint8_t> container,

@@ -8,6 +8,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -18,7 +19,7 @@
 #include "MM6V5LiveSaveCapture.h"
 #include "MM6V5SaveFields.h"
 
-#include "Library/Logger/Logger.h"
+#include "Engine/AtomicSaveFile.h"
 
 namespace mm6 {
 namespace {
@@ -67,7 +68,7 @@ SaveHeaderFields numberedSlotHeader(std::span<const std::uint8_t> bytes) {
 void validateNumberedSlot(std::span<const std::uint8_t> bytes,
                           const SaveCandidateValidator &validate) {
     (void) numberedSlotHeader(bytes);
-    validate(bytes);
+    detail::validateNumberedSlotShell(bytes, validate);
 }
 
 V5FirstMapSlotState snapshot(const std::filesystem::path &root,
@@ -76,44 +77,35 @@ V5FirstMapSlotState snapshot(const std::filesystem::path &root,
     return {saved.primary, saved.backup};
 }
 
-void validatePrior(const V5FirstMapSlotState &state,
-                   const SaveCandidateValidator &validate) {
-    if (!state.primary && state.backup)
-        throw std::runtime_error("MM6 native slot needs recovery before overwrite");
-    if (state.primary)
-        validateNumberedSlot(*state.primary, validate);
-    if (state.backup)
-        validateNumberedSlot(*state.backup, validate);
-}
+constexpr atomic_save::SlotPolicy slotPolicy = {".ec6", 64 * 1024 * 1024, "mm6"};
 
-/**
- * Moves the files of an autosave or quick save slot that don't read as a save out of the way of the next write. The
- * backup goes along when the primary is unreadable or missing, because the atomic writer refuses a backup-only slot.
- *
- * @param root                          Startup-resolved MM6 profile root.
- * @param slotName                      Autosave or quick save slot.
- * @param validate                      Full semantic validator for one candidate.
- */
-void setAsideUnreadableFiles(const std::filesystem::path &root, std::string_view slotName,
-                             const SaveCandidateValidator &validate) {
-    const V5FirstMapSlotState state = snapshot(root, slotName);
-    const auto readable = [&](const std::vector<std::uint8_t> &bytes) {
+atomic_save::SaveBytesValidator readable(const SaveCandidateValidator &validate) {
+    return [&validate](std::span<const std::uint8_t> bytes) {
         try {
             validateNumberedSlot(bytes, validate);
             return true;
-        } catch (const std::exception &) {
-            return false;
+        } catch (const std::system_error &) {
+            throw;
+        } catch (const std::runtime_error &) {
+            return false; // The MM6 decoders and validators refuse a file that isn't a save they take with a runtime_error.
         }
     };
-    const bool primaryReadable = state.primary && readable(*state.primary);
-    const auto setAside = [&](const std::string &fileName) {
-        const std::filesystem::path target = detail::setAsideSaveFile(root, fileName);
-        MM_WARNING("MM6 save file '{}' doesn't read as a save and was moved to '{}'", fileName, target.filename().string());
-    };
-    if (state.primary && !primaryReadable)
-        setAside(std::string(slotName));
-    if (state.backup && (!primaryReadable || !readable(*state.backup)))
-        setAside(std::string(slotName) + ".bak");
+}
+
+/**
+ * @param state                         Files of the slot.
+ * @param validate                      Full semantic validator for one candidate.
+ * @return                              The file the next save keeps as its backup: a valid primary, else a valid
+ *                                      backup, else nothing.
+ */
+std::optional<std::vector<std::uint8_t>> keptBackup(const V5FirstMapSlotState &state,
+                                                    const SaveCandidateValidator &validate) {
+    const auto check = readable(validate);
+    if (state.primary && check(*state.primary))
+        return state.primary;
+    if (state.backup && check(*state.backup))
+        return state.backup;
+    return std::nullopt;
 }
 
 V5FirstMapSaveOutcome classify(const V5FirstMapSlotState &before,
@@ -121,13 +113,9 @@ V5FirstMapSaveOutcome classify(const V5FirstMapSlotState &before,
                                std::span<const std::uint8_t> candidate,
                                bool writerReturned,
                                const SaveCandidateValidator &validate) {
-    validatePrior(after, validate);
-    const auto expectedBackup = before.primary ? before.primary : before.backup;
-    if (after.backup != before.backup && after.backup != expectedBackup)
-        return V5FirstMapSaveOutcome::IndeterminateNeedsPreflight;
     const bool candidateIsPrimary = after.primary &&
         std::ranges::equal(*after.primary, candidate);
-    if (writerReturned && candidateIsPrimary && after.backup == expectedBackup)
+    if (writerReturned && candidateIsPrimary && after.backup == keptBackup(before, validate))
         return V5FirstMapSaveOutcome::Committed;
     if (!writerReturned && after.primary == before.primary)
         return V5FirstMapSaveOutcome::NoNewPrimaryNeedsPreflight;
@@ -154,7 +142,11 @@ V5FirstMapSlotState preflightV5FirstMapNativeWriteSlot(
     requireNativeRootAndSlot(root, slotName, title, validate);
     validateNumberedSlot(candidate, validate);
     auto prior = snapshot(root.requestedRoot, slotName);
-    validatePrior(prior, validate);
+    const auto check = readable(validate);
+    const bool validPrimary = prior.primary && check(*prior.primary);
+    if (!atomic_save::isFixedSaveSlot(slotName) &&
+        ((prior.primary && !validPrimary) || (prior.backup && !validPrimary && !check(*prior.backup))))
+        throw std::runtime_error("MM6 save slot holds a file that doesn't read as a save");
     return prior;
 }
 
@@ -169,17 +161,11 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
     const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
-    if (!isNumberedV5FirstMapSlot(slotName)) {
-        requireNativeRootAndSlot(root, slotName, title, validate);
-        validateNumberedSlot(candidate, validate);
-        setAsideUnreadableFiles(root.requestedRoot, slotName, validate);
-    }
     const auto before = preflightV5FirstMapNativeWriteSlot(
         root, slotName, candidate, title, validate);
     bool writerReturned = false;
     try {
-        detail::writeAtomicV5FirstMapNativeSaveFileForTest(
-            root.requestedRoot, slotName, candidate, validate, fault);
+        atomic_save::writeAtomicSaveSlot(root.requestedRoot, slotName, candidate, slotPolicy, readable(validate), fault);
         writerReturned = true;
     } catch (...) {
         // A failed directory sync can leave a new readable but unconfirmed
@@ -227,10 +213,13 @@ std::vector<SaveSlotInfo> listV5FirstMapNativeSlots(
     std::vector<SaveSlotInfo> result;
     for (const std::string &name : names) {
         try {
-            const auto bytes = readV5FirstMapNativeLoadSlot(root, name, title, validate);
-            result.push_back({name, numberedSlotHeader(bytes), false, decodeSaveThumbnailSection(decodeSaveContainer(bytes), title)});
+            const auto candidate = atomic_save::preflightSaveSlot(root.requestedRoot, name, slotPolicy, readable(validate));
+            if (!candidate)
+                continue;
+            result.push_back({name, numberedSlotHeader(candidate->bytes), candidate->fromBackup,
+                              decodeSaveThumbnailSection(decodeSaveContainer(candidate->bytes), title)});
         } catch (const std::exception &) {
-            // A slot that cannot be loaded as it is stays out of the menu.
+            // A slot with neither a primary nor a backup it can load stays out of the menu.
         }
     }
     return result;
@@ -240,11 +229,10 @@ std::vector<std::uint8_t> readV5FirstMapNativeLoadSlot(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     GameTitle title, const SaveCandidateValidator &validate) {
     requireNativeRootAndSlot(root, slotName, title, validate);
-    auto state = snapshot(root.requestedRoot, slotName);
-    validatePrior(state, validate);
-    if (!state.primary)
-        throw std::runtime_error("MM6 native first-map slot has no primary");
-    return std::move(*state.primary);
+    auto candidate = atomic_save::preflightSaveSlot(root.requestedRoot, slotName, slotPolicy, readable(validate));
+    if (!candidate)
+        throw std::runtime_error("MM6 native first-map slot is empty");
+    return std::move(candidate->bytes);
 }
 
 } // namespace mm6

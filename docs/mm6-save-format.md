@@ -268,11 +268,11 @@ A failed quick save rolls the quick-save index back. An autosave that isn't comm
 sound, and gameplay goes on. Without a profile root (a RAM user filesystem, as in game tests without a test profile)
 it is only logged.
 
-An autosave or quick save file that doesn't pass the checks below, damaged, of another version, or a backup with no
-readable primary, doesn't block its slot. `writeNumberedSlotCandidate` first renames it to the first free
-`<file>.set-aside-N` (`detail::setAsideSaveFile`), logs a warning and writes the new save. The backup moves with an
-unreadable or missing primary, since the atomic writer refuses a backup-only slot. No slot list shows the set-aside
-files. A numbered slot still refuses, and the player can pick another one.
+An autosave, crash save or quick save file that doesn't pass the checks below, damaged or of another version, doesn't
+block its slot. Once the new save is durable, the shared writer moves it into the profile's
+`quarantined-saves/save-NNNN` folder with a `notice.json`, and Atlas reports it. A numbered slot with such a primary
+still refuses, and the player can pick another one. Files named `<file>.set-aside-N` from older builds stay where they
+are.
 
 `captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, the
 item on the cursor has no native record, or the map cache shape changed. It takes the raw owners from the session template (the owners
@@ -360,24 +360,27 @@ user filesystem gives no root and no saves.
 `isMM6SaveSlot` admits four name forms: `saveNNN.ec6`, `autosave.ec6`, `crashsave.ec6` and `quicksaveN.ec6`. Each slot is a primary
 file and a `<slot>.bak` backup.
 
-Write rules (`MM6V5FirstMapNativeSlotPolicy.cpp` and `writeAtomicSaveFileForSchema` in `MM6AtomicSaveFile.cpp`):
+Write rules (`MM6V5FirstMapNativeSlotPolicy.cpp` and the shared `atomic_save::writeAtomicSaveSlot` in
+`src/Engine/AtomicSaveFile.cpp`, the same writer MM7 and MM8 use):
 
 1. The candidate passes the v5/v7 slot shell and the full staging validator.
-2. Every existing primary and backup of the slot must also be a valid v5 or v7 save. A damaged file, another
-   container version, a backup without a primary, a non-regular file or a symlinked `saves` folder refuses the
-   write before any file changes.
-3. The candidate goes to a `mkstemp` temp file `.<slot>.tmp.XXXXXX` in the same folder, is fsynced, closed and read
-   back. The readback must match byte for byte.
-4. When a primary exists, its bytes go through a second temp file that is renamed over `<slot>.bak`, then the folder
-   is fsynced.
-5. The temp file is renamed over the primary and the folder is fsynced again.
+2. An existing primary or backup that isn't a valid v5 or v7 save doesn't read as a save. A numbered slot whose
+   primary doesn't read, or whose only file is an unreadable backup, refuses the write before any file changes. A
+   non-regular file or a symlinked `saves` folder refuses every slot.
+3. The candidate goes to a temp file in the same folder, is fsynced, closed and read back. The readback must match
+   byte for byte.
+4. An autosave, crash save or quick save retains its unreadable files, and every slot retains an unreadable backup
+   behind a valid primary, see `atomic_save::retainSaveFile`.
+5. A valid primary goes through a second temp file that is renamed over `<slot>.bak`, then the folder is fsynced. A
+   valid backup with no primary stays the backup.
+6. The temp file is renamed over the primary and the folder is fsynced again.
 
 A crash leaves either the old primary, or the new primary with the old one as backup. The fault seam
-`detail::AtomicSaveStep` lets unit tests stop at each step. The writer is POSIX only and throws on Windows.
+`atomic_save::AtomicSaveStep` lets unit tests stop at each step. The writer is POSIX only and throws on Windows.
 
-Read rules: listing and loading never repair disk. The load list (`listV5FirstMapNativeSlots`) shows only slots whose
-primary passes the full validator. The menu sorts them by display name. Backup-only, damaged and foreign slots are
-left out. A slot that would need backup recovery is refused for load.
+Read rules: listing and loading never repair disk. The load list (`listV5FirstMapNativeSlots`) shows the slots whose
+primary or backup passes the full validator, and the menu sorts them by display name. A slot whose primary fails
+loads from its valid backup. A slot with neither is left out.
 
 ## Changing a section
 

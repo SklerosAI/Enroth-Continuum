@@ -64,6 +64,7 @@
 #include "GUI/UI/UIRest.h"
 #include "GUI/UI/UISaveLoad.h"
 
+#include "Library/Json/Json.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
@@ -125,6 +126,26 @@ static std::string slotSummary(const std::filesystem::path &path) {
         return {};
     const mm6::SaveContainer container = mm6::decodeSaveContainer(fileBytes(path));
     return fmt::format("v{} {}", container.version, mm6::decodeMetadataSections(container).header.mapFileName);
+}
+
+static std::map<std::string, std::string> retainedFiles(const std::filesystem::path &profile) {
+    // Files retained in the profile's quarantined-saves folder, by the name and game their notices give.
+    std::map<std::string, std::string> result;
+    if (!std::filesystem::exists(profile / "quarantined-saves"))
+        return result;
+    for (const auto &transaction : std::filesystem::directory_iterator(profile / "quarantined-saves")) {
+        const Json notice = Json::parse(fileText(transaction.path() / "notice.json"));
+        const std::string file = notice.at("file").get<std::string>();
+        result.emplace(fmt::format("{} {}", notice.at("game").get<std::string>(), file), fileText(transaction.path() / file));
+    }
+    return result;
+}
+
+static int slotRow(std::string_view fileName) {
+    // Row of a slot in the open Save or Load menu, -1 when the menu doesn't list it.
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, fileName, &SavegameSlot::fileName);
+    return found == slots.end() ? -1 : static_cast<int>(found - slots.begin());
 }
 
 static mm6::SaveHeaderFields crashAutosaveHeader(const std::filesystem::path &profile) {
@@ -2001,9 +2022,9 @@ GAME_TEST(MM6InGameSave, SavesWithTheSwordCastleDarkmoorSummons) {
     });
 }
 
-GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreSetAside) {
+GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreRetained) {
     // An autosave or quick save file that didn't read as a save blocked every later autosave or quick save to its slot,
-    // with no message. The file is moved aside as it is, and the new save goes into the slot.
+    // with no message. The file is retained as it is for Atlas to report, and the new save goes into the slot.
     const std::filesystem::path profile = createTempProfile();
     MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
     std::filesystem::create_directories(profile / "saves");
@@ -2020,9 +2041,7 @@ GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreSetAside) {
     };
     auto autosaveTape = tapes.custom([=] { return summary("autosave.ec6"); });
     auto quickSaveTape = tapes.custom([=] { return summary("quicksave0.ec6"); });
-    auto keptTape = tapes.custom([&] {
-        return std::pair(fileText(profile / "saves/autosave.ec6.set-aside-1"), fileText(profile / "saves/quicksave0.ec6.set-aside-1"));
-    });
+    auto keptTape = tapes.custom([&] { return retainedFiles(profile); });
     auto statusTape = tapes.statusBar();
     test.startTaping();
 
@@ -2032,8 +2051,92 @@ GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreSetAside) {
 
     EXPECT_EQ(autosaveTape, tape("v5 oute3.odm", "v7 oute3.odm")); // The new party's autosave, then the one for the trip.
     EXPECT_EQ(quickSaveTape, tape("unreadable", "v7 outd3.odm"));
-    using Kept = std::pair<std::string, std::string>;
-    EXPECT_EQ(keptTape, tape(Kept("not a save", ""), Kept("not a save", "not a save")));
+    using Kept = std::map<std::string, std::string>;
+    EXPECT_EQ(keptTape, tape(Kept{{"mm6 autosave.ec6", "not a save"}},
+                             Kept{{"mm6 autosave.ec6", "not a save"}, {"mm6 quicksave0.ec6", "not a save"}}));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameLoad, LoadMenuLoadsASlotFromItsValidBackup) {
+    // A slot whose save had gone bad was left out of the Load menu, even with a valid backup next to it.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    saveFromMenu(game);
+    const std::string saved = fileText(profile / "saves/save000.ec6");
+    std::filesystem::rename(profile / "saves/save000.ec6", profile / "saves/save000.ec6.bak");
+    std::ofstream(profile / "saves/save000.ec6") << "not a save";
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    const MapId outd3 = pMapTable->GetMapInfo("outd3.odm");
+    auto mapTape = tapes.map();
+    auto filesTape = tapes.custom([&] {
+        return std::pair(fileText(profile / "saves/save000.ec6"), fileText(profile / "saves/save000.ec6.bak") == saved);
+    });
+    test.startTaping();
+
+    walkOverWestEdge(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const int row = slotRow("save000.ec6");
+    ASSERT_NE(row, -1);
+    loadFromMenu(game, row);
+
+    EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
+    EXPECT_EQ(filesTape, tape(std::pair(std::string("not a save"), true))); // Loading repairs nothing on disk.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, UnreadableBackupDoesNotHideOrBlockItsSlot) {
+    // An unreadable backup next to a good save left the slot out of the Load menu and refused every save into it.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    saveFromMenu(game);
+    const std::string saved = fileText(profile / "saves/save000.ec6");
+    std::ofstream(profile / "saves/save000.ec6.bak") << "not a save";
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    const MapId outd3 = pMapTable->GetMapInfo("outd3.odm");
+    auto mapTape = tapes.map();
+    auto backupTape = tapes.custom([&] { return fileText(profile / "saves/save000.ec6.bak") == saved; });
+    auto keptTape = tapes.custom([&] { return retainedFiles(profile); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    walkOverWestEdge(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const int loadRow = slotRow("save000.ec6");
+    ASSERT_NE(loadRow, -1);
+    loadFromMenu(game, loadRow);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    const int saveRow = slotRow("save000.ec6");
+    ASSERT_NE(saveRow, -1);
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", saveRow));
+    game.tick();
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3); // The button animates for a frame, then posts the save for the next one.
+
+    EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
+    EXPECT_EQ(backupTape, tape(false, true)); // The save over the slot keeps the good save as its backup.
+    using Kept = std::map<std::string, std::string>;
+    EXPECT_EQ(keptTape, tape(Kept(), Kept{{"mm6 save000.ec6.bak", "not a save"}}));
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();

@@ -260,15 +260,12 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotRefusesRootAndCollision) {
     EXPECT_EQ(read(slot), (std::vector<std::uint8_t>{1, 2, 3}));
     std::filesystem::remove(slot);
     write(backup, first);
-    EXPECT_THROW((void) stage(binding), std::exception);
-    EXPECT_EQ(read(backup), first);
-    std::filesystem::remove(backup);
-    write(slot, first);
-    EXPECT_EQ(stage(binding).primary, first);
-    EXPECT_FALSE(stage(binding).backup);
+    EXPECT_EQ(stage(binding).backup, first);
     write(backup, {1, 2, 3});
     EXPECT_THROW((void) stage(binding), std::exception);
-    EXPECT_EQ(read(slot), first);
+    EXPECT_EQ(read(backup), (std::vector<std::uint8_t>{1, 2, 3}));
+    write(slot, first);
+    EXPECT_EQ(stage(binding).primary, first);
     EXPECT_EQ(read(backup), (std::vector<std::uint8_t>{1, 2, 3}));
     std::filesystem::remove(backup);
     std::filesystem::remove(slot);
@@ -321,7 +318,7 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotClassifiesAtomicFaults) {
 
 UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
     // A save on any map goes over a save on the first map in the same numbered slot and back, each keeping the other as
-    // the backup, while a slot of another EC6 version is still refused.
+    // the backup. A candidate of another EC6 version is refused, and a backup of one is retained.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -345,8 +342,11 @@ UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
     EXPECT_EQ(read(backup), dungeon);
 
     write(backup, sampleV4(132));
-    EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept), std::exception);
-    EXPECT_EQ(read(slot), firstMap);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(read(slot), dungeon);
+    EXPECT_EQ(read(backup), firstMap);
+    EXPECT_EQ(read(root / "quarantined-saves/save-0000/save001.ec6.bak"), sampleV4(132));
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept), Outcome::Committed);
     std::filesystem::remove(backup);
     std::vector<std::uint8_t> future = dungeon;
     future[8] = 8;
@@ -419,8 +419,8 @@ UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBefo
 
 UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
     // The autosave, the crash autosave and a quick save are written atomically and keep the previous save as the
-    // backup, as numbered slots do. A file of theirs that isn't a save they take is moved aside with its backup instead
-    // of blocking the write.
+    // backup, as numbered slots do. A file of theirs that isn't a save they take is retained instead of blocking the
+    // write, and their valid backup stays.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -439,19 +439,18 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
     write(root / "saves/autosave.ec6", sampleV4(136));
     EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "autosave.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
     EXPECT_EQ(read(root / "saves/autosave.ec6"), dungeon);
-    EXPECT_FALSE(std::filesystem::exists(root / "saves/autosave.ec6.bak"));
-    EXPECT_EQ(read(root / "saves/autosave.ec6.set-aside-1"), sampleV4(136));
-    EXPECT_EQ(read(root / "saves/autosave.ec6.bak.set-aside-1"), firstMap);
+    EXPECT_EQ(read(root / "saves/autosave.ec6.bak"), firstMap);
+    EXPECT_EQ(read(root / "quarantined-saves/save-0000/autosave.ec6"), sampleV4(136));
 
     write(root / "saves/save002.ec6", sampleV4(136));
     EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "save002.ec6", dungeon, GameTitle::MM6, accept), std::exception);
     EXPECT_EQ(read(root / "saves/save002.ec6"), sampleV4(136));
-    EXPECT_FALSE(std::filesystem::exists(root / "saves/save002.ec6.set-aside-1"));
+    EXPECT_FALSE(std::filesystem::exists(root / "quarantined-saves/save-0001"));
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots) {
-    // The MM6 load menu lists the numbered slots, the autosave, the crash autosave and the quick saves it can load as
-    // they are.
+    // The MM6 load menu lists the numbered slots, the autosave, the crash autosave and the quick saves it can load from
+    // their primary or their backup.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -479,16 +478,22 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots
     write(root / "saves/save006.ec6.bak", {1, 2, 3});
 
     const auto slots = mm6::listV5FirstMapNativeSlots(binding, GameTitle::MM6, validate);
-    ASSERT_EQ(slots.size(), 4);
+    ASSERT_EQ(slots.size(), 6);
     EXPECT_EQ(slots[0].fileName, "autosave.ec6");
     EXPECT_EQ(slots[1].fileName, "crashsave.ec6");
     EXPECT_EQ(slots[2].fileName, "quicksave2.ec6");
     EXPECT_EQ(slots[3].fileName, "save000.ec6");
     EXPECT_EQ(slots[3].header.mapFileName, "oute3.odm");
     EXPECT_FALSE(slots[3].needsRecovery);
+    EXPECT_EQ(slots[4].fileName, "save004.ec6");
+    EXPECT_TRUE(slots[4].needsRecovery);
+    EXPECT_EQ(slots[5].fileName, "save006.ec6");
+    EXPECT_FALSE(slots[5].needsRecovery);
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save000.ec6", GameTitle::MM6, validate), first);
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "autosave.ec6", GameTitle::MM6, validate), first);
-    for (std::string_view refused : {"save002.ec6", "save003.ec6", "save004.ec6", "save005.ec6", "save006.ec6",
+    EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save004.ec6", GameTitle::MM6, validate), first);
+    EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save006.ec6", GameTitle::MM6, validate), first);
+    for (std::string_view refused : {"save002.ec6", "save003.ec6", "save005.ec6",
                                      "save007.ec6", "quicksave.ec6", "autosave.mm7", "save001.mm7"})
         EXPECT_THROW((void) mm6::readV5FirstMapNativeLoadSlot(binding, refused, GameTitle::MM6, validate),
                      std::exception) << refused;

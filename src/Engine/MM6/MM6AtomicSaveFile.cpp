@@ -29,7 +29,7 @@ namespace {
 
 constexpr std::uintmax_t MAX_SAVE_BYTES = 64 * 1024 * 1024;
 
-enum class SlotSchema { KnownV1, RawV2, FullV3, FullV4, FullV5, FullV6Outdoor, NumberedV5OrV7 };
+enum class SlotSchema { KnownV1, RawV2, FullV3, FullV4, FullV5, FullV6Outdoor };
 
 class InvalidSaveFile : public std::runtime_error {
  public:
@@ -209,12 +209,6 @@ SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
     return decodeRawSave(encodeSaveContainer(container), GameTitle::MM6).metadata.header;
 }
 
-SaveHeaderFields decodeNumberedSlotShell(std::span<const std::uint8_t> bytes) {
-    if (decodeSaveContainer(bytes).version == 7)
-        return decodeV7SlotShell(bytes);
-    return decodeV5SlotShell(bytes);
-}
-
 std::vector<std::uint8_t> readBoundedFile(const std::filesystem::path &path) {
     const std::uintmax_t fileSize = std::filesystem::file_size(path);
     if (fileSize > MAX_SAVE_BYTES)
@@ -259,11 +253,6 @@ std::vector<std::uint8_t> readValidatedFile(const std::filesystem::path &path,
                 *header = decodeV5SlotShell(bytes);
             else
                 (void) decodeV5SlotShell(bytes);
-        } else if (schema == SlotSchema::NumberedV5OrV7) {
-            if (header)
-                *header = decodeNumberedSlotShell(bytes);
-            else
-                (void) decodeNumberedSlotShell(bytes);
         } else {
             if (header)
                 *header = decodeV6OutdoorSlotShell(bytes);
@@ -491,8 +480,6 @@ static void writeAtomicSaveFileForSchema(const std::filesystem::path &profileRoo
         (void) decodeV4SlotShell(container);
     else if (schema == SlotSchema::FullV5)
         (void) decodeV5SlotShell(container);
-    else if (schema == SlotSchema::NumberedV5OrV7)
-        (void) decodeNumberedSlotShell(container);
     else
         (void) decodeV6OutdoorSlotShell(container);
     const std::filesystem::path directory = savesDirectory(profileRoot, slotName);
@@ -632,24 +619,8 @@ void writeAtomicV5SaveFileForTest(
                                          validate, {});
 }
 
-void detail::writeAtomicV5FirstMapNativeSaveFileForTest(
-    const std::filesystem::path &profileRoot, std::string_view slotName,
-    std::span<const std::uint8_t> container,
-    const SaveCandidateValidator &validate, const AtomicSaveFault &fault) {
-    if (!validate || !isMM6SaveSlot(slotName))
-        throw std::invalid_argument("MM6 native first-map writer needs a slot of the MM6 profile and a validator");
-    validateNumberedCandidate(container, validate);
-    rejectForeignSlotFiles(profileRoot, slotName, {5, 7});
-    const auto directory = savesDirectory(profileRoot, slotName);
-    for (const std::filesystem::path &path : {
-             directory / std::string(slotName),
-             directory / (std::string(slotName) + ".bak")}) {
-        if (regularFileExists(path))
-            validateNumberedCandidate(readValidatedFile(path, SlotSchema::NumberedV5OrV7),
-                                      validate);
-    }
-    writeAtomicSaveFileForSchema(profileRoot, slotName, container,
-                                 SlotSchema::NumberedV5OrV7, fault);
+void detail::validateNumberedSlotShell(std::span<const std::uint8_t> bytes, const SaveCandidateValidator &validate) {
+    validateNumberedCandidate(bytes, validate);
 }
 
 V5FirstMapWriteResult assessV5FirstMapWriteResultForTest(
@@ -764,29 +735,6 @@ void detail::restoreSaveSlotForRollback(const std::filesystem::path &profileRoot
     restoreOne(directory / std::string(slotName), snapshot.primary);
     restoreOne(directory / (std::string(slotName) + ".bak"), snapshot.backup);
     syncDirectory(directory);
-#endif
-}
-
-std::filesystem::path detail::setAsideSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName) {
-#ifdef _WIN32
-    throw std::runtime_error("native MM6 save files are unsupported on Windows");
-#else
-    const std::optional<std::string> slotName = slotNameFromFile(std::string(fileName));
-    if (!slotName)
-        throw std::invalid_argument("MM6 set-aside needs a slot file name");
-    const std::filesystem::path directory = savesDirectory(profileRoot, *slotName);
-    const std::filesystem::path source = directory / std::string(fileName);
-    if (!regularFileExists(source))
-        throw std::runtime_error("MM6 save file to set aside is missing");
-    for (int index = 1; index <= 999; index++) {
-        const std::filesystem::path target = directory / (std::string(fileName) + ".set-aside-" + std::to_string(index));
-        if (std::filesystem::symlink_status(target).type() != std::filesystem::file_type::not_found)
-            continue;
-        std::filesystem::rename(source, target);
-        syncDirectory(directory);
-        return target;
-    }
-    throw std::runtime_error("MM6 saves folder has no free set-aside name");
 #endif
 }
 

@@ -276,6 +276,12 @@ class GameConfig : public Config {
             "Change water walk mana drain interval to 20 minutes. "
             "Spell description says that mana is drained every 20 minutes, but in vanilla, it was every 5 minutes."};
 
+        Bool FixIndoorRampPlates = {this, "fix_indoor_ramp_plates", true,
+            "MM6, MM7 and MM8. Activate indoor ramp pressure plates when the party's collision sphere touches the ramp."};
+
+        Bool FixIndoorGroundSlope = {this, "fix_indoor_ground_slope", true,
+            "MM6, MM7 and MM8. Count contact with indoor ramps up to 10 degrees as grounded."};
+
         Bool FixStrongerShorterBuff = {this, "fix_stronger_shorter_buff", true,
             "Let a stronger buff replace a weaker one of the same kind even when it ends sooner, as the GrayFace patch does. "
             "In vanilla MM6 and MM8 a buff that would end sooner was refused whatever its power. MM6 and MM8 only."};

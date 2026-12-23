@@ -144,6 +144,34 @@ GAME_TEST(MM7EnvironmentAudit, WalkingIntoGloamingWallPlateStartsItsAuthoredTran
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d26.blv"));
 }
 
+GAME_TEST(MM7EnvironmentAudit, SteppingOntoCastleLambentRampPlateResetsItsCounter) {
+    // Castle Lambent's reset plate could be crossed without resetting the tile puzzle.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    engine->config->settings.AlwaysRun.setValue(false);
+    game.teleportTo(MAP_CASTLE_LAMBENT, Vec3f(64, -640, 1), 90); // The shipped entrance.
+    game.goToGame();
+    game.teleportTo(MAP_CASTLE_LAMBENT, Vec3f(0, 4570, 353), 270); // The flat floor inside the ring of ramp plates.
+    engine->_persistentVariables.mapVars[4] = 1; // One step completed in the tile puzzle.
+
+    auto counter = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[4]); });
+    auto floor = tapes.custom([] { return pParty->floor_face_id; });
+    auto hp = charTapes.hps();
+    test.startTaping();
+    game.tick();
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    game.pressKey(forward);
+    for (int frame = 0; frame < 12 && pParty->pos.y > 4340; ++frame)
+        game.tick();
+    game.releaseKey(forward);
+    game.tick();
+    test.stopTaping();
+
+    EXPECT_EQ(floor, tape(545, 546));
+    EXPECT_EQ(counter, tape(1, 0));
+    EXPECT_EQ(hp.size(), 1u);
+}
+
 GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogic) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();

@@ -3,6 +3,8 @@
 #include "Application/GameConfig.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/MM6MapByteState.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -117,4 +119,33 @@ GAME_TEST(MM6PartyFall, WalkingDownALongRampDoesNotHurtTheParty) {
     EXPECT_LT(pParty->pos.x, rampFoot - pParty->radius);
     EXPECT_GT(z.front() - z.back(), 512); // Further down than a fall can drop the party unhurt.
     EXPECT_EQ(hp.size(), 1);
+}
+
+GAME_TEST(MM6PartyFall, SteppingOntoGhariksForgeRampPlateStopsTheFloorBurning) {
+    // Walking onto the cool plate on the ramp in Gharik's Forge left the floor burning.
+    startNewGameThroughInput(game);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->settings.AlwaysRun.setValue(false);
+    const MapId forge = pMapTable->GetMapInfo("d18.blv");
+    game.teleportTo(forge, Vec3f(-2688, 1216, 1153), 270); // The shipped entrance.
+    game.goToGame();
+    game.teleportTo(forge, Vec3f(5500, 600, -2047), 270); // The flat ledge north of the ramp plate.
+    MM6MapByteState(pIndoor->mm6DeltaBytes).set(105, 1); // The forge is burning after touching a hot plate.
+
+    auto burning = tapes.custom([] { return MM6MapByteState(pIndoor->mm6DeltaBytes).compare(105, 1); });
+    auto floor = tapes.custom([] { return pParty->floor_face_id; });
+    test.startTaping();
+    game.tick();
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    game.pressKey(forward);
+    for (int frame = 0; frame < 10 && pParty->pos.y > 460; ++frame)
+        game.tick();
+    game.releaseKey(forward);
+    for (int frame = 0; frame < 10 && floor.back() != 1185; ++frame)
+        game.tick(); // The party drops from the ledge onto the plate.
+    test.stopTaping();
+
+    EXPECT_EQ(floor, tape(1110, 1185));
+    EXPECT_EQ(burning, tape(true, false));
 }

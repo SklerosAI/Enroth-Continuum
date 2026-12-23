@@ -222,6 +222,17 @@ timers, decoration events and topic checks. [EvtVariables.cpp](../src/Engine/Evt
 the MM7 variables. MM6 variables dispatch through `MM6EventVariableDispatch` and the other `Evt/MM6*` files. Opcodes
 and variables are on [MM6 Events](mm6-events.md).
 
+## Indoor ramp contact
+
+MM6, MM7 and MM8 use the same indoor party collision sphere. Its default radius of 37, the 0.5-unit collision backoff
+and the one-unit ground test put the nominal angle for ground contact at about 9.37 degrees. The old floor probe can
+round the floor height to an integer, so its effective cutoff depends on where the party stands.
+
+`gameplay.fix_indoor_ground_slope` counts the party as grounded on contact with ramps up to 10 degrees. It uses the
+ramp plane's height for that comparison. `gameplay.fix_indoor_ramp_plates` also tracks contact on steeper ramps so
+stepping onto a new plate can fire its event. Both switches default to on. Gravity and the collision response still
+carry a stationary party down an incline. [Indoor party update](../src/Engine/Graphics/Indoor.cpp)
+
 ## Source
 
 - [OpenEnroth.cpp](../src/Bin/OpenEnroth/OpenEnroth.cpp), [OpenEnrothOptions.cpp](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp)

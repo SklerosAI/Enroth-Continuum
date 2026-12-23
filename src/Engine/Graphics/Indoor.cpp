@@ -1640,12 +1640,13 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     bool bFeatherFall;
 
     int faceId = -1;
-    float floorZ = GetIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &pBLVRenderParams->uPartySectorID, &faceId);
+    const Vec3f collisionSphereCenter = pParty->pos + Vec3f(0, 0, pParty->radius);
+    float floorZ = GetIndoorFloorZ(collisionSphereCenter, &pBLVRenderParams->uPartySectorID, &faceId);
 
     pParty->bFlying = false; // disable flight indoors
 
     if (floorZ == -30000 || faceId == -1) {
-        floorZ = GetApproximateIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &pBLVRenderParams->uPartySectorID, &faceId);
+        floorZ = GetApproximateIndoorFloorZ(collisionSphereCenter, &pBLVRenderParams->uPartySectorID, &faceId);
         if (floorZ == -30000 || faceId == -1) {
             if (followingCarrier) {
                 // Native472F86..472FAE returns to the retained pre-move pose and releases the failed carrier.
@@ -1670,7 +1671,9 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         fall_start = pParty->uFallStartZ;
     }
 
-    const float floorNormalZ = std::max(pIndoor->faces[faceId].facePlane.normal.z, 0.70767211914f); // Steeper faces are walls.
+    const BLVFace &floorFace = pIndoor->faces[faceId];
+    const float rampNormalZ = floorFace.facePlane.normal.z;
+    const float floorNormalZ = std::max(rampNormalZ, 0.70767211914f); // Steeper faces are walls.
     const float rampLift = pParty->radius * (1 / floorNormalZ - 1); // A sphere resting on a slope stands this much higher.
     const bool isStanding = pParty->pos.z <= floorZ + 1 + rampLift;
 
@@ -1683,7 +1686,14 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         }
     }
 
-    bool isAboveGround = pParty->pos.z > floorZ + 1;
+    const bool onRamp = floorFace.polygonType == POLYGON_InBetweenFloorAndWall && rampNormalZ > 0;
+    constexpr float groundSlopeNormalZ = 0.984807753f; // cos(10 degrees)
+    float groundedZ = floorZ + 1;
+    if (engine->config->gameplay.FixIndoorGroundSlope.value() && onRamp && rampNormalZ >= groundSlopeNormalZ) {
+        const float groundClearance = closestdist + pParty->radius * (1 / groundSlopeNormalZ - 1);
+        groundedZ = floorFace.zCalc.calculate(pParty->pos.x, pParty->pos.y) + groundClearance;
+    }
+    bool isAboveGround = pParty->pos.z > groundedZ;
 
     if (!isAboveGround) {
         if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
@@ -1693,14 +1703,14 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         not_high_fall = true;
     }
 
-    // not hovering & stepped onto a new face => activate potential pressure plate.
-    if (!isAboveGround && pParty->floor_face_id != -1 && pParty->floor_face_id != faceId) {
-        if (pIndoor->faces[faceId].attributes & FACE_PRESSURE_PLATE)
-            faceEvent = pIndoor->faces[faceId].eventId;
-    }
-
-    if (!isAboveGround)
+    const float rampContactMargin = std::max(closestdist, rampNormalZ); // A vertical unit projected onto the face normal, or the collision backoff.
+    const bool touchingRamp = engine->config->gameplay.FixIndoorRampPlates.value() && onRamp &&
+        floorFace.facePlane.signedDistanceTo(collisionSphereCenter) <= pParty->radius + rampContactMargin;
+    if (!isAboveGround || touchingRamp) {
+        if (pParty->floor_face_id != -1 && pParty->floor_face_id != faceId && floorFace.Pressure_Plate())
+            faceEvent = floorFace.eventId;
         pParty->floor_face_id = faceId;
+    }
 
     // party is on water?
     if (pIndoor->faces[faceId].isFluid())

@@ -2,10 +2,13 @@
 #include <functional>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8DungeonFaceTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -138,6 +141,62 @@ GAME_TEST(MM8PartyMovement, IndoorKeysMoveAndTurnThePartyAtNativeSpeeds) {
         for (const KeyStep &step : steps)
             ASSERT_NO_FATAL_FAILURE(checkKeyStep(game, tapes, earth, kHallFloor, step));
     }
+}
+
+GAME_TEST(MM8PartyMovement, SteppingOntoAbandonedTempleRampPlateMovesTheDoors) {
+    // The Abandoned Temple's ramp plate left the doors alone until the party reached the flat top of the ramp.
+    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->settings.AlwaysRun.setValue(false);
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
+    game.teleportTo(temple, Vec3f(-430, -512, 33), 0); // The flat floor west of the ramp plate.
+
+    constexpr std::array doorIds = {94, 95, 96, 97, 98, 99};
+    const auto allDoorsOpen = [&] {
+        return std::ranges::all_of(doorIds, [](int id) {
+            return std::ranges::find(pIndoor->doors, id, &BLVDoor::doorId)->state == DOOR_OPEN;
+        });
+    };
+    for (int id : doorIds)
+        switchDoorAnimation(id, DOOR_ACTION_OPEN); // The door positions after stepping on each of the six opening plates.
+    for (int frame = 0; frame < 100 && !allDoorsOpen(); ++frame)
+        game.tick();
+    ASSERT_TRUE(allDoorsOpen());
+
+    auto doors = tapes.doorStates({94, 95, 96, 97, 98, 99});
+    auto floor = tapes.custom([] { return pParty->floor_face_id; });
+    auto x = tapes.custom([] { return pParty->pos.x; });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x >= -242; }));
+    test.stopTaping();
+
+    EXPECT_EQ(floor, tape(1, 2));
+    EXPECT_LT(x.max(), -128); // The flat plate on top starts here.
+    EXPECT_EQ(doors, tape({DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN, DOOR_OPEN},
+                          {DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING}));
+}
+
+GAME_TEST(MM8PartyMovement, AShallowPlaneOfEarthRampCountsAsGrounded) {
+    // The party could walk down this Plane of Earth ramp without the ramp registering as its floor.
+    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+    engine->config->settings.AlwaysRun.setValue(false);
+    engine->config->gameplay.FixIndoorRampPlates.setValue(false);
+    const MapId earth = pMapTable->GetMapInfo("eleme.blv");
+    game.teleportTo(earth, Vec3f(0, 0, 49), 90); // The shipped entrance.
+    game.goToGame();
+    game.teleportTo(earth, Vec3f(2100, 560, 312), 180); // On the gentler ramp east of the one under test.
+
+    auto floor = tapes.custom([] { return pParty->floor_face_id; });
+    auto hp = charTapes.hps();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.x <= 1900; }));
+    test.stopTaping();
+
+    EXPECT_EQ(floor, tape(120, 119));
+    EXPECT_EQ(hp.size(), 1u);
 }
 
 GAME_TEST(MM8PartyMovement, JumpOutdoorsRisesAndLandsWhereItLeft) {

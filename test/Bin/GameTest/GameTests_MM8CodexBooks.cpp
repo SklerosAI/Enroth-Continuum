@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -315,6 +316,7 @@ GAME_TEST(MM8CodexBooks, HistoryContinuationPreservesEveryRenderedLineWithoutRep
     };
     std::vector<ExpectedPage> expectedPages;
     std::vector<std::string> expectedRows;
+    const std::unique_ptr<GUIFont> bookFont = GUIFont::LoadFont("autonote.fnt"); // The history book's font.
     for (size_t history = 1; history < pHistoryTable->historyLines.size(); ++history) {
         if (pHistoryTable->historyLines[history].pText.empty())
             continue;
@@ -322,7 +324,7 @@ GAME_TEST(MM8CodexBooks, HistoryContinuationPreservesEveryRenderedLineWithoutRep
         NPCData dummyNpc;
         const std::string formatted = BuildDialogueString(pHistoryTable->historyLines[history].pText, 0, &dummyNpc, 0,
             HOUSE_INVALID, SHOP_SCREEN_INVALID, &pParty->PartyTimes.HistoryEventTimes[history - 1]);
-        const auto wrapped = lines(assets->pFontBookOnlyShadow->WrapText(formatted, 360, 1));
+        const auto wrapped = lines(bookFont->WrapText(formatted, 360, 1));
         expectedRows.insert(expectedRows.end(), wrapped.begin(), wrapped.end());
         for (size_t start = 0; start < wrapped.size(); start += 20) { // Native 300-pixel paper advances exactly 20 rows.
             ExpectedPage page;

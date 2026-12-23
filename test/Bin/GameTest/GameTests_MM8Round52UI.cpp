@@ -330,6 +330,24 @@ static void walkNativeScreens(EngineController &game, const ScreenVisitor &visit
     game.goToGame();
 }
 
+GAME_TEST(MM8Round52UI, MainMenuDrawsLocalizedHoverControlsBeforeCreation) {
+    // Hovering each title control shows its own state, and clicking New Game opens creation.
+    auto quads = tapes.hudQuads();
+    auto screens = tapes.screen();
+    test.startTaping();
+    game.tick();
+    for (const auto &[button, art] : {std::pair{"MainMenu_NewGame", "t_new_ht"}, std::pair{"MainMenu_LoadGame", "t_load_ht"},
+                                    std::pair{"MainMenu_Credits", "t_cred_ht"}, std::pair{"MainMenu_ExitGame", "t_quit_ht"}}) {
+        game.hoverGuiButton(button);
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{"title.pcx", {0, 0}}));
+        EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == art; });
+    }
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_PARTY_CREATION));
+}
+
 GAME_TEST(MM8Round52UI, EverySuppliedFaceShowsEachMoodFromItsOwnPortraitArt) {
     // Each of the 28 supplied faces has its own picture for every frame of every expression, and the HUD draws them.
     createHeroOfClass(game, CLASS_MM8_KNIGHT);

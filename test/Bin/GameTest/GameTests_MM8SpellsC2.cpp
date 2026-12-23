@@ -417,6 +417,7 @@ void reset(EngineController &game) {
     pActors.clear(); // Declared independent actor-state rows, never a map-return or acquired-pet removal claim.
     prerequisites.clear();
     pSpriteObjects.clear();
+    render->uNumBillboardsToDraw = 0; // Mouse picks read the last frame's billboards, which name the cleared actors.
     for (auto &body : pParty->pCharacters) {
         body.mana = 1000;
         body.timeToRecovery = 0_ticks;
@@ -810,6 +811,7 @@ void scene(EngineController &game) {
     pParty->takeHoldingItem();
     pActors.clear(); // Independent declared control scenes, not acquired corpse removal or refill credit.
     pSpriteObjects.clear();
+    render->uNumBillboardsToDraw = 0; // Mouse picks read the last frame's billboards, which name the cleared actors.
     stagedStates.clear();
     stagedEffects = {};
     visible.clear();

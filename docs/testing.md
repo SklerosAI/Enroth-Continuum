@@ -1332,6 +1332,20 @@ build/test/Bin/GameTest/OpenEnroth_GameTest --game mm6 --offscreen-gl --data-pat
 Captures contain proprietary game frames. Keep them out of Git. Use the SSD artifact root for development capture
 output. Temporary captures may use `/tmp/` or `/private/tmp/`.
 
+### MM8 world sweep
+
+Run the guarded `MM8WorldSweep` reachability, resource and same-session return tests against the installed MM8 data.
+The sweep uses shipped arrivals and the common transition path. The dungeon and border tests separately exercise
+travel input. The fresh-process round uses `MM8WorldSweepProfile.DISABLED_WriteProfile` followed by
+`MM8WorldSweepProfile.DISABLED_VerifyProfile` in the same marked disposable MM8 profile. The verifier checks the
+visit records and rebuilds the parked maps that keep their state on return. The manual checkpoint stays byte-identical.
+
+For the independent archive ledger, point `ENROTH_MM8_LEDGER_DIR` at an existing private directory outside the
+checkout and installation, then run `python3 tools/mm8_world_ledger.py "$MM8_DATA_PATH"`. The command writes
+`mm8-world-ledger.json` in that directory. A clean ledger has an empty `unclassified` list and reviewed
+`classifiedExceptions`. The ledger records the shipped resources. The game tests check the effective runtime
+bindings, including the Guild texture repairs and the Arena's optional MM7 torch provider. Keep the ledger private.
+
 ## Gate runners
 
 The runners in `tools/` drive `build/test/Bin/GameTest/OpenEnroth_GameTest` in fresh headless processes. None opens a

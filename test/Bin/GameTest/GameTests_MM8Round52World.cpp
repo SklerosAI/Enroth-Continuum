@@ -82,6 +82,10 @@ static bool isIndoorFile(MapId map) {
     return pMapTable->pInfos[map].fileName.ends_with(".blv");
 }
 
+static std::string deltaName(MapId map) {
+    return fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm");
+}
+
 static EvtProgram mapScript(MapId map) {
     return EvtProgram::load(engine->resources()->eventsData(fileStem(map) + ".evt"), GameTitle::MM8);
 }
@@ -198,6 +202,29 @@ static void checkSpriteSequence(int spriteId, std::string_view owner, std::vecto
     }
 }
 
+static void checkScriptVisualResources(std::string_view script, std::vector<std::string> *missing) {
+    EvtProgram program = EvtProgram::load(engine->resources()->eventsData(script), GameTitle::MM8);
+    EXPECT_TRUE(program.enumerateTriggers(EVENT_SetSnow).empty()) << script;
+    for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_SetTexture)) {
+        const EvtInstruction &instruction = program.instruction(trigger.eventId, trigger.eventStep);
+        if (engine->resources()->bitmapSize(instruction.str) == Sizei())
+            missing->push_back(fmt::format("{}:{}:{} texture", script, trigger.eventId, trigger.eventStep));
+    }
+    for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_SetSprite)) {
+        const EvtInstruction &instruction = program.instruction(trigger.eventId, trigger.eventStep);
+        if (instruction.str.empty() || instruction.str == "0")
+            continue;
+        const auto &sprite = instruction.data.sprite_texture_descr;
+        const DecorationId decoration = pDecorationTable->decorationId(instruction.str);
+        const std::string owner = fmt::format("{}:{}:{} decoration", script, trigger.eventId, trigger.eventStep);
+        if (decoration != DECORATION_NULL) {
+            checkSpriteSequence(pDecorationTable->decoration(decoration)->uSpriteID, owner, missing);
+        } else if (script != "out07.evt" || sprite.hide || sprite.cog < 20 || sprite.cog > 24) {
+            missing->push_back(owner);
+        }
+    }
+}
+
 static int untexturedSolidFaces(std::vector<std::string> *missing) {
     const std::vector<BLVFace> &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
     int untextured = 0;
@@ -254,6 +281,17 @@ GAME_TEST(MM8WorldSweep, EveryMapButTheShoalsIsReachableFromDaggerWoundIsland) {
     // Every MM8 map is reached from the starting island through doors, transport, borders or Town Portal, except
     // out15.odm, which no script, route or border leads to.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    std::set<std::string> archiveMaps;
+    for (const std::string &entry : pGames_LOD->ls())
+        if (entry.ends_with(".blv") || entry.ends_with(".odm") || entry.ends_with(".dlv") || entry.ends_with(".ddm"))
+            archiveMaps.insert(entry);
+    std::set<std::string> indexedMaps;
+    for (MapId map : sweptMaps()) {
+        indexedMaps.insert(pMapTable->pInfos[map].fileName);
+        indexedMaps.insert(deltaName(map));
+    }
+    EXPECT_EQ(archiveMaps, indexedMaps);
+
     std::vector<std::string> dangling;
     const std::vector<WorldEdge> edges = worldEdges(&dangling);
     EXPECT_EQ(dangling, std::vector<std::string>());
@@ -285,6 +323,10 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
         for (int frame = 0; frame < 7; ++frame)
             EXPECT_NE(engine->resources()->bitmapSize(fmt::format("{}{:03}", liquid, frame)), Sizei()) << liquid << frame;
 
+    std::vector<std::string> missingGlobal;
+    checkScriptVisualResources("global.evt", &missingGlobal);
+    EXPECT_EQ(missingGlobal, std::vector<std::string>());
+
     std::map<std::string, int> untextured;
     std::map<std::string, int> unknownDecorations;
     for (MapId map : sweptMaps()) {
@@ -292,6 +334,7 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
         SCOPED_TRACE(file);
         ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
         std::vector<std::string> missing;
+        checkScriptVisualResources(fileStem(map) + ".evt", &missing);
 
         if (int count = untexturedSolidFaces(&missing))
             untextured[file] = count;
@@ -324,10 +367,12 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
         }
 
         if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-            EXPECT_TRUE(archiveHasBitmap(pOutdoor->sky_texture));
+            ASSERT_TRUE(archiveHasBitmap(pOutdoor->sky_texture));
             EXPECT_EQ(pOutdoor->weather.skyTextureName, "plansky3"); // First visit.
+            EXPECT_EQ(pOutdoor->sky_texture->name(), pOutdoor->weather.skyTextureName);
             auto base = std::make_unique<OutdoorLocation_MM8>();
             decodeMM8OutdoorBase(pGames_LOD->read(file), base.get());
+            EXPECT_EQ(base->skyTexture.front(), '\0');
             const int selector = static_cast<unsigned char>(base->description.back());
             EXPECT_EQ(pOutdoor->mm8TileTable, selector);
             TileTable bank;
@@ -335,6 +380,12 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
             std::array<int, 4> bases;
             for (size_t i = 0; i < bases.size(); ++i)
                 bases[i] = base->tileTypes[i].tileId;
+            int foreignHeights = 0;
+            for (int y = 0; y < 128; ++y)
+                for (int x = 0; x < 128; ++x)
+                    if (pOutdoor->pTerrain.heightByGrid({x, y}) != 32 * base->heightMap[y * 128 + x])
+                        ++foreignHeights;
+            EXPECT_EQ(foreignHeights, 0);
             int foreignTiles = 0;
             for (int y = 0; y < 127; ++y) { // The terrain is 127 squares a side, the map file stores 128.
                 for (int x = 0; x < 127; ++x) {
@@ -407,6 +458,7 @@ static void checkDeltaAgainstBase(MapId map, const Blob &deltaEntry, bool parked
         EXPECT_NO_THROW(validateMM8IndoorGeometry(*base, *delta)) << file;
         EXPECT_NO_THROW(validateMM8MapDelta(*base, *delta, inventory, chestSizes)) << file;
         if (parked) {
+            EXPECT_GT(delta->lastVisitTime, 0) << file;
             EXPECT_EQ(delta->faceAttributes.size(), base->faces.size()) << file;
             EXPECT_EQ(delta->decorationFlags.size(), base->decorations.size()) << file;
             EXPECT_EQ(delta->doors.size(), base->doorCount) << file;
@@ -420,8 +472,10 @@ static void checkDeltaAgainstBase(MapId map, const Blob &deltaEntry, bool parked
         deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(static_cast<unsigned char>(base->description.back()))), &bank, GameTitle::MM8);
         EXPECT_NO_THROW(validateMM8OutdoorGeometry(*base, delta, bank)) << file;
         EXPECT_NO_THROW(validateMM8MapDelta(*base, delta, inventory, chestSizes)) << file;
-        if (parked)
+        if (parked) {
+            EXPECT_GT(delta.lastVisitTime, 0) << file;
             EXPECT_EQ(delta.decorationFlags.size(), base->decorations.size()) << file;
+        }
     }
 }
 
@@ -440,9 +494,9 @@ GAME_TEST(MM8WorldSweep, EveryMapRebuildsItsFacesDecorationsDoorsChestsAndMonste
             SCOPED_TRACE(fmt::format("pass {} {}", pass, file));
             ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
             if (previous != MAP_INVALID && previous != map)
-                checkDeltaAgainstBase(previous, pMapDeltas.at(fileStem(previous) + (isIndoorFile(previous) ? ".dlv" : ".ddm")), true);
+                checkDeltaAgainstBase(previous, pMapDeltas.at(deltaName(previous)), true);
             if (pass == 0) {
-                checkDeltaAgainstBase(map, pGames_LOD->read(fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm")), false);
+                checkDeltaAgainstBase(map, pGames_LOD->read(deltaName(map)), false);
                 left[map] = returnState();
             } else if (pMapTable->pInfos[map].respawnIntervalDays != 0) {
                 const ReturnState before = left.at(map);
@@ -596,11 +650,13 @@ GAME_TEST(MM8WorldSweepProfile, DISABLED_WriteProfile) {
 GAME_TEST(MM8WorldSweepProfile, DISABLED_VerifyProfile) {
     // A fresh process reads every parked map back from the saved file and rebuilds each one from it.
     ASSERT_TRUE(mm8::startupSessionProfile());
+    keepSweepPartyAlive();
+    const Blob saved = ufs->read("saves/save000.mm8");
     auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", engine->_mm8SessionResources->view());
     ASSERT_TRUE(candidate);
     ASSERT_FALSE(candidate->fromBackup);
     for (MapId map : sweptMaps()) {
-        const std::string name = fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm");
+        const std::string name = deltaName(map);
         SCOPED_TRACE(name);
         ASSERT_TRUE(candidate->session->mapDeltas().contains(name));
         checkDeltaAgainstBase(map, candidate->session->mapDeltas().at(name), true);
@@ -611,7 +667,7 @@ GAME_TEST(MM8WorldSweepProfile, DISABLED_VerifyProfile) {
     for (MapId map : sweptMaps()) {
         if (pMapTable->pInfos[map].respawnIntervalDays == 0)
             continue; // Refills on every visit.
-        const std::string name = fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm");
+        const std::string name = deltaName(map);
         SCOPED_TRACE(name);
         ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
         const Blob baseEntry = pGames_LOD->read(pMapTable->pInfos[map].fileName);
@@ -638,4 +694,5 @@ GAME_TEST(MM8WorldSweepProfile, DISABLED_VerifyProfile) {
             EXPECT_EQ(std::ranges::distance(vChests[i].inventory.entries()), stored) << "chest " << i;
         }
     }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), saved.str());
 }

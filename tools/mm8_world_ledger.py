@@ -5,15 +5,17 @@ The script reads an MM8 install in place and never copies game files. The ledger
 and decorations of the shipped data, so it belongs in a private folder, never in Git. `MM8WorldSweep.*` game tests
 check the same facts against the running engine.
 
-Usage: mm8_world_ledger.py <MM8 install folder> <output .json>
+Usage: ENROTH_MM8_LEDGER_DIR=/absolute/private/dir mm8_world_ledger.py <MM8 install folder>
 """
 
+import argparse
 import json
 import os
 import struct
 import sys
 import zlib
 from collections import defaultdict, deque
+from pathlib import Path
 
 
 class Lod:
@@ -130,16 +132,24 @@ def blv(b):
     sectors = struct.unpack_from('<I', b, pos)[0]
     pos += 4 + 0x78 * sectors + sector_data + light_data
     doors = struct.unpack_from('<I', b, pos)[0]
-    pos += 4
-    decorations = struct.unpack_from('<I', b, pos)[0]
-    pos += 4 + 32 * decorations
-    names = [cstr(b[pos + 32 * i:pos + 32 * (i + 1)]) for i in range(decorations)]
+    decorations = map_decorations(b, pos + 4)
     attributes = [struct.unpack_from('<I', f, 44)[0] for f in faces]
-    return {'faces': list(zip(textures, attributes)), 'sectors': sectors, 'doors': doors, 'decorations': names}
+    return {'faces': list(zip(textures, attributes)), 'sectors': sectors, 'doors': doors, 'decorations': decorations}
+
+
+def map_decorations(blob, offset):
+    count, = struct.unpack_from('<I', blob, offset)
+    result = []
+    for i in range(count):
+        record = offset + 4 + 32 * i
+        name_start = record + 32 * count
+        flags, = struct.unpack_from('<H', blob, record + 2)
+        result.append((cstr(blob[name_start:name_start + 32]), flags))
+    return result
 
 
 def odm(b):
-    result = {'bank': b[95], 'tileTypes': [struct.unpack_from('<HH', b, 160 + 4 * i)[1] for i in range(4)]}
+    result = {'bank': b[95], 'sky': cstr(b[96:128]), 'tileTypes': [struct.unpack_from('<HH', b, 160 + 4 * i)[1] for i in range(4)]}
     pos = 180
     result['tileMap'] = b[pos + 16384:pos + 2 * 16384]
     pos += 3 * 16384
@@ -159,9 +169,7 @@ def odm(b):
         pos += 308 * count + 2 * count + 8 * nodes
         faces += zip([cstr(b[pos + 10 * i:pos + 10 * (i + 1)]) for i in range(count)], attributes)
         pos += 10 * count
-    decorations = struct.unpack_from('<I', b, pos)[0]
-    pos += 4 + 32 * decorations
-    result['decorations'] = [cstr(b[pos + 32 * i:pos + 32 * (i + 1)]) for i in range(decorations)]
+    result['decorations'] = map_decorations(b, pos)
     result['faces'] = faces
     result['models'] = models
     return result
@@ -211,10 +219,18 @@ def frame_images(texture, flags, has):
     return names
 
 
-def main():
-    folder, output = sys.argv[1], sys.argv[2]
-    data = os.path.dirname(find_file(folder, 'games.lod'))
-    games, text = Lod(os.path.join(data, 'games.lod')), Lod(find_file(folder, 'EnglishT.lod'))
+def output_path(folder):
+    directory = Path(os.environ.get('ENROTH_MM8_LEDGER_DIR', '')).expanduser()
+    if not directory.is_absolute() or not directory.is_dir():
+        raise ValueError('ENROTH_MM8_LEDGER_DIR must name an existing absolute private directory')
+    directory = directory.resolve()
+    if directory.is_relative_to(folder) or any((parent / '.git').exists() for parent in (directory, *directory.parents)):
+        raise ValueError('Keep the world ledger outside the installation and Git checkouts')
+    return directory / 'mm8-world-ledger.json'
+
+
+def build_ledger(folder):
+    games, text = Lod(find_file(folder, 'games.lod')), Lod(find_file(folder, 'EnglishT.lod'))
     bitmaps, sprites, icons = Lod(find_file(folder, 'bitmaps.lod')), Lod(find_file(folder, 'sprites.lod')), Lod(find_file(folder, 'icons.lod'))
     routes, houses, borders, towns = travel_tables(Exe(find_file(folder, 'MM8-Rel.exe')))
 
@@ -224,6 +240,19 @@ def main():
         if cells and cells[0].strip().isdigit() and len(cells) > 6 and cells[2]:
             rows[int(cells[0])] = {'file': cells[2].lower(), 'refillDays': int(cells[6])}
     by_file = {r['file']: n for n, r in rows.items()}
+    archived_bases = set(games.names('.blv')) | set(games.names('.odm'))
+    archived_deltas = set(games.names('.dlv')) | set(games.names('.ddm'))
+    expected_deltas = {f'{name[:-4]}.{"dlv" if name.endswith(".blv") else "ddm"}' for name in by_file}
+    unclassified = []
+    exceptions = []
+
+    def record(rows, source, kind, detail):
+        rows.append({'source': source, 'kind': kind, 'detail': detail})
+
+    for name in sorted(archived_bases ^ by_file.keys()):
+        record(unclassified, name, 'base/mapstats mismatch', 'archive only' if name in archived_bases else 'mapstats only')
+    for name in sorted(archived_deltas ^ expected_deltas):
+        record(unclassified, name, 'base/delta mismatch', 'unexpected delta' if name in archived_deltas else 'missing delta')
 
     declist = text.get('ddeclist.bin')
     decorations = {}
@@ -246,7 +275,30 @@ def main():
 
     edges = []
     dangling = []
-    script_resources = defaultdict(lambda: {'setTexture': [], 'setSprite': [], 'setSnow': 0})
+    script_resources = defaultdict(list)
+    for script in text.names('.evt'):
+        for event, step, opcode, payload in evt_records(text.get(script)):
+            if opcode == 10:
+                record(unclassified, script, 'script weather', (event, step))
+            elif opcode == 11:
+                texture = cstr(payload[4:])
+                script_resources[script].append((event, step, 'texture', texture))
+                if texture not in bitmaps:
+                    record(unclassified, script, 'script texture', (event, step, texture))
+            elif opcode == 13:
+                cog, visible = struct.unpack_from('<IB', payload)
+                name = cstr(payload[5:])
+                if name in ('', '0'):
+                    continue
+                script_resources[script].append((event, step, 'decoration', name))
+                if name in decorations:
+                    for missing in missing_sprites(decorations[name]):
+                        record(unclassified, script, 'script decoration resource', (event, step, name, missing))
+                elif script == 'out07.evt' and not visible and 20 <= cog <= 24:
+                    record(exceptions, script, 'hidden petrified villager', (event, step, name))
+                else:
+                    record(unclassified, script, 'script decoration', (event, step, name))
+
     for number, row in sorted(rows.items()):
         stem = row['file'][:-4]
         for event, step, opcode, payload in evt_records(text.get(stem + '.evt')):
@@ -261,12 +313,6 @@ def main():
                 for route in houses[struct.unpack_from('<I', payload, 0)[0]]:
                     if route != 255:
                         edges.append((number, routes[route], 'transport'))
-            elif opcode == 11:
-                script_resources[row['file']]['setTexture'].append(cstr(payload[4:]))
-            elif opcode == 13:
-                script_resources[row['file']]['setSprite'].append(cstr(payload[5:]))
-            elif opcode == 10:
-                script_resources[row['file']]['setSnow'] += 1
         if row['file'].startswith('out') and len(row['file']) == 9 and int(row['file'][3:5]) <= 13:
             for target in borders[int(row['file'][3:5]) - 1]:
                 if target:
@@ -288,6 +334,11 @@ def main():
         file = row['file']
         entry = {'row': number, 'file': file, 'refillDays': row['refillDays'], 'reachedBy': reached.get(number),
                  'connections': sorted({'%s %s' % (k, rows[b]['file']) for a, b, k in edges if a == number and k != 'town portal'})}
+        maps.append(entry)
+        if number not in reached:
+            record(exceptions if file == 'out15.odm' else unclassified, file, 'unreachable', 'no incoming route from the start')
+        if file not in archived_bases:
+            continue
         if file.endswith('.blv'):
             level = blv(games.get(file))
             entry['sectors'] = level['sectors']
@@ -295,30 +346,47 @@ def main():
         else:
             level = odm(games.get(file))
             bases = level['tileTypes']
-            used = sorted(set(level['tileMap']))
+            used = {level['tileMap'][y * 128 + x] for y in range(127) for x in range(127)}
             tiles = {banks[level['bank']][global_tile(bases, local)] for local in used}
             entry['tileTable'] = ('dtile.bin', 'dtile2.bin', 'dtile3.bin')[level['bank']]
             entry['models'] = level['models']
             entry['tileTextures'] = len(tiles)
             entry['missingTileTextures'] = sorted(t for t in tiles if t not in bitmaps)
+            entry['baseSky'] = level['sky']
+            if level['sky']:
+                record(unclassified, file, 'unexpected authored sky', level['sky'])
+            for texture in entry['missingTileTextures']:
+                record(unclassified, file, 'tile texture', texture)
         visible = [(t, a) for t, a in level['faces'] if not a & 0x2001]
         textures = {t for t, _ in visible if t}
         entry['faces'] = len(level['faces'])
         entry['faceTextures'] = len(textures)
         entry['missingFaceTextures'] = sorted(t for t in textures if t not in bitmaps)
         entry['untexturedVisibleFaces'] = sum(1 for t, _ in visible if not t)
+        for texture in entry['missingFaceTextures']:
+            record(unclassified, file, 'face texture', texture)
+        if entry['untexturedVisibleFaces']:
+            known_guild_faces = file == 'd19.blv' and entry['untexturedVisibleFaces'] == 14
+            record(exceptions if known_guild_faces else unclassified, file, 'bare visible faces', entry['untexturedVisibleFaces'])
         entry['decorations'] = len(level['decorations'])
-        entry['unknownDecorations'] = sorted({n for n in level['decorations'] if n and n not in decorations})
-        entry['unknownDecorationCount'] = sum(1 for n in level['decorations'] if n and n not in decorations)
-        entry['decorationsWithMissingSprites'] = sorted({n for n in level['decorations'] if n in decorations and missing_sprites(decorations[n])})
-        scripts = script_resources[file]
-        entry['scriptTextures'] = len(scripts['setTexture'])
-        entry['missingScriptTextures'] = sorted({t for t in scripts['setTexture'] if t not in bitmaps})
-        entry['scriptSpriteNamesWithoutDecoration'] = sorted({s for s in scripts['setSprite'] if s and s != '0' and s not in decorations})
-        entry['setSnow'] = scripts['setSnow']
-        maps.append(entry)
+        for name, flags in sorted(set(level['decorations'])):
+            if name and name not in decorations:
+                known_torch = file == 'd42.blv' and name == 'torch01' and flags & 0x20
+                record(exceptions if known_torch else unclassified, file, 'missing decoration', (name, flags))
+            elif name in decorations:
+                for missing in missing_sprites(decorations[name]):
+                    record(unclassified, file, 'placed decoration resource', (name, missing))
 
-    ledger = {
+    for move in dangling:
+        record(unclassified, 'travel', 'unknown destination', move)
+    for image in ['plansky3', *(f'{liquid}{i:03}' for liquid in ('hdwtr', 'hdlav', 'hwoil') for i in range(7))]:
+        if image not in bitmaps:
+            record(unclassified, 'bitmaps.lod', 'sky or liquid frame', image)
+    for i in range(1, 9):
+        if (icon := f'chest{i:02}') not in icons:
+            record(unclassified, 'icons.lod', 'chest icon', icon)
+
+    return {
         'scanned': 'MM8 games.lod, EnglishT.lod, bitmaps.lod, sprites.lod, icons.lod and MM8-Rel.exe',
         'mapRows': len(maps),
         'gamesLodMaps': len(games.names('.blv')) + len(games.names('.odm')),
@@ -327,11 +395,33 @@ def main():
         'chestIcons': sorted(n for n in icons.entries if n.startswith('chest')),
         'liquidFrames': sorted(n for n in bitmaps.entries if n[:5] in ('hdwtr', 'hdlav', 'hwoil')),
         'skies': sorted(n for n in bitmaps.entries if 'sky' in n),
+        'scriptResources': dict(sorted(script_resources.items())),
+        'classifiedExceptions': exceptions,
+        'unclassified': unclassified,
         'maps': maps,
     }
-    with open(output, 'w') as f:
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('install', type=Path)
+    args = parser.parse_args()
+    try:
+        folder = args.install.resolve(strict=True)
+        output = output_path(folder)
+        if output.exists():
+            raise ValueError('The ledger already exists. Use a new private directory')
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    ledger = build_ledger(folder)
+    with os.fdopen(os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w', encoding='utf-8') as f:
         json.dump(ledger, f, indent=1)
+        f.write('\n')
+    if ledger['unclassified']:
+        print('The world ledger has unclassified rows. Review it in the private output directory.', file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

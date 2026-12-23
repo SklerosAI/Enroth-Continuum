@@ -22,8 +22,7 @@ bool AudioBufferDataSource::Open() {
         return false;
     }
 
-    // Seek to start if already played (e.g. looping music tracks).
-    avio_seek(_ioContext.avioContext(), 0, SEEK_SET);
+    _ioContext.reset(Blob::share(_ioContext.blob())); // A looping track reopens here, and FFmpeg keeps read state in the old context.
 
     pFormatContext->pb = _ioContext.avioContext();
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -5,6 +6,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "SummonTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
@@ -16,6 +18,7 @@
 #include "Engine/Tables/HostilityTable.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
 
 namespace {
 
@@ -232,4 +235,42 @@ GAME_TEST(MM7ActorAudit, IndoorSummonKeepsOrdinaryFloorAndRejectsOutsideSector) 
     pActors[0].SummonMinion(0);
     EXPECT_EQ(pActors.size(), 1u);
     EXPECT_EQ(pActors[0].monsterInfo.specialAbilityDamageDiceBonus, 0);
+}
+
+GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
+    // A monster summoning on a map that already holds as many monsters as it can summons nothing.
+    engine->config->debug.NoDamage.setValue(true);
+    game.startNewGame();
+    const int limit = engine->config->gameplay.MaxActors.value();
+    for (bool full : {false, true}) {
+        SCOPED_TRACE(full);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        const int necromancer = game.spawnMonster(pParty->pos + Vec3f(0, 1500, 0), MONSTER_NECROMANCER_A)->id;
+        ASSERT_EQ(pActors[necromancer].monsterInfo.specialAbilityType, MONSTER_SPECIAL_ABILITY_SUMMON);
+        fillActorSlots(game, pParty->pos + Vec3f(0, -2000, 0), MONSTER_NECROMANCER_A, full ? 0 : 1);
+        SummonAttemptCounter summons(grng);
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
+        auto onField = actorTapes.totalCount();
+        auto minions = tapes.custom([necromancer] {
+            return static_cast<int>(std::ranges::count_if(pActors, [necromancer](const Actor &actor) {
+                return actor.aiState != Removed && actor.summonerId == Pid::actor(necromancer);
+            }));
+        });
+        auto quota = tapes.custom([necromancer] { return pActors[necromancer].monsterInfo.specialAbilityDamageDiceBonus; });
+        test.startTaping();
+        for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
+            game.tick(); // The necromancer fights the party, and one of its attack decisions in twenty summons a ghost.
+        test.stopTaping();
+        ASSERT_EQ(summons.attempts(), 1);
+        if (full) {
+            EXPECT_EQ(onField, tape(limit));
+            EXPECT_EQ(minions, tape(0));
+            EXPECT_EQ(quota, tape(0));
+        } else {
+            EXPECT_EQ(onField, tape(limit - 1, limit));
+            EXPECT_EQ(minions, tape(0, 1));
+            EXPECT_EQ(quota, tape(0, 1));
+        }
+    }
 }

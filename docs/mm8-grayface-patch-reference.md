@@ -137,9 +137,9 @@ Ours says where our engine stands today and what MM8 needs:
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-s9) |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | bounded accepted | Actual non-front MM8 melee/arrow zero-recovery selection passes. |
 | S11 | Quick Spell checked spell points with another school's mastery | engine | verified | Own-school mapping; native-eleven configured-key endpoints and finite regular-spell boundary review. |
-| S12 | The game failed when started from another folder | crash | n/a | |
+| S12 | The game failed when started from another folder | crash | n/a | No patch needed. Every file goes through the data path picked at startup, see [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp). `MM8Options.*` parse from an empty unrelated current folder |
 | S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | bounded accepted | MM6/MM8 shop guard. Native inventory refusal remains independent. |
-| S14 | Crash on a facet without vertices | crash | unchecked | |
+| S14 | Crash on a facet without vertices | crash | shared | The 1.1 hook at `0x421F9C` makes the face routine the indoor renderer calls return zero for an empty face. `BspRenderer::AddFace` skips a face under three vertices. `MM8CodexGeometry.TurnAndLookPastShippedVertexlessFacets` turns past d19's empty faces |
 | S15 | Month-start New Day effects after dawn wait and Escape | engine | bounded accepted | Existing absolute3AM day transaction passes input and fresh continuation. |
 | S16 | Full outdoor brightness for a minute at 5:00 AM | interface | bounded accepted | MM8 fixed 5:00 versus native 5:01 after actual waiting passes. |
 | S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
@@ -153,10 +153,10 @@ Ours says where our engine stands today and what MM8 needs:
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | mm8 | `fix_mm8_monster_jump_down`. Indoors a monster that doesn't fly never moves onto a floor more than 500 below its own. Vanilla stopped only walking monsters at a ledge, so a knocked-back one fell |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | n/a | Party, actor and sprite object movement integrates in floats with no fixed-point truncation, and the jump impulse is jump strength times 96 |
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
-| S28 | Crash on sprites with a tiny scale | crash | unchecked | |
+| S28 | Crash on sprites with a tiny scale | crash | replacement | The 1.1 hook at `0x4AB02A` guards the fixed-point sprite rasterizer, which our float billboards replace. Picking skips the per-pixel test under 5 pixels. `MM8CodexGeometry.TinyActorBillboardSurvivesHoverAndWalking` |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
 | S30 | Event commands couldn't operate on some skills | script | gated | `fix_mm8_event_skills` routes selectors 0x61 to 0x66 to the stored skills. Shipped scripts only compare Perception, and an out01 stash yields to it |
-| S31 | Crash on exit | crash | n/a | |
+| S31 | Crash on exit | crash | n/a | No patch needed. The 1.1 hook at `0x4AA19B` skips a second `CloseHandle` when both of the original's handles were the same one. Our source closes no Win32 handles, SDL owns the window |
 
 ## Shared by MM7 and MM8
 
@@ -186,7 +186,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M22 | "of Acid" did Water damage instead of Body | engine | shared | `fix_mm8_acid_enchantment`, actual 48-contact Body/Water and inactive-source controls |
 | M23 | Armageddon was unresistable, the patch makes it Dark | engine | bounded accepted | MM8 default Dark versus native Magic, occupied party and actor controls pass. |
 | M24 | `OnMapLeave` didn't run for stable and boat trips | script | bounded accepted | Actual boat/stable callback order, ownership and fresh files pass. |
-| M25 | Summoning crashed at the monster limit | crash | unchecked | |
+| M25 | Summoning crashed at the monster limit | crash | shared | `AllocateActor` refuses past `max_actors` unless a removed slot is free, and the summon then makes nothing and keeps its quota. `MM8GrayFaceCombat.MonsterSummoningOnAFullMapSummonsNothing`, and `MM7ActorAudit.NecromancerOnAFullMapSummonsNothing` with a shipped MM7 summoner |
 | M26 | `monsters.txt` Body attack type read as Physical | data | replacement | paired-column parser and actual Body/Physical resistance contacts |
 | M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
 | M28 | Grandmaster Axe didn't halve armor class | engine | bounded accepted | One-game actual Axe proc, next-hit armor class and natural expiry matrix passes. |
@@ -194,18 +194,18 @@ Ours says where our engine stands today and what MM8 needs:
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | mm8 | `fix_mm8_pick_ray` casts the mouse ray through the exact pixel. A d07 barrel's bottom off the view's center now takes the hover and the click |
 | M31 | Cosmetic icon fixes | data | mm8 | `fix_mm8_score_background` makes 15 pale `scoreBG` pixels transparent in the recognized original icon. The `topbar` shadow needs no change in our HUD |
 | M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | n/a | No patch needed. There is no Direct3D, animated fluid faces use the frame table like any face |
-| M33 | Rare crash on a facet without a vertex | crash | unchecked | |
+| M33 | Rare crash on a facet without a vertex | crash | shared | The 1.1 hook at `0x421FA9` sits in the same face routine as S14's, a few instructions later. Same guard and test as S14 |
 | M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer |
 | M35 | Broken unidentified items used the wrong repair-shop tint | interface | bounded accepted | Actual repair UI distinguishes corrected red from native green without item mutation. |
 | M36 | Telepathy or a theft left a corpse without its random items | engine | bounded accepted | Actual Telepathy, earned corpse loot and late artifact conservation pass. |
-| M37 | Light gray blinking in full screen | interface | n/a | |
+| M37 | Light gray blinking in full screen | interface | n/a | No patch needed. The 1.1 hook at `0x461953` keeps the native window procedure from erasing the background in full screen. SDL owns the window and OpenGL clears each frame to black |
 | M38 | Loading a save in the turn-based movement phase blocked spells | engine | bounded accepted | See R9 acceptance note below. |
 | M39 | Monsters summoned by monsters got the wrong ally | engine | bounded accepted | A summoned minion takes its hostile or party-side summoner's ally and strikes its foe, never the summoner |
 | M40 | Asynchronous mouse broke mouse look | interface | n/a | No patch needed. Mouse input comes through SDL, there is no asynchronous DirectInput mouse |
 | M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | bounded accepted | English `items.txt` names its five special items as `spcitems.txt` does, and a Pirate Keep chest's Mace of the Sun shows Elemental Slaying in its popup. Localized tables still match only each other, as vanilla did |
 | M42 | Shops couldn't repair or sell some artifacts | engine | shared | MM8-only `fix_mm8_artifact_shop_services`, default on. `MM8ShopRules.h`, native/corrected input controls |
 | M43 | Lava hurt a party in the air | engine | bounded accepted | Authored d38 lava burns a standing party, a jump defers the burn to touchdown |
-| M44 | Memory leak in mipmap generation | crash | n/a | |
+| M44 | Memory leak in mipmap generation | crash | n/a | No patch needed. The 1.1 hook at `0x4A2D8A` releases a DirectDraw surface. OpenGL builds mipmaps in place with `glGenerateMipmap`, and leaving a map deletes its texture arrays |
 
 ## MM8 only
 

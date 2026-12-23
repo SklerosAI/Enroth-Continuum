@@ -9,6 +9,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "SummonTestHelpers.h"
 
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Indoor.h"
@@ -20,6 +21,7 @@
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -30,6 +32,7 @@
 #include "Library/Config/AnyConfigEntry.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 namespace gf_combat {
 
@@ -524,6 +527,48 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummonedByAMonsterSidesWithItsSummoner) {
             EXPECT_CONTAINS(foeHitBy, minionPid);
         else
             EXPECT_EQ(summonerHp, tape(summonerHp.front()));
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
+    // A monster summoning on a map that already holds as many monsters as it can summons nothing.
+    constexpr MonsterId summonerModel = static_cast<MonsterId>(12); // Native Regnan Brigadier, melee only.
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_KNIGHT));
+    const int limit = engine->config->gameplay.MaxActors.value();
+    for (bool full : {false, true}) {
+        SCOPED_TRACE(full);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        const int summoner = game.spawnMonster(gf_combat::ahead(400), summonerModel)->id;
+        // No row of MM8's monsters.txt summons, so a native model carries the special.
+        pActors[summoner].monsterInfo.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
+        pActors[summoner].monsterInfo.field_3C_some_special_attack = 4; // Native Lizardman Soldier.
+        pActors[summoner].monsterInfo.specialAbilityDamageDiceRolls = 1; // Always the A variant.
+        pActors[summoner].monsterInfo.specialAbilityDamageDiceBonus = 0;
+        fillActorSlots(game, gf_combat::ahead(-2000), summonerModel, full ? 0 : 1);
+        SummonAttemptCounter summons(grng);
+        ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
+        auto onField = actorTapes.totalCount();
+        auto minions = tapes.custom([summoner] {
+            return static_cast<int>(std::ranges::count_if(pActors, [summoner](const Actor &actor) {
+                return actor.aiState != Removed && actor.summonerId == Pid::actor(summoner);
+            }));
+        });
+        auto quota = tapes.custom([summoner] { return pActors[summoner].monsterInfo.specialAbilityDamageDiceBonus; });
+        test.startTaping();
+        for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
+            game.tick(); // The summoner walks up and fights, and one of its attack decisions in twenty summons.
+        test.stopTaping();
+        ASSERT_EQ(summons.attempts(), 1);
+        if (full) {
+            EXPECT_EQ(onField, tape(limit));
+            EXPECT_EQ(minions, tape(0));
+            EXPECT_EQ(quota, tape(0));
+        } else {
+            EXPECT_EQ(onField, tape(limit - 1, limit));
+            EXPECT_EQ(minions, tape(0, 1));
+            EXPECT_EQ(quota, tape(0, 1));
+        }
     }
 }
 

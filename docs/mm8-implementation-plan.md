@@ -7,13 +7,6 @@ A source-linked roadmap from the verified local MM8 installation to a complete, 
 The foundation authorization dates to 2026-11-27. The December 12–13 100-outcome source milestone is complete on
 [MM8 status](mm8-status.md). Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order) for remaining
 slices and acceptance boundaries. The foundation design below is not a request to repeat accepted work.
-The historical implementation authorization dates to 2026-11-27. The owner now authorizes research and planning
-only on 2026-12-07. Development remains paused. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
-The foundation authorization dates to 2026-11-27. The December 12 owner instruction resumes MM8 after
-documentation cleanup, in ten-item rounds with affected builds/tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
-The foundation authorization dates to 2026-11-27. The current documentation pass prepares a later MM8 restart.
-It starts no implementation or gameplay tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
-for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
 The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
 
@@ -30,8 +23,6 @@ The owner also requires [MM8 mods and custom-character support](mm8-mods-and-cus
 registration, enhanced Minotaur Self and chosen Light/Dark progression with Cleric SP growth, Fortune's Turn,
 Dragoon and the other existing mods. The continuing source has a Light/Dark creation selector whose current
 acceptance is recorded on the status page.
-Dragoon and the other existing mods. Check the continuing MM8 status for the current Light/Dark creation selector
-implementation and acceptance.
 These are opt-in for play and required delivery after their vanilla foundations work. Vanilla completion remains
 a separate verdict. Cross-title party transfer is a deferred follow-on described below. A public release remains optional.
 
@@ -360,8 +351,6 @@ schedule. The continuing MM8 validation plan and open questions retain the detai
 - **Rule and source contracts.** Preserve the accepted held-travel, Hour of Power and map-note contracts.
   Extend remaining source/route/import domains. GF-S24 settles ordinary calendar setup rounding.
   Existing timer/date owners are not missing implementation.
-- **Rule and source contracts.** Settle the named held travel-spell, Hour of Power and S24 setup-rounding boundaries
-  before changing their production rules. Existing timer/date owners are not missing implementation.
 - **Membership and pending actions.** Preserve retained identities through inactive state, reorder, dismiss/rehire,
   registered forms and delayed transactions. Keep inactive-zero compatibility policy separate from native intent.
 - **Authored content.** Extend actual dungeon, parked-map, promotion and campaign routes. Disputed indoor item
@@ -377,7 +366,6 @@ schedule. The continuing MM8 validation plan and open questions retain the detai
 
 An unresolved item blocks the slice that consumes it. Do not substitute MM7 behavior, silently discard state or
 invent a new compatibility flag merely to get a test to pass. The roadmap retains the remaining scope after the source milestone.
-invent a new compatibility flag merely to get a test to pass. The current planning revision starts none of this work.
 
 ## Completion criteria
 

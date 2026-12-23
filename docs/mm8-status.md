@@ -1,45 +1,8 @@
 # MM8 status
 
 MM8's continuing source, installed opening-area playtest, accepted contracts and remaining development gates.
-MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
-The installed MM8 opening-area playtest and the source boundary between the continuing title branches.
 
-## Current installed wrapper
-
-The installed MM8 helper is pinned to `821b393ee`, including ordinary port-produced saves and the repaired save
-preview. Its build record is separate from MM6/MM7's later grouped-test helper source `7863bd8f1`. The published
-`ECv0.2.0` tag remains `7859346b0`. See [releases](releases.md) for the installed wrapper's acceptance history.
-
-MM8 is an opening-area playtest with creation, recruitment/Inn, combat, services and durable saves. The December 6
-delivery passes bounded native launch, copied-profile quicksave/normal quit/fresh-process reload and real save-preview
-checks with the SSD unmounted. Later MM6/MM7 renderer replacements preserve this helper. Its renderer does not
-change when sibling helpers are rebuilt. Complete campaign, original-save imports and long-play acceptance remain open.
-
-The earlier RAM-only preview is superseded. Do not infer current installed limitations from its historical records.
-MM8 profiles and saves remain separate from MM6/MM7. Preserve owner data under the normal app replacement policy.
-
-## Continuing source and development
-
-`codex/mm8`, in the registered `mm8-recruitment` checkout, owns the complete MM8 source/status, validation plan and
-acceptance checklist. The source in this `codex/mm7` checkout does not contain all of those later MM8 owners.
-New shared renderer, test-policy and tooling work here must be reconciled deliberately before MM8 uses it.
-
-```sh
-git worktree list
-git show codex/mm8:docs/mm8-status.md
-git show codex/mm8:docs/mm8-validation-plan.md
-git show codex/mm8:docs/mm8-full-implementation-todo.md
-```
-
-The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
-a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
-work retain their separate scopes. The continuing MM8 status owns the restart boundary.
-
-The [shared remaining-work plan](remaining-work-plan.md#mm8-remaining-order) summarizes the sequence. The current
-continuing MM8 status records accepted provider routes and the unaccepted batch to investigate on restart.
-Existing chest/corpse/bookshelf adapters and paid-ore backend fixtures are not absent features or complete player routes.
-Enhanced Minotaur, Dragoon, artifact/storage, vendor refresh, horseshoes, overrides and original-save compatibility
-retain their separate owners and acceptance gates. A missing import corpus does not block port-produced campaigns.
+## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
 300 open**. The new target is **560 checked and 100 open**. The round has 162 of 200 requirements accepted. 38 remain. Prioritize
@@ -1297,21 +1260,3 @@ automatically close every requirement row they touch.
 - [Asset readiness](mm8-assets.md), checked locally on 2026-11-27
 
 See also: [Full checklist](mm8-full-implementation-todo.md), [Assets](mm8-assets.md), [Overview](project-overview.md), [Open questions](open-questions.md), [Testing](testing.md)
-## Historical foundation notes
-
-November 27–30 boot, archive, roster and RAM-only preview records remain available in Git. They explain the
-initial development boundary and do not describe the current installed helper or continuing MM8 source.
-
-git show ae5556884:docs/mm8-status.md
-
-The foundation [architecture](mm8-architecture.md), [implementation plan](mm8-implementation-plan.md) and
-[data survey](mm8-data-and-rules.md) retain their stated baseline. Use current title source and tests before
-treating a historical missing-owner statement as unfinished implementation.
-
-
-- [Title identity](../src/Engine/GameTitle.h), [build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
-- [Atlas launch model](../launcher/GameBuild.swift), [runtime paths](../src/Application/Startup/PathResolver.cpp)
-- [Remaining work](remaining-work-plan.md), [assets](mm8-assets.md), [mods](mm8-mods-and-custom-characters.md)
-
-See also: [Overview](project-overview.md), [Checkout scope](README.md#checkout-scope), [Releases](releases.md),
-[Open questions](open-questions.md), [Build and dev setup](build-and-dev-setup.md), [Testing](testing.md)

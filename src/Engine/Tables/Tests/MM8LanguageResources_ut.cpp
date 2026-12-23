@@ -37,10 +37,12 @@ UNIT_TEST(MM8LanguageResources, EveryCharacterOfTheTextTablesHasAGlyph) {
         GTEST_SKIP() << mm8TestDataMissing;
     std::set<unsigned char> used;
     for (std::string_view extension : {".txt", ".str"})
-        for (const std::string &table : data->textNames(extension))
-            for (char c : data->textData(table).str())
+        for (const std::string &table : data->textNames(extension)) {
+            const Blob text = data->textData(table);
+            for (char c : text.str())
                 if (c != '\t' && c != '\r' && c != '\n' && c != '\0')
                     used.insert(static_cast<unsigned char>(c));
+        }
     ASSERT_TRUE(used.contains(0x92)); // The right single quote, so the tables were read as Windows-1252 bytes.
     LodReader icons;
     icons.open(data->read("data/icons.lod"));

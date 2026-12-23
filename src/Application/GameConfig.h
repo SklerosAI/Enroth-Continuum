@@ -602,6 +602,9 @@ class GameConfig : public Config {
             "MM8 only. Let a member who can't act move items on a shop's Display Inventory screen, as the GrayFace patch "
             "does. Disable to refuse the click with an error sound, as in vanilla."};
 
+        Bool FixMM8BiographyLineBreaks = {this, "fix_mm8_biography_line_breaks", true,
+            "MM8 only. Show each Windows line ending in a retained biography as one line break."};
+
         Bool FixMM8WeaponSkillRecovery = {this, "fix_mm8_weapon_skill_recovery", true,
             "MM8 only. Include equipped skill bonuses in Expert-or-better Sword, Axe and Bow recovery, as the GrayFace patch does. "
             "Disable to use the native stored weapon rank for this recovery term only; damage still uses effective skill."};

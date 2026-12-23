@@ -4,6 +4,7 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -356,7 +357,7 @@ static void nativeRecruitDismissAndRehire(EngineController &game, const char *ca
     exitNativeRecruitHouse(game);
 }
 
-static void enterInspectionFixture(EngineController &game, bool doubleClick = false) {
+static void enterInspectionFixture(EngineController &game, bool doubleClick = false, std::string_view firstLineEnding = "\n") {
     createHero(game);
     pParty->_questBits.set(static_cast<QuestBit>(401));
     auto &member = pParty->pCharacters.rosterAt(1);
@@ -366,7 +367,7 @@ static void enterInspectionFixture(EngineController &game, bool doubleClick = fa
     member.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
     member.mm8Biography.clear();
     for (int line = 0; line < 30; ++line)
-        member.mm8Biography += fmt::format("History row {:02}\n", line);
+        member.mm8Biography += fmt::format("History row {:02}{}", line, line == 0 ? firstLineEnding : "\n");
     member.mm8Biography += "End of retained biography.";
     member.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(2));
     member.setSkillValue(SKILL_FIRE, CombinedSkillValue::novice(2));
@@ -408,6 +409,24 @@ GAME_TEST(MM8Inn, DoubleClickOpensTheRetainedRecordWithoutHiringIt) {
     ASSERT_NE(record->displayedCharacter(), nullptr);
     EXPECT_EQ(record->displayedCharacter()->name, "Retained recruit");
     EXPECT_EQ(rosterIds(), (std::vector<size_t>{0, 2}));
+}
+
+GAME_TEST(MM8Inn, RetainedBiographyDrawsOneLineBreakForCrLf) {
+    // Windows line endings inserted an extra blank row into a retained recruit's biography.
+    ASSERT_NO_FATAL_FAILURE(enterInspectionFixture(game, false, "\r\n"));
+    auto text = tapes.drawnTexts();
+    auto biography = tapes.custom([] { return pParty->pCharacters.rosterAt(1).mm8Biography.starts_with("History row 00\r\n"); });
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("MM8Inspect_Biography");
+    game.tick();
+    std::vector<std::string> rows;
+    for (const auto &line : text.back())
+        if (line.position.x == 16 && line.position.y >= 64 && line.position.y < 326)
+            rows.push_back(line.text);
+    ASSERT_GE(rows.size(), 3u);
+    EXPECT_EQ((std::vector<std::string>{rows[0], rows[1], rows[2]}), tape<std::string>("History row 00", "History row 01", "History row 02"));
+    EXPECT_EQ(biography, tape(true));
 }
 
 GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventoriesAndSelection) {

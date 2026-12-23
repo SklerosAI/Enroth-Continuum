@@ -68,6 +68,7 @@
 #include "Utility/IndexedArray.h"
 #include "Utility/Exception.h"
 #include "Utility/MapAccess.h"
+#include "Utility/String/Transformations.h"
 
 void CharacterUI_LoadPaperdollTextures();
 
@@ -608,6 +609,8 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::opt
         _inspectionControlToken = (++nextInspection & 0x7fffff) << 8;
         _inspectionPreview = std::make_unique<Character>(pParty->pCharacters.rosterAt(_inspection->binding.rosterIndex));
         std::string biography = _inspectionPreview->mm8Biography;
+        if (engine->config->gameplay.FixMM8BiographyLineBreaks.value())
+            biography = replaceAll(biography, "\r\n", "\n");
         for (char &c : biography)
             if (c == '\r')
                 c = '\n';

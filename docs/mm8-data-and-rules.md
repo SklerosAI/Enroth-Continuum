@@ -1259,6 +1259,9 @@ ending movie finishes or is skipped. The five-second input delay starts when the
 calls the movie at `0x4BFA95` and loads the certificate background at `0x4BFA9D`. Turning the option off prepares
 the certificate during the map transition.
 
+MM8's default-on `gameplay.fix_mm8_biography_line_breaks` treats a paired carriage return and line feed as a
+single line break when drawing the retained recruit's full biography. The stored biography keeps its original bytes.
+
 MM8's `gameplay.fix_mm8_book_tabs` option restores the four animated side tabs on the map, quest, history and
 notes books. It defaults on. The selected tab keeps its book open, while the corresponding key still toggles it.
 The original native artwork advances every 100 ms. The Notes archive contains an additional frame that the native

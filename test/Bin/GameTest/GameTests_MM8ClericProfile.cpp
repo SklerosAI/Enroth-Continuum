@@ -10,7 +10,17 @@
 #include "Engine/Snapshots/MM8StagedSession.h"
 
 namespace {
-using namespace cleric_test;
+using cleric_test::activeQuest;
+using cleric_test::choose;
+using cleric_test::clericHonoraryAward;
+using cleric_test::countItems;
+using cleric_test::enterHouse;
+using cleric_test::followupEvent;
+using cleric_test::initialEvent;
+using cleric_test::npcId;
+using cleric_test::openInitial;
+using cleric_test::promotedAward;
+using cleric_test::questItem;
 
 class Environment {
  public:

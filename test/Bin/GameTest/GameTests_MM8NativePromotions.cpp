@@ -1,6 +1,8 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 
@@ -265,7 +267,10 @@ void enterNativeLichHouse(EngineController &game, bool followup = false) {
                 game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
                 game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                 game.tick();
-                if (correctHouse()) { entered = true; break; }
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
                 if (current_screen_type != SCREEN_GAME)
                     game.goToGame();
                 try {
@@ -275,7 +280,10 @@ void enterNativeLichHouse(EngineController &game, bool followup = false) {
                 } catch (const Exception &) {
                     // Bounded real-input fallback for an occluded face.
                 }
-                if (correctHouse()) { entered = true; break; }
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
                 if (current_screen_type != SCREEN_GAME)
                     game.goToGame();
             }

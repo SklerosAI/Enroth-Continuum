@@ -586,9 +586,10 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             for (Actor *actor : render->getActorsInViewport(4096)) {
                 if (affected++ == 100)
                     break;
-                if (failsMagicSave(actor->monsterInfo, *grng))
+                if (failsMagicSave(actor->monsterInfo, *grng)) {
                     for (int buff = std::to_underlying(ACTOR_BUFF_FIRST); buff <= std::to_underlying(kFeeblemindBuff); buff++)
                         actor->buffs[static_cast<ActorBuff>(buff)].Reset();
+                }
                 sprite.vPosition = actor->pos + Vec3f(0, 0, actor->height * 0.8);
                 sprite.spell_target_pid = Pid::actor(actor->id);
                 sprite.Create(0, 0, 0, 0);

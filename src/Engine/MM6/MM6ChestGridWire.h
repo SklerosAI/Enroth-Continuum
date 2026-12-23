@@ -91,8 +91,11 @@ inline std::optional<std::vector<ChestPageItem>> decodeChestPages(const std::arr
             return std::nullopt;
         result.push_back({page, value % slots, value / slots});
     }
-    if (std::any_of(grid.begin() + cell, grid.end(), [](std::int16_t value) { return value != 0; }))
+    if (std::any_of(grid.begin() + cell, grid.end(), [](std::int16_t value) {
+        return value != 0;
+    })) {
         return std::nullopt;
+    }
     return result;
 }
 

@@ -2,6 +2,8 @@
 #include <array>
 #include <cstdlib>
 #include <functional>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -23,11 +25,35 @@
 #include "Utility/String/Ascii.h"
 
 namespace {
-using namespace cleric_test;
+using cleric_test::activeQuest;
+using cleric_test::base;
+using cleric_test::choose;
+using cleric_test::clericHonoraryAward;
+using cleric_test::countItems;
+using cleric_test::enterHouse;
+using cleric_test::expectSubject;
+using cleric_test::followupEvent;
+using cleric_test::giveItem;
+using cleric_test::honorary;
+using cleric_test::house;
+using cleric_test::initialEvent;
+using cleric_test::initializeNative;
+using cleric_test::npcId;
+using cleric_test::openInitial;
+using cleric_test::order;
+using cleric_test::promoted;
+using cleric_test::promotedAward;
+using cleric_test::provider;
+using cleric_test::questItem;
+using cleric_test::setIdentity;
+using cleric_test::Subject;
+using cleric_test::subjects;
+using cleric_test::topicButton;
+using cleric_test::unbound;
 
 class Fixture {
  public:
-    Fixture(EngineController &game, bool registered = false)
+    explicit Fixture(EngineController &game, bool registered = false)
         : _game(game), _fix(engine->config->gameplay.FixMM8EmptyEventTargets.value()),
           _damage(engine->config->debug.NoDamage.value()) {
         createNativePromotionHero(game);
@@ -46,6 +72,7 @@ class Fixture {
         engine->config->gameplay.FixMM8EmptyEventTargets.setValue(_fix);
         engine->config->debug.NoDamage.setValue(_damage);
     }
+
  private:
     EngineController &_game;
     bool _fix;

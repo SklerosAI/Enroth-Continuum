@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Pid.h"
 #include "Engine/MM8/MM8Roster.h"

@@ -1,6 +1,7 @@
 #include "MM8ClassEventFeedback.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 #include "Engine/Engine.h"

@@ -258,10 +258,10 @@ Ours says where our engine stands today and what MM8 needs:
 | O18 | Elderaxe dealt Fire instead of Water | engine | bounded accepted | Actual native504 hits use Water by default and native Fire when disabled. |
 | O19 | Herald's Boots swiftness didn't work | engine | bounded accepted | Actual native518 equip/attack shares the nonstacking Swift bucket. |
 | O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | mm8 | `fix_chest_overflow` puts items an MM8 chest's grid can't hold on later pages, reached with a Page button above Fortune's Turn Reroll |
-| O21 | DirectDraw error reports | interface | n/a | |
-| O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |
-| O23 | Credits scrolled too fast | interface | unchecked | |
-| O24 | Party creation animation ran too fast | interface | unchecked | |
+| O21 | DirectDraw error reports | interface | n/a | SDL creates the window and logs its own failures. The renderer factory selects OpenGL, OpenGL ES or the test null renderer. |
+| O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | The shared attack measures reach to the actor's collision radius. The MM8 Juggernaut control checks a swing inside that reach and a bow shot outside it. |
+| O23 | Credits scrolled too fast | interface | shared | Default-on `gameplay.fix_credits_scroll_rate` scrolls MM7 and MM8 credits at 15 pixels per second. Turning it off restores a quarter pixel per rendered frame. |
+| O24 | Party creation animation ran too fast | interface | replacement | MM8 draws a static creation room, portrait and selection ring. The name caret uses elapsed milliseconds. |
 | O25 | Uncompressed sounds didn't load | data | replacement | actual stored/compressed MM8 localized-provider byte reads and malformed/source-switch controls |
 | O26 | "Invalid ID reached!" log spam | interface | n/a | |
 | O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |

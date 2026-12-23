@@ -1,16 +1,21 @@
 #include "UICredits.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
+#include "Application/GameConfig.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
 #include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
+
+#include "Library/Platform/Interface/Platform.h"
 
 constexpr Recti creditsRect(389, 19, 250, 440);
 
@@ -31,6 +36,7 @@ GUICredits::GUICredits() : GUIWindow(WINDOW_CREDITS, {0, 0}, render->GetRenderDi
     RgbaImage credits = RgbaImage::solid(Color(), creditsRect.w, height);
     _fontQuick->DrawCreditsEntry(_fontCChar.get(), 0, creditsRect.h, creditsRect.w, height, colorTable.CornFlowerBlue, colorTable.Primrose, colorTable.Black, text, &credits);
     _creditsTexture = GraphicsImage::Create(std::move(credits));
+    _scrollStartedAt = platform->tickCount();
 }
 
 GUICredits::~GUICredits() {
@@ -45,11 +51,16 @@ void GUICredits::Update() {
                  "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.", frameRect);
         return;
     }
+    const bool fixedRate = engine->config->gameplay.FixCreditsScrollRate.value();
+    if (fixedRate)
+        _moveY = std::min<int64_t>((platform->tickCount() - _scrollStartedAt) * 15 / 1000, _creditsTexture->height());
+
     render->SetUIClipRect(creditsRect);
     render->DrawQuad2D(_creditsTexture.get(), {creditsRect.x, static_cast<int>(creditsRect.y - _moveY)});
     render->ResetUIClipRect();
 
-    _moveY += 0.25; // TODO(captainurist): #time gotta be dt-based.
+    if (!fixedRate)
+        _moveY += 0.25f;
 
     if (_moveY >= _creditsTexture->height()) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_CreditsFinished);

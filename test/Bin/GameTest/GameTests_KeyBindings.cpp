@@ -5,6 +5,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -510,6 +511,84 @@ GAME_TEST(MM8KeyBindings, MainMenuKeysOpenCreditsAndPartyCreation) {
     test.stopTaping();
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CREATORS, SCREEN_GAME, SCREEN_PARTY_CREATION));
     EXPECT_MISSES(menu, MENU_SAVELOAD);
+}
+
+static void checkCreditsScrollRate(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    const bool original = engine->config->gameplay.FixCreditsScrollRate.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixCreditsScrollRate.setValue(original));
+    constexpr std::array<std::tuple<int, bool, int>, 4> cases = {{{100, true, 13}, {20, true, 13}, {100, false, 18}, {20, false, 14}}};
+    for (const auto &[frameMs, fixed, finalY] : cases) {
+        SCOPED_TRACE(frameMs);
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest(frameMs, RANDOM_ENGINE_MERSENNE_TWISTER);
+        engine->config->gameplay.FixCreditsScrollRate.setValue(fixed);
+        auto screen = tapes.screen();
+        auto quads = tapes.hudQuads();
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("MainMenu_Credits");
+        for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+
+        game.tick(400 / frameMs);
+        const auto drawn = quads.flatten();
+        EXPECT_CONTAINS(drawn, (DrawnQuad{"mm6title.pcx", {0, 0}}));
+        const auto positions = drawn.filter([](const DrawnQuad &quad) { return quad.texture.empty() && quad.position.x == 389; })
+            .map([](const DrawnQuad &quad) { return quad.position.y; });
+        ASSERT_FALSE(positions.empty());
+        EXPECT_EQ(positions.frontBack(), tape(19, finalY));
+
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+            game.tick();
+        test.stopTaping();
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CREATORS, SCREEN_GAME));
+    }
+}
+
+GAME_TEST(MM7KeyBindings, CreditsScrollAtTheSamePaceAcrossFrameRates) {
+    // Credits scrolled faster when the renderer drew more frames per second.
+    checkCreditsScrollRate(game, test, tapes);
+}
+
+GAME_TEST(MM8KeyBindings, CreditsScrollAtTheSamePaceAcrossFrameRates) {
+    // Credits scrolled faster when the renderer drew more frames per second.
+    checkCreditsScrollRate(game, test, tapes);
+}
+
+GAME_TEST(MM8KeyBindings, CreationRoomStaysStillWhileTheNameCaretBlinks) {
+    // The creation room and selection ring stay still while the name caret blinks at either frame rate.
+    for (int frameMs : {100, 20}) {
+        SCOPED_TRACE(frameMs);
+        test.prepareForNextTest(frameMs, RANDOM_ENGINE_MERSENNE_TWISTER);
+        auto screen = tapes.screen();
+        auto quads = tapes.hudQuads();
+        auto texts = tapes.drawnTexts();
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("MainMenu_NewGame");
+        for (int frame = 0; frame < 10 && current_screen_type != SCREEN_PARTY_CREATION; ++frame)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(1000 / frameMs);
+        test.stopTaping();
+
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_PARTY_CREATION));
+        const auto room = quads.map([](const AccessibleVector<DrawnQuad> &frame) {
+            return frame.filter([](const DrawnQuad &quad) {
+                return quad.texture == "makeme.pcx" || quad.texture == "selring" ||
+                    (quad.texture.empty() && quad.position == Pointi(4, 160));
+            });
+        });
+        EXPECT_EQ(room.filter([](const auto &frame) { return !frame.empty(); }).unique(),
+            tape(tape(DrawnQuad{"makeme.pcx", {0, 0}}, DrawnQuad{"makeme.pcx", {97, 290}}, DrawnQuad{"", {4, 160}}, DrawnQuad{"selring", {1, 156}})));
+        const auto caret = texts.map([](const AccessibleVector<DrawnText> &frame) {
+            return std::ranges::any_of(frame, [](const DrawnText &text) { return text.text == "_" && text.position.y == 77; });
+        });
+        EXPECT_EQ(caret.unique(), tape(false, true, false));
+    }
 }
 
 static void captureLookAndFlightControls(EngineController &game) {

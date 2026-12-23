@@ -131,6 +131,51 @@ void shoot(EngineController &game, int target) {
 
 } // namespace gf_combat
 
+GAME_TEST(MM8GrayFaceCombat, LargeMonsterInMeleeReachDoesNotDrawTheBow) {
+    // A swing at the near edge of a large monster could fire a bow instead.
+    gf_combat::create(game, CLASS_MM8_DARK_ELF);
+    auto &hero = pParty->activeCharacter();
+    hero.inventory.clear();
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue(1, MASTERY_NOVICE));
+    constexpr ItemId bow = static_cast<ItemId>(56);
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, bow, std::to_underlying(ITEM_IDENTIFIED)));
+    gf_combat::equipFromBag(game, bow);
+    ASSERT_EQ(hero.inventory.entry(ITEM_SLOT_BOW)->itemId, bow);
+
+    const int target = game.spawnMonster(gf_combat::ahead(510), static_cast<MonsterId>(157), SPAWN_DUMMY)->id;
+    ASSERT_EQ(pActors[target].radius, 175);
+    pActors[target].monsterInfo.ac = 0;
+    auto hp = actorTapes.hp(target);
+    auto sounds = tapes.sounds();
+    auto arrow = tapes.custom([target] {
+        return std::ranges::any_of(pSpriteObjects, [target](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_target_pid == Pid::actor(target);
+        });
+    });
+    test.startTaping();
+    game.tick();
+    game.pointMouseAtActor(target);
+    for (int attempt = 0; attempt < 8 && hp.size() == 1 && !arrow.back(); ++attempt) {
+        gf_combat::waitForRecovery(game);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    ASSERT_EQ(arrow, tape(false));
+    EXPECT_LT(hp.delta(), 0);
+    EXPECT_CONTAINS(sounds.flatten(), SOUND_swing_with_blunt_weapon01);
+    EXPECT_MISSES(sounds.flatten(), SOUND_shoot_bow01);
+
+    const Vec3f farther = gf_combat::ahead(-240);
+    game.teleportTo(engine->_currentLoadedMapId, farther, 90);
+    gf_combat::waitForRecovery(game);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(arrow, tape(false, true));
+    EXPECT_CONTAINS(sounds.flatten(), SOUND_shoot_bow01);
+}
+
 GAME_TEST(MM8GrayFaceCombat, NativeBowBonusSourcesExcludeBackpackBrokenAndForeignArtifactIdentity) {
     gf_combat::create(game, CLASS_MM8_DARK_ELF);
     gf_combat::promoteFixture(11); // Exact native DarkElf10 -> Patriarch11 prerequisite;13 is Nosferatu.

@@ -822,6 +822,9 @@ class GameConfig : public Config {
         Bool FixMM8BookTabs = {this, "fix_mm8_book_tabs", true,
             "Display MM8's four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
 
+        Bool FixCreditsScrollRate = {this, "fix_credits_scroll_rate", true,
+            "MM7 and MM8 only. Scroll credits at 15 pixels per second. Disabled advances the credits by a quarter pixel per rendered frame."};
+
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
 

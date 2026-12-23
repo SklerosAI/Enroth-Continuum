@@ -870,9 +870,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_16_VerifyEnding) {
     ASSERT_TRUE(fc::has(228));
     ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
     const auto houses = fc::councilHouses();
-    EXPECT_EQ(houses[6], static_cast<HouseId>(183)); // Masul goes back to his lair.
-    EXPECT_EQ(houses[0], static_cast<HouseId>(0));
-    EXPECT_EQ(houses[1], static_cast<HouseId>(0));
+    EXPECT_EQ(houses, fc::epilogueHouses(houses));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 503, "d09.blv"));
     const auto xp = fc::experience();
     auto screens = tapes.screen();

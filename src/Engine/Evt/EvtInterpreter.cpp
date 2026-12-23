@@ -1198,18 +1198,6 @@ bool EvtInterpreter::isValid() {
     return _events.size() > 0;
 }
 
-/**
- * @return                              What a trigger header met while an event runs does. MM8.exe's dispatcher sends
- *                                      every trigger header to its next-step default (table `0x446744`, default
- *                                      `0x4465AD`), so an MM8 event with two headers runs its body for both triggers.
- *                                      MM6 and MM7 scripts stop at the header.
- */
-static EvtFlow triggerHeaderFlow() {
-    if (engine->gameTitle() == GameTitle::MM8)
-        return {EVT_FLOW_NEXT};
-    return {EVT_FLOW_STOP};
-}
-
 // TODO(captainurist): take a const reference once the MoveToMap data hacks below stop patching `ir`.
 EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
     switch (ir.opcode) {
@@ -2009,7 +1997,14 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         case EVENT_OnTimer:
-            return triggerHeaderFlow();
+        case EVENT_OnMapReload:
+        case EVENT_OnLongTimer:
+        case EVENT_OnMapLeave:
+            if (engine->gameTitle() == GameTitle::MM8)
+                break;
+            if (engine->config->gameplay.FixEventTriggerHeaders.value())
+                break;
+            return {EVT_FLOW_STOP};
         case EVENT_ToggleIndoorLight:
             if (engine->gameTitle() == GameTitle::MM8) {
                 if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
@@ -2048,10 +2043,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         case EVENT_Jmp:
             return {EVT_FLOW_JUMP, ir.target_step};
-        case EVENT_OnMapReload:
-            return triggerHeaderFlow();
-        case EVENT_OnLongTimer:
-            return triggerHeaderFlow();
         case EVENT_SetNPCTopic:
         {
             if (engine->gameTitle() == GameTitle::MM6) {
@@ -2232,8 +2223,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         }
-        case EVENT_OnMapLeave:
-            return triggerHeaderFlow();
         case EVENT_ChangeGroup:
             // TODO: enconunter and process
             assert(false);

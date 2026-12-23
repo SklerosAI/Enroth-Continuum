@@ -220,9 +220,10 @@ character fields. See [MM6 save format](mm6-save-format.md).
 
 ## Triggers and timers
 
-MM6 map scripts declare triggers with `OnTimer` (31), `OnLongTimer` (38) and `OnMapReload` (37). The trigger
-instruction itself stops execution if reached. `Processor.cpp` registers them on map load and runs the steps after
-them.
+MM6 map scripts declare triggers with `OnTimer` (31), `OnLongTimer` (38) and `OnMapReload` (37).
+`Processor.cpp` registers them on map load and starts each callback at the step after its header. When ordinary
+execution reaches a header, MM6.exe advances to the next step at `0x43E1E2`. The default-on
+`gameplay.fix_event_trigger_headers` enables this behavior in the port.
 
 A timer has either a half-minute interval or a period (yearly, 28-day month, weekly, or daily at a time of day). The
 map's last visit time comes from the 56-byte visit block at the end of the map delta (`mm6::mapLastVisit` in

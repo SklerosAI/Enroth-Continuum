@@ -86,6 +86,9 @@ Canceled item-, actor- and character-target scrolls return to the cursor. Queue 
 Attacking, passing and stealing have focused exit-path coverage. Lloyd's Beacon scrolls use the scroll's mastery
 for their slot count, including readers without trained Water Magic.
 
+The original event dispatcher advances past `OnTimer`, `OnLongTimer`, `OnMapReload` and `OnMapLeave` at
+`0x448356`. The default-on `gameplay.fix_event_trigger_headers` enables the same behavior in the port.
+
 ## Native enemy aggression and fleeing
 
 The MM7 enemy AI audit compares the owned, unmodified GOG 1.1 hotfix executable with the engine's aggression,

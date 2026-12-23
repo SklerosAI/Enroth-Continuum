@@ -445,8 +445,9 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
 - A timed refill keeps artifacts and relics in their chests or in place on the ground (`RefillArtifacts.h`).
   An artifact carried by a living monster remains available after refill.
 - The shared setting `gameplay.fix_persistent_artifact_loot` defaults on. It keeps unlooted corpses that carry artifacts
-  or relics through map refills, even with All Artifacts off. A monster with a chance to drop an artifact rolls its
-  item at death. The item or empty result stays with the corpse through saves and refills until the party loots it.
+  or relics through map refills, even with All Artifacts off. The corpse of a monster with a chance to drop an
+  artifact stays through saves and refills until the party loots it. Its item is rolled when the party opens the
+  corpse, so Fortune's Turn can still reroll it.
   Fixed locations in shipped maps are reserved from random rolls before the party visits them.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
   it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). The Dragon
@@ -537,8 +538,8 @@ its queued rewards and a pending enchantment reroll without granting them.
 | MM6 Circus prize trades, global events 129 to 134 | The item, at the trade's treasure level and item type | The pyramid or keg is consumed once. Take or Escape puts the selected item in hand. |
 | Successful Enchant Item on a regular weapon | The special enchantment, from the spell's weapon and mastery pool | The cast's mana and recovery, charged once, and the weapon |
 
-Artifact-capable monster treasure is already rolled at death with the shared persistence fix enabled and is collected
-by clicking the corpse. Monsters with carried or stored items or gold, fixed drops, authored gold, failed casts,
+Artifact-capable monster treasure is rolled when the corpse is opened, so its popup offers rerolls like any other
+corpse. Monsters with carried or stored items or gold, fixed drops, authored gold, failed casts,
 broken items, armor, deterministic weapon effects and ground items that already exist keep their normal path. Starting a new MM7 game with
 the mod on arms a one-time test setup. On the first visit to Emerald Isle's Dragon's Lair in that session the first live
 dragon is already a lootable corpse. Loading another save cancels it.

@@ -45,9 +45,6 @@ inline int expectedArtifact(const std::array<bool, 43> &ledger) {
 
 inline std::array<int, 2> prepareCorpses(EngineController &game) {
     // Declared encounter/acquisition fixture. Both deaths still use ordinary physical attack input.
-    const bool fix = engine->config->gameplay.FixPersistentArtifactLoot.value();
-    engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
-    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix));
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     std::array<int, 2> actors;

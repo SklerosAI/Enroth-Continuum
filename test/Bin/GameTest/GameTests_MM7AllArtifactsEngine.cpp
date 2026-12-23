@@ -29,6 +29,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
@@ -53,6 +54,11 @@ namespace {
 
 bool allArtifactsEnabled() {
     return mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
+}
+
+Actor *deadGoblin() {
+    const auto found = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.aiState == Dead && actor.monsterInfo.id == MONSTER_GOBLIN_A; });
+    return found == pActors.end() ? nullptr : &*found;
 }
 
 class ScopedEnv {
@@ -951,7 +957,7 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
             return false;
         };
         ASSERT_TRUE(pointAtDragon());
-        ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, 0));
+        ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, 0));
         ASSERT_TRUE(pointAtDragon());
         game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
         game.tick();
@@ -1092,31 +1098,33 @@ GAME_TEST(MM7AllArtifactsEngine, LegacyOwnershipMigratesAndNewLedgerRoundTrips) 
         EXPECT_EQ(restored->isArtifactCollected[itemId], migrated->isArtifactCollected[itemId]);
 }
 
-GAME_TEST(MM7AllArtifactsEngine, UnlootedArtifactRollSurvivesRefillAndQuickLoad) {
-    // Refilling a map discarded an unclaimed artifact roll from a dead monster.
-    ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", "1");
+GAME_TEST(MM7MonsterLootReroll, SavedRolledCorpseLoadsAndGivesItsItemOnce) {
+    // Saves keep corpses whose loot was rolled when the monster died. After a quick load such a corpse still holds its
+    // item, gives it once on a click and offers no reroll.
+    std::optional<ScopedEnv> off(std::in_place, "ENROTH_MM7_MONSTER_LOOT_REROLL", "0"); // A new game with the mod kills a lair dragon.
     game.startNewGame();
+    off.reset();
+    ScopedEnv mod("ENROTH_MM7_MONSTER_LOOT_REROLL", "1");
     engine->config->debug.NoDamage.setValue(true);
     game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
-    Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
-    ASSERT_NE(dragon, nullptr);
-    dragon->hp = 1;
-    dragon->monsterInfo.ac = 0;
-    dragon->monsterInfo.treasureDropChance = 100;
-    dragon->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
-    dragon->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    Actor *goblin = game.spawnMonster(pParty->pos + ahead * 250, MONSTER_GOBLIN_A, SPAWN_DUMMY);
+    ASSERT_NE(goblin, nullptr);
+    goblin->hp = 1;
+    goblin->monsterInfo.ac = 0;
+    goblin->monsterInfo.treasureDropChance = 100;
+    goblin->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    goblin->monsterInfo.treasureType = RANDOM_ITEM_ANY;
     constexpr ItemId artifact = ITEM_ARTIFACT_PUCK;
-    const int id = dragon->id;
-    auto corpse = tapes.custom([] {
-        return engine->_currentLoadedMapId == MAP_DRAGONS_LAIR ? std::optional(artifact_corpse_test::corpseWithLoot(artifact) >= 0) : std::nullopt;
-    });
+    const int id = goblin->id;
     auto owned = tapes.totalItemCount(artifact);
+    auto popupShown = tapes.custom([] { return monsterLootPopupOpen(); });
     test.startTaping();
     game.tick();
 
-    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killForFirstLootRoll(game, id));
-    ASSERT_EQ(corpse.back(), true);
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, id));
+    pActors[id].attributes |= ACTOR_CORPSE_LOOT_ROLLED; // Declared fixture: the corpse as such a save holds it.
+    pActors[id].items[2] = Item(artifact);
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     const std::string save = getCurrentQuickSave();
@@ -1125,19 +1133,79 @@ GAME_TEST(MM7AllArtifactsEngine, UnlootedArtifactRollSurvivesRefillAndQuickLoad)
     game.skipLoadingScreen();
     game.tick();
     ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
-    ASSERT_EQ(corpse.back(), true);
-
-    ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGONS_LAIR].respawnIntervalDays, 0u);
-    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
-    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
-    ASSERT_EQ(corpse.back(), true);
-    const int restored = artifact_corpse_test::corpseWithLoot(artifact);
-    ASSERT_GE(restored, 0);
-    faceActorFrom(game, restored, Vec3f(0, 250, 0));
-    game.pointMouseAtActor(restored);
+    Actor *restored = deadGoblin();
+    ASSERT_NE(restored, nullptr);
+    EXPECT_TRUE(restored->attributes & ACTOR_CORPSE_LOOT_ROLLED);
+    EXPECT_FALSE(restored->canRerollLoot());
+    faceActorFrom(game, restored->id, Vec3f(0, 450, 0)); // The mouse aims at half the standing height, which a lying corpse covers only from this far.
+    game.pointMouseAtActor(restored->id);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
 
-    EXPECT_EQ(corpse, tape<std::optional<bool>>(false, true, std::nullopt, true, false));
     EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(popupShown, tape(false));
+    EXPECT_EQ(restored->aiState, Removed);
+}
+
+GAME_TEST(MM7MonsterLootReroll, RetainedTierSixCorpseRerollsAfterRefill) {
+    // A tier-six monster's corpse whose loot nobody looked at stays through a refill. Its popup still rolls the loot
+    // when the party opens it, rerolls to an artifact and gives it once.
+    std::optional<ScopedEnv> off(std::in_place, "ENROTH_MM7_MONSTER_LOOT_REROLL", "0"); // A new game with the mod kills a lair dragon.
+    game.startNewGame();
+    off.reset();
+    ScopedEnv mod("ENROTH_MM7_MONSTER_LOOT_REROLL", "1");
+    engine->config->debug.NoDamage.setValue(true);
+    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *goblin = game.spawnMonster(pParty->pos + ahead * 250, MONSTER_GOBLIN_A, SPAWN_DUMMY);
+    ASSERT_NE(goblin, nullptr);
+    goblin->hp = 1;
+    goblin->monsterInfo.ac = 0;
+    goblin->monsterInfo.treasureDropChance = 100;
+    goblin->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    goblin->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    const int id = goblin->id;
+    auto offer = [] {
+        for (GUIWindow *window : lWindowList)
+            if (const auto *popup = dynamic_cast<const GUIWindow_MonsterLoot *>(window))
+                return std::optional(popup->offer().item.itemId);
+        return std::optional<ItemId>();
+    };
+    auto corpseTape = tapes.custom([] { return engine->_currentLoadedMapId == MAP_DRAGONS_LAIR ? std::optional(deadGoblin() != nullptr) : std::nullopt; });
+    auto offerTape = tapes.custom(offer);
+    auto artifactsOwned = tapes.custom([] {
+        int result = isArtifactOrRelicItem(pParty->pPickedItem.itemId);
+        for (const Character &character : pParty->pCharacters)
+            for (InventoryConstEntry item : character.inventory.entries())
+                result += isArtifactOrRelicItem(item->itemId);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, id));
+    game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the lair with the corpse.
+    game.tick();
+    ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGONS_LAIR].respawnIntervalDays, 0u);
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+    Actor *restored = deadGoblin();
+    ASSERT_NE(restored, nullptr);
+    faceActorFrom(game, restored->id, Vec3f(0, 450, 0)); // The mouse aims at half the standing height, which a lying corpse covers only from this far.
+    game.pointMouseAtActor(restored->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_TRUE(offer());
+    for (int i = 0; i < 300 && !isArtifactOrRelicItem(*offer()); ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+    }
+    ASSERT_TRUE(isArtifactOrRelicItem(*offer()));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+
+    EXPECT_EQ(corpseTape, tape<std::optional<bool>>(false, true, std::nullopt, true, false));
+    EXPECT_EQ(offerTape.front(), std::nullopt);
+    EXPECT_EQ(offerTape.back(), std::nullopt);
+    EXPECT_EQ(artifactsOwned, tape(0, 1));
 }

@@ -865,7 +865,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
             if (actor.monsterInfo.id < MONSTER_DRAGON_A || actor.monsterInfo.id > MONSTER_DRAGON_C ||
                 actor.IsNotAlive())
                 continue;
-            Actor::Die(actor.id, Actor::DeathLoot::Defer);
+            Actor::Die(actor.id);
             actor.aiState = Dead;
             actor.currentActionAnimation = ANIM_Dead;
             actor.currentActionTime = 0_ticks;

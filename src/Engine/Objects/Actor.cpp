@@ -2046,23 +2046,8 @@ bool Actor::mayRollArtifactLoot() const {
         monsterInfo.treasureDropChance > 0;
 }
 
-void Actor::rollPersistentCorpseLoot() {
-    if (!mayRollArtifactLoot() || (attributes & ACTOR_CORPSE_LOOT_ROLLED))
-        return;
-
-    const bool inspectionRolledItem = ActorHasItem() &&
-        (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8TelepathyLoot.value());
-    if (!inspectionRolledItem && items[2].itemId == ITEM_NULL && grng->random(100) < monsterInfo.treasureDropChance) {
-        if (engine->gameTitle() == GameTitle::MM6)
-            items[2] = mm6::generateTitleItem(monsterInfo.treasureLevel, monsterInfo.treasureType);
-        else
-            pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &items[2]);
-    }
-    attributes |= ACTOR_CORPSE_LOOT_ROLLED;
-}
-
 //----- (00402D6E) --------------------------------------------------------
-void Actor::Die(unsigned int uActorID, DeathLoot loot) {
+void Actor::Die(unsigned int uActorID) {
     Actor *actor = &pActors[uActorID];
 
     actor->currentActionTime = 0_ticks;
@@ -2111,9 +2096,6 @@ void Actor::Die(unsigned int uActorID, DeathLoot loot) {
                                      actor->pos + Vec3f(0, 0, 16), grng->random(200) + 200, 1, true, 0, &drop);
         }
     }
-
-    if (loot == DeathLoot::Roll)
-        actor->rollPersistentCorpseLoot();
 
     if (actor->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_EXPLODE) {
         Actor::Explode(uActorID);

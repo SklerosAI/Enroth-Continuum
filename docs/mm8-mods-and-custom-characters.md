@@ -781,7 +781,8 @@ The exact MM8 All Artifacts opt-in keeps the native random pool of 43 artifacts,
 generated or reserved artifacts. Collection mode also excludes the independent collected history, so no roll makes a
 second copy of an artifact. A timed refill keeps artifacts and relics left in chests or on the ground, and Wizard Eye
 shows them as purple minimap dots. With the default `gameplay.fix_persistent_artifact_loot`, artifact-bearing corpses
-and resolved artifact-capable corpse rolls survive refills and reloads in either mode. Artifacts placed in shipped
+and unlooted artifact-capable corpses survive refills and reloads in either mode. Their loot is rolled, or rerolled
+with Fortune's Turn, when the party opens them. Artifacts placed in shipped
 maps are excluded before the party visits those maps, alongside the twelve native starting reservations.
 Actual generation continues to set the native generated bit. Fortune previews restore temporary reservations.
 

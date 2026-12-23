@@ -194,7 +194,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_WriteProfile) {
     actor->monsterInfo.goldDiceRolls = 2;
     actor->monsterInfo.goldDiceSides = 6;
     actor->monsterInfo.treasureDropChance = 100;
-    actor->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_5;
+    actor->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
     actor->monsterInfo.treasureType = RANDOM_ITEM_ANY;
     for (int frame = 0; frame < 300 && !pActors[corpse].IsNotAlive(); ++frame) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);

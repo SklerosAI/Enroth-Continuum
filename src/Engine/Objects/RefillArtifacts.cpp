@@ -194,7 +194,6 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
     for (const Actor &corpse : kept.corpses) {
         Actor &restored = pActors.emplace_back(corpse);
         restored.id = pActors.size() - 1;
-        restored.rollPersistentCorpseLoot();
     }
     const std::set<ItemId> present = mapArtifacts();
     for (const auto &[chestId, item] : kept.chestItems) {

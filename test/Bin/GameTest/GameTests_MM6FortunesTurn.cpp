@@ -29,6 +29,7 @@
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
@@ -45,6 +46,7 @@
 #include "Library/Environment/Interface/Environment.h"
 
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 #include "BookshelfForTest.h"
 
@@ -103,14 +105,19 @@ static int spawnWyrm(EngineController &game) {
     return wyrm->id;
 }
 
-static void killAndClickCorpse(EngineController &game, int actorId) {
-    // The party hits the monster until it dies, waits for it to fall, and clicks the corpse.
+static void killMonster(EngineController &game, int actorId) {
+    // The party hits the monster until it dies and waits for it to fall.
     for (int frame = 0; frame < 300 && !pActors[actorId].IsNotAlive(); frame++) { // Blows can miss.
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
     for (int frame = 0; frame < 100 && pActors[actorId].aiState != Dead; frame++) // The monster falls.
         game.tick();
+}
+
+static void killAndClickCorpse(EngineController &game, int actorId) {
+    // The party kills the monster and clicks the corpse.
+    killMonster(game, actorId);
     game.pointMouseAtActor(actorId);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
@@ -266,15 +273,14 @@ static void loadFromEscapeMenu(EngineController &game, int slot) {
 }
 
 GAME_TEST(MM6FortunesTurn, CorpseLootRerolls) {
-    // With the persistent artifact fix disabled, the legacy preview can show an unclaimed artifact. Take gives the
-    // selected gold and item to the party and removes the corpse.
+    // With Fortune's Turn a dead monster's loot shows in a popup. Reroll rolls it again without marking the artifact it
+    // showed, and Take gives the shown gold and item to the party and removes the corpse.
     for (bool reroll : {true, false}) {
         SCOPED_TRACE(fmt::format("reroll={}", reroll));
         test.prepareForNextTest();
         ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
         ScopedEnv artifacts("ENROTH_MM6_ALL_ARTIFACTS", "1");
         startNewGameThroughInput(game);
-        engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
         engine->config->debug.NoDamage.setValue(true); // The wyrm breathes on the party.
         const int wyrmId = spawnWyrm(game);
         auto screenTape = tapes.screen();
@@ -312,6 +318,60 @@ GAME_TEST(MM6FortunesTurn, CorpseLootRerolls) {
         EXPECT_CONTAINS(textTape.flatten().map([](const DrawnText &text) { return text.text; }),
                         fmt::format("Gold: {}", offerTape[1]->first));
     }
+}
+
+GAME_TEST(MM6FortunesTurn, RetainedWyrmCorpseRerollsAfterRefillAndQuickLoad) {
+    // A Great Wyrm's corpse whose loot nobody looked at stays through a refill and a quick load. Its popup still rolls
+    // the loot when the party opens it, offers Merlin, rerolls and gives the loot once.
+    ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+    const std::filesystem::path root = createTempProfile();
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(root); });
+    MM_AT_SCOPE_EXIT(mm6::testing::setNativeProfileRootForTest({}); std::filesystem::remove_all(root));
+    startNewGameThroughInput(game);
+    engine->config->debug.NoDamage.setValue(true); // The wyrm breathes on the party.
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f position = pParty->pos;
+    const int yaw = pParty->_viewYaw * 90 / 512;
+    const int wyrmId = spawnWyrm(game);
+    auto wyrmCorpses = [] {
+        return std::ranges::count_if(pActors, [](const Actor &actor) { return actor.aiState == Dead && actor.monsterInfo.id == kGreatWyrm; });
+    };
+    auto corpseTape = tapes.custom([=] { return engine->_currentLoadedMapId == map ? std::optional(wyrmCorpses()) : std::nullopt; });
+    auto offerTape = tapes.custom([] { return shownLoot(); });
+    auto itemsTape = tapes.custom([] { return carriedItems(); });
+    test.startTaping();
+    game.tick();
+
+    killMonster(game, wyrmId);
+    ScopedRollback refill(&pMapTable->pInfos[map].respawnIntervalDays, 0u);
+    game.teleportTo(pMapTable->GetMapInfo("oracle.blv"), Vec3f(-1408, 900, -512), 90);
+    game.teleportTo(map, position, yaw);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    ASSERT_FALSE(save.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    const auto restored = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.aiState == Dead && actor.monsterInfo.id == kGreatWyrm; });
+    ASSERT_NE(restored, pActors.end());
+    game.teleportTo(map, restored->pos - Vec3f(280, 0, 0), 0);
+    mm6::chestTitleState().lcgState = kMerlinLuck;
+    game.pointMouseAtActor(restored->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    clickButton(game, "MonsterLoot_Reroll");
+    clickButton(game, "MonsterLoot_Take");
+
+    EXPECT_EQ(corpseTape, tape<std::optional<std::ptrdiff_t>>(0, 1, std::nullopt, 1, 0));
+    ASSERT_EQ(offerTape.size(), 4);
+    EXPECT_EQ(offerTape[1]->second, kMerlin);
+    const std::pair<int, ItemId> taken = *offerTape[2];
+    EXPECT_NE(taken, *offerTape[1]);
+    ASSERT_NE(taken.second, ITEM_NULL);
+    EXPECT_EQ(newItems(itemsTape.front(), itemsTape.back()), std::vector{taken.second});
 }
 
 GAME_TEST(MM6FortunesTurn, CorpseLootWithoutTheSwitch) {

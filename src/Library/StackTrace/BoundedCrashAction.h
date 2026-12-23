@@ -3,12 +3,15 @@
 #include <chrono>
 #include <thread>
 
-/** Runs one fatal-crash action before tracing, with a watchdog created while the process is healthy. */
+/**
+ * Runs one fatal-crash action before tracing, with a watchdog created while the process is healthy. The watchdog
+ * stands down once the action returns.
+ */
 class BoundedCrashAction {
  public:
     /**
      * @param action                    Process-lifetime function called on the crashing thread.
-     * @param timeout                   Maximum time before immediate process exit once the action starts.
+     * @param timeout                   How long the action may run before the process exits immediately.
      */
     explicit BoundedCrashAction(void (*action)(), std::chrono::milliseconds timeout);
     ~BoundedCrashAction();

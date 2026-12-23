@@ -94,6 +94,18 @@ UNIT_TEST(BoundedCrashAction, AStalledActionCannotHangTheProcess) {
     }, testing::ExitedWithCode(EXIT_FAILURE), "");
 }
 
+UNIT_TEST(BoundedCrashAction, AFinishedActionLeavesTheProcessToTheCrashHandler) {
+    // The watchdog ended the process at its deadline after the action had returned, cutting off the trace.
+    EXPECT_EXIT({
+        BoundedCrashAction action(recordCrashAction, std::chrono::milliseconds(50));
+        BoundedCrashAction::invokeCurrent();
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        std::fputs("handler-continued\n", stderr);
+        std::fflush(stderr);
+        std::_Exit(0);
+    }, testing::ExitedWithCode(0), "bounded-action-ran\nhandler-continued");
+}
+
 UNIT_TEST(BoundedCrashAction, NormalDestructionDisarmsAndJoinsTheWatchdog) {
     // A watchdog must not kill a healthy process after the game has returned normally.
     EXPECT_EXIT({

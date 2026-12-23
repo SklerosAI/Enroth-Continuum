@@ -1,16 +1,23 @@
 #include "BoundedCrashAction.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdlib>
+#include <mutex>
 #include <stdexcept>
 
 namespace {
-enum class CrashActionState { Stopped, Starting, Armed, Triggered };
+enum class CrashActionState { Stopped, Starting, Armed, Triggered, Finished };
 std::atomic<CrashActionState> state = CrashActionState::Stopped;
 std::atomic<bool> owned = false;
 std::atomic<void (*)()> action = nullptr;
+std::mutex stopMutex;
+std::condition_variable stopRequested;
 static_assert(decltype(state)::is_always_lock_free);
 static_assert(decltype(action)::is_always_lock_free);
+
+constexpr auto armedPollInterval = std::chrono::milliseconds(100); // A crash handler can only store to an atomic, so the armed watchdog polls.
+constexpr auto triggeredPollInterval = std::chrono::milliseconds(1);
 } // namespace
 
 BoundedCrashAction::BoundedCrashAction(void (*callback)(), std::chrono::milliseconds timeout) {
@@ -23,18 +30,21 @@ BoundedCrashAction::BoundedCrashAction(void (*callback)(), std::chrono::millisec
     action.store(callback);
     try {
         _watchdog = std::thread([timeout] {
-            for (;;) {
-                const auto current = state.load();
-                if (current == CrashActionState::Stopped)
-                    return;
-                if (current == CrashActionState::Triggered)
-                    break;
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            {
+                std::unique_lock lock(stopMutex);
+                while (state.load() == CrashActionState::Starting || state.load() == CrashActionState::Armed)
+                    stopRequested.wait_for(lock, armedPollInterval);
             }
+            if (state.load() != CrashActionState::Triggered)
+                return;
             const auto deadline = std::chrono::steady_clock::now() + timeout;
-            while (std::chrono::steady_clock::now() < deadline)
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            std::_Exit(EXIT_FAILURE);
+            while (std::chrono::steady_clock::now() < deadline) {
+                if (state.load() == CrashActionState::Finished)
+                    return;
+                std::this_thread::sleep_for(triggeredPollInterval);
+            }
+            if (state.load() != CrashActionState::Finished)
+                std::_Exit(EXIT_FAILURE);
         });
     } catch (...) {
         action.store(nullptr);
@@ -46,8 +56,12 @@ BoundedCrashAction::BoundedCrashAction(void (*callback)(), std::chrono::millisec
 }
 
 BoundedCrashAction::~BoundedCrashAction() {
-    auto expected = CrashActionState::Armed;
-    state.compare_exchange_strong(expected, CrashActionState::Stopped);
+    {
+        std::lock_guard lock(stopMutex);
+        auto expected = CrashActionState::Armed;
+        state.compare_exchange_strong(expected, CrashActionState::Stopped);
+    }
+    stopRequested.notify_all();
     if (_watchdog.joinable())
         _watchdog.join();
     action.store(nullptr);
@@ -61,5 +75,6 @@ void BoundedCrashAction::invokeCurrent() noexcept {
             action.load()();
         } catch (...) {
         }
+        state.store(CrashActionState::Finished);
     }
 }

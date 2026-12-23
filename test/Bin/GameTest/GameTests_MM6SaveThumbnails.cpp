@@ -336,6 +336,8 @@ GAME_TEST(MM6SaveThumbnails, ReplacementBacksUpTheCompletePreviousPreview) {
     malformed.sections.back().payload.pop_back();
     writeSlot(slotPath, mm6::encodeSaveContainer(malformed));
     openLoadMenu(game);
-    EXPECT_EQ(menuSlot("save000.ec6"), -1);
+    EXPECT_NE(menuSlot("save000.ec6"), -1); // The slot loads from its valid backup.
+    EXPECT_EQ(menuThumbnail(),
+              mm6::decodeSaveThumbnailSection(mm6::decodeSaveContainer(first), GameTitle::MM6));
     EXPECT_EQ(readSlot(backupPath), first);
 }

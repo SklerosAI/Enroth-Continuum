@@ -153,11 +153,12 @@ inline int sideStepFrames(int frames) {
 
 inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, std::optional<Vec2f> nativeArrival = std::nullopt) {
     const auto arrived = [&] { return nativeArrival && (pParty->pos.xy() - *nativeArrival).length() < 180; };
+    const auto reachedTarget = [&] { return (target - pParty->pos.xy()).length() <= tolerance || arrived(); };
     const MapId source = engine->_currentLoadedMapId;
     const int deaths = pParty->uNumDeaths;
     float bestDistance = (target - pParty->pos.xy()).length();
     int stalled = 0;
-    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > tolerance && !arrived(); ++step) {
+    for (int step = 0; step < 2400 && !reachedTarget(); ++step) {
         ASSERT_NO_FATAL_FAILURE(alive());
         ASSERT_EQ(pParty->uNumDeaths, deaths) << "A route must not silently continue after party defeat";
         if (current_screen_type == SCREEN_NPC_DIALOGUE)
@@ -170,9 +171,13 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, 
             tap(game, error > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
             continue;
         }
-        tap(game, PlatformKey::KEY_UP, 3);
-        if (arrived())
-            break; // A real same-map plate can transport the party before reaching its approach waypoint.
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 3 && !reachedTarget(); ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        if (reachedTarget())
+            break;
         const float distance = (target - pParty->pos.xy()).length();
         if (distance + 8 < bestDistance) {
             bestDistance = distance;
@@ -191,7 +196,7 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, 
                 std::to_underlying(source), pParty->pos.x, pParty->pos.y, pParty->pos.z,
                 target.x, target.y, distance, before.x, before.y);
     }
-    ASSERT_TRUE(arrived() || (target - pParty->pos.xy()).length() <= tolerance);
+    ASSERT_TRUE(reachedTarget());
 }
 
 inline void enterHouse(EngineController &game, HouseId house) {
@@ -607,22 +612,23 @@ inline void sellStartingSpare(EngineController &game) {
     closeToGame(game);
 }
 
-inline const std::vector<Vec2f> startToPortal451 = {{3776, 7616}, {6720, 5056}, {8576, 4416}};
-inline const std::vector<Vec2f> portal452ToStart = {{8576, 4416}, {6720, 5056}, {3776, 7616}};
+inline constexpr Vec2f eastPortalApproach(10112, 4488);
+inline const std::vector<Vec2f> startToPortal451 = {{3776, 7616}, {6720, 5056}, {8448, 4352}};
+inline const std::vector<Vec2f> portal452ToStart(startToPortal451.rbegin(), startToPortal451.rend());
 inline const std::vector<Vec2f> clericToPortal451 = {{14912, 2432}, {13824, 2432}, {10688, 4032}}; // Around a hut and the armor shop.
 
 inline void walkRoute(EngineController &game, const std::vector<Vec2f> &route) {
     for (const Vec2f &waypoint : route)
-        ASSERT_NO_FATAL_FAILURE(walkTo(game, waypoint, 160)); // Over half a three-frame run, so no stepping back and forth.
+        ASSERT_NO_FATAL_FAILURE(walkTo(game, waypoint, 160));
 }
 
 inline void walkAcrossPad(EngineController &game, bool outbound, const std::vector<Vec2f> &via = {}) {
     phase(outbound ? "walk-to-portal451" : "walk-to-portal452");
-    const Vec2f approach = outbound ? Vec2f(10112, 4488) : Vec2f(-512, 5250);
+    const Vec2f approach = outbound ? eastPortalApproach : Vec2f(-512, 5250);
     const Vec2f pad = outbound ? Vec2f(10112, 4864) : Vec2f(-512, 4896);
     const Vec2f arrival = outbound ? Vec2f(-480, 5432) : Vec2f(10123, 4488);
     ASSERT_NO_FATAL_FAILURE(walkRoute(game, via));
-    walkTo(game, approach, 70);
+    ASSERT_NO_FATAL_FAILURE(walkTo(game, approach, 70));
     facePoint(game, pad);
     const MapId map = engine->_currentLoadedMapId;
     bool crossed = false;

@@ -1336,8 +1336,7 @@ void reconstruct(const SpriteFrameTable_MM6 &src, SpriteFrameTable *dst) {
         if (frame.spriteName.empty())
             continue;
         Duration length = frame.frameLength;
-        size_t j = i;
-        while ((dst->pSpriteSFrames[j].flags & SPRITE_FRAME_HAS_MORE) && ++j < dst->pSpriteSFrames.size())
+        for (size_t j = i + 1; j < dst->pSpriteSFrames.size() && (dst->pSpriteSFrames[j - 1].flags & SPRITE_FRAME_HAS_MORE); ++j)
             length += dst->pSpriteSFrames[j].frameLength;
         frame.animationLength = length;
     }

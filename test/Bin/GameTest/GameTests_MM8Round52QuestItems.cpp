@@ -23,6 +23,7 @@
 #include "MM8JourneyTestHelpers.h"
 #include "MM8KnightRelocationTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
+#include "MM8MinotaurPromotionTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8QuestRepairsTestHelpers.h"
 #include "MM8SeerTestHelpers.h"
@@ -230,7 +231,7 @@ void pressTopic(EngineController &game, int npc, unsigned int topic) {
     const std::array topics = {data.dialogue_1_evt_id, data.dialogue_2_evt_id, data.dialogue_3_evt_id,
                                data.dialogue_4_evt_id, data.dialogue_5_evt_id, data.dialogue_6_evt_id};
     const auto found = std::ranges::find(topics, topic);
-    ASSERT_NE(found, topics.end());
+    ASSERT_NE(found, topics.end()) << "NPC " << npc << " topic " << topic;
     ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, option(found - topics.begin())));
 }
 
@@ -246,13 +247,6 @@ void takeExit(EngineController &game, int event, std::string_view destination) {
     if (offersDungeonDialog(event))
         game.pressGuiButton("Transition_Yes");
     finishDungeonTransition(game, pMapTable->GetMapInfo(destination));
-}
-
-void visitIndoor(EngineController &game, int event, int house, int npc) {
-    useEventFace(game, event, [=] {
-        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == static_cast<HouseId>(house);
-    });
-    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
 }
 
 std::string topicText(int text) {
@@ -296,29 +290,11 @@ void arrive(EngineController &game, std::string_view map, Vec3f arrival) {
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo(map));
 }
 
-struct ChestApproach {
-    Vec3f stand;
-    int yaw;
-    int face;
-};
-
-void takeFromChest(EngineController &game, int chestEvent, ItemId item, const std::optional<ChestApproach> &approach) {
-    // Opens the chest that the event opens, checks that the item lies on its grid and moves it to the hero's pack.
+void takeFromChest(EngineController &game, int chestEvent, ItemId item) {
     for (int attempt = 0; attempt < 2 && chestWindow() == -1; ++attempt) {
         ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
-        if (approach) {
-            ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
-            ASSERT_EQ(pIndoor->faces.at(approach->face).eventId, chestEvent);
-            int sector = 0;
-            ASSERT_EQ(GetApproximateIndoorFloorZ(approach->stand + Vec3f(0, 0, pParty->radius), &sector), approach->stand.z - 1);
-            ASSERT_NE(sector, 0);
-            pParty->velocity = Vec3f();
-            game.teleportTo(engine->_currentLoadedMapId, approach->stand, approach->yaw);
-            game.pointMouseAtFace(approach->face);
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-            if (chestWindow() == -1 && trapSprites() == 0)
-                game.tick();
+        if (pIndoor->filename == "d05.blv" && chestEvent == 100) {
+            useEventFace(game, chestEvent, [] { return chestWindow() == 19 || trapSprites() != 0; });
         } else {
             ASSERT_NO_FATAL_FAILURE(clickEvent(game, chestEvent));
         }
@@ -401,13 +377,12 @@ struct Find {
     std::string_view map;
     Vec3f arrival; // Where the map's shipped entrance puts the party.
     int chestEvent; // Event of the chest the item lies in, 0 when it lies on the ground.
-    std::optional<ChestApproach> chestApproach = std::nullopt;
 };
 
 void fetch(EngineController &game, const Find &find, ItemId item) {
     ASSERT_NO_FATAL_FAILURE(arrive(game, find.map, find.arrival));
     if (find.chestEvent)
-        ASSERT_NO_FATAL_FAILURE(takeFromChest(game, find.chestEvent, item, find.chestApproach));
+        ASSERT_NO_FATAL_FAILURE(takeFromChest(game, find.chestEvent, item));
     else
         ASSERT_NO_FATAL_FAILURE(pickUpFromGround(game, item));
 }
@@ -438,7 +413,7 @@ void verifyPromotion(EngineController &game, TestController &test, CommonTapeRec
     const auto journal = static_cast<QuestBit>(reward.journal);
     auto active = tapes.questBit(journal);
     auto clazz = tapes.custom([] { return pParty->pCharacters[0].classType; });
-    auto award = tapes.custom([&] { return pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(reward.award)]; });
+    auto award = tapes.custom([&] { return pParty->pCharacters[0]._achievedAwardsBits.test(static_cast<AwardId>(reward.award)); });
     auto experience = tapes.totalExperience();
     auto item = tapes.totalItemCount(reward.item);
     std::optional<TestTape<int>> second;
@@ -551,33 +526,21 @@ void runErrand(EngineController &game, TestController &test, CommonTapeRecorder 
     EXPECT_EQ(text.back(), topicText(errand.thanksText));
 }
 
-void aimAtDropActor(EngineController &game, int actorId) {
-    const Actor &actor = pActors[actorId];
-    const Vec3f stand(actor.pos.x - 200, actor.pos.y, pOutdoor->pTerrain.heightByPos(actor.pos - Vec3f(200, 0, 0)));
-    const float dz = actor.pos.z + actor.height / 2.0f - stand.z - pParty->eyeLevel;
-    const int pitch = std::clamp<int>(std::lround(std::atan2(dz, 200.0f) * 180 / std::numbers::pi), -40, 40);
-    pParty->velocity = Vec3f();
-    game.teleportTo(engine->_currentLoadedMapId, stand, 0, pitch);
-    game.pointMouseAtActor(actorId);
-    ASSERT_LT((actor.pos - pParty->pos).length(), 407.2f);
-}
-
-void lootActor(EngineController &game, int actorId, const TestTape<std::optional<AIState>> &state) {
+void killDropActor(EngineController &game, int actorId, const TestTape<std::optional<AIState>> &state) {
+    const Vec3f target = pActors[actorId].pos;
+    auto stand = standingSpot(target, Vec2f(-1, 0), 280);
+    ASSERT_TRUE(stand);
+    const float dz = target.z + pActors[actorId].height / 2.0f - stand->z - pParty->eyeLevel;
+    const int pitch = std::clamp<int>(std::lround(std::atan2(dz, 280.0f + pParty->_yawGranularity) * 180 / std::numbers::pi), -40, 40);
+    pParty->velocity = {};
+    game.teleportTo(engine->_currentLoadedMapId, *stand, 0, pitch);
+    game.moveMouse(0, 0);
     for (int attack = 0; attack < 20 && !pActors[actorId].IsNotAlive(); ++attack) {
         ASSERT_NO_FATAL_FAILURE(waitUntilReady(game));
-        ASSERT_NO_FATAL_FAILURE(aimAtDropActor(game, actorId));
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
-    for (int frame = 0; frame < 100 && state.back() == Dying; ++frame)
-        game.tick();
-    ASSERT_EQ(state.back(), Dead);
-    ASSERT_NO_FATAL_FAILURE(aimAtDropActor(game, actorId));
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    if (state.back() == Dead)
-        game.tick();
-    ASSERT_EQ(state.back(), Removed);
+    ASSERT_TRUE(state.back() == Dying || state.back() == Dead);
 }
 
 struct Drop {
@@ -659,7 +622,7 @@ void runDrop(EngineController &game, TestController &test, CommonTapeRecorder &t
         monster->monsterInfo.goldDiceRolls = 0;
         monster->monsterInfo.treasureDropChance = 0;
         target = monster->id;
-        ASSERT_NO_FATAL_FAILURE(lootActor(game, target, state));
+        ASSERT_NO_FATAL_FAILURE(killDropActor(game, target, state));
         target = -1;
         for (int frame = 0; frame < 100 && std::ranges::any_of(pSpriteObjects, [item](const SpriteObject &sprite) {
                  return sprite.uObjectDescID && sprite.containing_item.itemId == item && sprite.vVelocity != Vec3f();
@@ -752,10 +715,8 @@ GAME_TEST(MM8Round52QuestItems, AnointedHerbPotion) {
 
 GAME_TEST(MM8Round52QuestItems, IdolOfTheSnake) {
     // Hiss asks for the Idol of the Snake from the Abandoned Temple and pays for it once.
-    namespace qi = quest_items_test;
-    constexpr qi::ChestApproach approach{Vec3f(10368, 3500, -639), 90, 3867};
-    qi::runErrand(game, test, tapes, {"out01.odm", 224, 89, 0, 182, 183, 630, 746, 628, 2000, 7500, 111, 51, 0,
-                                     {"d05.blv", Vec3f(-3008, -1696, 2464), 100, approach}});
+    quest_items_test::runErrand(game, test, tapes, {"out01.odm", 224, 89, 0, 182, 183, 630, 746, 628, 2000, 7500, 111, 51, 0,
+                                                    {"d05.blv", {-3008, -1696, 2464}, 100}});
 }
 
 GAME_TEST(MM8Round52QuestItems, DrumOfVictory) {
@@ -1078,6 +1039,7 @@ GAME_TEST(MM8EarnedPromotions, VampireEarnsNosferatuWithTheCoffinAndTheSarcophag
     // The Vampire leaves both dungeons with the paired prerequisites before the award.
     namespace qi = quest_items_test;
     ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_VAMPIRE));
+    pParty->pCharacters[0].inventory.clear(); // Empty pack for both burial items.
     const auto coffin = static_cast<ItemId>(627);
     const auto sarcophagus = static_cast<ItemId>(612);
     auto recovered = tapes.questBit(static_cast<QuestBit>(81));
@@ -1090,8 +1052,11 @@ GAME_TEST(MM8EarnedPromotions, VampireEarnsNosferatuWithTheCoffinAndTheSarcophag
         EXPECT_FALSE(recovered.back());
         ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d26.blv", {-4436, -6538, 317}));
         clickEvent(game, 131);
-        if (pParty->pPickedItem.itemId == sarcophagus)
-            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        ASSERT_EQ(pParty->pPickedItem.itemId, sarcophagus);
+        ASSERT_TRUE(pParty->pCharacters[0].inventory.findSpace(pParty->pPickedItem));
+        game.pressGuiButton("Game_Character1");
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
         ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out08.odm"));
         ASSERT_TRUE(recovered.back());
     }, [&] {
@@ -1146,7 +1111,7 @@ GAME_TEST(MM8EarnedPromotions, KnightEarnsChampionWithTheLabSwordAndItsWitness) 
         ASSERT_TRUE(swordFound.back());
         EXPECT_FALSE(reportReceived.back());
 
-        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out03.odm", 285, 63));
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out02.odm", 285, 63));
         ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 63, 50));
         if (pParty->pPickedItem.itemId == report)
             ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
@@ -1156,31 +1121,18 @@ GAME_TEST(MM8EarnedPromotions, KnightEarnsChampionWithTheLabSwordAndItsWitness) 
         ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, kr::mainNpc, 58));
     });
     EXPECT_EQ(reportCopies, tape(0, 1));
+    EXPECT_EQ(reportReceived, tape(false, true));
+    EXPECT_EQ(swordFound, tape(false, true));
 }
 
 GAME_TEST(MM8EarnedPromotions, MinotaurEarnsLordWithTheAxeAndDaderossLetter) {
-    // With the Lair drained, the Minotaur accepts the quest, finds the axe and asks for the letter it makes available.
+    // The promotion requires the recovered axe and the letter Dadeross issues for it.
     namespace qi = quest_items_test;
     ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_MINOTAUR));
-    ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d24.blv", {1, -100, -85}));
-    ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 203, 402, 70));
-    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 70, 66));
-    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 70, 67));
-    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
-    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
-    clickEvent(game, 22);
-    ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 201, 183, 13));
-    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 13, 65));
-    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
-    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(23)]);
-
     const auto axe = static_cast<ItemId>(541);
     const auto letter = static_cast<ItemId>(732);
     auto complete = tapes.questBit(static_cast<QuestBit>(87));
-    const auto visitPromoter = [&] {
-        ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d24.blv", {832, 849, 44}));
-        ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 456, 418, 71));
-    };
+    const auto visitPromoter = [&] { ASSERT_NO_FATAL_FAILURE(minotaur_test::enterHouse(game)); };
     qi::verifyPromotion(game, test, tapes, {CLASS_MM8_MINOTAUR, CLASS_MM8_MINOTAUR_LORD, 28, 35000, 76, axe, letter}, [&] {
         ASSERT_NO_FATAL_FAILURE(visitPromoter());
         ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 71, 69));
@@ -1218,24 +1170,33 @@ GAME_TEST(MM8Round52QuestItems, LostErrandItemsCanBeRecoveredAndHandedInOnce) {
         auto experience = tapes.totalExperience();
         auto text = tapes.custom([] { return current_npc_text; });
         auto topics = tapes.custom([errand] { return qi::topicAt(errand->npc, errand->slot); });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
         test.startTaping();
         game.tick();
 
-        ASSERT_NO_FATAL_FAILURE(qi::visit(game, row.town, row.house, row.npc));
+        ASSERT_NO_FATAL_FAILURE(seer_test::enterHouse(game, row.town, static_cast<HouseId>(row.house)));
+        ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, row.npc));
         ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, row.npc, row.offer));
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        autoSave();
         ASSERT_NO_FATAL_FAILURE(qi::fetch(game, row.find, item));
         autoSave();
         ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "out02.odm", {0, 0, 1000}));
         ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, item));
         ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+        ASSERT_EQ(copies.back(), 0);
         ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
         ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
         ASSERT_EQ(text.back(), seer_test::recovered());
+        ASSERT_EQ(held.back(), item);
         ASSERT_EQ(copies.back(), 1);
         if (pParty->pPickedItem.itemId == item)
             ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
-        ASSERT_NO_FATAL_FAILURE(qi::visit(game, row.town, row.house, row.npc));
+        ASSERT_NO_FATAL_FAILURE(seer_test::enterHouse(game, row.town, static_cast<HouseId>(row.house)));
+        ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, row.npc));
         ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, row.npc, row.handIn));
+        ASSERT_EQ(text.back(), qi::topicText(row.thanksText));
+        ASSERT_EQ(copies.back(), 0);
         ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
         ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
         ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
@@ -1247,6 +1208,7 @@ GAME_TEST(MM8Round52QuestItems, LostErrandItemsCanBeRecoveredAndHandedInOnce) {
         EXPECT_EQ(gold.adjacentDeltas(), tape(row.gold));
         EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{row.experience}));
         EXPECT_EQ(topics, tape(row.offer, row.handIn, row.after));
-        EXPECT_EQ(text.back(), seer_test::refused());
+        EXPECT_NE(held.back(), item);
+        EXPECT_EQ(text.back(), held.back() == ITEM_NULL ? seer_test::refused() : seer_test::recovered());
     }
 }

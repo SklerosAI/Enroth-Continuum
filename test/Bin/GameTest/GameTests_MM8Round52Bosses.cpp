@@ -1007,7 +1007,7 @@ GAME_TEST(MM8EarnedPromotions, TrollEarnsWarTrollAfterFindingTheHome) {
     auto experience = charTapes.experience(0);
     auto active = tapes.questBit(tt::activeQuest);
     auto found = tapes.questBit(tt::visibleQuest);
-    auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits[tt::promotedAward]; });
+    auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits.test(tt::promotedAward); });
     test.startTaping();
     game.tick();
 
@@ -1057,7 +1057,7 @@ GAME_TEST(MM8EarnedPromotions, DragonEarnsGreatWyrmFromTheSlayerCampClearAndCorp
         return std::nullopt;
     });
     auto experience = tapes.custom([=] { return pParty->pCharacters.rosterAt(dragon).experience; });
-    auto award = tapes.custom([=] { return pParty->pCharacters.rosterAt(dragon)._achievedAwardsBits[dt::promotedAward]; });
+    auto award = tapes.custom([=] { return pParty->pCharacters.rosterAt(dragon)._achievedAwardsBits.test(dt::promotedAward); });
     auto recruited = tapes.custom([=] { return pParty->pCharacters.activeIndexForRoster(dragon).has_value(); });
     test.startTaping();
     game.tick();
@@ -1068,6 +1068,7 @@ GAME_TEST(MM8EarnedPromotions, DragonEarnsGreatWyrmFromTheSlayerCampClearAndCorp
     EXPECT_TRUE(active.back());
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
     ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "out05.odm"));
+    game.tick();
     const std::array<bt::KillCheck, 1> slayerCamp = {{{KILL_CHECK_GROUPID, 24}}};
     const auto targets = bt::standingMatches(slayerCamp);
     const auto carrier = std::ranges::find_if(targets, [](int id) { return pActors[id].carriedItemId == dt::questItem; });

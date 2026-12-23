@@ -920,3 +920,37 @@ acceptance remain separate.
 - [ItemTable.cpp](../src/Engine/Tables/ItemTable.cpp), [GameBuild.swift](../launcher/GameBuild.swift)
 
 See also: [Implementation plan](mm8-implementation-plan.md), [MM8 status](mm8-status.md), [Mods and Atlas](mods-and-atlas.md)
+
+## Custom recruit rows outside the MM8 checklist
+
+The owner moved these rows off the MM8 acceptance list, which keeps only the enhanced Minotaur of the custom
+character mods. Their recorded progress stays here for later work.
+
+- **CUSTOM-06** Validate portrait/mood sequences, voice, body/paperdoll bindings and native fallback behavior.
+- **CUSTOM-14** Keep delayed casts, actor/projectile sources, buffs, selection, portrait caches and beacons
+  identity-safe through reorder.
+- **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
+  artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
+  A detached copied catalog now validates explicit appearance/model dependencies, decoded assets, exact selected
+  pose/equipment contracts and declared fallbacks. Native template requirements now come from the selected item
+  table, body policy and the live recipe's semantic roles, including explicit permitted sublayer omissions.
+  A strict detached appearance-file loader now materializes PNG assets with bounded streaming, complete selected
+  contracts and explicit fallback/refusal. Required current/previous appearance/model identities now survive complete
+  retained capture/staging and ordinary-file resave, with provider refusal before native-backup substitution.
+  Detached model scenes now select native semantic poses and fits independently of the wire shadow, with physical
+  item ownership, logical-canvas picking and refusal when the current item has no active layer. Selected-data
+  controls cover all 30 native template contracts. Exact registered selections now draw projected body/equipment
+  layers and HUD portraits, with shared drawn/picked pixels and stale-cache refusal. Copied providers exercise
+  fifth-member equipment removal, detail thumbnails and exact portrait frames without changing native face IDs.
+  Ordinary equipment changes now validate final body/detail projections on copied inventories before mutation.
+  Selected model fits replace native-shadow body restrictions, while class artifact rules remain separate. Detail
+  ring input uses projected targets and exact physical owners. Profile startup now loads appearance files against
+  selected renderer contracts into the same owned class/recruit bundle. Creation selects registered art with
+  independent explicit starting classes, staged fitting/previews and preserved native voice. Inn cards/previews
+  use registered busts across dismissal and rehire. Save/read/direct-restore admission now validates both rendered
+  views for every retained registered model, including inactive bodies, before publication or backup selection.
+  Ordinary appearance files pass separate-process creation, manual save, reload, equipment input, quicksave and
+  retained reload with a hidden loaded-inventory capture. Missing/changed providers and clipped arm/detail fits
+  refuse without mutating saves. Existing-character model changes, custom-recruit model selection and complete
+  per-item visual acceptance remain open. Creation now uses the native panel/control layout, with the independent
+  class selector inside its field. Installed and owner visual acceptance remain separate.

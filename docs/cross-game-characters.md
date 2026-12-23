@@ -99,6 +99,22 @@ and transfer receipts. Recording that requirement does not enable item transfer 
 This plan adds no current runtime feature and does not block C4/C5. Class-definition and transfer acceptance are
 separate milestones from parsing MM8 data or loading its first map.
 
+## Transfer rows outside the MM8 checklist
+
+The owner moved these rows off the MM8 acceptance list. They remain the planned acceptance for the deferred
+Atlas interpreter.
+
+- **FUTURE-05** Design the deferred Atlas MM6→MM7→MM8 character/party interpreter after campaigns and durable
+  saves work.
+- **FUTURE-06** Define title-neutral transfer records with independent source readers, mapping policies and
+  destination writers.
+- **FUTURE-07** Start with reviewed manual mappings for the Dragoon/Minotaur cohort, then add procedural profiles
+  and explicit overrides.
+- **FUTURE-08** Preview losses, substitutions, promotion/mastery limits, Light/Dark incompatibilities and missing
+  mod dependencies.
+- **FUTURE-09** Preserve source saves and create a new destination with conversion receipts.
+- **FUTURE-10** Never copy quests, native IDs, event state or raw file bytes across titles.
+
 ## Source
 
 - [MM7 Dragoon](mm7-dragoon.md), [MM8 class and recruit plan](mm8-mods-and-custom-characters.md)

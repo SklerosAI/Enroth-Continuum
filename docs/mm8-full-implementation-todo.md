@@ -924,7 +924,6 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
   starting equipment.
 - [x] **CUSTOM-05** Register new classes through ordinary catalog/rule queries instead of per-recruit interpreter
   branches.
-- [ ] **CUSTOM-06** Validate portrait/mood sequences, voice, body/paperdoll bindings and native fallback behavior.
 - [x] **CUSTOM-07** Validate availability predicates, quest conditions, fees, one-time offers and required
   capabilities.
 - [x] **CUSTOM-08** Extend the existing title-owned retained roster beyond fifty native records without stealing any
@@ -935,8 +934,6 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [x] **CUSTOM-11** Retain inactive custom characters and their complete state during capture, travel and load.
 - [x] **CUSTOM-12** Expose generic Inn offer, inspect, hire, dismiss and rehire paths for custom definitions.
 - [x] **CUSTOM-13** Preserve cost-paid and one-time receipts across repeated offers, map refill and fresh load.
-- [ ] **CUSTOM-14** Keep delayed casts, actor/projectile sources, buffs, selection, portrait caches and beacons
-  identity-safe through reorder.
 - [x] **CUSTOM-15** Keep manifest insertion/reordering from renumbering existing instances or changing saved
   identities.
 - [x] **CUSTOM-16** Treat changed definition defaults as defaults for new recruits, without resetting existing
@@ -1020,31 +1017,6 @@ These rows split the required class delivery into concrete steps. Completed deta
   Copied test providers establish this transaction gate, including the authored initial/follow-up quest journey and
   a newly occupied additional recipient after reload. Ordinary class files now establish the same progression,
   including actual Inn admission/hiring and natural quicksave rotation.
-- [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
-  artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
-  A detached copied catalog now validates explicit appearance/model dependencies, decoded assets, exact selected
-  pose/equipment contracts and declared fallbacks. Native template requirements now come from the selected item
-  table, body policy and the live recipe's semantic roles, including explicit permitted sublayer omissions.
-  A strict detached appearance-file loader now materializes PNG assets with bounded streaming, complete selected
-  contracts and explicit fallback/refusal. Required current/previous appearance/model identities now survive complete
-  retained capture/staging and ordinary-file resave, with provider refusal before native-backup substitution.
-  Detached model scenes now select native semantic poses and fits independently of the wire shadow, with physical
-  item ownership, logical-canvas picking and refusal when the current item has no active layer. Selected-data
-  controls cover all 30 native template contracts. Exact registered selections now draw projected body/equipment
-  layers and HUD portraits, with shared drawn/picked pixels and stale-cache refusal. Copied providers exercise
-  fifth-member equipment removal, detail thumbnails and exact portrait frames without changing native face IDs.
-  Ordinary equipment changes now validate final body/detail projections on copied inventories before mutation.
-  Selected model fits replace native-shadow body restrictions, while class artifact rules remain separate. Detail
-  ring input uses projected targets and exact physical owners. Profile startup now loads appearance files against
-  selected renderer contracts into the same owned class/recruit bundle. Creation selects registered art with
-  independent explicit starting classes, staged fitting/previews and preserved native voice. Inn cards/previews
-  use registered busts across dismissal and rehire. Save/read/direct-restore admission now validates both rendered
-  views for every retained registered model, including inactive bodies, before publication or backup selection.
-  Ordinary appearance files pass separate-process creation, manual save, reload, equipment input, quicksave and
-  retained reload with a hidden loaded-inventory capture. Missing/changed providers and clipped arm/detail fits
-  refuse without mutating saves. Existing-character model changes, custom-recruit model selection and complete
-  per-item visual acceptance remain open. Creation now uses the native panel/control layout, with the independent
-  class selector inside its field. Installed and owner visual acceptance remain separate.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified
@@ -1175,8 +1147,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [ ] **MOD-09** Make every requested feature independently selectable with explicit dependencies.
 - [ ] **MOD-10** Verify each mod alone and every combination sharing state or eligibility.
 - [x] **MOD-11** Exercise Fortune's Turn + All Artifacts + Storage together through refill, travel and fresh reload.
-- [ ] **MOD-12** Exercise enhanced Minotaurs/custom recruits/Dragoon with equipment, portrait and reward features
-  together.
+- [ ] **MOD-12** Exercise enhanced Minotaurs with their equipment, portrait and reward features.
 - [x] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
 - [x] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
@@ -1291,16 +1262,6 @@ generic local custom-character registration.
 - [ ] **FUTURE-03** Show the effective budget honestly and define reset/default behavior without changing existing or
   recruited characters.
 - [ ] **FUTURE-04** Keep creation-budget planning separate from current enhancement/mastery rules.
-- [ ] **FUTURE-05** Design the deferred Atlas MM6→MM7→MM8 character/party interpreter after campaigns and durable
-  saves work.
-- [ ] **FUTURE-06** Define title-neutral transfer records with independent source readers, mapping policies and
-  destination writers.
-- [ ] **FUTURE-07** Start with reviewed manual mappings for the Dragoon/Minotaur cohort, then add procedural profiles
-  and explicit overrides.
-- [ ] **FUTURE-08** Preview losses, substitutions, promotion/mastery limits, Light/Dark incompatibilities and missing
-  mod dependencies.
-- [ ] **FUTURE-09** Preserve source saves and create a new destination with conversion receipts.
-- [ ] **FUTURE-10** Never copy quests, native IDs, event state or raw file bytes across titles.
 - [ ] **FUTURE-11** Plan standalone Atlas Arcomage, the separate challenge and additional opponents in their own
   deferred scope.
 

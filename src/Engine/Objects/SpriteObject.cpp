@@ -448,7 +448,7 @@ LABEL_25:
                 for (int actloop = 0; actloop < (signed int)pActors.size(); ++actloop) {
                     if (pSpriteObject->spell_caster_pid.type() == OBJECT_Actor) {
                         Actor &caster = pActors[pSpriteObject->spell_caster_pid.id()];
-                        if (passAllies ? pActors[actloop].GetActorsRelation(&caster) == HOSTILITY_FRIENDLY
+                        if (passAllies ? actloop == caster.id || pActors[actloop].GetActorsRelation(&caster) == HOSTILITY_FRIENDLY
                                        : caster.monsterInfo.id == pActors[actloop].monsterInfo.id) {
                             continue;
                         }

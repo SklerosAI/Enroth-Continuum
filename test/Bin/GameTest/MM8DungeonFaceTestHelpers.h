@@ -53,6 +53,21 @@ inline bool leavesMap(MapId source) {
 }
 
 /**
+ * @param stand                         Where a test is about to place the party on the current indoor map.
+ * @return                              Whether the party's floor query finds a floor there. A party placed where it
+ *                                      doesn't hits the "level built with errors" assert in `BLV_ProcessPartyActions`.
+ */
+inline bool hasIndoorFloor(const Vec3f &stand) {
+    const Vec3f probe = stand + Vec3f(0, 0, pParty->radius);
+    int sector = 0;
+    int face = -1;
+    float floor = GetIndoorFloorZ(probe, &sector, &face);
+    if (floor == -30000 || face == -1)
+        floor = GetApproximateIndoorFloorZ(probe, &sector, &face);
+    return floor != -30000 && face != -1;
+}
+
+/**
  * Places the party in front of a clickable face of an event and presses Space, then clicks the face, until the game
  * does what the caller expects. Placement and camera are fixtures, the input is what a player would do.
  *
@@ -93,7 +108,7 @@ inline DungeonFaceInput useEventFace(EngineController &game, int event, const st
             for (const auto &approach : approaches) {
                 for (int distance : {180, 80, 32, 320, 480}) {
                     Vec3f stand(anchor.x + approach.x * distance, anchor.y + approach.y * distance, doorFloor + 1);
-                    if (indoor && !pIndoor->GetSector(stand))
+                    if (indoor && (!pIndoor->GetSector(stand) || !hasIndoorFloor(stand)))
                         continue;
                     const Vec2f delta = center.xy() - stand.xy();
                     const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);

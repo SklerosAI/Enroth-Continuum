@@ -1,8 +1,8 @@
 #pragma once
 
-#include <algorithm>
-
 #include <gtest/gtest.h>
+
+#include <algorithm>
 
 #include "Engine/Components/Control/EngineController.h"
 #include "Engine/Objects/Actor.h"

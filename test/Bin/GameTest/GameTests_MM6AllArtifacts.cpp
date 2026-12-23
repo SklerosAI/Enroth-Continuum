@@ -350,7 +350,7 @@ GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmC
         enterMM6SideQuestDungeon(game, "outc3.odm", 93, "zddb01.blv"); // Out to the lair's door and back in.
 
         EXPECT_EQ(mapTape, tape(lair, pMapTable->GetMapInfo("outc3.odm"), lair));
-        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));
         EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, modOn ? tape(1, 0, 1) : tape(1, 0));
     }

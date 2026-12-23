@@ -810,7 +810,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
-        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));
         EXPECT_EQ(artifactTape, tape(0));
         EXPECT_EQ(relicTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }

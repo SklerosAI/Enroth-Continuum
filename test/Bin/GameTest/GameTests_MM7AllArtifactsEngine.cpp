@@ -867,7 +867,7 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
 
         EXPECT_EQ(mapTape, tape(MAP_DRAGONS_LAIR, MAP_EMERALD_ISLAND, MAP_DRAGONS_LAIR));
-        EXPECT_EQ(corpseTape, tape(0, 1));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0, 1));
         EXPECT_EQ(puckTape, tape(0));
         EXPECT_EQ(nickTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }

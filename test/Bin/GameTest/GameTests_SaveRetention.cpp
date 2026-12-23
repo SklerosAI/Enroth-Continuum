@@ -268,11 +268,12 @@ GAME_TEST(MM7SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {
     // A quick save file over the size limit refused every later quick save into its slot.
     game.startNewGame();
     NativeSaveProfileForTest profile;
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.mm7.
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     ASSERT_EQ(saveNames(profile), std::set<std::string>{"quicksave0.mm7"});
     std::filesystem::resize_file(profile.root() / "saves/quicksave0.mm7", oversizedSaveBytes);
-    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm7 again.
+    engine->config->gameplay.QuickSavesCount.setValue(4);
     auto names = tapes.custom([&] { return saveNames(profile); });
     auto fits = tapes.custom([&] { return fitsSizeLimit(profile, "quicksave0.mm7"); });
     auto retained = tapes.custom([&] { return retainedSizes(profile); });
@@ -294,11 +295,12 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnOversizedQuickSave) {
     // A quick save file over the size limit refused every later quick save into its slot.
     createClassProfileHero(game);
     NativeSaveProfileForTest profile;
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.mm8.
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     ASSERT_EQ(saveNames(profile), std::set<std::string>{"quicksave0.mm8"});
     std::filesystem::resize_file(profile.root() / "saves/quicksave0.mm8", oversizedSaveBytes);
-    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm8 again.
+    engine->config->gameplay.QuickSavesCount.setValue(4);
     auto names = tapes.custom([&] { return saveNames(profile); });
     auto fits = tapes.custom([&] { return fitsSizeLimit(profile, "quicksave0.mm8"); });
     auto retained = tapes.custom([&] { return retainedSizes(profile); });

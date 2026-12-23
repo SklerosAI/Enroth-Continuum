@@ -2067,12 +2067,13 @@ GAME_TEST(MM6InGameSave, QuickSaveReplacesAnOversizedQuickSave) {
     MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
     startNewGameThroughInput(game);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.ec6.
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     const std::filesystem::path quickSave = profile / "saves/quicksave0.ec6";
     ASSERT_TRUE(std::filesystem::exists(quickSave));
     std::filesystem::resize_file(quickSave, oversized);
-    engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.ec6 again.
+    engine->config->gameplay.QuickSavesCount.setValue(4);
     auto fitsTape = tapes.custom([&] { return std::filesystem::file_size(quickSave) < oversized; });
     auto keptTape = tapes.custom([&] {
         // The retained files by their notices, with their sizes instead of their bytes.

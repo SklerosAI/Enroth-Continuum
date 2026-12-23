@@ -17,6 +17,7 @@
 #include "Engine/Tables/QuestTable.h"
 #include "GUI/UI/ItemGrid.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 static constexpr ItemId fireHeart = static_cast<ItemId>(606);
 static constexpr QuestBit fireLostBit = static_cast<QuestBit>(205);
@@ -152,6 +153,54 @@ GAME_TEST(MM8CampaignQuestItems, WeaponsMerchantRefusesTheQuestSword) {
     EXPECT_EQ(swordCount, tape(1));
     EXPECT_EQ(gold.delta(), 0);
     EXPECT_EQ(held, tape(ITEM_NULL));
+}
+
+GAME_TEST(MM8CampaignQuestItems, SeerReplacesAnErrandItemAfterAMapRefillRemovesIt) {
+    // The Seer refuses while a discarded potion still lies on the island and replaces it once the island refills.
+    ASSERT_NO_FATAL_FAILURE(startCampaignQuestHero(game));
+    constexpr ItemId potion = static_cast<ItemId>(616);
+    constexpr QuestBit open = static_cast<QuestBit>(109);
+    constexpr QuestBit lost = static_cast<QuestBit>(245);
+    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, potion));
+    pParty->_questBits.set(open);
+    pParty->_questBits.set(lost); // The party already started the errand and took the potion.
+    const MapId island = engine->_currentLoadedMapId;
+    auto maps = tapes.map();
+    auto ground = tapes.custom([=] {
+        return engine->_currentLoadedMapId == island ? seer_test::droppedCopies(potion) : -1;
+    });
+    auto copies = tapes.custom([] { return seer_test::carriedCopies(potion); });
+    auto answer = tapes.custom([] { return current_npc_text; });
+    auto active = tapes.questBit(open);
+    auto eligibility = tapes.questBit(lost);
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, potion));
+    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldOntoOpenGround(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+    EXPECT_EQ(answer.back(), seer_test::refused());
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    autoSave();
+    {
+        ScopedRollback refill(&pMapTable->pInfos[island].respawnIntervalDays, 0u); // Due on the next visit.
+        game.teleportTo(island, Vec3f(3560, 7696, 0), 0);
+        game.goToGame();
+    }
+    ASSERT_EQ(ground.back(), 0);
+    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+    test.stopTaping();
+
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    EXPECT_EQ(maps, tape(island, ravenshore, island, ravenshore));
+    EXPECT_EQ(ground, tape(0, 1, -1, 0, -1));
+    EXPECT_EQ(copies, tape(1, 0, 1));
+    EXPECT_EQ(active, tape(true));
+    EXPECT_EQ(eligibility, tape(true));
+    EXPECT_EQ(gold.delta(), 0);
+    EXPECT_EQ(answer.back(), seer_test::recovered());
 }
 
 GAME_TEST(MM8CampaignQuestItems, LairRescueOpensTheGrateAndDrainsThePassage) {

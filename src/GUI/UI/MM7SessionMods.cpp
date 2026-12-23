@@ -64,7 +64,9 @@ static std::string missingRecruitClasses(const mm8::CustomRecruitDependencies &m
 static std::string enhancedMinotaurStatus() {
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8))
         return "Off";
-    return engine->_mm8SessionResources && engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath ? "On" : "Refused";
+    if (engine->_mm8SessionResources && engine->_mm8SessionResources->enhancedMinotaurRefusalReason())
+        return "Refused";
+    return "On";
 }
 
 static std::string arenaTorchStatus() {

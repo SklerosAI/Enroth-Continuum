@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 
 #include "Engine/GameTitle.h"
 #include "Engine/MM8/MM8MapFixes.h"
@@ -59,6 +60,7 @@ struct MM8SessionResourceInputs {
     const mm8::AppearanceCatalog *appearances = nullptr; // Immutable copied appearance/model definitions and pixels.
     std::optional<mm8::EnhancedMinotaurPath> enhancedMinotaurDefaultPath; // Frozen opt-in/default for native-family adoption.
     mm8::MapFixes mapFixes = {}; // Applied to the copied archive, as to the live one.
+    std::optional<std::string> enhancedMinotaurRefusalReason = std::nullopt;
 };
 
 /**
@@ -83,6 +85,9 @@ class MM8SessionResourceBundle {
     /** Borrowed immutable live-quest definitions only; null when inactive. Not part of the session persistence view. */
     const mm8::PromotionQuestBindingCatalog *promotionQuestBindings() const &;
     const mm8::PromotionQuestBindingCatalog *promotionQuestBindings() const && = delete;
+
+    const std::optional<std::string> &enhancedMinotaurRefusalReason() const &;
+    const std::optional<std::string> &enhancedMinotaurRefusalReason() const && = delete;
 
     /** Immutable process-local generation, distinct even when an allocator reuses a previous bundle address. */
     uint64_t generation() const noexcept;

@@ -160,12 +160,14 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements, DragoonProvider dragoonProvider) {
     requirePack(title == GameTitle::MM8, "title");
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
-                !base.promotionQuestProgram && !base.appearances, "single startup definition source");
+                !base.promotionQuestProgram && !base.appearances && !base.enhancedMinotaurRefusalReason, "single startup definition source");
     if (mods::enhancedMinotaurEnabled(title)) {
         try {
             return loadPack(title, base, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, true);
         } catch (const std::exception &error) {
-            auto result = loadPack(title, base, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, false);
+            auto fallback = base;
+            fallback.enhancedMinotaurRefusalReason = error.what();
+            auto result = loadPack(title, fallback, files, nativeClasses, globalProgram, authoredTopics, appearanceRequirements, dragoonProvider, false);
             MM_WARNING("Ignoring the enhanced Minotaur mod: {}. Original Minotaur classes remain in use.", error.what());
             return result;
         }

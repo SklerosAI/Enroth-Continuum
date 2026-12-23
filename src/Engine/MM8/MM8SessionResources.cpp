@@ -4,6 +4,7 @@
 #include <limits>
 #include <memory>
 #include <algorithm>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,7 @@ struct MM8SessionResourceBundle::State {
     std::unique_ptr<const mm8::ClassFormCatalog> classForms;
     std::unique_ptr<const mm8::AppearanceCatalog> appearances;
     std::unique_ptr<const mm8::PromotionQuestBindingCatalog> promotionQuestBindings;
+    std::optional<std::string> enhancedMinotaurRefusalReason;
     MM8ForkContext fork;
     MM8SessionResources resources;
 
@@ -125,6 +127,7 @@ struct MM8SessionResourceBundle::State {
         classForms(inputs.classForms ? std::make_unique<const mm8::ClassFormCatalog>(*inputs.classForms) : nullptr),
         appearances(inputs.appearances ? std::make_unique<const mm8::AppearanceCatalog>(*inputs.appearances) : nullptr),
         promotionQuestBindings(copyMM8PromotionQuestBindings(inputs, classForms.get())),
+        enhancedMinotaurRefusalReason(inputs.enhancedMinotaurRefusalReason),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
                   nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get(), inputs.enhancedMinotaurDefaultPath} {
@@ -158,6 +161,10 @@ const MM8SessionResources &MM8SessionResourceBundle::view() const & {
 
 const mm8::PromotionQuestBindingCatalog *MM8SessionResourceBundle::promotionQuestBindings() const & {
     return _state->promotionQuestBindings.get();
+}
+
+const std::optional<std::string> &MM8SessionResourceBundle::enhancedMinotaurRefusalReason() const & {
+    return _state->enhancedMinotaurRefusalReason;
 }
 
 uint64_t MM8SessionResourceBundle::generation() const noexcept {

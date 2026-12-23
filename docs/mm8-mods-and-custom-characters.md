@@ -540,7 +540,8 @@ with the built-ins. The exact `enroth:minotaur-light`, `enroth:minotaur-lord-lig
 retain their previous grammar and availability. The option checks the original promotion events in `global.evt` for
 all eight promotion families. When an installed `global.evt` differs there, the game logs "Ignoring the enhanced
 Minotaur mod" with the reason, starts with the native Minotaur classes, and the Session mods screen shows the option
-as Refused.
+as Refused while the option is enabled. The refusal belongs to the selected startup resource bundle. A successful
+bind or a fresh launch without a refusal clears it. An enabled option with no startup bind attempt appears as On.
 
 The forms preserve native Minotaur HP, attributes and species traits, use Cleric/Priest SP growth and Personality,
 and retain independent chosen-school promotion edges. The ordinary creation picker exposes the two base forms.

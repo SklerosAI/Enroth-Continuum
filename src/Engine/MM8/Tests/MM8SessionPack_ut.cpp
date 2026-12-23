@@ -958,6 +958,9 @@ UNIT_TEST(MM8SessionPack, EnhancedMinotaurOnAProgramWithoutTheOriginalPromotionE
     const auto plain = fixture->load();
     ASSERT_TRUE(refused);
     EXPECT_FALSE(refused->view().enhancedMinotaurDefaultPath);
+    ASSERT_TRUE(refused->enhancedMinotaurRefusalReason());
+    EXPECT_FALSE(refused->enhancedMinotaurRefusalReason()->empty());
+    EXPECT_FALSE(plain->enhancedMinotaurRefusalReason());
     ASSERT_TRUE(refused->view().classForms);
     EXPECT_EQ(refused->view().classForms->registeredForms().size(), plain->view().classForms->registeredForms().size());
     EXPECT_EQ(refused->view().classForms->nativeForms().size(), plain->view().classForms->nativeForms().size());

@@ -51,7 +51,7 @@ static void saveIntoMM7Slot(EngineController &game, int row, bool typeName) {
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
     if (typeName) {
-        game.doubleClickGuiButton(fmt::format("SaveMenu_Slot{}", row)); // A double click starts the name input.
+        game.doubleClickGuiButton(fmt::format("SaveMenu_Slot{}", row));
         game.tick(2);
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
         game.tick(2);
@@ -65,7 +65,7 @@ static void saveIntoMM7Slot(EngineController &game, int row, bool typeName) {
 }
 
 GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
-    // An unreadable crashsave.mm7 refused every later crash save, so a crash in play saved nothing.
+    // An unreadable crash autosave prevented the game from saving on its next crash.
     MM_AT_SCOPE_EXIT(setCrashAutosaveEnabled(false));
     game.startNewGame();
     NativeSaveProfileForTest profile;
@@ -75,7 +75,7 @@ GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
     auto title = tapes.custom([&] { return mm7SaveTitle(profile, "crashsave.mm7"); });
     auto retained = tapes.custom([&] { return profile.retained(); });
     test.startTaping();
-    game.tick(); // Record the slot before the crash.
+    game.tick();
 
     setCrashAutosaveEnabled(true);
     game.runGameRoutine([] {
@@ -90,7 +90,7 @@ GAME_TEST(MM7SaveRetention, CrashSaveReplacesAnUnreadableCrashSave) {
 }
 
 GAME_TEST(MM7SaveRetention, NewSaveSkipsANumberHeldByALoneBackup) {
-    // A new save took the number of a slot that had only its backup left, and its next overwrite dropped that backup.
+    // Creating a save reused the slot number of a backup-only save.
     game.startNewGame();
     NativeSaveProfileForTest profile;
     saveIntoMM7Slot(game, 0, true);
@@ -138,14 +138,14 @@ GAME_TEST(MM7SaveRetention, LoadMenuLoadsASlotLeftWithItsBackup) {
     game.skipLoadingScreen();
     game.tick(2);
 
-    EXPECT_LT(time.back(), time.front()); // The backup is the save from five minutes earlier.
-    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"})); // Loading repairs nothing on disk.
+    EXPECT_LT(time.back(), time.front());
+    EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm7.bak"}));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm7");
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
-    // An unreadable quicksave refused every later quick save into its slot.
+    // An unreadable quick save blocked later writes to its slot.
     createClassProfileHero(game);
     NativeSaveProfileForTest profile;
     engine->config->gameplay.QuickSavesCount.setValue(4); // The next quick save goes into quicksave0.mm8.
@@ -155,7 +155,7 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
     auto retained = tapes.custom([&] { return profile.retained(); });
     auto status = tapes.statusBar();
     test.startTaping();
-    game.tick(); // Record the slot before the save.
+    game.tick();
 
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(3);
@@ -172,7 +172,7 @@ GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {
 }
 
 GAME_TEST(MM8SaveRetention, SlotTheLoadMenuRetainedCanBeSavedAgain) {
-    // After the Load menu moved a slot's malformed save aside, the slot kept only its backup and refused every save.
+    // A slot with only its backup refused saves after the Load menu retained its malformed primary.
     createClassProfileHero(game);
     NativeSaveProfileForTest profile;
     saveClassProfile(game, true);
@@ -184,7 +184,7 @@ GAME_TEST(MM8SaveRetention, SlotTheLoadMenuRetainedCanBeSavedAgain) {
     auto kept = tapes.custom([&] { return profile.read("saves/save000.mm8.bak") == backup; });
     auto retained = tapes.custom([&] { return profile.retained(); });
     test.startTaping();
-    game.tick(); // Record the slot before the Load menu opens.
+    game.tick();
 
     loadClassProfile(game, "save000.mm8");
     saveClassProfile(game, false);

@@ -159,8 +159,7 @@ void restoreSaveSlotForRollback(const std::filesystem::path &profileRoot,
                                const SaveSlotRollbackSnapshot &snapshot);
 
 /**
- * Checks that a file of a numbered slot, the autosave, the crash autosave or a quick save is a v7 save with the exact
- * v7 section shell, or a v5 save on the first map, then runs `validate` on it.
+ * Requires the exact v7 section shell or a first-map v5 save and applies the semantic validator.
  *
  * @param bytes                         Bytes of the file.
  * @param validate                      Full semantic validator for one candidate.

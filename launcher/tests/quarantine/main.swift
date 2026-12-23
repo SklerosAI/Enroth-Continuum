@@ -43,7 +43,7 @@ let publicFolder = try transaction(4)
 try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: publicFolder.path)
 precondition(SaveQuarantine.pending(in: profile).isEmpty)
 
-// MM6 and MM7 retain saves through the same notice. Each scan returns only its own game's files.
+// Each game lists complete notices for its own save suffix.
 _ = try transaction(5, original: "autosave.ec6", game: "mm6", reason: "The game could not read this save.")
 _ = try transaction(6, original: "crashsave.mm7.bak", game: "mm7")
 _ = try transaction(7, original: "save003.mm7", game: "mm6")

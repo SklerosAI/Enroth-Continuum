@@ -7,8 +7,8 @@ struct SaveQuarantineNotice {
     let file: URL
     let originalName: String
     let byteCount: UInt64
-    var game = "mm8" // `mm6`, `mm7` or `mm8`, as the notice names it.
-    var reason = "" // The game's sentence on why it moved the save, empty when the notice gives none.
+    var game = "mm8"
+    var reason = "" // Empty when the notice omits a usable reason.
 
     func acknowledge() throws {
         let marker = transaction.appendingPathComponent("acknowledged")
@@ -18,7 +18,6 @@ struct SaveQuarantineNotice {
 }
 
 enum SaveQuarantine {
-    /** Save file suffix of each game that retains saves. */
     static let suffixes = ["mm6": ".ec6", "mm7": ".mm7", "mm8": ".mm8"]
 
     private static func metadata(_ url: URL, directory: Bool) -> stat? {
@@ -30,12 +29,10 @@ enum SaveQuarantine {
     }
 
     /**
-     * Scans only complete local quarantine transactions. Prepared notices without retained files are ignored.
-     *
      * @param profile                   Profile folder that holds `quarantined-saves`.
-     * @param game                      Game whose notices to return, `mm6`, `mm7` or `mm8`. Notices of another game
-     *                                  are ignored.
-     * @param includeAcknowledged       Whether to return notices the player already acknowledged.
+     * @param game                      Game ID used in retention notices.
+     * @param includeAcknowledged       Whether to include notices the player already acknowledged.
+     * @return                          Notices backed by a retained file, in transaction folder order.
      */
     static func pending(in profile: URL, game: String = "mm8", includeAcknowledged: Bool = false) -> [SaveQuarantineNotice] {
         guard let suffix = suffixes[game] else { return [] }

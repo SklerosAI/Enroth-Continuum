@@ -87,7 +87,7 @@ atomic_save::SaveBytesValidator readable(const SaveCandidateValidator &validate)
         } catch (const std::system_error &) {
             throw;
         } catch (const std::runtime_error &) {
-            return false; // The MM6 decoders and validators refuse a file that isn't a save they take with a runtime_error.
+            return false; // MM6 decoders and validators signal an invalid save with std::runtime_error.
         }
     };
 }
@@ -218,8 +218,7 @@ std::vector<SaveSlotInfo> listV5FirstMapNativeSlots(
                 continue;
             result.push_back({name, numberedSlotHeader(candidate->bytes), candidate->fromBackup,
                               decodeSaveThumbnailSection(decodeSaveContainer(candidate->bytes), title)});
-        } catch (const std::exception &) {
-            // A slot with neither a primary nor a backup it can load stays out of the menu.
+        } catch (const std::exception &) { // A loadable save can still have an invalid thumbnail.
         }
     }
     return result;

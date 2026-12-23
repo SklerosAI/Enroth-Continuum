@@ -755,7 +755,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         presentQuarantinedSaves(includeAcknowledged: true)
     }
 
-    /** Games whose engine retains unreadable saves in its profile's `quarantined-saves` folder. */
+    /** Engine builds that write retention notices in their profiles. */
     private static let retainingBuilds: [GameBuild] = [.mm6, .fork, .mm8]
 
     private func presentQuarantinedSaves(includeAcknowledged: Bool = false) {

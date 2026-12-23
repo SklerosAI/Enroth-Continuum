@@ -53,8 +53,7 @@ static std::string readAtomicText(const std::filesystem::path &path) {
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotRetainsUnreadablePrimaryOnlyOnceTheNewSaveIsDurable) {
-    // A fixed slot moved its unreadable primary away before the new save was written, so a failed write left the slot
-    // empty.
+    // A failed temporary write could leave a fixed slot empty.
     AtomicTestProfile profile;
     const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
     const auto primary = profile.root() / "saves/autosave.mm8";
@@ -88,7 +87,7 @@ UNIT_TEST(AtomicSaveFile, FixedSlotRetainsUnreadablePrimaryOnlyOnceTheNewSaveIsD
 }
 
 UNIT_TEST(AtomicSaveFile, RefusedRetentionLeavesNoTransactionFolder) {
-    // A retention that was refused after its folder was made left an empty save-NNNN folder behind on every attempt.
+    // Refusing to retain a file could leave an empty transaction folder.
     AtomicTestProfile profile;
     const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
     atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(3), policy, validAtomicBytes);
@@ -125,6 +124,7 @@ UNIT_TEST(AtomicSaveFile, PlayerSlotRefusesUnreadablePrimaryAndKeepsAValidLoneBa
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotNamesAreTheSameInEveryTitle) {
+    // Automatic saves use fixed slot names in all three titles.
     for (std::string_view name : {"autosave.mm7", "autosave.ec6", "AUTOSAVE.mm8", "quicksave0.mm7", "quicksave4.ec6",
                                   "quicksave2.mm8", "crashsave.mm7", "crashsave.ec6", "crashsave.mm8"})
         EXPECT_TRUE(atomic_save::isFixedSaveSlot(name)) << name;

@@ -40,10 +40,16 @@ bool isNumberedV5FirstMapSlot(std::string_view slotName);
  */
 bool isMM6SaveSlot(std::string_view slotName);
 
-// Read-only admission for one slot of the profile, by the slot rules of
-// `atomic_save::writeAtomicSaveSlot`. A file that isn't an exact, semantically
-// valid v7 save or first-map v5 candidate doesn't read as a save. A numbered
-// slot whose primary doesn't, or whose only file doesn't, refuses writes.
+/**
+ * Checks write admission under `atomic_save::writeAtomicSaveSlot` without changing the slot.
+ *
+ * @param root                          Startup-resolved MM6 profile root.
+ * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.
+ * @param candidate                     Encoded v7 or first-map v5 save.
+ * @param title                         Must be MM6.
+ * @param validate                      Full semantic validator for one candidate.
+ * @return                              Current primary and backup bytes, if present. Throws on refusal.
+ */
 V5FirstMapSlotState preflightV5FirstMapNativeWriteSlot(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
@@ -59,9 +65,8 @@ V5FirstMapSaveOutcome writeV5FirstMapNativeCandidateForTest(
     const detail::AtomicSaveFault &fault = {});
 
 /**
- * Commits a candidate to one slot of the profile, keeping the old primary as the backup. The candidate
- * must be a v7 save, or a v5 save on the first map, and pass `validate`. Files of the slot that fail these checks follow the
- * slot rules of `atomic_save::writeAtomicSaveSlot`, which retains them in `quarantined-saves` or refuses the write.
+ * Commits a v7 or first-map v5 candidate using the retention and backup rules of
+ * `atomic_save::writeAtomicSaveSlot`.
  *
  * @param root                          Startup-resolved MM6 profile root.
  * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.
@@ -106,24 +111,22 @@ V5FirstMapSaveAttempt writeV5FirstMapNativeLiveSave(
  * @param root                          Startup-resolved MM6 profile root.
  * @param title                         Must be MM6.
  * @param validate                      Full semantic validator for one candidate.
- * @return                              Slots whose primary or backup is a v7 save, or a v5 save on the first map,
- *                                      and passes `validate`, sorted by file name. `needsRecovery` marks a slot
- *                                      that loads from its backup. Slots with neither are left out.
+ * @return                              Loadable slots in file name order. `needsRecovery` marks slots that load
+ *                                      from a backup.
  */
 std::vector<SaveSlotInfo> listV5FirstMapNativeSlots(
     const V5FirstMapNativeRoot &root, GameTitle title,
     const SaveCandidateValidator &validate);
 
 /**
- * Read-only load selection for one slot. A slot whose primary fails loads from its valid backup. Disk is never
- * repaired.
+ * Selects a load candidate without changing the files on disk.
  *
  * @param root                          Startup-resolved MM6 profile root.
  * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.
  * @param title                         Must be MM6.
  * @param validate                      Full semantic validator for the candidate.
- * @return                              Primary or backup bytes that passed `validate`. Throws for a missing slot or
- *                                      one with neither.
+ * @return                              Valid primary bytes, or valid backup bytes if the primary cannot load.
+ *                                      Throws if neither can load.
  */
 std::vector<std::uint8_t> readV5FirstMapNativeLoadSlot(
     const V5FirstMapNativeRoot &root, std::string_view slotName,

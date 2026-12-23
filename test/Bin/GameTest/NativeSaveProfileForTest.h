@@ -19,12 +19,10 @@
 #include "Library/FileSystem/Native/NativeFileSystem.h"
 #include "Library/Json/Json.h"
 
-// Puts the running MM7 or MM8 game on an owner-only native profile in the system temp folder, the way a game started
-// with a profile folder runs: the user filesystem and the title's atomic save writer both use it. The RAM profile
-// comes back when it goes out of scope, and the folder is removed.
 class NativeSaveProfileForTest {
  public:
     NativeSaveProfileForTest() : _title(engine->gameTitle()), _previous(ufs) {
+        // The user filesystem and the atomic writer share this temporary profile.
         const std::filesystem::path temp = std::filesystem::canonical(std::filesystem::temp_directory_path());
         std::string created = (temp / "native-save-profile-XXXXXX").string();
         if (!::mkdtemp(created.data()))
@@ -61,7 +59,6 @@ class NativeSaveProfileForTest {
         std::ofstream(_root / relativePath, std::ios::binary | std::ios::trunc) << bytes;
     }
 
-    // Names and bytes of the files in the saves folder.
     std::map<std::string, std::string> saves() const {
         std::map<std::string, std::string> result;
         if (std::filesystem::exists(_root / "saves"))
@@ -70,8 +67,8 @@ class NativeSaveProfileForTest {
         return result;
     }
 
-    // Retained files by original name, each with the game its notice names and its bytes.
     std::map<std::string, std::pair<std::string, std::string>> retained() const {
+        // Original file name mapped to the notice's game ID and the retained bytes.
         std::map<std::string, std::pair<std::string, std::string>> result;
         if (!std::filesystem::exists(_root / "quarantined-saves"))
             return result;

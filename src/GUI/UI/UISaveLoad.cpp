@@ -79,8 +79,6 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
     if (!ufs->exists("saves"))
         return result;
 
-    // A native MM7 slot keeps a valid atomic backup when its primary is unreadable or gone. The slot keeps its name,
-    // loadGame resolves that name through the same primary-or-backup admission path.
     const bool nativeBackups = engine->gameTitle() == GameTitle::MM7 && mm7::startupNativeProfileRoot();
     std::set<std::string> names;
     for (const auto &entry : ufs->ls("saves")) {
@@ -94,7 +92,7 @@ static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
 
     for (const std::string &name : names) {
         SavegameSlot slot;
-        slot.fileName = name;
+        slot.fileName = name; // loadGame uses the primary name for backup-only slots.
 
         SaveGameLite save;
         const std::string primary = fmt::format("saves/{}", name);

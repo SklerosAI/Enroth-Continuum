@@ -6,13 +6,12 @@
 
 namespace mm8 {
 /**
- * Moves a fully read MM8 file with a malformed native envelope/header into the profile's `quarantined-saves` folder
- * with a notice, through `atomic_save::retainSaveFile`. Content/resource compatibility refusals and IO failures do not
- * authorize a move. No file is deleted.
+ * Moves a fully read MM8 save into `quarantined-saves` if its native envelope or header is malformed.
+ * Compatibility with the current game resources is checked separately.
  *
  * @param profile                       Canonical startup profile.
  * @param fileName                      One ordinary `.mm8` or `.mm8.bak` file in its saves folder.
- * @return                              Retained file path after a verified move, nothing when it is not malformed.
+ * @return                              Retained file path after a verified move. Empty if retention is refused.
  */
 std::optional<std::filesystem::path> quarantineMalformedSave(const std::filesystem::path &profile, std::string_view fileName);
 } // namespace mm8

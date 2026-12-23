@@ -74,7 +74,7 @@ void write(const std::filesystem::path &path,
 }
 
 std::map<std::string, std::vector<std::uint8_t>> retained(const std::filesystem::path &root) {
-  // Every retained save file under the profile, by transaction folder and name.
+  // Save bytes keyed by transaction folder and original file name.
   std::map<std::string, std::vector<std::uint8_t>> result;
   if (!std::filesystem::exists(root / "quarantined-saves"))
     return result;
@@ -98,6 +98,7 @@ size_t tempCount(const std::filesystem::path &directory, std::string_view slotNa
 
 #ifndef _WIN32
 UNIT_TEST(MM7AtomicSaveFile, StartupRootRequiresNativeMm7Directory) {
+  // A symlinked profile bypassed atomic saves.
   StartupRootReset reset;
   TestProfile profile;
   const auto canonical = std::filesystem::canonical(profile.root());
@@ -111,7 +112,6 @@ UNIT_TEST(MM7AtomicSaveFile, StartupRootRequiresNativeMm7Directory) {
   mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, "relative-profile");
   EXPECT_FALSE(mm7::startupNativeProfileRoot());
 
-  // A profile folder linked to another drive wrote its saves without the atomic writer.
   const auto symlink = profile.root() / "linked-profile";
   std::filesystem::create_directory_symlink(profile.root(), symlink);
   mm7::setStartupNativeProfileRoot(GameTitle::MM7, false, symlink);
@@ -249,8 +249,7 @@ UNIT_TEST(MM7AtomicSaveFile, CorruptPrimarySelectsBackupWithoutRepair) {
 }
 
 UNIT_TEST(MM7AtomicSaveFile, CorruptBackupBehindValidPrimaryIsRetainedAndNewSlotFaultWritesNothing) {
-  // An unreadable backup behind a readable save refused every later save to
-  // its slot.
+  // An unreadable backup blocked overwriting a valid primary.
   TestProfile profile;
   const auto old = sample(35);
   const auto next = sample(36);
@@ -304,8 +303,7 @@ UNIT_TEST(MM7AtomicSaveFile, BackupOnlySlotKeepsItsBackupAndDoubleCorruptionFail
 }
 
 UNIT_TEST(MM7AtomicSaveFile, FixedSlotsRetainUnreadablePrimary) {
-  // One unreadable primary refused every later write to its slot, which
-  // stopped the autosave, the quick saves and the crash autosave for good.
+  // An unreadable primary blocked subsequent writes to an automatic save slot.
   for (std::string_view name : {"autosave.mm7", "quicksave3.mm7", "crashsave.mm7"}) {
     TestProfile profile;
     const auto primary = profile.root() / "saves" / name;

@@ -12,9 +12,9 @@
 
 namespace atomic_save {
 
-/** Call-scoped native slot policy, independent of profile admission. Suffix is dot+lowercase alphanumeric. */
+/** File naming and size limits for a title's native save slots. */
 struct SlotPolicy {
-    std::string_view suffix;
+    std::string_view suffix; // A dot followed by lowercase ASCII letters or digits.
     std::uintmax_t maximumBytes = 64 * 1024 * 1024;
     std::string_view game; // `mm6`, `mm7` or `mm8` in a retention notice. Empty refuses retention.
 };
@@ -36,7 +36,7 @@ enum class AtomicSaveStep {
 };
 using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
 
-/** Decides whether a pinned file is still the one the caller means to retain. */
+/** Checks the bytes of the open save file before it is moved. */
 using RetainedFileCheck = std::function<bool(std::span<const std::uint8_t>)>;
 
 /**
@@ -51,23 +51,20 @@ class CommitUncertain : public std::runtime_error, public std::nested_exception 
 
 /**
  * @param slotName                      Slot file name.
- * @return                              Whether the game writes the slot on its own, so the player can't pick another
- *                                      one for it: the autosave, a quick save or the crash autosave, in any title.
+ * @return                              Whether the name denotes an autosave, quick save or crash autosave.
  */
 bool isFixedSaveSlot(std::string_view slotName);
 
 /**
- * Moves one file of a slot out of `saves/` into its own owner-only `quarantined-saves/save-NNNN/` folder, next to a
- * `notice.json` that Atlas reads. Nothing is deleted. The folder is only made once the file is pinned and checked.
+ * Moves a save into an owner-only subfolder of `quarantined-saves` with a notice for Atlas.
  *
  * @param profileRoot                   Native profile directory that holds `saves`.
- * @param fileName                      `<slot><suffix>` or `<slot><suffix>.bak`, a file of the user's in `saves/`.
- * @param policy                        Slot policy. Its `game` goes into the notice.
- * @param reason                        Player-facing sentence on why the file was moved.
- * @param check                         Called with the pinned bytes. False leaves the file where it is.
- * @return                              Retained file after a verified move. Nothing when the file is missing, not an
- *                                      ordinary file of the user's, fails `check`, or the folder can't be made
- *                                      private. Throws when the move itself fails.
+ * @param fileName                      Primary or backup file name in `saves`.
+ * @param policy                        Slot policy with the game ID for the notice.
+ * @param reason                        Player-facing reason for moving the file.
+ * @param check                         Receives the pinned bytes and returns true to allow the move.
+ * @return                              Retained file path after a verified move. Empty if retention is refused.
+ *                                      Filesystem errors can propagate.
  */
 std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
                                                     const SlotPolicy &policy, std::string_view reason,
@@ -78,16 +75,19 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
                                                 const SlotPolicy &policy, const SaveBytesValidator &validate);
 
 /**
- * Sibling temporary write/fsync/exact validated readback, previous valid primary backup, rename and directory fsync.
- * Refuses nonnative or symlink endpoints. Never reports success following a failed post-rename sync: CommitUncertain
- * nests any error after confirmed primary rename and does not imply rollback. Pre-primary failures keep their original
- * exception type. No allocation for the diagnostic occurs after rename. Policy and complete candidate validation precede
- * mutation. Fault callbacks are deterministic test seams only.
+ * Atomically installs a save. A valid primary replaces the backup. An existing valid backup survives when the
+ * slot has no valid primary.
  *
- * Existing files that fail `validate`: a fixed slot (`isFixedSaveSlot`) retains them with `retainSaveFile` once the new
- * save is durable in its temp file, then writes. A player slot refuses an unreadable primary, or an unreadable backup
- * with no valid primary, without touching either file, and retains an unreadable backup behind a valid primary. A valid
- * backup is never retained. With no primary to replace it, it stays the backup of the new save.
+ * Fixed slots move unreadable files to `quarantined-saves` after the new save is staged durably. Numbered slots
+ * move an unreadable backup there when the primary is valid and refuse other overwrites of unreadable files.
+ * A failure after the primary rename throws `CommitUncertain` with the original error nested.
+ *
+ * @param profileRoot                   Native profile directory that holds `saves`.
+ * @param slotName                      Primary file name in `saves`.
+ * @param bytes                         Candidate save bytes.
+ * @param policy                        File naming and size limits.
+ * @param validate                      Content check for the candidate and existing files.
+ * @param fault                         Optional fault injection callback for tests.
  */
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName, std::span<const std::uint8_t> bytes,
                          const SlotPolicy &policy, const SaveBytesValidator &validate, const AtomicSaveFault &fault = {});

@@ -12,8 +12,8 @@ static constexpr atomic_save::SlotPolicy slotPolicy = {".mm7", 64 * 1024 * 1024,
 
 /**
  * @param userPath                      User path resolved at startup.
- * @return                              Canonical native directory it names, following a link to another folder.
- *                                      Nothing for a relative or non-normal path or one that names a file.
+ * @return                              Resolved absolute directory path, following symlinks. Empty for invalid paths
+ *                                      or resolution errors.
  */
 static std::optional<std::filesystem::path> nativeProfileRoot(const std::filesystem::path &userPath) {
   if (userPath.empty() || !userPath.is_absolute() || userPath != userPath.lexically_normal())

@@ -185,8 +185,11 @@ class TempSaveFile {
 };
 
 /**
- * Reads an open file whole, refusing one that is not an ordinary file of the user's, grows past `maximumBytes` or
- * changes while it is read.
+ * @param fd                            Open descriptor for the file to read.
+ * @param path                          Directory entry that must still name the opened file.
+ * @param maximumBytes                  Largest acceptable file size.
+ * @return                              Complete bytes of an unchanged, user-owned regular file within the limit.
+ *                                      Empty on refusal or read failure.
  */
 static std::optional<std::vector<std::uint8_t>> readPinnedFile(int fd, const std::filesystem::path &path,
                                                                std::uintmax_t maximumBytes) {
@@ -250,7 +253,7 @@ static bool isPrivateDirectory(const std::filesystem::path &path) {
          (status.st_mode & (S_IRWXG | S_IRWXO)) == 0;
 }
 
-/** Removes a transaction folder whose file never arrived, so a refused retention leaves nothing behind. */
+/** Removes an uncommitted retention notice and its directory on scope exit. */
 class PendingTransaction {
  public:
   explicit PendingTransaction(std::filesystem::path folder) : _folder(std::move(folder)) {}

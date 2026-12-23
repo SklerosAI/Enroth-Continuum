@@ -2023,8 +2023,7 @@ GAME_TEST(MM6InGameSave, SavesWithTheSwordCastleDarkmoorSummons) {
 }
 
 GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreRetained) {
-    // An autosave or quick save file that didn't read as a save blocked every later autosave or quick save to its slot,
-    // with no message. The file is retained as it is for Atlas to report, and the new save goes into the slot.
+    // An unreadable autosave or quick save silently blocked later writes to its slot.
     const std::filesystem::path profile = createTempProfile();
     MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
     std::filesystem::create_directories(profile / "saves");
@@ -2089,7 +2088,7 @@ GAME_TEST(MM6InGameLoad, LoadMenuLoadsASlotFromItsValidBackup) {
     loadFromMenu(game, row);
 
     EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
-    EXPECT_EQ(filesTape, tape(std::pair(std::string("not a save"), true))); // Loading repairs nothing on disk.
+    EXPECT_EQ(filesTape, tape(std::pair(std::string("not a save"), true)));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();
@@ -2134,7 +2133,7 @@ GAME_TEST(MM6InGameSave, UnreadableBackupDoesNotHideOrBlockItsSlot) {
     game.tick(3); // The button animates for a frame, then posts the save for the next one.
 
     EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
-    EXPECT_EQ(backupTape, tape(false, true)); // The save over the slot keeps the good save as its backup.
+    EXPECT_EQ(backupTape, tape(false, true));
     using Kept = std::map<std::string, std::string>;
     EXPECT_EQ(keptTape, tape(Kept(), Kept{{"mm6 save000.ec6.bak", "not a save"}}));
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));

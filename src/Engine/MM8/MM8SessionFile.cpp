@@ -135,7 +135,7 @@ void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
                 return static_cast<bool>(stageSessionCandidate(candidate, resources));
             } catch (const SessionCompatibilityError &) {
                 if (fixedSlot)
-                    return false; // A save these resources refuse is not this slot's save, the player can't pick another slot.
+                    return false;
                 throw;
             }
         }, fault);

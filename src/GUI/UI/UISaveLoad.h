@@ -140,7 +140,6 @@ Pointi saveLoadPressedPosition(const GUIButton *button, Pointi mm7Position);
 
 /**
  * @param fileName                      Map file name stored in a save header.
- * @return                              The map of the current map table with that file name, `MAP_INVALID` when it has
- *                                      none. A save can name a map from another build or mod.
+ * @return                              Matching map in the current table, or `MAP_INVALID` for an unknown map.
  */
 MapId saveSlotMapId(std::string_view fileName);

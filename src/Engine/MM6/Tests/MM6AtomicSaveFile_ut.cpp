@@ -317,8 +317,7 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotClassifiesAtomicFaults) {
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
-    // A save on any map goes over a save on the first map in the same numbered slot and back, each keeping the other as
-    // the backup. A candidate of another EC6 version is refused, and a backup of one is retained.
+    // A backup from another EC6 version blocked writes to an otherwise valid slot.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -418,9 +417,7 @@ UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBefo
 }
 
 UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
-    // The autosave, the crash autosave and a quick save are written atomically and keep the previous save as the
-    // backup, as numbered slots do. A file of theirs that isn't a save they take is retained instead of blocking the
-    // write, and their valid backup stays.
+    // Saving over an unreadable autosave moved its good backup out of the slot.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -449,8 +446,7 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots) {
-    // The MM6 load menu lists the numbered slots, the autosave, the crash autosave and the quick saves it can load from
-    // their primary or their backup.
+    // The Load menu hid slots that still had a loadable backup.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};

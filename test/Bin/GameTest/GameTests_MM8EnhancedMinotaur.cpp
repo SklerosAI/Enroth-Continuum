@@ -108,7 +108,7 @@ GAME_TEST(MM8EnhancedMinotaur, StartupOptionFeedsOrdinaryCreationWithoutReplacin
 GAME_TEST(MM8EnhancedMinotaur, ClassEquipmentLimitsHoldOnANonMinotaurBodyWhilePlateAndChainUseOrdinarySkills) {
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
     for (int i = 0; i < 30 && pParty->pCharacters[0].uCurrentFace != 0; ++i) {
@@ -167,7 +167,7 @@ GAME_TEST(MM8EnhancedMinotaur, ClassEquipmentLimitsHoldOnANonMinotaurBodyWhilePl
 GAME_TEST(MM8EnhancedMinotaur, ActualNativeMinotaurQuestPromotesMixedLightAndDarkBodiesToTheirMatchingLords) {
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
     enhanced_minotaur_test::finish(game);
@@ -224,7 +224,7 @@ GAME_TEST(MM8EnhancedMinotaur, BothMinotaurFacesStayWithEitherChosenPath) {
     // Either Minotaur face can be picked for the Light or the Dark path, and the created hero keeps both choices.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     for (const auto path : {mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK}) {
         for (int face : {20, 21}) { // The native Minotaur faces.
@@ -254,7 +254,7 @@ GAME_TEST(MM8EnhancedMinotaur, NativeMinotaurRecruitJoinsWithFullSpellPointsAndK
     // A native Minotaur recruit joined below its Enhanced Minotaur SP maximum, because new game filled it as a native Minotaur.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     enhanced_minotaur_test::begin(game, std::nullopt);
@@ -282,7 +282,7 @@ GAME_TEST(MM8EnhancedMinotaur, NativeClassCustomRecruitJoinsWithFullSpellPointsA
     // A recruits.json Minotaur with the native class joined with a native Minotaur's SP inside an Enhanced Minotaur form.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     game.goToMainMenu();

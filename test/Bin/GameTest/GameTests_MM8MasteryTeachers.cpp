@@ -900,7 +900,7 @@ GAME_TEST(MM8MasteryTeachers, EnhancedMinotaurTrainsEverySchoolRankAndNeedsTheLo
     // The Lord learns and trains all four ranks again. The other of Light and Dark refuses every step on both forms.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     const auto topicFor = [](Skill skill, Mastery mastery) {
         for (int event = 300; event <= 416; ++event) {

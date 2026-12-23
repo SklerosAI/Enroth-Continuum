@@ -183,7 +183,7 @@ GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
     // Valkyrie joins for free with her defined name, biography, class, race, face, voice, level, progression, stats,
     // skills and spells. She carries nothing and arrives rested.
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     pParty->SetGold(1000);
     auto gold = tapes.gold();
@@ -254,7 +254,7 @@ GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
 GAME_TEST(MM8Valkyrie, KnightPromotionRaisesHerSkillCeilingsToDragonKnight) {
     // A hired Valkyrie follows the native Knight promotion, which lifts her Lancer-level ceilings.
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(dt::create(game));
     ASSERT_NO_FATAL_FAILURE(hireValkyrie(game));
     const Character &valkyrie = pParty->pCharacters[1];
@@ -279,7 +279,7 @@ GAME_TEST(MM8Valkyrie, KnightPromotionRaisesHerSkillCeilingsToDragonKnight) {
 GAME_TEST(MM8Valkyrie, PackArtDrawsHerAndMissingArtKeepsTheNativeBody) {
     // With an appearance pack Valkyrie draws its look, and without that art she keeps the native face 3 body.
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     const auto look = valkyrieLook();
     for (bool pack : {true, false}) {
         SCOPED_TRACE(pack);
@@ -301,7 +301,7 @@ GAME_TEST(MM8Valkyrie, PackArtDrawsHerAndMissingArtKeepsTheNativeBody) {
 GAME_TEST(MM8Valkyrie, LoadingAnOlderCampaignAddsHerOnce) {
     // A campaign saved before the Dragoon option gains Valkyrie at Ravenshore when loaded, and loading it again adds no second copy.
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     game.goToMainMenu();
     auto previous = std::exchange(engine->_mm8SessionResources, valkyrieBundle(false, nullptr));
     ScopeGuard swap([&] { game.goToMainMenu(); if (previous) engine->_mm8SessionResources = std::move(previous); });

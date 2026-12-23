@@ -1590,6 +1590,7 @@ original fixtures. Run that exact filter alone with `--headless` and `--gtest_al
 old-neutral migration and the Load menu refusal of a save with a newer required RNG owner and a readable older backup.
 | `ENROTH_MM7_MOD_DIR`, `ENROTH_MM7_ALL_ARTIFACTS_STORAGE`, `ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY` | Engine, MM7 mod tests | See [Mods and Atlas](mods-and-atlas.md). |
 | `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` | Engine, MM6 vendor refresh tests | See [Mods and Atlas](mods-and-atlas.md). The tests set it themselves. |
+| `ENROTH_MM8_ENHANCED_MINOTAUR`, `ENROTH_MM8_DRAGOON_CLASS` | MM8 optional class tests | Read at startup. The full MM8 suite runs with both `0`, and the cases that need a class skip. Run them in two more selections. With only the Minotaur option `1`, select `MM8EnhancedMinotaur.*`, `MM8MinotaurConsumers.*`, `MM8MasteryTeachers.EnhancedMinotaurTrainsEverySchoolRankAndNeedsTheLordOnlyForGrandmaster` and `MM8ModCombination.EnhancedMinotaurWearsNativeGearAndEarnsTheLetterAward`. With both `1`, select `MM8Dragoon.*`, `MM8Valkyrie.*` and `MM8ModCombination.MinotaursDragoonsAndCustomRecruitsKeepTheirEquipmentPortraitsAndHorseshoeRewardsTogether`. |
 | `ENROTH_MM6_MINOTAUR_CLERIC`, `ENROTH_MM6_MINOTAUR_ICONS` | MM6 Minotaur Cleric tests | To run the complete suite, set the class flag to `1` and the art path to the original MM8 `icons.lod` in the selection's `env` object. |
 | `EC_MM7_MAX_SAVE_SNAPSHOTS`, `EC_MM7_MAX_SESSIONS` | `mm7_playtest_capture.sh` | Recorder caps when the option is absent. |
 

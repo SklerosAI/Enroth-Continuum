@@ -320,7 +320,7 @@ GAME_TEST(MM8ModCombination, MinotaursDragoonsAndCustomRecruitsKeepTheirEquipmen
     // An enhanced Minotaur hero, a recruits.json Minotaur, a recruits.json Dragoon and Valkyrie share one party. Each
     // keeps its own class equipment rules, portrait art and horseshoe skill points, through a session round trip.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8) || !mm8::mods::dragoonClassEnabled(GameTitle::MM8))
-        return; // Runs only with both startup options on.
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 and ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
     game.goToMainMenu();
     auto previous = std::exchange(engine->_mm8SessionResources, mixedRecruitResources());

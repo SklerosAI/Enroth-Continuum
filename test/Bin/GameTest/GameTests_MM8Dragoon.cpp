@@ -25,7 +25,7 @@ bool enabled() {
 
 GAME_TEST(MM8Dragoon, NativeCreationGrantsSpearAirAndSelectedWaterWhileLowIntellectFloorNeverRefillsDepletion) {
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     for (bool water : {false, true}) {
         SCOPED_TRACE(water);
         test.prepareForNextTest();
@@ -77,7 +77,7 @@ GAME_TEST(MM8Dragoon, NativeCreationGrantsSpearAirAndSelectedWaterWhileLowIntell
 
 GAME_TEST(MM8Dragoon, NativeGuildPaymentsLearnWaterAndConsumeOnlyNewlyPurchasedAirAndWaterBooksBeforeCasting) {
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(dt::create(game));
     ASSERT_NO_FATAL_FAILURE(dt::learnWater(game));
     ASSERT_NO_FATAL_FAILURE(dt::buyAndLearn(game, SKILL_AIR, dt::airSpellNumber));
@@ -94,7 +94,7 @@ GAME_TEST(MM8Dragoon, NativeGuildPaymentsLearnWaterAndConsumeOnlyNewlyPurchasedA
 
 GAME_TEST(MM8Dragoon, NativeKnightPromotionUnlocksPaidGrandmastersWithoutTeachingAReplacedRecipient) {
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(dt::create(game));
     ASSERT_NO_FATAL_FAILURE(dt::learnWater(game));
     const std::array skills = {SKILL_SPEAR, SKILL_AIR, SKILL_WATER};
@@ -148,7 +148,7 @@ GAME_TEST(MM8Dragoon, NativeKnightPromotionUnlocksPaidGrandmastersWithoutTeachin
 
 GAME_TEST(MM8Dragoon, OriginalKnightRewardPromotesRegisteredAndNativeSubjectsWhileHonoraryAndRepeatBranchesKeepTheirClasses) {
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(dt::create(game));
     // Explicit mixed native occupancy/identities, not recruitment. The Dragoon hero is the actually created body.
     game.runGameRoutine([] {
@@ -196,7 +196,7 @@ GAME_TEST(MM8Dragoon, OriginalKnightRewardPromotesRegisteredAndNativeSubjectsWhi
 
 GAME_TEST(MM8Dragoon, CreatedSpearAndPlateSupportAttackInputAndAuthoredTempleRoundTripWithoutLosingLearnedState) {
     if (!enabled())
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_DRAGOON_CLASS=1 at startup";
     ASSERT_NO_FATAL_FAILURE(dt::create(game));
     const Vec3f openingPosition = pParty->pos;
     ASSERT_NO_FATAL_FAILURE(dt::learnWater(game));

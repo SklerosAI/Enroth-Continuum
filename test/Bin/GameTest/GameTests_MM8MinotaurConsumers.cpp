@@ -22,7 +22,7 @@ GAME_TEST(MM8MinotaurConsumers, BothPathsAcquireSelfAndChosenMagicThroughNativeG
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_THROW(engine->_mm8SessionResources->view().classForms->resolve(8,
             mm8::enhancedMinotaurClass(MinotaurPath::MINOTAUR_PATH_LIGHT, false).form), Exception);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     for (MinotaurPath path : paths) {
         SCOPED_TRACE(std::to_underlying(path));
@@ -41,7 +41,7 @@ GAME_TEST(MM8MinotaurConsumers, BothPathsAcquireSelfAndChosenMagicThroughNativeG
 GAME_TEST(MM8MinotaurConsumers, GrandmastersRequireMatchingLordAndRequoteTheRetainedRecipient) {
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     for (MinotaurPath path : paths) {
         SCOPED_TRACE(std::to_underlying(path));
@@ -100,7 +100,7 @@ GAME_TEST(MM8MinotaurConsumers, SkillHelpMarksEverySchoolGrandmasterAsALordStepU
     // Grandmaster marked as a promotion step, and every rank learnable by its Lord.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
-        return;
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
     }
     for (MinotaurPath path : paths) {
         SCOPED_TRACE(std::to_underlying(path));

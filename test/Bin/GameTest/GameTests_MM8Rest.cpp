@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
@@ -396,7 +397,7 @@ GAME_TEST(MM8Rest, NoEncounterWithoutAnEligibleMapActor) {
         ScopeGuard restore([&] { map.encounterChance = chance; });
         map.encounterChance = 100;
         if (mode == 0) {
-            pActors.clear();
+            clearActorsForTest();
         } else {
             const std::array states = {Dead, Dying, Removed, Summoned, Disabled};
             for (auto &actor : pActors) {

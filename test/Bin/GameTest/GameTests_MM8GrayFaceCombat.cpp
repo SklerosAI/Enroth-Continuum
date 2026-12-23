@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "SummonTestHelpers.h"
@@ -546,7 +547,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummoningOnAFullMapSummonsNothing) {
     std::optional<SummonAttemptCounter> summons; // Tapes from earlier iterations keep reading it.
     for (Capacity capacity : {Capacity::Append, Capacity::Reuse, Capacity::Full}) {
         SCOPED_TRACE(static_cast<int>(capacity));
-        pActors.clear();
+        clearActorsForTest();
         const int summoner = game.spawnMonster(gf_combat::ahead(400), summonerModel)->id;
         const int initialSlots = capacity == Capacity::Append ? limit - 1 : limit;
         fillActorSlots(limit - initialSlots);

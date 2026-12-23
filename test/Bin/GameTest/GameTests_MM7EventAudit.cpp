@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -45,7 +46,7 @@ GAME_TEST(MM7EventAudit, AuthoredMonsterKillChecksDistinguishEverySubtypeAndNeig
     for (const EvtInstruction &instruction : checks) {
         const auto &check = instruction.data.actor_descr;
         SCOPED_TRACE(check.param);
-        pActors.clear();
+        clearActorsForTest();
         pActors.emplace_back(Actor(0));
         pActors.emplace_back(Actor(1));
         for (Actor &actor : pActors) {

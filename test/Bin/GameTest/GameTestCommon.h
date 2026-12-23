@@ -18,3 +18,9 @@ struct CharacterPreset {
  * - Zeroes out luck on each configured character so that luck rolls don't randomly bump damage dealt to them.
  */
 void prepareForBattleTest(const std::vector<CharacterPreset> &presets = {{CLASS_KNIGHT, RACE_GOBLIN}});
+
+/**
+ * Removes every actor from the level, and the billboards that point at them. The status line and the mouse picks read
+ * the last frame's billboards before the next frame draws new ones, so a billboard left behind names a freed actor.
+ */
+void clearActorsForTest();

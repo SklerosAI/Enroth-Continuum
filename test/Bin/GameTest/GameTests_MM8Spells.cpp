@@ -33,6 +33,7 @@
 #include "Library/Random/RandomEngine.h"
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -187,7 +188,7 @@ struct Cast {
 void scene(EngineController &game, bool clearBuffs = true) {
     game.goToGame();
     pParty->takeHoldingItem();
-    pActors.clear(); // Independent declared geometry, not corpse-removal or natural map-refill credit.
+    clearActorsForTest(); // Independent declared geometry, not corpse-removal or natural map-refill credit.
     pSpriteObjects.clear();
     attackList.clear();
     engine->config->debug.NoActors.setValue(true);

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Engine.h"
@@ -471,7 +472,7 @@ GAME_TEST(MM8RacialConsumers, ActualWingBuffetUsesNativeIntegerPushForActorsAndW
     for (int scene = 0; scene < 2; ++scene) {
         SCOPED_TRACE(scene);
         // Independent declared geometry isolates dispatch from ordinary AI/gravity. No Wing result is seeded.
-        pActors.clear();
+        clearActorsForTest();
         pSpriteObjects.clear();
         caster.mana = 100;
         caster.timeToRecovery = 0_ticks;

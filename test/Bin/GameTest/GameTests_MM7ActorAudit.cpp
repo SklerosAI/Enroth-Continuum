@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "SummonTestHelpers.h"
 
 #include "Engine/Engine.h"
@@ -28,7 +29,7 @@
 namespace {
 
 void prepareFriendlyActors(const Vec3f &origin) {
-    pActors.clear();
+    clearActorsForTest();
     for (int i = 0; i < 3; ++i) {
         Actor &actor = pActors.emplace_back(Actor(i));
         actor.monsterInfo = pMonsterStats->infos[MONSTER_PEASANT_HUMAN1_MALE_A_A];
@@ -71,7 +72,7 @@ std::optional<Vec3f> summonPosition(bool rejectedAtLegacyHeight) {
 }
 
 void prepareSummoner(const Vec3f &position) {
-    pActors.clear();
+    clearActorsForTest();
     Actor &actor = pActors.emplace_back(Actor(0));
     actor.monsterInfo = pMonsterStats->infos[MONSTER_RAT_A];
     actor.monsterInfo.specialAbilityDamageDiceRolls = 1;
@@ -265,7 +266,7 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
     std::optional<SummonAttemptCounter> summons; // Tapes from earlier iterations keep reading it.
     for (Capacity capacity : {Capacity::Append, Capacity::Reuse, Capacity::Full}) {
         SCOPED_TRACE(static_cast<int>(capacity));
-        pActors.clear();
+        clearActorsForTest();
         auto &ability = pMonsterStats->infos[MONSTER_NECROMANCER_A].specialAbilityType;
         ASSERT_EQ(ability, MONSTER_SPECIAL_ABILITY_SUMMON);
         int necromancer;

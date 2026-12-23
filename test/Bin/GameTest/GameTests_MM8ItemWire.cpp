@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -123,7 +124,7 @@ class ScopedMM8WireOwners {
     ScopedMM8WireOwners()
         : actors(std::move(pActors)), sprites(std::move(pSpriteObjects)), chests(std::move(vChests)),
           decorations(std::move(pLevelDecorations)), variables(engine->_persistentVariables), reuse(nextActorReuseScanStart) {
-        pActors.clear();
+        clearActorsForTest();
         pSpriteObjects.clear();
         vChests.clear();
         pLevelDecorations.clear();

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "GUI/UI/Houses/MM6Arcomage.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/MM6/MM6SessionSave.h"
@@ -2285,7 +2286,7 @@ GAME_TEST(MM6Houses, TempleDonationCountersBelongToCharactersAndVisit) {
 GAME_TEST(MM6Houses, TempleDonationMatchesCalendarDay) {
     // On the second day the second paid donation earns a two-hour Guardian Angel.
     startMM6NewGame(game);
-    pActors.clear();
+    clearActorsForTest();
     game.tick(28800);
     ASSERT_EQ(pParty->GetPlayingTime().toDays() % 28, 1);
     pParty->mm6Reputation = 201;

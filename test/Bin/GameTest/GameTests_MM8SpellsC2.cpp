@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -414,10 +415,9 @@ void start(EngineController &game) {
 void reset(EngineController &game) {
     game.goToGame();
     pParty->takeHoldingItem();
-    pActors.clear(); // Declared independent actor-state rows, never a map-return or acquired-pet removal claim.
+    clearActorsForTest(); // Declared independent actor-state rows, never a map-return or acquired-pet removal claim.
     prerequisites.clear();
     pSpriteObjects.clear();
-    render->uNumBillboardsToDraw = 0; // Mouse picks read the last frame's billboards, which name the cleared actors.
     for (auto &body : pParty->pCharacters) {
         body.mana = 1000;
         body.timeToRecovery = 0_ticks;
@@ -809,9 +809,8 @@ Bank bank(const Actor &actor) {
 void scene(EngineController &game) {
     game.goToGame();
     pParty->takeHoldingItem();
-    pActors.clear(); // Independent declared control scenes, not acquired corpse removal or refill credit.
+    clearActorsForTest(); // Independent declared control scenes, not acquired corpse removal or refill credit.
     pSpriteObjects.clear();
-    render->uNumBillboardsToDraw = 0; // Mouse picks read the last frame's billboards, which name the cleared actors.
     stagedStates.clear();
     stagedEffects = {};
     visible.clear();

@@ -26,6 +26,7 @@
 #include <glad/gl.h> // NOLINT: not a C system header.
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 
 #include "Application/GameConfig.h"
 
@@ -909,7 +910,7 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
         ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
         game.runGameRoutine([&] {
             originalActors = pActors;
-            pActors.clear();
+            clearActorsForTest();
             // Controller spawn helpers tick the simulation. This graphics-only fixture constructs its actor directly.
             pActors.emplace_back();
             Actor *actor = &pActors.back();

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GameTestCommon.h"
 
 #include "Application/GameConfig.h"
 
@@ -176,7 +177,7 @@ GAME_TEST(MM7EnemyAI, NativeFactionTableAndUnprovokedPartyAcquisition) {
     std::array<int, 5> affinities{};
     int acquired = 0;
     game.runGameRoutine([&] {
-        pActors.clear();
+        clearActorsForTest();
         pActors.emplace_back(Actor(0));
         for (int nativeId = 1; nativeId <= 264; ++nativeId) {
             SCOPED_TRACE(nativeId);

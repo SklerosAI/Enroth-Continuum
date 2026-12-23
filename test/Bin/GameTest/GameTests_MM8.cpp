@@ -133,9 +133,12 @@ GAME_TEST(MM8Headless, EventTargetsUseOccupiedRosterSlots) {
     addTo(CHOOSE_PARTY, 3);
     for (size_t index : indexes)
         EXPECT_GE(party->pCharacters.rosterAt(index).uSkillPoints, 3);
+    const int leaderBefore = party->pCharacters[0].uSkillPoints;
+    const int lastBefore = party->pCharacters[4].uSkillPoints;
     for (int i = 0; i < 128; ++i)
         addTo(CHOOSE_RANDOM, 1);
-    EXPECT_GT(party->pCharacters[4].uSkillPoints, 10);
+    EXPECT_EQ(party->pCharacters[0].uSkillPoints, leaderBefore + 128); // An able leader takes every random pick.
+    EXPECT_EQ(party->pCharacters[4].uSkillPoints, lastBefore);
     EXPECT_EQ(party->pCharacters.rosterAt(48).uSkillPoints, 0);
     constexpr std::array<size_t, 1> hero = {49};
     party->pCharacters.setActiveRosterIds(hero);

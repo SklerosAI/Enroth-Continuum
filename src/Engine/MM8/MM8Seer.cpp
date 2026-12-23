@@ -72,6 +72,8 @@ const SeerRules &seerRules() {
 
 std::optional<ItemId> seerLostQuestItem(const Party &party) {
     for (const SeerRecovery &recovery : seerRules().recoveries) {
+        if (recovery.item == static_cast<ItemId>(617) && engine->config->gameplay.FixMM8LostSideQuestItems.value())
+            continue;
         if (!party._questBits[recovery.questBit])
             continue;
         const bool carried = party.pPickedItem.itemId == recovery.item ||

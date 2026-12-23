@@ -1768,8 +1768,8 @@ The Seer in Ravenshore answers topic 705 from `MM8-Rel.exe` at `0x4B2AC7`. The h
 and items in order. The first entry whose quest bit is set and whose item no active member carries and the cursor
 doesn't hold goes to the cursor with the reply that it was found. Otherwise the reply says there is nothing to
 find. Every entry is a quest item that no shop buys. Ravenshore's first-arrival script, `out02.evt` event 1, clears
-quest bits 212 and 213. Bit 212 marks the Dagger Wound delivery of item 617, so the Seer gives that item back only
-to a party that took the delivery after its first arrival in Ravenshore.
+quest bits 212 and 213. Bit 212 marks the Dagger Wound delivery of item 617. The native list includes the delivery,
+which is already resolved on the normal route to Ravenshore. The default recovery policy excludes it.
 
 By the owner's decision the Seer also returns an artifact or relic once no copy of it is anywhere the game tracks.
 That covers the active and retained characters, the cursor, Storage, shop stock, and the ground items, chests and
@@ -1785,8 +1785,8 @@ Hunter's gift of the False Report, so a lost False Report is gone for good and t
 map refills. Default-on `gameplay.fix_mm8_lost_side_quest_items` sets each bit when the party first holds the item.
 The Seer then returns the item once no copy of it is anywhere the game tracks, the same places as for artifacts,
 while the quest that wants it is open (quest bits 117, 162, 164, 160, 109 and 166). A hand-in closes the quest, so a
-turned-in item never comes back. Her native items come first, then these, then artifacts. Off retains the native
-Seer. See [the recovery](../src/Engine/MM8/MM8Seer.cpp) and
+turned-in item never comes back. Her remaining native items come first, then these, then artifacts. Turning the fix
+off restores the native quest item list. See [the recovery](../src/Engine/MM8/MM8Seer.cpp) and
 [the tests](../test/Bin/GameTest/GameTests_MM8Round52QuestItems.cpp).
 
 ## Open data questions

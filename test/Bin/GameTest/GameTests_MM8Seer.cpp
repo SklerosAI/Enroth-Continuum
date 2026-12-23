@@ -10,8 +10,8 @@ static constexpr ItemId questItem = static_cast<ItemId>(617);
 static constexpr HouseId questHouse = static_cast<HouseId>(173);
 static constexpr int questGiver = 1;
 
-GAME_TEST(MM8Seer, ReturnsALostQuestItemOnce) {
-    // The Seer gives a lost quest item back, and a party that holds it again gets no second copy.
+GAME_TEST(MM8Seer, DaggerWoundDeliveryStaysOffTheSeerList) {
+    // The Seer could return the Dagger Wound delivery after the party had already reached Ravenshore.
     createClassProfileHero(game);
     seer_test::visitSeer(game); // Ravenshore's first-arrival script clears the delivery's quest bit.
     seer_test::enterHouse(game, "out01.odm", questHouse);
@@ -27,17 +27,15 @@ GAME_TEST(MM8Seer, ReturnsALostQuestItemOnce) {
     auto text = tapes.custom([] { return current_npc_text; });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto copies = tapes.custom([] { return seer_test::carriedCopies(questItem); });
+    auto delivery = tapes.questBit(static_cast<QuestBit>(212));
     test.startTaping();
-    game.tick();
-    seer_test::askSeer(game);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Back to the topics, which pockets the held item.
     game.tick();
     seer_test::askSeer(game);
     test.stopTaping();
     EXPECT_EQ(text.back(), seer_test::refused());
-    EXPECT_CONTAINS(text, seer_test::recovered());
-    EXPECT_EQ(held, tape(ITEM_NULL, questItem, ITEM_NULL));
-    EXPECT_EQ(copies, tape(0, 1));
+    EXPECT_EQ(held, tape(ITEM_NULL));
+    EXPECT_EQ(copies, tape(0));
+    EXPECT_EQ(delivery, tape(true));
 }
 
 GAME_TEST(MM8Seer, ReturnsAnArtifactLostAtSea) {

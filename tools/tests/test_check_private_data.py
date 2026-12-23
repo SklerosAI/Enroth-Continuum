@@ -21,6 +21,7 @@ LINES = [f'Line number {i} of the made-up global table, long enough to count.' f
 NAMES = [f'Made-up Widget {i}' for i in range(16)]
 LABELS = [f'Made-up Label {i}' for i in range(16)]
 PICTURES = [f'picture{i:02}' for i in range(16)]
+GADGETS = [f'Made-up Gadget {i}' for i in range(16)]
 
 
 def lod(entries: dict[str, bytes]) -> bytes:
@@ -49,8 +50,10 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.table = ('Global Text\r\n\r\n' + rows).encode()
         self.sprite = bytes(range(256)) * 4
         catalog = '\n'.join(f'{i}\t{name}\t0' for i, name in enumerate(NAMES)).encode()
-        pictures = '\n'.join(f'{i}\t{picture}\t0' for i, picture in enumerate(PICTURES)).encode()
-        entries = {'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog, 'gadget.txt': pictures}
+        items = '\n'.join(f'{i}\t{picture}\t{gadget}\t0' for i, (picture, gadget) in enumerate(zip(PICTURES, GADGETS)))
+        pictures = '\n'.join(f'{i}\t{picture}' for i, picture in enumerate(PICTURES))
+        entries = {'global.txt': self.table, 'sprite01': self.sprite, 'widget.txt': catalog, 'items.txt': items.encode(),
+                   'gadget.txt': pictures.encode()}
         entries.update((picture, self.sprite[:i + 1]) for i, picture in enumerate(PICTURES))
         (self.data / 'data/events.lod').write_bytes(lod(entries))
         self.repo.mkdir()
@@ -131,8 +134,12 @@ class CheckPrivateDataTest(unittest.TestCase):
                      'docs/art.md': '\n'.join(f'| `{picture}` | {i} |' for i, picture in enumerate(PICTURES)).encode(),
                      'docs/labels.md': '\n'.join(f'- {label}' for label in LABELS).encode()})
         self.assertEqual(self.run_tool('--tree'), (0, ''))
-        self.commit({'docs/archive.md': '\n'.join(f'- {picture}' for picture in PICTURES).encode()})
-        self.assertEqual(self.run_tool('--tree'), (1, 'docs/archive.md: cluster of native record names\n'))
+        self.commit({'docs/archive.md': '\n'.join(f'- {picture}' for picture in PICTURES).encode(),
+                     'src/items.cpp': '\n'.join(f'{{"{gadget}", {i}}},' for i, gadget in enumerate(GADGETS)).encode()})
+        code, out = self.run_tool('--tree')
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(out.splitlines()), ['docs/archive.md: cluster of native record names',
+                                                    'src/items.cpp: cluster of native record names'])
 
     def test_upstream_fixtures_and_labelled_enums_are_skipped_in_the_tree_only(self) -> None:
         names = '\n'.join(f'"{name}",' for name in NAMES).encode()

@@ -53,6 +53,7 @@ RECORD_KEY = re.compile(r'^(?:native[_ -]?)?(?:item|monster|npc|house|map|sprite
 # Text tables of interface labels rather than records. Upstream LocalizationEnums.h names every one of their rows, and
 # their long strings still count as quotes.
 LABEL_TABLES = frozenset({'global.txt'})
+NAME_COLUMNS = {'items.txt': 2} # Column 1 of items.txt is the picture. Other tables name their rows in column 1.
 LEDGER_KEYS = (
     {'catalogDispositions', 'entryDispositions'}, {'evtRecords', 'opcodeDispositions'}, {'event_index', 'prerequisites'},
     {'classifiedExceptions', 'scriptResources'},
@@ -66,6 +67,7 @@ UPSTREAM_QUOTING = frozenset({
     'src/Engine/LocalizationEnums.h',
     'src/Engine/Objects/ItemEnums.h',
     'src/Engine/Objects/MonsterEnums.h', # Monster ids name their monsters.
+    'src/Engine/Objects/Monsters.cpp', # ParseSpellType reads the spell names monsters.txt uses.
     'src/Scripting/GameBindings.cpp', # Lua names for the class, skill and monster enums.
 })
 
@@ -204,13 +206,14 @@ def index_data(roots: list[Path]) -> GameIndex:
                     index.add_strings(game_strings(payload))
                     if name.lower() in LABEL_TABLES:
                         continue
+                    column = NAME_COLUMNS.get(name.lower(), 1)
                     for line in payload.decode('latin-1').splitlines():
                         cells = line.split('\t', 3)
-                        if len(cells) > 1 and cells[0].strip().isdigit():
-                            index.add_name(cells[1], (title_index, name))
+                        if len(cells) > column and cells[0].strip().isdigit():
+                            index.add_name(cells[column], (title_index, name))
     for catalogs in index.names.values():
         if any(archive.lower().endswith('.lod') for _, archive in catalogs):
-            # A table cell that is also an archive entry name, such as the picture column of items.txt, is an asset id.
+            # A table cell that is also an archive entry name, such as a picture column, is an asset id.
             catalogs.intersection_update({c for c in catalogs if c[1].lower().endswith('.lod')})
     return index
 

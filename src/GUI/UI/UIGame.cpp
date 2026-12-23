@@ -1001,7 +1001,7 @@ std::string GameUI_GetMinimapHintText() {
     if (engine->gameTitle() == GameTitle::MM8) {
         center = {564, 425}; // MM8-Rel.exe 0x44218E.
         if (engine->config->gameplay.FixMM8MinimapHintCenter.value())
-            center = mm8HudMinimapRect.center();
+            center = mm8HudMinimapDrawRect(engine->config->gameplay.FixMM8MinimapCentering.value()).center();
     }
     v3 = 1.0 / (float)((signed int)viewparams->uMinimapZoom * 0.000015258789);
     global_coord_X =

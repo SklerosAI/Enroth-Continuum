@@ -574,6 +574,12 @@ class GameConfig : public Config {
 
         Bool FixMM8WorldMapFrame = {this, "fix_mm8_world_map_frame", true,
             "MM8 only. Show the Map Book's world map inside the WORMAP compass frame. Disable for the full-screen map."};
+        Bool FixMM8MinimapCentering = {this, "fix_mm8_minimap_centering", true,
+            "MM8 only. Center the minimap in its frame using the GrayFace draw bounds."};
+
+        Bool FixMM8RememberSaveSlots = {this, "fix_mm8_remember_save_slots", true,
+            "MM8 only. Keep the selected Save and Load rows when closing the menus without saving or loading."};
+
         Bool FixMM8MinimapHintCenter = {this, "fix_mm8_minimap_hint_center", true,
             "MM8 only. Center minimap click hints on the drawn minimap. Disable for the original origin two pixels to the left."};
         Bool FixMM8BrokenItemTint = {this, "fix_mm8_broken_item_tint", true,

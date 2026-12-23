@@ -81,6 +81,13 @@ inline constexpr Pointi mm8HudCompassPosition(int yaw) {
 
 inline constexpr MM8HudImage mm8HudMinimapFrame = {"mapframe", MM8_HUD_ARCHIVE_ICONS, {482, 367}}; // One column falls off the screen.
 inline constexpr Recti mm8HudMinimapRect = {498, 373, 137, 105};
+inline constexpr Recti mm8HudMinimapDrawRect(bool centered) {
+    Recti rect = mm8HudMinimapRect;
+    if (centered)
+        rect.x -= 6; // GrayFace MM8 draw bounds at 0x4C6E37 and 0x4CDFAC.
+    return rect;
+}
+
 inline constexpr std::array<std::string_view, 8> mm8HudMinimapArrows = {{
     "MAPDIR1", "MAPDIR2", "MAPDIR3", "MAPDIR4", "MAPDIR5", "MAPDIR6", "MAPDIR7", "MAPDIR8"
 }};

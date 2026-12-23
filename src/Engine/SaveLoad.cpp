@@ -562,6 +562,7 @@ void saveNewGame() {
                 nativeDeltas.emplace(name, pGames_LOD->read(name));
         pMapDeltas = std::move(nativeDeltas);
         engine->_currentLoadedMapId = pMapTable->GetMapInfo("out01.odm");
+        engine->_mm8SaveMenuSelections = {};
         engine->_lastLoadedSaveFileName.clear();
         return;
     }

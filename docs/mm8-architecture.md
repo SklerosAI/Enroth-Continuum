@@ -386,6 +386,10 @@ the additional tail, and the public reference describes note records. It must no
 
 ## Save architecture
 
+MM8's default-on `gameplay.fix_mm8_remember_save_slots` remembers the highlighted filename separately for Save
+and Load during the session. Reopening either menu scrolls its selection into view. A completed save or load
+replaces the remembered selections with the active filename. A new game clears the selections.
+
 ### Design decision before the first writable slot
 
 Prefer a single native-MM8 snapshot/LOD codec for both reading and writing, following MM7's existing save model.
@@ -989,6 +993,10 @@ and continuation writes a separate `.mm8` slot through the ordinary save transac
 Profile isolation is enforced at startup and slot admission, not only by using a different extension.
 
 ## Presentation and media
+
+MM8's default-on `gameplay.fix_mm8_minimap_centering` shifts the world minimap and party arrow six pixels left
+to center them in the frame. The click region already straddles the frame center. With
+`gameplay.fix_mm8_minimap_hint_center` enabled, building hints use the current drawing center.
 
 Share widget/input behavior, rendering and equipment hit maps. Use a title layout descriptor for geometry, resources,
 slot positions and navigation. MM8-specific screens such as recruitment and the inn can be dedicated views over the

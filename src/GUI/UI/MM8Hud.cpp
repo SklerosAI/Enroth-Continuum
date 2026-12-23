@@ -330,8 +330,10 @@ void drawMM8Hud() {
     drawImage(mm8HudTopBar);
     drawImage(mm8HudBaseBar);
     if (!characterScreen) {
-        if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION)
-            GameUI_DrawMinimap(mm8HudMinimapRect, viewparams->uMinimapZoom);
+        if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION) {
+            const bool centered = engine->config->gameplay.FixMM8MinimapCentering.value();
+            GameUI_DrawMinimap(mm8HudMinimapDrawRect(centered), viewparams->uMinimapZoom);
+        }
         render->SetUIClipRect(mm8HudCompassClipRect);
         render->DrawQuad2D(game_ui_minimap_compass, mm8HudCompassPosition(pParty->_viewYaw & TrigLUT.uDoublePiMask));
         render->ResetUIClipRect();

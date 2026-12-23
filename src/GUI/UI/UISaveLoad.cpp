@@ -169,12 +169,19 @@ GUIWindow_SaveLoad::~GUIWindow_SaveLoad() {
     keyboardInputHandler->EndTextInput(this); // Save slots are renamed in place.
 }
 
-void GUIWindow_SaveLoad::preselectSlot(std::string_view fileName) {
+bool GUIWindow_SaveLoad::preselectSlot(std::string_view fileName) {
     auto pos = std::ranges::find(_slots, fileName, &SavegameSlot::fileName);
     if (pos == _slots.end())
-        return;
+        return false;
     _selectedSlot = pos - _slots.begin();
     _scrollPosition = std::min(_selectedSlot, std::max<int>(0, std::ssize(_slots) - saveLoadVisibleSlots()));
+    return true;
+}
+
+void GUIWindow_SaveLoad::preselectMM8Slot(const std::optional<std::string> &remembered) {
+    if (engine->config->gameplay.FixMM8RememberSaveSlots.value() && remembered && preselectSlot(*remembered))
+        return;
+    preselectSlot(engine->_lastLoadedSaveFileName);
 }
 
 void GUIWindow_SaveLoad::scrollUp() {
@@ -332,7 +339,7 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
     if (engine->gameTitle() == GameTitle::MM8) {
         frameRect = Recti(0, 0, 640, 480);
         _slots = saveMenuSlots();
-        preselectSlot(engine->_lastLoadedSaveFileName);
+        preselectMM8Slot(engine->_mm8SaveMenuSelections.save);
         createMM8Buttons("SaveMenu", "SaveMenu_Save", true);
         return;
     }
@@ -404,6 +411,8 @@ void GUIWindow_Save::slotClicked(int slotIndex, bool isDoubleClick) {
     if (slot >= std::ssize(_slots))
         return; // Clicked below the last slot.
     _selectedSlot = slot;
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RememberSaveSlots.value())
+        engine->_mm8SaveMenuSelections.save = selectedSlot().fileName;
     if (isDoubleClick) {
         keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 19, this);
         if (!selectedSlot().fileName.empty())
@@ -416,7 +425,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     if (engine->gameTitle() == GameTitle::MM8) {
         frameRect = Recti(0, 0, 640, 480);
         _slots = loadMenuSlots(true);
-        preselectSlot(engine->_lastLoadedSaveFileName);
+        preselectMM8Slot(engine->_mm8SaveMenuSelections.load);
         createMM8Buttons("LoadMenu", "LoadMenu_Load", false);
         return;
     }
@@ -509,6 +518,8 @@ void GUIWindow_Load::slotClicked(int slotIndex, bool isDoubleClick) {
     if (slot >= std::ssize(_slots))
         return; // Clicked below the last save.
     _selectedSlot = slot;
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RememberSaveSlots.value())
+        engine->_mm8SaveMenuSelections.load = selectedSlot().fileName;
     if (isDoubleClick)
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_LoadGame, 0, 0);
 }

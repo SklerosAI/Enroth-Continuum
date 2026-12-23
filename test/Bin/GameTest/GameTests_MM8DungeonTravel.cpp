@@ -97,7 +97,7 @@ static std::string minimapModelHint(const BSPModel &model) {
 static std::optional<MinimapBuilding> minimapBuilding() {
     // A model with a hint that MM8's minimap draws well inside its button, with no other model with a hint near it.
     const float unitsPerPixel = 65536.0f / viewparams->uMinimapZoom;
-    const Pointi center = mm8HudMinimapRect.center();
+    const Pointi center = mm8HudMinimapDrawRect(engine->config->gameplay.FixMM8MinimapCentering.value()).center();
     for (const BSPModel &model : pOutdoor->pBModels) {
         const std::string hint = minimapModelHint(model);
         if (hint.empty() || model.boundingRadius < 2 * unitsPerPixel)
@@ -117,14 +117,14 @@ static std::optional<MinimapBuilding> minimapBuilding() {
     return std::nullopt;
 }
 
-static std::optional<MinimapBuilding> minimapBuildingEastEdge() {
+static std::optional<MinimapBuilding> minimapBuildingWestEdge() {
     struct HintArea {
         Vec2f center;
         float radius;
         std::string name;
     };
     const float pixelsPerUnit = viewparams->uMinimapZoom / 65536.0f;
-    const Pointi center = mm8HudMinimapRect.center();
+    const Pointi center = mm8HudMinimapDrawRect(engine->config->gameplay.FixMM8MinimapCentering.value()).center();
     std::vector<HintArea> areas;
     for (const BSPModel &model : pOutdoor->pBModels) {
         std::string name = minimapModelHint(model);
@@ -138,12 +138,12 @@ static std::optional<MinimapBuilding> minimapBuildingEastEdge() {
             const float dy = y - area.center.y;
             if (std::abs(dy) > area.radius / 2)
                 continue;
-            const float east = area.center.x + std::sqrt(area.radius * area.radius - dy * dy);
-            const Pointi point(static_cast<int>(std::floor(east)), y);
-            const float inset = east - point.x;
+            const float west = area.center.x - std::sqrt(area.radius * area.radius - dy * dy);
+            const Pointi point(static_cast<int>(std::ceil(west)), y);
+            const float inset = point.x - west;
             if (!minimapClickInterior.contains(point) || inset < 0.25f || inset > 0.75f)
                 continue;
-            const Vec2f between(point.x + 1, point.y);
+            const Vec2f between(point.x - 2, point.y);
             if (std::ranges::none_of(areas, [&](const HintArea &other) {
                 return &area != &other && (other.center - between).length() < other.radius + 2;
             }))
@@ -2397,10 +2397,10 @@ GAME_TEST(MM8Automap, MinimapClickNamesTheBuildingUnderThePointer) {
 }
 
 GAME_TEST(MM8Automap, MinimapClickUsesTheDrawnCenterAtTheBuildingEdge) {
-    // The two-pixel offset made a click just inside the east edge of a building show the map name.
+    // The native hint origin made a click just inside the west edge of a building show the map name.
     engine->config->debug.NoActors.setValue(true);
     createClassProfileHero(game);
-    const auto building = minimapBuildingEastEdge();
+    const auto building = minimapBuildingWestEdge();
     ASSERT_TRUE(building);
     const std::string mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
     auto status = tapes.custom([] { return std::pair(platform->tickCount(), engine->_statusBar->get()); });

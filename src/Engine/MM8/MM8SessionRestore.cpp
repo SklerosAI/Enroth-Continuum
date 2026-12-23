@@ -199,8 +199,10 @@ void mm8::SessionRestore::complete() {
     if (restoreCompletionCheckpoint)
         restoreCompletionCheckpoint();
     beginMM8ImportedSessionBacking(*pParty, _state->session);
-    if (!_state->slotName.empty())
+    if (!_state->slotName.empty()) {
+        engine->_mm8SaveMenuSelections = {};
         engine->_lastLoadedSaveFileName.swap(_state->slotName);
+    }
 }
 
 void mm8::beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName) {

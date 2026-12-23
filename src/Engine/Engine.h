@@ -175,6 +175,10 @@ class Engine {
     std::array<unsigned char, 50> _OE_transientVariables; // These are cleared on loading a new map
     MapId _currentLoadedMapId = MAP_INVALID;
     std::optional<MapDestination> _pendingTransition; // Set while a map change is in flight, consumed by the loaders.
+    struct MM8SaveMenuSelections {
+        std::optional<std::string> save;
+        std::optional<std::string> load;
+    } _mm8SaveMenuSelections;
     std::string _lastLoadedSaveFileName; // File name of the last loaded savegame, pre-selected in the save & load menus.
     std::string _pendingLoadFileName; // Savegame to load when the main menu FSM exits into the game loop.
     std::unique_ptr<mm6::V5FirstMapLoadAttempt> _mm6FirstMapLoadAttempt;

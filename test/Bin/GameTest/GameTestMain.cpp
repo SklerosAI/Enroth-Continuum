@@ -470,9 +470,10 @@ static constexpr std::string_view mm8SavePreviewsWriteFilter = "MM8SavePreviews.
 static constexpr std::string_view mm8SavePreviewsCaptureFilter = "MM8SavePreviews.DISABLED_CaptureNativeSavedMenus";
 static constexpr std::string_view mm8SavePreviewsPanelFilter = "MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling";
 static constexpr std::string_view mm8SavePreviewsProportionsFilter = "MM8SavePreviews.DISABLED_ScreenshotKeepsTheViewProportions";
-static constexpr std::array<std::string_view, 6> mm8SavePreviewsFilters = {
+static constexpr std::string_view mm8RememberSlotsFilter = "MM8CodexUiContracts.DISABLED_SelectionsSurviveCancelScrollingAndAlternatingMenus";
+static constexpr std::array<std::string_view, 7> mm8SavePreviewsFilters = {
     mm8SavePreviewsWriteFilter, "MM8SavePreviews.DISABLED_ContinueProfile", "MM8SavePreviews.DISABLED_VerifyRetainedProfile",
-    mm8SavePreviewsCaptureFilter, mm8SavePreviewsPanelFilter, mm8SavePreviewsProportionsFilter,
+    mm8SavePreviewsCaptureFilter, mm8SavePreviewsPanelFilter, mm8SavePreviewsProportionsFilter, mm8RememberSlotsFilter,
 };
 static constexpr std::string_view mm8FortuneOffersProfileWriteFilter = "MM8FortuneOffersProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneOffersProfileFilters = {
@@ -1287,7 +1288,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
             std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
             filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsPanelFilter ||
-            filter == mm8SavePreviewsProportionsFilter ||
+            filter == mm8SavePreviewsProportionsFilter || filter == mm8RememberSlotsFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneHeapTreeProfileWriteFilter ||
             filter == mm8ArtifactCorpseProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter ||

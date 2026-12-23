@@ -226,8 +226,8 @@ Ours says where our engine stands today and what MM8 needs:
 | E13 | Bumpy water shore in software rendering | interface | n/a | No patch needed. There is no software renderer, only OpenGL and the test null renderer |
 | E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |
 | E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | A ring dropped on the doll's leftmost pixels is worn, a click left of the doll keeps it |
-| E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
-| E17 | Party not centered on the minimap | interface | unchecked | |
+| E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | unchecked | The outdoor camera and billboard renderer use the same projection. The three-family wide-view test exercises both sides. |
+| E17 | Party not centered on the minimap | interface | unchecked | Default-on `fix_mm8_minimap_centering` applies the six-pixel draw correction and aligns the fixed hint origin. |
 | E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | A restored outdoor session keeps its saved sky02 over the plansky3 a fresh visit picks. The save keeps the native 12-byte sky name |
 | E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` default-on. Unit and actual item-use input verify both settings at `1eaa3229b` |
 | E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | bounded accepted | The quick spell key in the open book keeps the quick spell |
@@ -238,10 +238,10 @@ Ours says where our engine stands today and what MM8 needs:
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| O1 | Smacker animation glitches and crashes in houses | crash | n/a | |
+| O1 | Smacker animation glitches and crashes in houses | crash | n/a | FFmpeg decodes the original Smacker movie. The renderer draws its RGBA frames through the shared house-movie path. |
 | O2 | Events ran incorrectly with every member inactive | engine | bounded accepted | MM8 entry picks one implicit recipient. Native-off redraws per command. |
 | O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
-| O4 | Save and load slot not preserved | interface | unchecked | |
+| O4 | Save and load slot not preserved | interface | unchecked | Default-on `fix_mm8_remember_save_slots` restores each menu's selected file to a visible row. |
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | mm8 | `fix_mm8_inactive_scroll_readers`, recovering and non-turn readers refused, native-off control |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | bounded accepted | See R9 acceptance note below. |

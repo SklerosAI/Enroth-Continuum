@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -68,7 +69,8 @@ class GUIWindow_SaveLoad : public GUIWindow {
     void scrollWithMouse(Pointi mousePos);
 
  protected:
-    void preselectSlot(std::string_view fileName); // Selects & scrolls to the slot for the given file. No-op if there's no such slot.
+    bool preselectSlot(std::string_view fileName);
+    void preselectMM8Slot(const std::optional<std::string> &remembered);
     void drawSaveLoad();
 
     /**

@@ -1411,12 +1411,14 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         case EVENT_Compare:
-            if (acceptanceRed("alliance") && engine->gameTitle() == GameTitle::MM8 && _context.source == EVT_SOURCE_MAP && _context.eventId == 201 &&
-                ir.data.variable_descr.type == VAR_QBits_QuestsDone) {
+            if (acceptanceRed("alliance") && engine->gameTitle() == GameTitle::MM8 && _context.source == EVT_SOURCE_MAP && _context.eventId == 201) {
                 const std::string &map = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
-                const int bit = ir.data.variable_descr.value;
-                if ((map == "d22.blv" && ir.step == 0 && bit == 19) ||
-                    (map == "d19.blv" && ((ir.step == 0 && bit == 27) || (ir.step == 2 && bit == 20))))
+                const auto &variable = ir.data.variable_descr;
+                const bool questBit = variable.type == VAR_QBits_QuestsDone;
+                const bool guildHostility = ir.step == 1 && std::to_underlying(variable.type) == std::to_underlying(VAR_MapPersistentVariable_0) + 9 &&
+                    variable.value == 2;
+                if ((map == "d22.blv" && ir.step == 0 && questBit && variable.value == 19) ||
+                    (map == "d19.blv" && pParty->_questBits[static_cast<QuestBit>(20)] && (guildHostility || (ir.step == 2 && questBit && variable.value == 20))))
                     return {EVT_FLOW_NEXT};
             }
             if (isOriginalTidewaterMapEvent(_context, _events) && ir.step == 0) {

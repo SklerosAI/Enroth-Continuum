@@ -264,7 +264,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
         });
     }
     _mm8ArenaTorch.reset();
-    if (gameTitle == GameTitle::MM8 && mm8ArenaTorches) {
+    if (gameTitle == GameTitle::MM8 && mm8ArenaTorches && !acceptanceRed("arena-provider")) {
         if (const char *root = std::getenv("ENROTH_MM8_MM7_DATA"); root && *root) {
             try {
                 std::unique_ptr<mm8::ArenaTorch> torch = mm8::loadArenaTorch(Path(root));

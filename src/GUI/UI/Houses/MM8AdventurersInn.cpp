@@ -41,6 +41,8 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/MM8InnLayout.h"
 
+#include "Io/Mouse.h"
+
 #include "Utility/String/Ascii.h"
 
 std::string mm8NativeInnBustName(int face) {
@@ -198,7 +200,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     const Sizei exitSize = assets->getLocalizedIcon("but24u")->size();
     pBtn_ExitCancel = CreateButton("MM8Inn_Exit", mm8InnExitPosition, {exitSize.w - 1, exitSize.h - 1},
         BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_BUILDING),
-        {assets->getLocalizedIcon("but24u"), assets->getLocalizedIcon("but24d")});
+        {assets->getLocalizedIcon("but24u"), assets->getLocalizedIcon("but24d"), assets->getLocalizedIcon("but24h")});
     constexpr std::array<InputAction, 5> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2,
         INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4, INPUT_ACTION_SELECT_CHAR_5};
     for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
@@ -226,12 +228,12 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     if (_scrollRow) {
         GUIButton *button = action("MM8Inn_Previous", mm8InnPreviousPosition, assets->getIcon("ar_up_up")->size(),
             DIALOGUE_MM8_INN_PREVIOUS, "Previous recruits");
-        button->vTextures = {assets->getIcon("ar_up_up"), assets->getIcon("ar_up_dn")};
+        button->vTextures = {assets->getIcon("ar_up_up"), assets->getIcon("ar_up_dn"), assets->getIcon("ar_up_ht")};
     }
     if ((_scrollRow + 1) * mm8InnScrollStride < count) {
         GUIButton *button = action("MM8Inn_Next", mm8InnNextPosition, assets->getIcon("ar_dn_up")->size(),
             DIALOGUE_MM8_INN_NEXT, "Next recruits");
-        button->vTextures = {assets->getIcon("ar_dn_up"), assets->getIcon("ar_dn_dn")};
+        button->vTextures = {assets->getIcon("ar_dn_up"), assets->getIcon("ar_dn_dn"), assets->getIcon("ar_dn_ht")};
     }
     if (_admissionMode) {
         action("MM8Inn_ExistingRoster", mm8InnInspectRect.topLeft(), mm8InnInspectRect.size(), DIALOGUE_MM8_INN_RETAINED, "Roster");
@@ -245,7 +247,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     if (!_admissionMode && _selected) {
         GUIButton *hire = action("MM8Inn_Hire", mm8InnHirePosition, assets->getLocalizedIcon("but25u")->size(),
             DIALOGUE_MM8_INN_HIRE, localization->str(LSTR_HIRE));
-        hire->vTextures = {assets->getLocalizedIcon("but25u"), assets->getLocalizedIcon("but25d")};
+        hire->vTextures = {assets->getLocalizedIcon("but25u"), assets->getLocalizedIcon("but25d"), assets->getLocalizedIcon("but25h")};
         action("MM8Inn_Inspect", mm8InnInspectRect.topLeft(), mm8InnInspectRect.size(), DIALOGUE_MM8_INN_INSPECT, "Inspect");
     }
     const auto active = pParty->hasActiveCharacter() ?
@@ -434,17 +436,19 @@ void GUIWindow_MM8AdventurersInn::Update() {
         CharacterUI_DrawPaperdoll(&preview, false);
         drawRecruitSummary(preview, preview.mm8Biography, _newOffers.empty() ? 334 : 307, frameRect);
     }
-    render->DrawQuad2D(assets->getLocalizedIcon("but24u"), mm8InnExitPosition);
-    if (!_admissionMode && _selected)
-        render->DrawQuad2D(assets->getLocalizedIcon("but25u"), mm8InnHirePosition);
+    const bool highlight = engine->config->gameplay.FixMM8InnButtonHover.value();
+    const auto drawButton = [&](const GUIButton *button) {
+        const bool hovered = highlight && button->rect.contains(mouse->position());
+        render->DrawQuad2D(button->vTextures[hovered ? 2 : 0], button->rect.topLeft());
+    };
+    drawButton(pBtn_ExitCancel);
     for (GUIButton *button : vButtons) {
         if (button->msg != UIMSG_SelectProprietorDialogueOption)
             continue;
         const auto option = static_cast<DialogueId>(button->msg_param & 0xff);
-        if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT) {
-            render->DrawQuad2D(assets->getIcon(option == DIALOGUE_MM8_INN_PREVIOUS ? "ar_up_up" : "ar_dn_up"), button->rect.topLeft());
-        } else if (option != DIALOGUE_MM8_INN_HIRE &&
-                   (option < DIALOGUE_MM8_INN_SELECT_1 || option > DIALOGUE_MM8_INN_SELECT_8)) {
+        if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT || option == DIALOGUE_MM8_INN_HIRE) {
+            drawButton(button);
+        } else if (option < DIALOGUE_MM8_INN_SELECT_1 || option > DIALOGUE_MM8_INN_SELECT_8) {
             render->FillRect(button->rect, Color(77, 85, 69));
             render->FillRect({button->rect.x + 1, button->rect.y + 1, button->rect.w - 2, button->rect.h - 2}, Color(34, 43, 35));
             drawPreviewText(assets->pFontLucida.get(), button->label,

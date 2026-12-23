@@ -948,6 +948,36 @@ GAME_TEST(MM8Inn, NativeRosterGeometryAndRowScrollingUseTheDisplayedRecruit) {
     EXPECT_EQ(occupied, std::vector<size_t>({0}));
 }
 
+GAME_TEST(MM8Inn, RosterButtonsHighlightAtTheirNativePixels) {
+    // The roster's arrows, Exit and Hire did not highlight under the pointer.
+    createHero(game);
+    for (int roster = 1; roster <= 12; ++roster)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + roster));
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    auto quads = tapes.hudQuads();
+    game.moveMouse({0, 0});
+    test.startTaping();
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but24u", {520, 450}}));
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"ar_dn_up", {8, 324}}));
+    game.moveMouse({557, 461});
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but24h", {520, 450}}));
+    game.moveMouse({16, 332});
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"ar_dn_ht", {8, 324}}));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    game.moveMouse({16, 53});
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"ar_up_ht", {8, 45}}));
+    game.pressAndReleaseButton(BUTTON_LEFT, {50, 70});
+    game.tick();
+    game.moveMouse({557, 391});
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but25h", {520, 380}}));
+}
+
 GAME_TEST(MM8Inn, NativeSummaryUsesTheRetainedRecruitWithoutChangingActiveSelection) {
     createHero(game);
     pParty->_questBits.set(static_cast<QuestBit>(401));

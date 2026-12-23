@@ -631,6 +631,8 @@ class GameConfig : public Config {
             "MM8 only. Highlight the Save and Load panel buttons and scroll arrows under the pointer."};
         Bool FixMM8TitleMenuButtons = {this, "fix_mm8_title_menu_buttons", true,
             "MM8 only. Use the original title button positions and normal-state art."};
+        Bool FixMM8InnButtonHover = {this, "fix_mm8_inn_button_hover", true,
+            "MM8 only. Highlight the Adventurers' Inn exit, hire and roster scroll buttons under the pointer."};
 
         Bool FixMM8MinimapHintCenter = {this, "fix_mm8_minimap_hint_center", true,
             "MM8 only. Center minimap click hints on the drawn minimap. Disable for the original origin two pixels to the left."};

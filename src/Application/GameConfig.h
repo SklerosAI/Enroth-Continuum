@@ -424,6 +424,10 @@ class GameConfig : public Config {
             "MM8 only. Let a sword or dagger replace a low-mastery spear in the main hand, as the GrayFace patch does. "
             "Offhand additions still need Master Spear. Disable to retain the original replacement refusal."};
 
+        Bool FixMM8NativePaperdoll = {this, "fix_mm8_native_paperdoll", true,
+            "MM8 character records use a scaled native canvas. Native paperdolls use item-specific artifact fits, "
+            "native jewelry placement and the correct two-handed pose."};
+
         Bool FixMM8TrollPlateArmor = {this, "fix_mm8_troll_plate_armor", true,
             "MM8 only. Troll bodies cannot equip plate armor. Loading moves previously equipped plate to the wearer's backpack."};
 

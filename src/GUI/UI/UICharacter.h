@@ -67,6 +67,9 @@ class GUIWindow_CharacterRecord : public GUIWindow {
     void drawInspectionBiography();
 
  private:
+    struct NativeCanvas;
+
+    std::shared_ptr<NativeCanvas> _nativeCanvas;
     GUIButton *_dismissButton = nullptr;
     std::optional<mm8::RecruitOffer> _displayedDismissMember;
     std::optional<mm8::RecruitOffer> _dismissConfirmation;

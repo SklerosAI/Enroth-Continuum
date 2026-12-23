@@ -1931,6 +1931,14 @@ non-playable dispositions. The shared MM7 suit ID is not an equippable native MM
 ITEM-07 closes this finite legality domain. Complete bonus/effect, original authored gear and natural acquisition
 retain their separate acceptance.
 
+Default-on `gameplay.fix_mm8_native_paperdoll` uses the selected MM8 executable's artifact-specific fit for belt
+537. Jewelry uses the six native ring positions and the native centering for the amulet and gauntlets. A spear
+uses both hands when the off hand is free. A fixed two-handed weapon uses the two-handed pose and suppresses any
+legacy conflicting offhand layer without changing the inventory. Minotaur armor 515 retains its adjusted fit,
+which places more of the armor over the torso on both supplied Minotaur bodies.
+Character records share a 640×480 render and input canvas at every window size and restore the previous renderer
+dimensions on exit. The record canvas also applies to Inn inspection and the shop inventory record.
+
 ## Item metadata and functional recovery
 
 Ordinary equipment keeps its type-dependent fields and opaque backing through actual identification, repair and

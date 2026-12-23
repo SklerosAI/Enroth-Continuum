@@ -15,6 +15,8 @@
 #include <tuple>
 #include <vector>
 
+#include <glad/gl.h> // NOLINT: not a C system header.
+
 #include "Testing/Game/GameTest.h"
 #include "MM8PrivateModsTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -49,6 +51,7 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
@@ -60,6 +63,7 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/ItemTable.h"
@@ -93,12 +97,14 @@
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/FileSystem/Native/NativeFileSystem.h"
 #include "Library/Json/Json.h"
+#include "Library/Image/ImageFunctions.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Image/Png.h"
 #include "Library/LodFormats/LodImage.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 
 #include "OffscreenCaptureForTest.h"
@@ -1946,6 +1952,511 @@ GAME_TEST(MM8Paperdoll, DISABLED_AllBodiesAndArmPosesAudit) {
     EXPECT_EQ(report["unexpected_art_failures"], 0);
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+namespace {
+
+using PaperdollOutfit = std::map<ItemSlot, ItemId>;
+
+Pointi executablePaperdollPoint(uint32_t address) {
+    const auto &exe = mm8::executable();
+    return {exe.i32(address), exe.i32(address + 4)};
+}
+
+DrawnQuad paperdollQuad(std::string_view image, Pointi position, bool rotated = false) {
+    return {fmt::format("mm8-paperdoll/{}/false/{}", rotated, ascii::toLower(image)), position};
+}
+
+void expectPaperdollDraw(const AccessibleVector<DrawnQuad> &frame, const std::vector<DrawnQuad> &expected) {
+    std::vector<DrawnQuad> drawn;
+    for (const auto &quad : frame)
+        if (quad.texture.starts_with("mm8-paperdoll/"))
+            drawn.push_back(quad);
+    EXPECT_EQ(drawn, expected);
+}
+
+std::vector<DrawnQuad> expectedPaperdollDraw(int face, const PaperdollOutfit &outfit, bool detail) {
+    const auto &art = mm8PaperdollFaces()[face];
+    const int model = art.model;
+    const auto &exe = mm8::executable();
+    const Pointi origin = executablePaperdollPoint(0x4F7858);
+    const auto get = [&](ItemSlot slot) {
+        const auto it = outfit.find(slot);
+        return it == outfit.end() ? ITEM_NULL : it->second;
+    };
+    std::vector<DrawnQuad> expected;
+    const auto layer = [&](std::string_view image, Pointi relative) {
+        expected.push_back(paperdollQuad(image, origin + relative));
+    };
+    const auto wearable = [&](ItemSlot slot, uint32_t table, int stride, int row, std::string_view suffix) {
+        const auto &icon = pItemTable->items[get(slot)].iconName;
+        Pointi position = executablePaperdollPoint(table + 8 * (model * stride + row));
+        if (model == 2 && slot == ITEM_SLOT_ARMOUR && std::to_underlying(get(slot)) == 515)
+            position.x += 17; // This fitted variant overlaps more of both Minotaur torsos at x32.
+        layer(fmt::format("{}{}", icon, suffix), position);
+    };
+    const ItemId main = get(ITEM_SLOT_MAIN_HAND);
+    const ItemId off = get(ITEM_SLOT_OFF_HAND);
+    const ItemData empty;
+    const auto &mainItem = main == ITEM_NULL ? empty : pItemTable->items[main];
+    const auto &offItem = off == ITEM_NULL ? empty : pItemTable->items[off];
+    const bool twoHands = mainItem.type == ITEM_TYPE_TWO_HANDED || (mainItem.skill == SKILL_SPEAR && off == ITEM_NULL);
+    const bool drawOff = offItem.type != ITEM_TYPE_INVALID && mainItem.type != ITEM_TYPE_TWO_HANDED;
+    const bool shield = drawOff && offItem.type == ITEM_TYPE_SHIELD;
+    const int armor = std::to_underlying(get(ITEM_SLOT_ARMOUR));
+    const int cloak = std::to_underlying(get(ITEM_SLOT_CLOAK));
+    const int boots = std::to_underlying(get(ITEM_SLOT_BOOTS));
+    const int belt = std::to_underlying(get(ITEM_SLOT_BELT));
+    const int helm = std::to_underlying(get(ITEM_SLOT_HELMET));
+    const int armorRow = armor == 533 ? 18 : armor >= 513 ? armor - 498 : armor - 84;
+    const int cloakRow = cloak == 522 ? 5 : cloak - 122;
+    const std::string_view cloakBack = model == 1 ? "v2a" : "v1a";
+    const std::string_view cloakFront = model == 1 ? "v2b" : "v1b";
+    const auto arm = [&](const std::string &image, uint32_t address, int stride) {
+        layer(image, executablePaperdollPoint(address + stride * model));
+    };
+
+    layer(art.background, {});
+    if (model < 4) {
+        if (ItemId bow = get(ITEM_SLOT_BOW); bow != ITEM_NULL) {
+            const auto &item = pItemTable->items[bow];
+            layer(item.iconName, executablePaperdollPoint(0x4F7870 + model * 128) - item.paperdollAnchorOffset);
+        }
+        if (cloak)
+            wearable(ITEM_SLOT_CLOAK, 0x4F7D80, 6, cloakRow, cloakBack);
+        layer(art.body, executablePaperdollPoint(0x4F8120 + face * 8));
+        arm(main != ITEM_NULL ? art.holdingRightArm : art.freeRightArm, main != ITEM_NULL ? 0x4F83A8 : 0x4F83A0, 16);
+        if (twoHands)
+            arm(art.twoHandedLeftArm, 0x4F8320, 8);
+        else if (!drawOff)
+            arm(art.freeLeftArm, 0x4F8300, 8);
+        else if (shield)
+            arm(art.closedLeftHand, 0x4F8340, 8);
+        if (armor && model >= 2)
+            wearable(ITEM_SLOT_ARMOUR, 0x4F7A60, 19, armorRow, model == 2 ? "v3" : "v4");
+        if (boots)
+            wearable(ITEM_SLOT_BOOTS, 0x4F7CC0, 6, boots == 518 ? 5 : boots - 132, fmt::format("v{}", model + 1));
+        if (armor && model < 2)
+            wearable(ITEM_SLOT_ARMOUR, 0x4F7A60, 19, armorRow, fmt::format("v{}{}", model + 1, main == ITEM_NULL ? "a" : ""));
+        if (belt)
+            wearable(ITEM_SLOT_BELT, 0x4F7F00, 6, belt == 537 ? 5 : belt - 117, model == 1 ? "v2" : "v1");
+        if (cloak)
+            wearable(ITEM_SLOT_CLOAK, 0x4F7E40, 6, cloakRow, cloakFront);
+        if (helm) {
+            const int row = helm == 520 ? 8 : helm == 521 ? 9 : helm == 536 ? 10 : helm - 109;
+            const bool unisex = helm == 114 || helm == 115 || helm == 116 || helm == 536;
+            const int variant = model == 1 && unisex ? 1 : model + 1;
+            wearable(ITEM_SLOT_HELMET, 0x4F7FC0, 11, row, fmt::format("v{}", variant));
+        }
+        if (cloak == 126)
+            wearable(ITEM_SLOT_CLOAK, 0x4F7E40, 6, cloakRow, model == 1 ? "v2c" : "v1c");
+        if (main != ITEM_NULL) {
+            const Pointi hand = executablePaperdollPoint(0x4F83A8 + model * 16);
+            const Pointi grip = executablePaperdollPoint(0x4F7868 + model * 128);
+            layer(mainItem.iconName, hand + grip + Pointi(5, -2) - mainItem.paperdollAnchorOffset);
+            arm(art.rightFingers, 0x4F8360, 8);
+        }
+        if (drawOff) {
+            const Pointi hand = executablePaperdollPoint(0x4F8300 + model * 8) + executablePaperdollPoint(0x4F8380 + model * 8);
+            const Pointi grip = executablePaperdollPoint(0x4F7860 + model * 128);
+            const Pointi anchor = offItem.paperdollAnchorOffset;
+            if (shield) {
+                layer(offItem.iconName, hand + grip - anchor);
+            } else {
+                const int width = engine->resources()->iconSize(offItem.iconName).w;
+                expected.push_back(paperdollQuad(offItem.iconName, origin + hand + grip + Pointi(-anchor.y, anchor.x - width), true));
+                arm(art.closedLeftHand, 0x4F8340, 8);
+            }
+        }
+    }
+    if (detail) {
+        layer("backhand", {});
+        for (int i = 0; i < 6; ++i)
+            if (ItemId id = get(ringSlot(i)); id != ITEM_NULL)
+                expected.push_back(paperdollQuad(pItemTable->items[id].iconName, {exe.i32(0x4F83E0 + i * 4), exe.i32(0x4F83F8 + i * 4)}));
+        for (auto [slot, box] : {std::pair{ITEM_SLOT_AMULET, Pointi(486, 91)}, {ITEM_SLOT_GAUNTLETS, Pointi(577, 88)}}) {
+            if (ItemId id = get(slot); id != ITEM_NULL) {
+                const auto &icon = pItemTable->items[id].iconName;
+                const Sizei size = engine->resources()->iconSize(icon);
+                expected.push_back(paperdollQuad(icon, box + Pointi((46 - size.w) / 2, (80 - size.h) / 2)));
+            }
+        }
+    }
+    expected.push_back(paperdollQuad("magnif-b", {603, 299}));
+    return expected;
+}
+
+void stagePaperdollOutfit(Character &hero, const PaperdollOutfit &outfit) {
+    hero.inventory.clear();
+    for (auto [slot, id] : outfit) {
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(hero.inventory.tryEquip(slot, item, {id, pItemTable->itemSizes[id]})) << std::to_underlying(id);
+    }
+}
+
+bool showsNativePortrait(const AccessibleVector<DrawnQuad> &frame, std::string_view image) {
+    return frame.contains(DrawnQuad{ascii::toLower(image), mm8HudPortraitPosition(0)});
+}
+
+std::string nativePortraitFrame(int face, int frame) {
+    const auto &exe = mm8::executable();
+    return fmt::format("{}{:02}", exe.string(exe.u32(0x4FEB88 + face * 4)).value(), frame);
+}
+
+void checkNativeConditionPortraits(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                   std::initializer_list<std::pair<Condition, int>> conditions) {
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    ASSERT_NO_FATAL_FAILURE(fillPaperdollParty());
+    auto &hero = pParty->pCharacters[0];
+    auto quads = tapes.hudQuads();
+    auto mood = tapes.custom([&] { return hero.portrait; });
+    engine->config->debug.NoDamage.setValue(true);
+    test.startTaping();
+    game.tick();
+    for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        GameUI_ReloadPlayerPortraits(0, face);
+        for (auto [condition, frame] : conditions) {
+            SCOPED_TRACE(std::to_underlying(condition));
+            hero.conditions.resetAll();
+            hero.portrait = PORTRAIT_NORMAL;
+            hero.portraitTimePassed = 0_ticks;
+            hero.portraitTimeLength = Duration::fromRealtimeSeconds(60);
+            if (condition != CONDITION_GOOD)
+                hero.conditions.set(condition, pParty->GetPlayingTime());
+            game.tick();
+            const std::string image = condition == CONDITION_DEAD ? "dead" : condition == CONDITION_ERADICATED ? "eradcate" : nativePortraitFrame(face, frame);
+            game.tick(); // The HUD draws before the frame's condition update.
+            EXPECT_TRUE(showsNativePortrait(quads.back(), image)) << image;
+            const PortraitId expected = condition == CONDITION_DEAD ? PORTRAIT_DEAD : condition == CONDITION_ERADICATED ? PORTRAIT_ERADICATED :
+                static_cast<PortraitId>(frame);
+            EXPECT_EQ(mood.back(), expected);
+        }
+    }
+    hero.conditions.resetAll();
+}
+
+} // namespace
+
+GAME_TEST(MM8PaperdollNative, EveryItemUsesItsExecutableOffsetsInTheDrawTape) {
+    // Every permitted body draws each equipment template at its own anchor, in the correct layer order.
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    auto &hero = pParty->pCharacters[0];
+    auto quads = tapes.hudQuads();
+    const ItemId one = paperdollItemType(ITEM_TYPE_SINGLE_HANDED);
+    const ItemId shield = paperdollItemType(ITEM_TYPE_SHIELD);
+    const ItemId armor = paperdollItemType(ITEM_TYPE_ARMOUR);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        int checked = 0;
+        for (bool detail : {false, true}) {
+            if (detail != ringscreenactive()) {
+                game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315));
+                game.tick();
+                ASSERT_EQ(ringscreenactive(), detail);
+            }
+            for (ItemId id : pItemTable->items.indices()) {
+                if (arcomage::isChampionshipRing(GameTitle::MM8, id))
+                    continue;
+                const auto &item = pItemTable->items[id];
+                const auto slot = mm8::equipSlot(item.type);
+                if (!slot || !mm8::canWearByAppearance(face, item.type) || mm8::isPlateArmorOnTrollBody(face, item.type, item.skill))
+                    continue;
+                const bool jewelry = *slot == ITEM_SLOT_RING1 || *slot == ITEM_SLOT_AMULET || *slot == ITEM_SLOT_GAUNTLETS;
+                if (detail != jewelry)
+                    continue;
+                SCOPED_TRACE(std::to_underlying(id));
+                PaperdollOutfit outfit{{*slot, id}};
+                if (*slot == ITEM_SLOT_RING1) {
+                    for (int i = 1; i < 6; ++i)
+                        outfit.emplace(ringSlot(i), id);
+                }
+                ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, outfit));
+                game.tick();
+                expectPaperdollDraw(quads.back(), expectedPaperdollDraw(face, outfit, detail));
+                ++checked;
+                PaperdollOutfit overlap = outfit;
+                if (*slot == ITEM_SLOT_ARMOUR) {
+                    overlap.emplace(ITEM_SLOT_MAIN_HAND, one);
+                    overlap.emplace(ITEM_SLOT_CLOAK, static_cast<ItemId>(126));
+                } else if (*slot == ITEM_SLOT_CLOAK) {
+                    overlap.emplace(ITEM_SLOT_ARMOUR, armor);
+                    if (mm8::canWearByAppearance(face, ITEM_TYPE_HELMET))
+                        overlap.emplace(ITEM_SLOT_HELMET, static_cast<ItemId>(109));
+                } else if (item.type == ITEM_TYPE_SHIELD) {
+                    overlap.emplace(ITEM_SLOT_MAIN_HAND, one);
+                } else if (item.type == ITEM_TYPE_SINGLE_HANDED || item.type == ITEM_TYPE_WAND) {
+                    overlap.emplace(ITEM_SLOT_OFF_HAND, shield);
+                }
+                if (overlap != outfit) {
+                    ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, overlap));
+                    game.tick();
+                    expectPaperdollDraw(quads.back(), expectedPaperdollDraw(face, overlap, false));
+                }
+                if (item.type == ITEM_TYPE_SINGLE_HANDED && (item.skill == SKILL_DAGGER || item.skill == SKILL_SWORD)) {
+                    const PaperdollOutfit dual{{ITEM_SLOT_MAIN_HAND, one}, {ITEM_SLOT_OFF_HAND, id}};
+                    ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, dual));
+                    game.tick();
+                    expectPaperdollDraw(quads.back(), expectedPaperdollDraw(face, dual, false));
+                }
+            }
+        }
+        constexpr std::array<int, 5> bodyItemCounts = {219, 219, 202, 213, 17};
+        EXPECT_EQ(checked, bodyItemCounts[mm8PaperdollFaces()[face].model]);
+    }
+}
+
+GAME_TEST(MM8PaperdollNative, OverlappingGearKeepsTheRightArmPoseAndLayerOrder) {
+    // Cloak hems and collars surround armor, and hand occupancy picks the correct exposed arm.
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    auto &hero = pParty->pCharacters[0];
+    const ItemId armor = paperdollItemType(ITEM_TYPE_ARMOUR);
+    const ItemId cloak = static_cast<ItemId>(126);
+    const ItemId shield = paperdollItemType(ITEM_TYPE_SHIELD);
+    const ItemId two = paperdollItemType(ITEM_TYPE_TWO_HANDED);
+    const auto weapon = std::ranges::find_if(pItemTable->items, [](const ItemData &item) { return item.skill == SKILL_DAGGER && item.type == ITEM_TYPE_SINGLE_HANDED; });
+    const auto spear = std::ranges::find_if(pItemTable->items, [](const ItemData &item) { return item.skill == SKILL_SPEAR && item.type == ITEM_TYPE_SINGLE_HANDED; });
+    ASSERT_NE(weapon, pItemTable->items.end());
+    ASSERT_NE(spear, pItemTable->items.end());
+    const ItemId dagger = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_VALID) + (weapon - pItemTable->items.begin()));
+    const ItemId spearId = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_VALID) + (spear - pItemTable->items.begin()));
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+        if (!mm8::canWearByAppearance(face, ITEM_TYPE_ARMOUR))
+            continue;
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        for (auto [main, off] : {std::pair{ITEM_NULL, ITEM_NULL}, {dagger, shield}, {dagger, dagger}, {spearId, ITEM_NULL},
+                                {spearId, shield}, {two, ITEM_NULL}, {two, shield}}) {
+            SCOPED_TRACE(std::to_underlying(main));
+            SCOPED_TRACE(std::to_underlying(off));
+            PaperdollOutfit outfit{{ITEM_SLOT_ARMOUR, armor}, {ITEM_SLOT_CLOAK, cloak}};
+            if (mm8::canWearByAppearance(face, ITEM_TYPE_HELMET))
+                outfit.emplace(ITEM_SLOT_HELMET, static_cast<ItemId>(109));
+            if (main != ITEM_NULL)
+                outfit.emplace(ITEM_SLOT_MAIN_HAND, main);
+            if (off != ITEM_NULL)
+                outfit.emplace(ITEM_SLOT_OFF_HAND, off);
+            ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, outfit)); // The conflicting offhand is a legacy occupancy fixture.
+            game.tick();
+            expectPaperdollDraw(quads.back(), expectedPaperdollDraw(face, outfit, false));
+        }
+    }
+}
+
+GAME_TEST(MM8PaperdollNative, EquippingATwoHandedWeaponFromTheCursorReplacesTheShield) {
+    // Equipping a two-handed weapon puts the shield on the cursor and draws the two-handed arm.
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    auto &hero = pParty->pCharacters[0];
+    const ItemId shield = paperdollItemType(ITEM_TYPE_SHIELD);
+    const ItemId two = paperdollItemType(ITEM_TYPE_TWO_HANDED);
+    const PaperdollOutfit initial{{ITEM_SLOT_OFF_HAND, shield}};
+    ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, initial));
+    auto quads = tapes.hudQuads();
+    auto cursor = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto hands = tapes.custom([&] {
+        const auto main = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        const auto off = hero.inventory.entry(ITEM_SLOT_OFF_HAND);
+        return std::pair{main ? main->itemId : ITEM_NULL, off ? off->itemId : ITEM_NULL};
+    });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    expectPaperdollDraw(quads.back(), expectedPaperdollDraw(hero.uCurrentFace, initial, false));
+    pParty->setHoldingItem(registeredHeldEquipment(hero, two));
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(540, 180));
+    game.tick();
+    EXPECT_EQ(hands, tape(std::pair{ITEM_NULL, shield}, std::pair{two, ITEM_NULL}));
+    EXPECT_EQ(cursor, tape(ITEM_NULL, shield));
+    expectPaperdollDraw(quads.back(), expectedPaperdollDraw(hero.uCurrentFace, {{ITEM_SLOT_MAIN_HAND, two}}, false));
+}
+
+GAME_TEST(MM8PaperdollNative, FatigueAndMentalConditionsUseTheCurrentFace) {
+    // Fatigue and mental conditions resolve separately on each face, including normal presentation for Zombie.
+    checkNativeConditionPortraits(game, test, tapes, {{CONDITION_GOOD, 1}, {CONDITION_ZOMBIE, 1}, {CONDITION_CURSED, 2},
+        {CONDITION_WEAK, 3}, {CONDITION_FEAR, 5}, {CONDITION_DRUNK, 6}, {CONDITION_INSANE, 7}});
+}
+
+GAME_TEST(MM8PaperdollNative, PoisonAndDiseaseSeveritiesShareTheirOwnFamilyFrame) {
+    // All severities use the frame for their respective condition family.
+    checkNativeConditionPortraits(game, test, tapes, {{CONDITION_POISON_WEAK, 8}, {CONDITION_POISON_MEDIUM, 8}, {CONDITION_POISON_SEVERE, 8},
+        {CONDITION_DISEASE_WEAK, 9}, {CONDITION_DISEASE_MEDIUM, 9}, {CONDITION_DISEASE_SEVERE, 9}});
+}
+
+GAME_TEST(MM8PaperdollNative, SleepParalysisUnconsciousnessAndStoneUseDistinctFrames) {
+    // Inactive members show which condition prevents them from acting.
+    checkNativeConditionPortraits(game, test, tapes, {{CONDITION_SLEEP, 4}, {CONDITION_PARALYZED, 10},
+        {CONDITION_UNCONSCIOUS, 11}, {CONDITION_PETRIFIED, 12}});
+}
+
+GAME_TEST(MM8PaperdollNative, DeathAndEradicationUseTheirSharedTerminalArt) {
+    // Death and eradication replace the current face with different shared icons.
+    checkNativeConditionPortraits(game, test, tapes, {{CONDITION_DEAD, 0}, {CONDITION_ERADICATED, 0}});
+}
+
+GAME_TEST(MM8PaperdollNative, EveryReactionAndTalkingFrameUsesTheCurrentFace) {
+    // Every animation frame, including all four talking poses, draws its own picture on every supplied face.
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    auto &hero = pParty->pCharacters[0];
+    PortraitFrameTable original;
+    deserialize(engine->resources()->eventsData("dpft.bin"), &original);
+    ASSERT_EQ(original.pFrames.size(), 76);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        GameUI_ReloadPlayerPortraits(0, face);
+        PortraitId mood = PORTRAIT_INVALID;
+        Duration elapsed;
+        for (const auto &frame : original.pFrames) {
+            if (frame.portrait != PORTRAIT_INVALID) {
+                mood = frame.portrait;
+                elapsed = 0_ticks;
+            }
+            if (mood == PORTRAIT_INVALID)
+                continue;
+            SCOPED_TRACE(std::to_underlying(mood));
+            ASSERT_GE(frame.textureIndex, 1);
+            ASSERT_LE(frame.textureIndex, 56);
+            const auto image = nativePortraitFrame(face, frame.textureIndex);
+            ASSERT_GT(engine->resources()->iconSize(image).w, 0);
+            hero.portrait = PORTRAIT_NORMAL;
+            if (mood >= PORTRAIT_TALK && mood <= PORTRAIT_MOUTH_OPEN_O) {
+                hero.playEmotion(PORTRAIT_TALK, Duration::fromRealtimeSeconds(60));
+                hero.talkAnimation.restoreState({mood, elapsed});
+            } else {
+                hero.playEmotion(mood, Duration::fromRealtimeSeconds(60));
+                hero.portraitTimePassed = elapsed;
+            }
+            game.tick();
+            EXPECT_TRUE(showsNativePortrait(quads.back(), image)) << frame.textureIndex;
+            elapsed += frame.frameLength;
+        }
+    }
+}
+
+namespace {
+
+void checkPaperdollWindowScales(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool capture) {
+    struct Mode {
+        const char *name;
+        Sizei windowSize;
+        Recti canvas;
+        int filter;
+        Sizei renderSize = {640, 480};
+    };
+    constexpr std::array modes = {
+        Mode{"native", {640, 480}, {0, 0, 640, 480}, 2},
+        Mode{"double", {1280, 960}, {0, 0, 1280, 960}, 2},
+        Mode{"wide", {1280, 720}, {160, 0, 960, 720}, 2},
+        Mode{"tall", {800, 1000}, {0, 200, 800, 600}, 2},
+        Mode{"linear", {960, 720}, {0, 0, 960, 720}, 1},
+        Mode{"high-resolution", {1280, 960}, {0, 0, 1280, 960}, 2, {1280, 960}},
+        Mode{"wide-render", {1280, 720}, {160, 0, 960, 720}, 1, {1280, 720}},
+        Mode{"unfiltered", {1280, 720}, {160, 0, 960, 720}, 0},
+    };
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game));
+    auto &hero = pParty->pCharacters[0];
+    const ItemId ring = paperdollItemType(ITEM_TYPE_RING);
+    const PaperdollOutfit outfit{{ITEM_SLOT_ARMOUR, paperdollItemType(ITEM_TYPE_ARMOUR)}, {ITEM_SLOT_CLOAK, static_cast<ItemId>(126)},
+        {ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_SINGLE_HANDED)}, {ITEM_SLOT_OFF_HAND, paperdollItemType(ITEM_TYPE_SHIELD)},
+        {ITEM_SLOT_RING3, ring}, {ITEM_SLOT_AMULET, paperdollItemType(ITEM_TYPE_AMULET)}, {ITEM_SLOT_GAUNTLETS, paperdollItemType(ITEM_TYPE_GAUNTLETS)}};
+    const auto expected = expectedPaperdollDraw(hero.uCurrentFace, outfit, true);
+    auto quads = tapes.hudQuads();
+    auto ringOwner = tapes.custom([&] {
+        auto entry = hero.inventory.entry(ITEM_SLOT_RING3);
+        return entry ? entry->itemId : ITEM_NULL;
+    });
+    auto cursor = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315));
+    game.tick();
+    ASSERT_TRUE(ringscreenactive());
+    for (const auto &mode : modes) {
+        SCOPED_TRACE(mode.name);
+        ASSERT_NO_FATAL_FAILURE(stagePaperdollOutfit(hero, outfit));
+        engine->config->graphics.RenderFilter.setValue(mode.filter);
+        engine->config->graphics.RenderWidth.setValue(mode.renderSize.w);
+        engine->config->graphics.RenderHeight.setValue(mode.renderSize.h);
+        game.resizeWindow(mode.windowSize.w, mode.windowSize.h);
+        game.tick();
+        ASSERT_EQ(render->GetRenderDimensions(), Sizei(640, 480));
+        ASSERT_EQ(render->GetPresentDimensions(), mode.windowSize);
+        expectPaperdollDraw(quads.back(), expected);
+        EXPECT_EQ(ringOwner.back(), ring);
+        EXPECT_EQ(cursor.back(), ITEM_NULL);
+
+        if (capture) {
+            const auto path = mm8PaperdollAuditPath(fmt::format("paperdoll-ui04-{}.png", mode.name));
+            RgbaImage frame;
+            game.runGameRoutine([&] {
+                render->ClearTarget(Color(0, 0, 0));
+                engine->drawWorld();
+                engine->drawHUD();
+                render->flushAndScale();
+                auto pixels = RgbaImage::uninitialized(mode.windowSize.w, mode.windowSize.h);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+                glReadBuffer(GL_BACK);
+                glReadPixels(0, 0, pixels.width(), pixels.height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels.pixels().data());
+                frame = flipVertically(pixels);
+                for (Color &pixel : frame.pixels())
+                    pixel.a = 255;
+            });
+            writeOffscreenCapture(path.c_str(), frame);
+        }
+
+        const int ringX = mm8::executable().i32(0x4F83E0 + 8);
+        const Sizei ringSize = engine->resources()->iconSize(pItemTable->items[ring].iconName);
+        const Pointi native(ringX + ringSize.w / 2, mm8::executable().i32(0x4F83F8 + 8) + ringSize.h / 2);
+        const Pointi position(mode.canvas.x + native.x * mode.canvas.w / 640, mode.canvas.y + native.y * mode.canvas.h / 480);
+        for (auto type : {EVENT_MOUSE_BUTTON_PRESS, EVENT_MOUSE_BUTTON_RELEASE}) {
+            auto event = std::make_unique<PlatformMouseEvent>();
+            event->type = type;
+            event->window = application->window();
+            event->button = BUTTON_LEFT;
+            event->buttons = type == EVENT_MOUSE_BUTTON_PRESS ? BUTTON_LEFT : BUTTON_NONE;
+            event->pos = position;
+            game.postEvent(std::move(event));
+        }
+        game.tick();
+        EXPECT_EQ(cursor.back(), ring);
+        EXPECT_EQ(ringOwner.back(), ITEM_NULL);
+        pParty->takeHoldingItem();
+    }
+    game.pressGuiButton("CharacterWindow_Exit");
+    game.tick(2); // Exit queues Escape for the following frame.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(render->GetRenderDimensions(), modes.back().windowSize);
+    engine->config->graphics.RenderFilter.setValue(2);
+    game.resizeWindow(640, 480);
+    game.tick();
+}
+
+} // namespace
+
+GAME_TEST(MM8PaperdollNative, PaperdollUsesTheSameCanvasAndPickTargetAtWindowScales) {
+    // A physical click in the scaled third ring slot selects its equipped owner.
+    checkPaperdollWindowScales(game, test, tapes, false);
+}
+
+GAME_TEST(MM8PaperdollNative, DISABLED_PresentedPaperdollCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    checkPaperdollWindowScales(game, test, tapes, true);
 }
 
 GAME_TEST(MM8Paperdoll, DISABLED_AppearanceContractCapture) {

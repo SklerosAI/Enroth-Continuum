@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Party.h"
@@ -424,6 +425,7 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
     if (character.uCurrentFace >= mm8PaperdollFaces().size())
         throw Exception("MM8 paperdoll has no appearance provider for face {}", character.uCurrentFace);
     const MM8PaperdollFace &art = mm8PaperdollFaces()[character.uCurrentFace];
+    const bool fix = engine->config->gameplay.FixMM8NativePaperdoll.value();
     constexpr Pointi origin(467, 23); // Native 0x4F7858 / 0x4F785C.
     std::vector<MM8PaperdollLayer> result;
     auto part = [&](const std::string &image, Pointi position, std::string_view pose) {
@@ -449,8 +451,11 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
     if (art.model != 4) { // Dragons have their own full-body background, with jewelry handled below.
         const int model = art.model;
         const auto main = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
-        const auto off = character.inventory.entry(ITEM_SLOT_OFF_HAND);
-        const bool twoHands = main && main->type() == ITEM_TYPE_TWO_HANDED;
+        auto off = character.inventory.entry(ITEM_SLOT_OFF_HAND);
+        const bool requiresBothHands = main && main->type() == ITEM_TYPE_TWO_HANDED;
+        if (fix && requiresBothHands)
+            off = {};
+        const bool twoHands = requiresBothHands || (fix && main && main->skill() == SKILL_SPEAR && !off);
         auto item = [&](ItemSlot slot, std::string_view piece = "") {
             auto entry = character.inventory.entry(slot);
             if (!entry)
@@ -458,8 +463,14 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
             const std::string picture = ascii::toLower(entry->GetIconName());
             const MM8PaperdollFit *fit = nativeFit(model, picture, piece);
             if (fit) {
-                if (!fit->image.empty())
-                    equipped(entry, slot, std::string(fit->image), origin + fit->position, piece);
+                if (fit->image.empty())
+                    return;
+                Pointi position = fit->position;
+                if (fix && slot == ITEM_SLOT_BELT && std::to_underlying(entry->itemId) == 537) {
+                    const uint32_t offset = 0x4F7F00 + (model * 6 + 5) * 8; // 537 shares its icon with 121 but has fit row 5.
+                    position = {mm8::executable().i32(offset), mm8::executable().i32(offset + 4)};
+                }
+                equipped(entry, slot, std::string(fit->image), origin + position, piece);
             } else if (piece.empty()) {
                 equipped(entry, slot, picture, origin + pItemTable->items[entry->itemId].paperdollAnchorOffset, piece);
             }
@@ -502,9 +513,10 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
     }
     if (rings) {
         part("backhand", {}, "jewelry-background");
+        const std::array<int, 3> ringX = {490, 538, fix ? 584 : 586};
         for (int i = 0; i < 6; ++i)
             if (auto entry = character.inventory.entry(ringSlot(i)))
-                equipped(entry, ringSlot(i), entry->GetIconName(), {490 + i % 3 * 48, 202 + i / 3 * 48}, "", false, false, true);
+                equipped(entry, ringSlot(i), entry->GetIconName(), {ringX[i % 3], 202 + i / 3 * 48}, "", false, false, true);
         if (auto entry = character.inventory.entry(ITEM_SLOT_AMULET))
             equipped(entry, ITEM_SLOT_AMULET, entry->GetIconName(), {509, 131}, "", false, true, true);
         if (auto entry = character.inventory.entry(ITEM_SLOT_GAUNTLETS))

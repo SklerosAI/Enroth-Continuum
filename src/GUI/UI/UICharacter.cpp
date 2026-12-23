@@ -591,6 +591,17 @@ static std::vector<Skill> skillTabRows(const Character &character) {
     return result;
 }
 
+struct GUIWindow_CharacterRecord::NativeCanvas {
+    NativeCanvas() : previous(render->setRenderDimensionsOverride(Sizei(640, 480))) {}
+
+    ~NativeCanvas() {
+        if (render)
+            render->setRenderDimensionsOverride(previous);
+    }
+
+    std::optional<Sizei> previous;
+};
+
 GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::optional<mm8::RecruitOffer> inspection)
     : GUIWindow(WINDOW_CHARACTER_RECORD, {0, 0}, render->GetRenderDimensions()), _inspection(std::move(inspection)) {
     if (_inspection) {
@@ -677,6 +688,15 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::opt
 
     scrollstop = engine->gameTitle() == GameTitle::MM8 ? nullptr : assets->getIcon("con_x");
     updateMM8DismissButton();
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8NativePaperdoll.value()) {
+        static std::weak_ptr<NativeCanvas> openRecordCanvas;
+        _nativeCanvas = openRecordCanvas.lock();
+        if (!_nativeCanvas) {
+            _nativeCanvas = std::make_shared<NativeCanvas>();
+            openRecordCanvas = _nativeCanvas;
+        }
+        frameRect = Recti(0, 0, 640, 480);
+    }
 }
 
 static const mm8::CustomRecruitCatalog *characterScreenCustomRecruits() {
@@ -1651,8 +1671,12 @@ void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOv
             Pointi position = layer.position;
             if (layer.rotateOffhand)
                 position.y -= image->height(); // Native rotation uses the unrotated lower-left origin.
-            if (layer.centered)
-                position -= Pointi(image->width() / 2, image->height() / 2);
+            if (layer.centered) {
+                if (!unavailable && engine->config->gameplay.FixMM8NativePaperdoll.value())
+                    position += Pointi((46 - image->width()) / 2, (80 - image->height()) / 2) - Pointi(23, 40);
+                else
+                    position -= Pointi(image->width() / 2, image->height() / 2);
+            }
             if (unavailable) {
                 render->FillRect(Recti(layer.position - Pointi(18, 18), Sizei(36, 36)), Color(91, 105, 91));
                 render->FillRect(Recti(layer.position - Pointi(16, 16), Sizei(32, 32)), Color(28, 35, 32));

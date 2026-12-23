@@ -67,26 +67,48 @@ struct LedgerRow {
 };
 
 constexpr std::array ledger = {
+    LedgerRow{516, "chest d19#0", ""},
+    LedgerRow{519, "chest d41#13", ""},
+    LedgerRow{539, "chest d20#2", "global:58"},
+    LedgerRow{540, "actor out05#3", "global:62"},
+    LedgerRow{541, "chest d41#1", "global:71"},
     LedgerRow{602, "script global:188", "global:298"},
+    LedgerRow{603, "script global:46", "d13:131"},
+    LedgerRow{604, "object d22#0", "d19:201"},
+    LedgerRow{605, "chest d25#1", "global:49 global:64"},
     LedgerRow{606, "chest d29#19 object d29#0", "out02:75"},
     LedgerRow{607, "object elemw#0", "out02:75"},
     LedgerRow{608, "chest d27#10 chest elema#0 object d27#0", "out02:75"},
     LedgerRow{609, "chest eleme#19 object eleme#0", "out02:75"},
+    LedgerRow{610, "script out02:75", ""},
+    LedgerRow{611, "chest d40#0", "global:89"},
+    LedgerRow{612, "script d26:131", "global:90"},
     LedgerRow{613, "chest d20#1", "global:231"},
     LedgerRow{614, "object d21#0", "global:237"},
     LedgerRow{615, "chest d18#2", "global:225"},
     LedgerRow{616, "chest d07#4", "global:178"},
+    LedgerRow{617, "script global:21", "out01:453 out01:465"},
+    LedgerRow{618, "chest out01#0", "out01:466 out01:467"},
+    LedgerRow{619, "actor d06#0", ""},
+    LedgerRow{620, "actor d12#1", ""},
     LedgerRow{621, "actor d12#0", ""},
+    LedgerRow{623, "script global:50", "global:54"},
+    LedgerRow{626, "object d05#0 object d05#1", "global:81"},
+    LedgerRow{627, "chest d14#2", "global:90"},
+    LedgerRow{628, "chest d20#0 chest d20#1 chest d20#2 chest d20#3 chest d20#4", "global:738 global:89"},
+    LedgerRow{629, "script global:164 script global:165 script global:166", ""},
     LedgerRow{630, "chest d05#19", "global:183"},
     LedgerRow{631, "", ""},
-    LedgerRow{632, "", "global:192"}, // Nagas drop it.
-    LedgerRow{635, "object d11#0 object d11#1 object d11#10 object d11#11 object d11#2 object d11#3 object d11#4 "
-                   "object d11#5 object d11#6 object d11#7 object d11#8 object d11#9", "global:197"},
+    LedgerRow{632, "", "global:192"},
+    LedgerRow{633, "", "global:185"},
+    LedgerRow{634, "script d28:451", ""},
+    LedgerRow{635, "object d11#0 object d11#1 object d11#10 object d11#11 object d11#2 object d11#3 object d11#4 object d11#5 object d11#6 "
+               "object d11#7 object d11#8 object d11#9", "global:197"},
     LedgerRow{636, "object out05#23 object out05#24 object out05#25", "global:214 global:217"},
     LedgerRow{637, "chest d08#1", "global:228"},
     LedgerRow{638, "chest d23#3", ""},
     LedgerRow{639, "", ""},
-    LedgerRow{640, "", "global:243"}, // Wyverns drop it.
+    LedgerRow{640, "", "global:243"},
     LedgerRow{641, "", ""},
     LedgerRow{642, "", ""},
     LedgerRow{643, "chest out01#12 chest out01#13 chest out01#14 chest out01#15 chest out01#16 script global:250", "global:253"},
@@ -95,12 +117,25 @@ constexpr std::array ledger = {
     LedgerRow{646, "script global:256", "global:259"},
     LedgerRow{647, "script global:258", "global:261"},
     LedgerRow{648, "script global:260", "global:257"},
+    LedgerRow{649, "script global:262", "global:265"},
     LedgerRow{650, "chest d07#11 chest d07#9 script global:264", "global:267"},
     LedgerRow{651, "script global:266", "global:263"},
-    LedgerRow{654, "", "global:205"}, // Wasps drop it.
+    LedgerRow{652, "chest d05#0", "global:19"},
+    LedgerRow{653, "", "global:199"},
+    LedgerRow{654, "", "global:205"},
+    LedgerRow{655, "chest d07#10 chest d07#12 chest d07#13 chest d07#14 chest d07#7 chest d07#8 chest d07#9 script global:287 script out07:455", ""},
+    LedgerRow{656, "object out02#81 object out02#82 object out03#94 object out03#95 object out04#38 object out04#39 object out05#20 object out05#21 "
+               "object out05#22 object out06#30 object out06#31 object out07#35 object out07#36 object out07#37 object out07#38 object out08#0 "
+               "object out08#1 script out07:455", ""},
+    LedgerRow{657, "", ""},
     LedgerRow{658, "chest d44#1", "global:656"},
     LedgerRow{659, "chest d45#1", "global:656"},
     LedgerRow{660, "chest d46#1", "global:656"},
+    LedgerRow{661, "actor out07#0", "out02:100"},
+    LedgerRow{662, "chest d32#19", "out13:451"},
+    LedgerRow{732, "script global:73", "global:71"},
+    LedgerRow{741, "script global:20", "global:28"},
+    LedgerRow{742, "script global:29", "global:32"},
 };
 
 struct LostBit {
@@ -112,11 +147,31 @@ struct LostBit {
 };
 
 constexpr std::array lostBits = {
+    LostBit{199, 539, "d20:6", "", true},
+    LostBit{200, 540, "out05:131", "", true},
+    LostBit{201, 541, "d41:6", "", true},
+    LostBit{202, 603, "global:46", "d13:131", true},
+    LostBit{203, 604, "d22:451 d22:7", "d19:201", true},
+    LostBit{204, 605, "d25:6", "global:49 global:64", true},
     LostBit{205, 606, "d29:6 elemf:6", "out02:75", true},
     LostBit{206, 607, "elemw:6", "out02:75", true},
     LostBit{207, 608, "d27:6 elema:6", "out02:75", true},
     LostBit{208, 609, "eleme:6", "out02:75", true},
+    LostBit{209, 610, "out02:75", "", true},
+    LostBit{210, 611, "d40:6", "", true},
+    LostBit{211, 612, "d26:131", "", true},
+    LostBit{212, 617, "global:21", "out02:1", true},
+    LostBit{213, 618, "", "out02:1", true},
+    LostBit{214, 619, "d06:7", "", true},
+    LostBit{215, 620, "", "", true},
     LostBit{216, 621, "", "", true},
+    LostBit{217, 623, "global:50", "global:54", true},
+    LostBit{218, 626, "d05:6", "", true},
+    LostBit{219, 627, "d14:9", "", true},
+    LostBit{220, 629, "global:164 global:165 global:166", "out02:3", true},
+    LostBit{221, 741, "global:20", "global:28", true},
+    LostBit{222, 742, "global:29", "global:32", true},
+    LostBit{224, 662, "d32:6", "out13:451", true},
     LostBit{245, 616, "", "global:178", false},
     LostBit{246, 615, "", "global:225", false},
     LostBit{247, 637, "", "global:228", false},
@@ -691,16 +746,17 @@ void runDrop(EngineController &game, TestController &test, CommonTapeRecorder &t
 } // namespace quest_items_test
 
 GAME_TEST(MM8Round52QuestItems, LedgerMatchesTheShippedData) {
-    // Every quest item the campaign ledger lists lies where the ledger says and is taken by the events it names.
-    // Items with no source are never rolled as loot either.
+    // The shipped quest-item catalog agrees with the world sources and the scripts that grant or consume them.
     namespace qi = quest_items_test;
     createClassProfileHero(game);
     std::map<int, std::set<std::string>> sources = qi::mapPlacements();
     std::map<int, std::set<std::string>> takers;
-    for (const qi::Script &script : qi::scripts()) {
+    const auto scripts = qi::scripts();
+    ASSERT_EQ(scripts.size(), 62);
+    for (const qi::Script &script : scripts) {
         qi::forEachInstruction(script.program, [&](int event, const EvtInstruction &ir) {
             const std::string at = fmt::format("{}:{}", script.name, event);
-            if (ir.opcode == EVENT_Add && ir.data.variable_descr.type == VAR_PlayerItemInHands)
+            if ((ir.opcode == EVENT_Add || ir.opcode == EVENT_Set) && ir.data.variable_descr.type == VAR_PlayerItemInHands)
                 sources[ir.data.variable_descr.value].insert("script " + at);
             if (ir.opcode == EVENT_GiveItem)
                 sources[std::to_underlying(ir.data.give_item_descr.item_id)].insert("script " + at);
@@ -708,7 +764,22 @@ GAME_TEST(MM8Round52QuestItems, LedgerMatchesTheShippedData) {
                 sources[ir.data.summon_item_descr.item].insert("script " + at);
             if (ir.opcode == EVENT_Subtract && ir.data.variable_descr.type == VAR_PlayerItemInHands)
                 takers[ir.data.variable_descr.value].insert(at);
+            if (ir.opcode == EVENT_SetActorItem || ir.opcode == EVENT_NPCSetItem) {
+                if (ir.data.npc_item_descr.is_give)
+                    sources[std::to_underlying(ir.data.npc_item_descr.item)].insert("script " + at);
+                else
+                    takers[std::to_underlying(ir.data.npc_item_descr.item)].insert(at);
+            }
+            if (ir.opcode == EVENT_RemoveItems)
+                for (const qi::LedgerRow &row : qi::ledger)
+                    if (row.item >= ir.data.items_count_descr.min_item && row.item <= ir.data.items_count_descr.max_item)
+                        takers[row.item].insert(at);
         });
+    }
+    for (int item = 600; item <= 662; ++item) {
+        const auto &definition = pItemTable->items[static_cast<ItemId>(item)];
+        const bool questRecord = definition.baseValue == 0 && std::to_underlying(definition.spriteId) != 1;
+        EXPECT_EQ(questRecord, std::ranges::contains(qi::ledger, item, &qi::LedgerRow::item)) << item;
     }
     for (const qi::LedgerRow &row : qi::ledger) {
         SCOPED_TRACE(row.item);
@@ -721,9 +792,8 @@ GAME_TEST(MM8Round52QuestItems, LedgerMatchesTheShippedData) {
 }
 
 GAME_TEST(MM8Round52QuestItems, LostItBitsMatchTheSeer) {
-    // The Seer gives back a lost quest item only when its "I lost it" bit is in one of her tables and set. The Hearts'
-    // bits are set when the party leaves their planes and the Prison Key's bit is never set. No script sets the bits of
-    // six side quest items, the game sets them when the party first holds the item.
+    // The Seer tables agree with the quest bits the scripts set and clear. The party supplies the side errand bits
+    // on acquisition. The False Report script also sets its own bit.
     namespace qi = quest_items_test;
     createClassProfileHero(game);
     std::map<int, std::set<std::string>> setters, clearers;
@@ -738,6 +808,8 @@ GAME_TEST(MM8Round52QuestItems, LostItBitsMatchTheSeer) {
             }
         });
     }
+    EXPECT_EQ(mm8::seerRules().recoveries.size(), std::ranges::count(qi::lostBits, true, &qi::LostBit::native));
+    EXPECT_EQ(mm8::seerSideQuestRecoveries().size(), std::ranges::count(qi::lostBits, false, &qi::LostBit::native));
     for (const qi::LostBit &lost : qi::lostBits) {
         SCOPED_TRACE(lost.bit);
         EXPECT_EQ(qi::join(setters[lost.bit]), lost.setters);

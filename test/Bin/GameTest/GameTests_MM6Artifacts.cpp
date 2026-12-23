@@ -20,6 +20,8 @@
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "GUI/GUIWindow.h"
+
 #include "Utility/Math/TrigLut.h"
 
 static void startNewGameThroughInput(EngineController &game) {
@@ -569,4 +571,61 @@ GAME_TEST(MM6ArtifactEffects, PoseidonLowersArmorClass) {
     const int speedBonusChange = knight.GetParameterBonus(after.at(speed).first) - knight.GetParameterBonus(before.at(speed).first);
     EXPECT_EQ(after.at(speed).first, before.at(speed).first - 10);
     EXPECT_EQ(after.at(armorClass).first, before.at(armorClass).first - 10 + speedBonusChange);
+}
+
+GAME_TEST(MM6ArtifactChests, Outb3RockChestHoldsGuinevereIgraineAndMorgan) {
+    // Once the party has the fourteen quest bits the rock in outb3 checks, Space at the rock sets off chest 6's trap
+    // and pays the party, the next Space opens the chest, and Guinevere, Igraine and Morgan come out of it.
+    startNewGameThroughInput(game);
+    const MapId outb3 = pMapTable->GetMapInfo("outb3.odm");
+    game.teleportTo(outb3, Vec3f(5150, 20528, 776), 180, -43); // East of the rock that runs event 108, looking down at it.
+    game.runGameRoutine([] {
+        for (int bit = 361; bit <= 374; bit++)
+            pParty->_questBits.set(static_cast<QuestBit>(bit));
+    });
+    test.startTaping();
+    auto goldTape = tapes.gold();
+    auto screenTape = tapes.screen();
+    auto hpsTape = charTapes.hps();
+    auto chestTape = tapes.custom([] {
+        std::vector<int> items;
+        for (InventoryConstEntry entry : vChests[6].inventory.entries())
+            items.push_back(std::to_underlying(entry->itemId));
+        std::ranges::sort(items);
+        return items;
+    });
+    auto ownerTape = tapes.custom([] { // Character holding each of Guinevere, Igraine and Morgan in the backpack.
+        std::vector<int> owners;
+        for (int item : {412, 413, 414}) {
+            auto owner = std::ranges::find_if(pParty->pCharacters, [item](const Character &character) {
+                return static_cast<bool>(character.inventory.find(static_cast<ItemId>(item)));
+            });
+            owners.push_back(owner == pParty->pCharacters.end() ? -1 : owner - pParty->pCharacters.begin());
+        }
+        return owners;
+    });
+
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    for (auto [item, characterIndex] : {std::pair(412, 2), std::pair(413, 1), std::pair(414, 3)}) {
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+        InventoryEntry entry = vChests[6].inventory.find(static_cast<ItemId>(item));
+        ASSERT_TRUE(entry);
+        game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[6].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton(fmt::format("Game_Character{}", characterIndex + 1));
+        game.tick();
+    }
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
+    EXPECT_LT(hpsTape.delta().min(), 0); // The trap went off.
+    EXPECT_EQ(goldTape, tape(200, 250200));
+    EXPECT_EQ(chestTape, tape(std::vector{387, 398, 412, 413, 414}, std::vector{387, 398, 413, 414},
+                              std::vector{387, 398, 414}, std::vector{387, 398}));
+    EXPECT_EQ(ownerTape, tape(std::vector{-1, -1, -1}, std::vector{2, -1, -1}, std::vector{2, 1, -1},
+                              std::vector{2, 1, 3}));
 }

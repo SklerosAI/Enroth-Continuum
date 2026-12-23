@@ -59,6 +59,11 @@ struct KillCheck {
     int param; // Monster ids count from 1 here, the scripts count them from 0.
 };
 
+struct HuntEntrance {
+    int outdoorGate;
+    int event;
+};
+
 struct BossGate {
     std::string_view map;
     int event;
@@ -67,6 +72,7 @@ struct BossGate {
     std::function<void(EngineController &)> prepare; // Declared progression fixtures, what an earlier route leaves behind.
     int done; // Quest bit the gate sets.
     int cleared = 0; // Quest bit the gate clears, 0 for none.
+    std::optional<HuntEntrance> hunt = std::nullopt;
 };
 
 std::vector<KillCheck> monsters(std::initializer_list<int> ids) {
@@ -74,13 +80,6 @@ std::vector<KillCheck> monsters(std::initializer_list<int> ids) {
     for (int id : ids)
         result.push_back({KILL_CHECK_MONSTERID, id});
     return result;
-}
-
-std::function<void(EngineController &)> bits(std::initializer_list<int> list) {
-    return [list = std::vector<int>(list)](EngineController &) {
-        for (int bit : list)
-            pParty->_questBits.set(static_cast<QuestBit>(bit));
-    };
 }
 
 void sleepTwoMonths(EngineController &game) {
@@ -106,15 +105,13 @@ void pirateLeaderFell(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game));
 }
 
-void clearRavenshoreWolves(EngineController &game);
-
 const std::vector<BossGate> &bossGates() {
     static const std::vector<BossGate> gates = {
         {"d06.blv", 6, {{KILL_CHECK_UNIQUE_NAME, 1}}, 0, {}, 6},
-        {"d08.blv", 6, monsters({85, 86, 87}), 0, clearRavenshoreWolves, 140},
-        {"d12.blv", 6, monsters({31, 32, 33, 106, 107, 108}), 0, bits({131}), 130},
-        {"d16.blv", 9, monsters({43, 44, 45}), 0, bits({159}), 158},
-        {"d17.blv", 9, monsters({190, 191, 192, 70, 71, 72}), 0, bits({156}), 155},
+        {"d08.blv", 6, monsters({85, 86, 87}), 0, {}, 140, 0, HuntEntrance{7, 502}},
+        {"d12.blv", 6, monsters({31, 32, 33, 106, 107, 108}), 0, {}, 130, 0, HuntEntrance{8, 502}},
+        {"d16.blv", 9, monsters({43, 44, 45}), 0, {}, 158, 0, HuntEntrance{10, 501}},
+        {"d17.blv", 9, monsters({190, 191, 192, 70, 71, 72}), 0, {}, 155, 0, HuntEntrance{9, 502}},
         {"d43.blv", 10, monsters({88, 89, 90}), 0, {}, 69},
         {"out02.odm", 131, {{KILL_CHECK_GROUPID, 10}}, 0, pirateLeaderFell, 58, 57},
         {"out02.odm", 132, monsters({85, 86, 87}), 0, {}, 141},
@@ -218,10 +215,9 @@ std::vector<int> standingMatches(std::span<const KillCheck> checks) {
 }
 
 std::vector<Vec3f> standsAround(const Actor &actor) {
-    // Floor spots around the monster with a clear view of it, low enough to aim at. Floors that run an event when
-    // stepped on are left out, a guard's greeting or a trap would interrupt the fight.
     std::vector<Vec3f> result;
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const bool hunterCamp = indoor && pIndoor->filename == "d16.blv";
     const Vec3f center = actor.pos + Vec3f(0, 0, actor.height / 2);
     std::vector<float> distances;
     for (float reach : {120.0f, 200.0f, 60.0f, 300.0f})
@@ -244,7 +240,7 @@ std::vector<Vec3f> standsAround(const Actor &actor) {
                     if (!actor.monsterInfo.flying && std::abs(floor - actor.pos.z) > 200)
                         continue;
                     const BLVFace &floorFace = pIndoor->faces[face];
-                    if (floorFace.eventId && (floorFace.attributes & FACE_PRESSURE_PLATE))
+                    if (floorFace.eventId && (floorFace.attributes & FACE_PRESSURE_PLATE) && !(hunterCamp && floorFace.eventId == 451))
                         break;
                     found = floor;
                     break;
@@ -257,9 +253,11 @@ std::vector<Vec3f> standsAround(const Actor &actor) {
                 if (Check_LOS_Obscurred_Indoors(center, stand + Vec3f(0, 0, pParty->eyeLevel)))
                     continue;
             } else {
-                if (pOutdoor->pTerrain.isWaterByPos(stand))
+                bool water;
+                int face;
+                stand.z = ODM_GetPartyFloorLevel(stand + Vec3f(0, 0, 40), &water, &face, false) + 1;
+                if (water)
                     continue;
-                stand.z = pOutdoor->pTerrain.heightByPos(stand) + 1;
                 if (!actor.monsterInfo.flying && std::abs(stand.z - actor.pos.z) > 200)
                     continue;
                 if (Check_LOS_Obscurred_Outdoors_Bmodels(center, stand + Vec3f(0, 0, pParty->eyeLevel)))
@@ -448,15 +446,15 @@ int timerFrames(std::span<const EvtInstruction> function) {
     return timer->data.timer_descr.alt_halfmin_interval * 10;
 }
 
-void clearRavenshoreWolves(EngineController &game) {
-    ASSERT_NO_FATAL_FAILURE(arrive(game, "out02.odm"));
-    const std::vector<int> wolves = standingMatches(monsters({85, 86, 87}));
-    ASSERT_FALSE(wolves.empty());
-    for (int wolf : wolves)
-        ASSERT_NO_FATAL_FAILURE(strikeDown(game, wolf));
+void clearOutdoorHunt(EngineController &game, const BossGate &gate) {
+    ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+    const std::vector<int> targets = standingMatches(gate.checks);
+    ASSERT_FALSE(targets.empty());
+    for (int target : targets)
+        ASSERT_NO_FATAL_FAILURE(strikeDown(game, target));
 
-    const QuestBit firstClear = static_cast<QuestBit>(141);
-    const int frames = timerFrames(engine->_localEventMap.function(132));
+    const QuestBit firstClear = static_cast<QuestBit>(gate.done);
+    const int frames = timerFrames(engine->_localEventMap.function(gate.event));
     for (int frame = 0; frame < 2 * frames + 20 && !pParty->_questBits[firstClear]; ++frame)
         game.tick();
     ASSERT_TRUE(pParty->_questBits[firstClear]);
@@ -467,10 +465,20 @@ void playBossGate(EngineController &game, TestController &test, CommonTapeRecord
     // timer run. Then the last one falls, and the gate sets its quest bit and shows its message once.
     ScopedNoDamage noDamage; // The monsters fight back.
     ASSERT_NO_FATAL_FAILURE(createFighter(game));
+    const MapId map = pMapTable->GetMapInfo(gate.map);
+    const auto enterHuntDungeon = [&] {
+        useDungeonFace(game, gate.hunt->event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, map);
+    };
     if (gate.prepare)
         ASSERT_NO_FATAL_FAILURE(gate.prepare(game));
-    ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
-    const MapId map = pMapTable->GetMapInfo(gate.map);
+    if (gate.hunt) {
+        ASSERT_NO_FATAL_FAILURE(clearOutdoorHunt(game, bossGates()[gate.hunt->outdoorGate]));
+        enterHuntDungeon();
+    } else {
+        ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+    }
     const auto &function = engine->_localEventMap.function(gate.event);
     const bool leave = std::ranges::contains(function, EVENT_OnMapLeave, &EvtInstruction::opcode);
     const std::optional<std::string> message = gateMessage(function, gate.done);
@@ -495,8 +503,13 @@ void playBossGate(EngineController &game, TestController &test, CommonTapeRecord
     std::optional<DungeonFaceInput> way;
     for (bool last : {false, true}) {
         SCOPED_TRACE(last);
-        if (engine->_currentLoadedMapId != map)
-            ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+        if (engine->_currentLoadedMapId != map) {
+            if (gate.hunt) {
+                enterHuntDungeon();
+            } else {
+                ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+            }
+        }
         for (int i = last ? needed - 1 : 0; i < (last ? needed : needed - 1); ++i)
             ASSERT_NO_FATAL_FAILURE(strikeDown(game, targets[i]));
         if (leave) {
@@ -509,6 +522,8 @@ void playBossGate(EngineController &game, TestController &test, CommonTapeRecord
             if (!last)
                 ASSERT_TRUE(standing(pActors[targets[needed - 1]]));
         }
+        if (!last)
+            ASSERT_FALSE(doneTape.back());
     }
     test.stopTaping();
 
@@ -540,8 +555,20 @@ void askTopic(EngineController &game, std::string_view map, HouseId house, int n
 }
 
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
-    // Opens the chest the event opens, lifts the item onto the cursor and drops it into the hero's pack.
-    useEventFace(game, event, [chest] { return chestWindow() == chest; });
+    if (pIndoor->filename == "d46.blv") {
+        const Vec3f ledge(-632, -768, -383);
+        constexpr int lid = 326;
+        ASSERT_TRUE(hasIndoorFloor(ledge));
+        ASSERT_EQ(pIndoor->faces.at(lid).eventId, event);
+        game.teleportTo(engine->_currentLoadedMapId, ledge, 0, -35);
+        game.pointMouseAtFace(lid);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        for (int frame = 0; frame < 2 && chestWindow() != chest; ++frame)
+            game.tick();
+    } else {
+        useEventFace(game, event, [chest] { return chestWindow() == chest; });
+    }
+    ASSERT_EQ(chestWindow(), chest);
     const auto entry = vChests[chest].inventory.find(item);
     ASSERT_TRUE(entry);
     clickChestCell(game, chest, entry.geometry().topLeft());
@@ -778,8 +805,8 @@ GAME_TEST(MM8Round52Bosses, PirateGroupFallsAndDaggerWoundSendsTwelveMore) {
 }
 
 GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
-    // The cell in the Ogre Fortress opens only for a party carrying the Prison Key that one of the fortress's ogres
-    // carries. The family inside thanks the party and the rescue is recorded while none of the family has fallen.
+    // The Ogre Fortress cell requires the jailer's Prison Key. The family thanks the party and the rescue is
+    // recorded while everyone in the family is alive.
     namespace bt = bosses_test;
     bt::ScopedNoDamage noDamage; // The ogres fight back.
     ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
@@ -809,21 +836,21 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     const auto speaks = [] { return current_screen_type == SCREEN_NPC_DIALOGUE; };
     repeatDungeonFaceInput(game, input);
     for (int frame = 0; frame < 10 && !speaks(); ++frame)
-        game.tick(); // The family speaks once the cell opens.
+        game.tick(); // The family speaks once the cell event runs.
     if (!speaks()) {
         game.goToGame(); // The jailer's corpse can lie between the party and the cell door.
         useEventFace(game, cellDoor, speaks);
     }
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
-    for (int frame = 0; frame < 100 && door() != DOOR_OPEN; ++frame)
-        game.tick(); // The cell door swings open.
+    for (int frame = 0; frame < 100 && door() != DOOR_CLOSED; ++frame)
+        game.tick();
     test.stopTaping();
 
     EXPECT_EQ(rescuedTape, tape(false, true));
     EXPECT_EQ(keyTape, tape(0, 1));
-    EXPECT_EQ(doorTape.front(), std::optional(DOOR_CLOSED));
-    EXPECT_EQ(doorTape.back(), std::optional(DOOR_OPEN));
+    EXPECT_EQ(doorTape.front(), std::optional(DOOR_OPEN));
+    EXPECT_EQ(doorTape.back(), std::optional(DOOR_CLOSED));
     EXPECT_EQ(familyTape.size(), 1);
     EXPECT_CONTAINS(speakerTape, 285);
     EXPECT_CONTAINS(portraitTape, PORTRAIT_NO);

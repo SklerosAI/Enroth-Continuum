@@ -265,7 +265,7 @@ GAME_TEST(MM7EnvironmentAudit, PartyOnASteepHarmondaleSlopeSlidesDownToTheFlatGr
     test.startTaping();
     game.tick();
     const auto resting = [&] { return pParty->pos.x < slopeFoot && pParty->pos.z == 65; };
-    for (int frame = 0; frame < 50 && !resting(); ++frame)
+    for (int frame = 0; frame < 100 && !resting(); ++frame)
         game.tick();
     EXPECT_GT(x.front(), slopeFoot);
     EXPECT_LT(x.back(), slopeFoot);

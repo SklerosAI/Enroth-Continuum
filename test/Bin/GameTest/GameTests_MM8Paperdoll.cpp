@@ -1001,15 +1001,12 @@ static void checkRegisteredInnPaperdoll(const std::vector<DrawnQuad> &drawn) {
     const auto *frame = prepareMM8AppearancePaperdoll(retained, false);
     ASSERT_NE(frame, nullptr);
     ASSERT_EQ(frame->layers.size(), projected.layers.size());
-    // CharacterUI_DrawPaperdoll first clears the native figure viewport with FillRect(Color(24,29,27)).
-    // Renderer::FillRect records its 1x1 white solid-fill texture as a quad before all registered image tiles;
-    // DrawnQuad omits the tint/destination size, so bind the clear to that exact source texture and native bounds.
     EXPECT_EQ(mm8PaperdollViewport, Recti(467, 23, 173, 344));
     GraphicsImage *background = render->solidFillTexture();
     ASSERT_NE(background, nullptr);
     ASSERT_EQ(background->rgba().size(), Sizei(1, 1));
     EXPECT_EQ(background->rgba()[0][0], colorTable.White);
-    std::vector<DrawnQuad> expected{{background->name(), {467, 23}}};
+    std::vector<DrawnQuad> expected{{background->name(), {467, 23}, Color(24, 29, 27)}};
     std::set<int> owners;
     int bodyLayers = 0;
     for (size_t index = 0; index < projected.layers.size(); ++index) {
@@ -1040,7 +1037,7 @@ static void checkRegisteredInnPaperdoll(const std::vector<DrawnQuad> &drawn) {
     for (const auto &quad : drawn)
         if (quad.texture.empty() && Recti(467, 23, 173, 344).contains(quad.position))
             actual.push_back(quad);
-    EXPECT_EQ(actual, expected); // Exactly one native clear, then every body/equipment tile in provider order at its projected position.
+    EXPECT_EQ(actual, expected);
 }
 
 GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndFullPaperdollUseRegisteredBindingsAcrossDismissAndRehire) {
@@ -1049,6 +1046,7 @@ GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndFullPaperdollUseRegisteredB
     const Character before = pParty->pCharacters[4];
     auto quads = tapes.hudQuads();
     test.startTaping();
+    game.tick();
     const Pointi card = selectRegisteredInnMember(game);
     ASSERT_FALSE(pParty->activeCharacter().mm8Appearance); // The selected retained model must differ from the active native hero.
     ASSERT_GT(quads.size(), 0u);

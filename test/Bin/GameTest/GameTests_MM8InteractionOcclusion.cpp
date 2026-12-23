@@ -202,8 +202,11 @@ GAME_TEST(MM8InteractionOcclusion, SceneryLetsSpaceAndClicksUseAChest) {
 GAME_TEST(MM7FaceReach, GoldPileBehindDuneKeepsItsReach) {
     // Space and a click can pick up a gold pile within reach on the far side of the dune.
     startAtBracadaChest(game);
-    game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22450, 15560, 244), 231, -47);
-    useGoldPileBehindRidge(game, test, tapes, Vec3f(22350, 15310, 0));
+    game.teleportTo(MAP_BRACADA_DESERT, onGround(Vec3f(22560, 15500, 0)), 225, -31);
+    const Vec3f pile = onGround(Vec3f(22390, 15330, 0));
+    const Vec3f sightline = (cameraPosition() + pile + Vec3f(0, 0, 16)) * 0.5f;
+    ASSERT_GT(pOutdoor->pTerrain.heightByPos(sightline), sightline.z);
+    useGoldPileBehindRidge(game, test, tapes, pile);
 }
 
 GAME_TEST(MM8InteractionOcclusion, GoldPileBehindRidgeKeepsItsReach) {

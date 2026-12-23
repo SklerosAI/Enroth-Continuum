@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -170,6 +171,7 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoActors.setValue(true);
     pParty->_questBits.set(static_cast<QuestBit>(6)); // The island's reload event reveals the Pirate Outpost.
+    const auto sounds = tapes.sounds();
 
     const auto checkSwitch = [&](int event, int doorId, int movingSound, int stoppingSound) {
         SCOPED_TRACE(event);
@@ -181,7 +183,7 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
             return door != pIndoor->doors.end() && (door->state == DOOR_OPENING || door->state == DOOR_CLOSING);
         };
         const auto moving = tapes.custom(isMoving);
-        const auto sounds = tapes.sounds();
+        const auto firstSoundFrame = sounds.size();
         test.startTaping();
         game.tick();
         useEventFace(game, event, isMoving);
@@ -191,8 +193,9 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
         }
         test.stopTaping();
         EXPECT_EQ(moving, tape(false, true, false));
-        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(movingSound));
-        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(stoppingSound));
+        const auto doorSounds = std::ranges::subrange(sounds.begin() + firstSoundFrame, sounds.end()) | std::views::join;
+        EXPECT_TRUE(std::ranges::contains(doorSounds, static_cast<SoundId>(movingSound)));
+        EXPECT_TRUE(std::ranges::contains(doorSounds, static_cast<SoundId>(stoppingSound)));
     };
 
     walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));

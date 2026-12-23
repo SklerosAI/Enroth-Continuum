@@ -167,9 +167,8 @@ void settle(EngineController &game, MapId destination, ScreenType arrivalScreen 
     FAIL() << "The trip to " << pMapTable->pInfos[destination].fileName << " did not settle";
 }
 
-void go(EngineController &game, int event, std::string_view destination, ScreenType arrivalScreen = SCREEN_GAME) {
-    // Uses the map's own door or exit that runs the event and confirms the trip.
-    const MapId target = pMapTable->GetMapInfo(destination);
+void use(EngineController &game, int event) {
+    // Clicks or steps on the map's own door or exit that runs the event.
     const MapId source = engine->_currentLoadedMapId;
     ASSERT_NO_FATAL_FAILURE(ready(game));
     const bool wall = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || std::ranges::any_of(pIndoor->faces, [event](const BLVFace &face) {
@@ -180,6 +179,12 @@ void go(EngineController &game, int event, std::string_view destination, ScreenT
     } else {
         useEventFace(game, event, [=] { return current_screen_type == SCREEN_INPUT_BLV || leavesMap(source); }); // An entrance lying in the floor.
     }
+}
+
+void go(EngineController &game, int event, std::string_view destination, ScreenType arrivalScreen = SCREEN_GAME) {
+    // Uses the map's own door or exit that runs the event and confirms the trip.
+    const MapId target = pMapTable->GetMapInfo(destination);
+    ASSERT_NO_FATAL_FAILURE(use(game, event));
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
         game.pressGuiButton("Transition_Yes");
         game.tick();
@@ -752,8 +757,11 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
     auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     auto formed = tapes.questBit(static_cast<QuestBit>(34));
     auto fleet = tapes.questBit(static_cast<QuestBit>(36));
+    auto maps = tapes.map();
     test.startTaping();
     game.tick();
+    ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
+    EXPECT_THROW(fc::use(game, 502), Exception); // The pirate outpost's door stays hidden until the council sends the party.
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out02.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::enterCouncil(game));
     EXPECT_FALSE(fc::has(13));
@@ -763,6 +771,8 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
     test.stopTaping();
     EXPECT_EQ(formed, tape(false, true));
     EXPECT_EQ(fleet, tape(false, true));
+    EXPECT_MISSES(maps, pMapTable->GetMapInfo("d06.blv"));
+    EXPECT_CONTAINS(maps, pMapTable->GetMapInfo("out01.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::expectCoalition(alliances, roster));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-council-formed"));
 }
@@ -774,17 +784,19 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
     ASSERT_TRUE(fc::has(36));
     ASSERT_EQ(fc::count(fc::pirateKey), 0);
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
-    ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
     auto key = tapes.totalItemCount(fc::pirateKey);
     auto maps = tapes.map();
     test.startTaping();
     game.tick();
+    ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
+    EXPECT_THROW(fc::use(game, 451), Exception); // Without the leader's key no Space or click on the sub pen hatch leaves the outpost.
     ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 451, "d34.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out13.odm"));
     test.stopTaping();
     EXPECT_EQ(key, tape(0, 1));
-    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("d06.blv"), pMapTable->GetMapInfo("d34.blv"), pMapTable->GetMapInfo("out13.odm")));
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("out01.odm"), pMapTable->GetMapInfo("d06.blv"), pMapTable->GetMapInfo("d34.blv"),
+                         pMapTable->GetMapInfo("out13.odm")));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-regna-reached"));
 }
 

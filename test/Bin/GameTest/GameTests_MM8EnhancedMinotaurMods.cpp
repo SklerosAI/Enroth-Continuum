@@ -57,11 +57,13 @@ GAME_TEST(MM8ModCombination, EnhancedMinotaurWearsNativeGearAndEarnsTheLetterAwa
     // MOD-12: An enhanced Minotaur can wear an axe and plate, keep its native appearance and earn a quest award.
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8))
         GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
-    for (std::string_view flag : liveFlags)
-        if (flag != "ENROTH_MM8_ENHANCED_MINOTAUR") {
-            const char *value = std::getenv(flag.data());
-            ASSERT_FALSE(value && (flag == "ENROTH_MM8_MOD_DIR" || std::string_view(value) == "1")) << flag;
-        }
+    for (const char *flag : liveFlags) {
+        const std::string_view name(flag);
+        if (name == "ENROTH_MM8_ENHANCED_MINOTAUR")
+            continue;
+        const char *value = std::getenv(flag);
+        ASSERT_FALSE(value && (name == "ENROTH_MM8_MOD_DIR" || std::string_view(value) == "1")) << name;
+    }
     ASSERT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
     ASSERT_FALSE(mm8::mods::armorOverridesEnabled(GameTitle::MM8));
 

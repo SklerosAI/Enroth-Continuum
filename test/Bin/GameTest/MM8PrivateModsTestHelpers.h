@@ -55,7 +55,7 @@ class Files {
         const auto path = _root / relative;
         std::filesystem::create_directories(path.parent_path());
         const auto encoded = png::encode(RgbaImage::solid(color, 32, 32)); // Synthetic solid art only, never original assets.
-        std::ofstream(path, std::ios::binary).write(encoded.str().data(), encoded.size());
+        std::ofstream(path, std::ios::binary) << encoded.str();
     }
     void install(const Party &party) {
         // Publish the synthetic package before enabling it. Creation frames may have cached its empty directory.

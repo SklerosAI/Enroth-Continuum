@@ -74,6 +74,11 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_tables_mm8_items)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_tables_mm8_items)
 
+    add_library(test_engine_tables_mm8_parser_safety OBJECT Tests/MM8CodexParserSafety_ut.cpp)
+    target_link_libraries(test_engine_tables_mm8_parser_safety PUBLIC testing_unit engine_tables)
+    target_check_style(test_engine_tables_mm8_parser_safety)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_tables_mm8_parser_safety)
+
     add_library(test_engine_tables_mm8_map_types OBJECT Tests/MM8MapTypes_ut.cpp)
     target_link_libraries(test_engine_tables_mm8_map_types PUBLIC testing_unit engine_tables)
     target_check_style(test_engine_tables_mm8_map_types)

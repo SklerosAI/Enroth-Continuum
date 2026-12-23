@@ -213,6 +213,9 @@ class GameConfig : public Config {
             "MM7 and MM8 only. Scenery cannot mask a face from Space or take a viewport click. Decorations with an event "
             "or an intrinsic interaction can still be used."};
 
+        Bool FixStationaryLightSpam = {this, "fix_stationary_light_spam", true,
+            "Skip warnings for each stationary light beyond the 400-light limit. Disable to log every rejected light."};
+
         Int MouseInfoDepthIndoor = {this, "mouse_info_depth_indoor", 16192, &ValidateInteractionDepth,
             "Maximum range at which right clicking on a monster produces a popup indoors. "
             "Status bar tips on mouse over use the same depth."};

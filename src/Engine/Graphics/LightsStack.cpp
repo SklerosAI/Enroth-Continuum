@@ -1,3 +1,4 @@
+#include "Engine/Engine.h"
 #include "Library/Logger/Logger.h"
 
 #include "Engine/Graphics/LightsStack.h"
@@ -29,8 +30,9 @@ bool LightsStack_MobileLight_::AddLight(const Vec3f &pos, int uSectorID, int uRa
 }
 
 bool LightsStack_StationaryLight_::AddLight(const Vec3f &pos, int16_t radius, Color color, char uLightType) {
-    if (uNumLightsActive >= 400) {
-        MM_WARNING("Too many stationary lights!");
+    if (uNumLightsActive >= pLights.size()) {
+        if (!engine->config->gameplay.FixStationaryLightSpam.value())
+            MM_WARNING("Too many stationary lights!");
         return false;
     }
 

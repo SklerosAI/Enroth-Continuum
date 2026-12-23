@@ -263,13 +263,13 @@ Ours says where our engine stands today and what MM8 needs:
 | O23 | Credits scrolled too fast | interface | shared | Default-on `gameplay.fix_credits_scroll_rate` scrolls MM7 and MM8 credits at 15 pixels per second. Turning it off restores a quarter pixel per rendered frame. |
 | O24 | Party creation animation ran too fast | interface | replacement | MM8 draws a static creation room, portrait and selection ring. The name caret uses elapsed milliseconds. |
 | O25 | Uncompressed sounds didn't load | data | replacement | actual stored/compressed MM8 localized-provider byte reads and malformed/source-switch controls |
-| O26 | "Invalid ID reached!" log spam | interface | n/a | |
-| O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |
-| O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
+| O26 | "Invalid ID reached!" log spam | interface | replacement | Space dispatches only a selected object. The MM8 input regression covers empty Space and a valid chest. |
+| O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | shared | Default-on `fix_stationary_light_spam` keeps the 400-light limit and suppresses warnings for overflow in all three titles. |
+| O28 | A couple of index-out-of-bounds errors | crash | partial | See the known table, texture and facet hook dispositions below. |
 | O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
 | O30 | Autosave was written after the transport fare was paid | engine | mm8 | `fix_travel_autosave`, the out01 boat autosave keeps the 200 gold held before the fare, the fare leaves with the departure, native-off control |
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Engine.cpp` |
-| O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
+| O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | replacement | Each dialog requires a fresh press. The MM8 input regressions hold the spellbook confirmation through opening and release it over a live control. |
 | O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
 | O35 | Town Portal autosaved after setting recovery | engine | bounded accepted | Independent portal snapshot policy and dialog cross-product/fresh files pass. |
@@ -311,6 +311,13 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H12 | Monsters attacked corpses | engine | bounded accepted | Actor-target real-time decision pause passes. Party cadence stays separate. |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
+
+O28's known table sites include H13. History rejects out-of-range row IDs before indexing. Spell and random-item
+parsers borrow bounded views during initialization and retain owned results. The GrayFace texture hooks wrap signed
+coordinates before the original texture lookup. World texture sampling uses OpenGL repeat, while billboard pixel picks
+check both dimension bounds before indexing. The original facet hooks wrap the closing edge in fixed native arrays.
+The pick ray uses the reconstructed vertex list with explicit last-to-first traversal, and MM8 indoor map admission
+validates the consumed vertex links. The broad readme entry does not identify any further sites.
 
 ### Accepted MM8 correction boundaries
 

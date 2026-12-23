@@ -77,7 +77,7 @@
       <div class="cards">
         <article class="card"><span class="roman">VI</span><small>New Sorpigal awaits</small><h3>Mandate of Heaven</h3><div class="meta">Data <strong id="mm6-data">Checking…</strong><br>Engine <strong id="mm6-engine">Checking…</strong></div><div class="actions"><button class="play" id="play-mm6" disabled>Play MM6</button><p class="minor" id="mm6-note">Checking for the MM6 helper…</p></div></article>
         <article class="card primary"><span class="roman">VII</span><small>The first open gate</small><h3>For Blood and Honor</h3><div class="meta">Data <strong id="mm7-data">Checking…</strong><br>Latest save <strong id="latest-save">Checking…</strong></div><div class="actions"><button class="play" id="play-mm7">Play MM7</button><button id="play-openenroth" disabled>Play upstream OpenEnroth</button><p class="minor" id="openenroth-note">Checking for the upstream OpenEnroth helper…</p></div></article>
-        <article class="card"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile. Opening-area playtest; the full campaign remains under validation.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
+        <article class="card"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
       </div>
       <div class="panel"><h3>Gameplay diagnostics</h3><p>Keep a private rolling record for MM6, MM7 and MM8. Game inputs, actions, engine-state summaries, output events, logs and process health help investigate problems. Video recording is off.</p>
         <div class="row"><div><strong>Record diagnostics</strong><p>Records the bundled engines from startup. No screen or microphone access is needed.</p></div><button class="secondary" id="record-diagnostics-toggle">Turn on</button></div>
@@ -85,7 +85,7 @@
         <div class="row"><div><strong>Save recordings to</strong><p class="record-path" id="record-path">This Mac</p><p>Each game uses a separate folder and each launch a new session.</p></div><div><button class="secondary" id="record-folder">Choose folder…</button> <button class="secondary" id="open-record-folder">Open folder</button></div></div>
         <p class="minor" id="record-status">Recording is off.</p>
       </div>
-      <div class="footnote">MM6 and MM7 run through separate bundled, OpenEnroth-derived helpers. MM8 offers an opening-area playtest with its own persistent profile.</div>
+      <div class="footnote">Each campaign runs through its own bundled, OpenEnroth-derived helper.</div>
     </div>
     <div id="atelier" class="view"><div class="pagehero"><span class="eyebrow">The Atelier</span><h1>Make it yours.</h1><p>A private workshop for portraits, equipment, artifacts and vendor stock. Changes stay on this Mac and leave the original game archives untouched.</p></div>
       <div class="panel"><h3>Character creation budget</h3>
@@ -272,11 +272,11 @@
     mm6.textContent=state.running&&state.runningBuild==='mm6'?'MM6 is running':state.data.mm6?'Play MM6':'Choose MM6 data';
     safeText('mm6-engine',state.mm6Available?'Playtest helper':'In progress');
     safeText('mm6-note',state.mm6Available?'Uses its own MM6 profile and your local MM6 data.':'Unavailable: this Atlas build has no MM6 helper.');
-    const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 playtest is running':state.runningBuild==='mm6'?'MM6 is running':'OpenEnroth is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
+    const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 is running':state.runningBuild==='mm6'?'MM6 is running':'OpenEnroth is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
     const mm8=document.getElementById('play-mm8');mm8.disabled=busy||!state.mm8Available||!state.data.mm8;
-    mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 playtest is running':'Play MM8';
-    safeText('mm8-engine',state.mm8Available?'Opening-area playtest':'In progress');
-    safeText('mm8-note',state.mm8Available?'Saves use a separate MM8 profile. Opening-area playtest; the full campaign remains under validation.':'Unavailable: this Atlas build has no MM8 helper.');
+    mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 is running':'Play MM8';
+    safeText('mm8-engine',state.mm8Available?'Full campaign':'In progress');
+    safeText('mm8-note',state.mm8Available?'Saves use a separate MM8 profile.':'Unavailable: this Atlas build has no MM8 helper.');
     const upstream=document.getElementById('play-openenroth');upstream.disabled=busy||!state.upstreamAvailable||!state.data.mm7;
     upstream.textContent=state.running&&state.runningBuild==='openenroth'?'OpenEnroth is running':'Play upstream OpenEnroth';
     safeText('openenroth-note',state.upstreamAvailable?'The external upstream engine uses its own profile and MM7 data. Rolling diagnostics use the bundled MM6, MM7 and MM8 helpers.':'Unavailable: install OpenEnroth.app in Applications.');

@@ -19,7 +19,7 @@ enum GameBuild: String {
     var displayName: String {
         switch self {
         case .mm6: return "MM6"
-        case .mm8: return "MM8 playtest"
+        case .mm8: return "MM8"
         case .fork: return "MM7"
         case .upstream: return "upstream OpenEnroth"
         }

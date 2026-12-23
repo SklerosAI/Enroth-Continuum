@@ -207,8 +207,10 @@ for build in [GameBuild.mm8, .mm6, .fork, .upstream] {
 // MM8 uses its own persistent profile and ordinary menu, with title-isolated recording.
 precondition(GameBuild.mm8.rawValue == "mm8")
 precondition(GameBuild.mm8.helperName == "MM8")
-precondition(GameBuild.mm8.displayName.lowercased().contains("mm8"))
-precondition(GameBuild.mm8.displayName.lowercased().contains("playtest"))
+func testMM8CampaignDisplayName() {
+    precondition(GameBuild.mm8.displayName == "MM8")
+}
+testMM8CampaignDisplayName()
 precondition(GameBuild.mm8.dataTitle == "mm8")
 precondition(GameBuild.mm8.supportsRecording)
 precondition(GameBuild.mm6.supportsRecording)
@@ -267,7 +269,7 @@ for enabled in [false, true] {
     precondition(clean["ENROTH_MM8_CHEST_REROLL"] == (enabled ? "1" : "0"))
     precondition(clean["ENROTH_MM8_MONSTER_LOOT_REROLL"] == (enabled ? "1" : "0"))
 }
-print("MM8 playtest helper, persistent profile arguments, recording and environment isolation checks passed")
+print("MM8 campaign helper, persistent profile arguments, recording and environment isolation checks passed")
 
 for build in [GameBuild.mm6, .fork, .upstream] {
     let sibling = build.environment(base: mm8ForeignFlags, modRoot: nil, vendorRefresh: false,

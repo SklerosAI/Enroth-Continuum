@@ -37,11 +37,10 @@ data path and user path. It does not package original Might & Magic data.
   candidate: use it to exercise MM6 and report problems; it is not a claim that
   every campaign path has received a visible owner playthrough.
 - **Play MM8** launches the bundled, title-locked MM8 helper when its own data folder is ready.
-  Atlas creates `Profiles/MM8-Atlas` and passes it explicitly with `--user-path`; the helper initializes
+  Atlas creates `Profiles/MM8-Atlas` and passes it explicitly with `--user-path`. The helper initializes
   its native title marker and keeps configuration, logs and `.mm8` saves there. It opens the normal menu:
   start New Game or continue your own saved game. Atlas supplies no starting save or custom quest route.
-  This opening-area playtest does not claim complete campaign coverage. MM7 recording and private-mod
-  settings do not apply, and the Vault continues to list MM7 saves only.
+  Atlas labels the MM8 helper “Full campaign”. The Vault lists MM7 saves only.
 - The Vault lists MM7 saves and creates local backup copies.
 - The Atelier provides private portrait moods for four party positions,
   one MM7 armor template AC override, an optional fresh-vendor-stock-on-entry

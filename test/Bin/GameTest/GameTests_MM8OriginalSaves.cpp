@@ -14,6 +14,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionRestore.h"
@@ -386,20 +387,46 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     }
     EXPECT_TRUE(ufs->read(staged).str() == original.str()) << "The staged original slot changed during import or round-trip";
     EXPECT_TRUE(Blob::fromFile(source.string()).str() == original.str()) << "The private original slot changed during import or round-trip";
+    test.stopTaping();
+
+    if (title == GameTitle::MM8) {
+        const auto partyCalendar = readMM8PartyGlobals(MM8PartyRecord(originalPacket.read("party.bin"))).playingTimeTicks;
+        MM8SessionHeader header;
+        deserialize(originalPacket.read("header.bin"), &header);
+        header.setPlayingTimeTicks(partyCalendar + Duration::fromDays(1).ticks());
+        Blob changedHeader;
+        serialize(header, &changedHeader);
+        originalPacket.replace("header.bin", std::move(changedHeader));
+        Blob stalePreview;
+        serialize(originalPacket, &stalePreview);
+        ufs->write("saves/calendar.dod", stalePreview);
+
+        auto preview = tapes.allGUIWindowsText();
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(loadOriginalSaveThroughMenu(game, "calendar.dod", title));
+        test.stopTaping();
+        EXPECT_EQ(loadedSlot.back(), "calendar.dod");
+        ASSERT_EQ(checkpoints.size(), 3u);
+        EXPECT_EQ(checkpoints.back().calendar, partyCalendar);
+        const CivilTime date = Time::fromTicks(partyCalendar).toCivilTime();
+        EXPECT_CONTAINS(preview.flatten(), fmt::format("{} {}:{:02} {}\n{} {} {}", localization->dayName(date.dayOfWeek - 1),
+            date.hourAmPm, date.minute, localization->amPm(date.isPm), date.day, localization->monthName(date.month - 1), date.year));
+    }
 }
 
 GAME_TEST(MM8OriginalSaves, DISABLED_Autosave) {
-    // An original autosave restores its own world and party through the Load menu.
+    // A stale autosave preview date could block the party's saved calendar and world from loading.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "autosave.dod");
 }
 
 GAME_TEST(MM8OriginalSaves, DISABLED_FirstManualSave) {
-    // An original manual slot can be continued in a separate Enroth Continuum slot.
+    // A stale manual preview date could block the player from loading and continuing in a separate slot.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "save000.dod");
 }
 
 GAME_TEST(MM8OriginalSaves, DISABLED_SecondManualSave) {
-    // A second original manual slot restores its own occupied party order and balances.
+    // A stale manual preview date could block a second native party roster and balances from loading.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "save002.dod");
 }
 

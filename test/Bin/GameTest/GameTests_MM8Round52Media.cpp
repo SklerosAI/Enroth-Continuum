@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -26,6 +27,7 @@
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/Spells.h"
@@ -37,6 +39,7 @@
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/UIHouses.h"
 
+#include "Library/Random/RandomEngine.h"
 #include "Library/Vid/VidReader.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -45,6 +48,8 @@
 #include "Media/MediaPlayer.h"
 #include "Media/Movie.h"
 
+#include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
 
@@ -345,25 +350,42 @@ GAME_TEST(MM8Round52Media, DefeatShowsItsMovieAndTheRevivedPartyPlaysOn) {
 }
 
 GAME_TEST(MM8Round52Media, OnlyAboutOneHitInNineIsVoiced) {
-    // MM8 characters groaned at every hit they took. MM8-Rel.exe voices about one damaging hit in nine.
+    // MM8 characters groaned even when the damage voice roll was just above the native threshold.
+    class DamageVoiceRolls : public RandomEngine {
+     public:
+        virtual float randomFloat() override { return 0; }
+        virtual int random(int bound) override { return peek(bound); }
+        virtual int peek(int bound) const override { return bound == 100 ? percentile : 0; }
+        virtual void seed(int) override {}
+
+        int percentile = 0;
+    } rolls;
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    engine->config->debug.NoDamage.setValue(true); // Hits still land and react, the hero just doesn't fall.
-    spawnStriker(game, 10, SPECIAL_ATTACK_NONE);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    engine->config->debug.NoDamage.setValue(true);
+    const SoundId firstGroan = static_cast<SoundId>(4998 + 2 * (15 + 50 * pParty->pCharacters[0].uVoiceID));
+    const auto isGroan = [firstGroan](SoundId sound) {
+        return sound == firstGroan || std::to_underlying(sound) == std::to_underlying(firstGroan) + 1;
+    };
     auto speeches = tapes.speeches();
     auto sounds = tapes.sounds();
     const auto hits = [&] { return std::ranges::count(speeches.flatten(), SPEECH_DAMAGED); };
     test.startTaping();
-    for (int frame = 0; frame < 4000 && hits() < 80; ++frame)
-        game.tick(); // The attacker strikes again and again.
+    game.tick();
+    spawnStriker(game, 10, SPECIAL_ATTACK_NONE);
+    const ScopedRollback<RandomEngine *> voiceRolls(&vrng, &rolls);
+    for (const auto [hit, percentile] : {std::pair{1, 10}, std::pair{2, 11}}) {
+        SCOPED_TRACE(percentile);
+        rolls.percentile = percentile;
+        pAudioPlayer->stopVoiceSounds(); // The mixer advances on wall time, independently of the combat frames.
+        for (int frame = 0; frame < 4000 && hits() < hit; ++frame)
+            game.tick();
+        ASSERT_EQ(hits(), hit);
+        EXPECT_EQ(sounds.flatten().filter(isGroan), tape(firstGroan));
+    }
     test.stopTaping();
-    ASSERT_GE(hits(), 80);
-    const auto played = sounds.flatten();
-    const auto groans = std::ranges::count_if(played, [](SoundId sound) {
-        return std::to_underlying(sound) >= 4998 && std::to_underlying(sound) < 4998 + 100 * 30; // Character speech.
-    });
-    EXPECT_GT(groans, 0);
-    EXPECT_LT(groans * 4, hits()); // About one hit in nine, far below a quarter.
 }
 
 GAME_TEST(MM8Round52Media, CurseSoundsWithMM8sOwnSample) {

@@ -29,11 +29,12 @@ struct ChestApproach {
     int chestId;
     Vec3f forward;
     Vec3f sideways;
-    float treeCanopyOffset;
+    float treeDistanceFraction;
+    Vec3f treeOffset;
 };
 
-static constexpr ChestApproach kBracadaApproach = {kBracadaChestFace, 4, Vec3f(0, 1, 0), Vec3f(1, 0, 0), 72};
-static constexpr ChestApproach kDaggerWoundApproach = {kDaggerWoundChestFace, 0, Vec3f(-1, 0, 0), Vec3f(0, 1, 0), 512};
+static constexpr ChestApproach kBracadaApproach = {kBracadaChestFace, 4, Vec3f(0, 1, 0), Vec3f(1, 0, 0), 0.5f, Vec3f(0, 0, -72)};
+static constexpr ChestApproach kDaggerWoundApproach = {kDaggerWoundChestFace, 0, Vec3f(-1, 0, 0), Vec3f(0, 1, 0), 0.25f, Vec3f(0, -60, -656)};
 
 static void startAtBracadaChest(EngineController &game) {
     engine->config->debug.NoActors.setValue(true);
@@ -121,7 +122,9 @@ static void useChestThroughScenery(EngineController &game, TestController &test,
     tree.uDecorationDescID = pDecorationTable->decorationId("tree01");
     ASSERT_NE(tree.uDecorationDescID, DECORATION_NULL);
     ASSERT_FALSE(tree.IsInteractive());
-    tree.vPosition = (cameraPosition() + center) * 0.5f - Vec3f(0, 0, approach.treeCanopyOffset);
+    // The canopy covers the other usable facets of the same chest as well as the one under the cursor.
+    const Vec3f camera = cameraPosition();
+    tree.vPosition = camera + (center - camera) * approach.treeDistanceFraction + approach.treeOffset;
     tree.uCog = 1;
     const Pid treePid = Pid::decoration(pLevelDecorations.size());
     pLevelDecorations.push_back(tree);

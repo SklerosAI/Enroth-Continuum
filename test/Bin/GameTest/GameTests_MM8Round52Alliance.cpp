@@ -132,6 +132,7 @@ GAME_TEST(MM8Alliances, NecromancersGuildRefusesTheBrazierFromAnAllyOfTheSun) {
     clickEvent(game, leaderDoor);
     ASSERT_NO_FATAL_FAILURE(askOskar(game));
     ASSERT_NO_FATAL_FAILURE(askOskar(game));
+    pParty->_questBits.reset(static_cast<QuestBit>(27)); // Fixture: isolate the Sun alliance from the separate Transformer refusal.
     ASSERT_NO_FATAL_FAILURE(leave(game, "out07.odm"));
     ASSERT_NO_FATAL_FAILURE(enterGuild(game));
     ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, brazier)); // Fixture: the brazier the party took from the Temple of the Sun.

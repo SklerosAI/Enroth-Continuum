@@ -73,6 +73,8 @@ UNIT_TEST(MM8PrivateMods, PortraitMoodFallbackIdentityFaceAndBothEpochs) {
     EXPECT_EQ(get("test:first", 0, PORTRAIT_NORMAL, CONDITION_ERADICATED), nullptr);
     EXPECT_EQ(get("test:second", 0, PORTRAIT_NORMAL, CONDITION_GOOD)->rgba()[0][0], other);
     EXPECT_EQ(get("test:first", 1, PORTRAIT_NORMAL, CONDITION_GOOD), nullptr);
+    EXPECT_EQ(get("test:first", 30, PORTRAIT_NORMAL, CONDITION_GOOD), nullptr); // Used to throw past MM8's 30 faces.
+    EXPECT_EQ(get("no-colon", 0, PORTRAIT_NORMAL, CONDITION_GOOD), nullptr);
     files.png("test:first", 0, "normal", replacement);
     EXPECT_EQ(get("test:first", 0, PORTRAIT_NORMAL, CONDITION_GOOD)->rgba()[0][0], normal); // Frozen within this epoch.
     EXPECT_EQ(get("test:first", 0, PORTRAIT_NORMAL, CONDITION_GOOD, 1, 2)->rgba()[0][0], replacement);

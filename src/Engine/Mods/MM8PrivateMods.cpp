@@ -144,7 +144,12 @@ GraphicsImage *PrivatePortraits::get(GameTitle title, bool enabled, PathView dir
     }
     if (!enabled || directory.isEmpty())
         return nullptr;
-    const std::string relative = privatePortraitDirectory(instanceId, nativeFace);
+    std::string relative;
+    try {
+        relative = privatePortraitDirectory(instanceId, nativeFace);
+    } catch (const std::exception &) {
+        return nullptr; // A face or identity outside the pack's layout keeps its native portrait.
+    }
     const auto key = std::pair(std::string(instanceId), nativeFace);
     auto found = _state->owners.find(key);
     if (found == _state->owners.end()) {

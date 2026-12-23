@@ -11,6 +11,10 @@
 
 namespace mm8 {
 
+inline constexpr SoundId kMusicVolumePreviewSound = static_cast<SoundId>(150); // MM8-Rel.exe 0x430211.
+inline constexpr SoundId kEffectsVolumePreviewSound = static_cast<SoundId>(151); // MM8-Rel.exe 0x4302D9.
+inline constexpr SoundId kVoiceVolumePreviewSound = static_cast<SoundId>(5782); // MM8-Rel.exe 0x4303EB.
+
 /**
  * MM8's dsounds.bin renumbers MM7's 120-515 block. Ids are matched by sample name against the MM8 table.
  *

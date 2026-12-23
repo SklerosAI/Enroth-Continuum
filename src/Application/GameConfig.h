@@ -867,6 +867,9 @@ class GameConfig : public Config {
         Bool FixMM8BreakAndStealSound = {this, "fix_mm8_break_and_steal_sound", true,
             "MM8 only. A monster that breaks or steals a party item plays star2. Turning this off restores the metal clash."};
 
+        Bool FixMM8VolumePreviewSounds = {this, "fix_mm8_volume_preview_sounds", true,
+            "MM8 only. Play the original MM8 preview cues when changing the Controls volume sliders."};
+
         Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
             "Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
 

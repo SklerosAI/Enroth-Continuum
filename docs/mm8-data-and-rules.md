@@ -1580,6 +1580,9 @@ MM8 clubs request the mace swing sound under default-on `gameplay.fix_mm8_club_s
 silent club branch. This changes the request, not an assertion about audible playback or the club's recovery.
 
 Default-on `gameplay.fix_mm8_break_and_steal_sound` plays star2 (155) when a monster breaks or steals a party item.
+
+Default-on `gameplay.fix_mm8_volume_preview_sounds` uses MM8's Controls preview cues for music (150), effects (151)
+and voice (5782). The music and voice sliders skip their preview at zero volume.
 MM8-Rel.exe dispatches the break kinds to `0x48F072` and Steal to `0x48F08F`. Both successful branches reach the
 sound operand at `0x48F0E8`. Turning the flag off restores the metal clash (47).
 

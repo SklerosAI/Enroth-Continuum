@@ -11,6 +11,7 @@
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
+#include "Engine/MM8/MM8Sounds.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
@@ -350,19 +351,22 @@ void Menu::EventLoop() {
                 continue;
 
             case UIMSG_ChangeMusicVolume: {
+                const bool nativePreview = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8VolumePreviewSounds.value();
                 int new_level = clickVolumeSlider(engine->config->settings.MusicLevel.value(), param, volumeSliderLayout(216, mm6ControlsMusicY));
                 engine->config->settings.MusicLevel.setValue(new_level);
                 pAudioPlayer->SetMusicVolume(engine->config->settings.MusicLevel.value());
-                pAudioPlayer->playSound(SOUND_hurp, SOUND_MODE_MUSIC);
+                if (!nativePreview || new_level > 0)
+                    pAudioPlayer->playSound(nativePreview ? mm8::kMusicVolumePreviewSound : SOUND_hurp, SOUND_MODE_MUSIC);
                 continue;
             }
 
             case UIMSG_ChangeSoundVolume: {
+                const bool nativePreview = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8VolumePreviewSounds.value();
                 int new_level = clickVolumeSlider(engine->config->settings.SoundLevel.value(), param, volumeSliderLayout(162, mm6ControlsSoundY));
                 engine->config->settings.SoundLevel.setValue(new_level);
 
                 pAudioPlayer->SetMasterVolume(engine->config->settings.SoundLevel.value());
-                pAudioPlayer->playExclusiveSound(SOUND_church);
+                pAudioPlayer->playExclusiveSound(nativePreview ? mm8::kEffectsVolumePreviewSound : SOUND_church);
                 continue;
             }
             case UIMSG_ToggleFlipOnExit:
@@ -382,7 +386,12 @@ void Menu::EventLoop() {
                 engine->config->settings.VoiceLevel.setValue(new_level);
                 pAudioPlayer->SetVoiceVolume(engine->config->settings.VoiceLevel.value());
                 if (engine->config->settings.VoiceLevel.value() > 0) {
-                    pAudioPlayer->playSound(engine->gameTitle() == GameTitle::MM6 ? static_cast<SoundId>(5044) : SOUND_hf445a, SOUND_MODE_SPEECH); // MM6.exe 0x42E90C, MaleA22a.
+                    SoundId previewSound = SOUND_hf445a;
+                    if (engine->gameTitle() == GameTitle::MM6)
+                        previewSound = static_cast<SoundId>(5044); // MM6.exe 0x42E90C, MaleA22a.
+                    else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8VolumePreviewSounds.value())
+                        previewSound = mm8::kVoiceVolumePreviewSound;
+                    pAudioPlayer->playSound(previewSound, SOUND_MODE_SPEECH);
                 }
                 continue;
             }

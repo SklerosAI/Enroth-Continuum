@@ -17,7 +17,7 @@
 namespace mm6 {
 
 inline constexpr float MM6_OUTDOOR_BORDER_EDGE = 22528.0f;
-inline constexpr float MM6_TERRAIN_TILE_SIZE = 512.0f; // The edge lies on a tile boundary, 44 tiles from the middle.
+inline constexpr int MM6_TERRAIN_TILE_SIZE = 512; // The edge lies on a tile boundary, 44 tiles from the middle.
 
 /**
  * Neighbouring outdoor map that walking off the edge of an MM6 outdoor map leads to, and where the party arrives.
@@ -149,7 +149,7 @@ struct BorderTravelAssessment {
             return -edge + distance;
         return coordinate;
     };
-    for (float distance = MM6_TERRAIN_TILE_SIZE / 2; distance < 2 * edge; distance += MM6_TERRAIN_TILE_SIZE) {
+    for (int distance = MM6_TERRAIN_TILE_SIZE / 2; distance < 2 * edge; distance += MM6_TERRAIN_TILE_SIZE) {
         const Vec2f candidate(inward(partyX, distance), inward(partyY, distance));
         if (standable(candidate))
             return candidate;

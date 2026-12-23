@@ -485,7 +485,10 @@ GAME_TEST(MM8RegisteredClassRules, EquipmentAndPrimaryAttacksSeparateClassRulesF
                 hero.uCurrentFace = face;
                 for (int id : mm8::kClassRestrictedArtifacts) {
                     const auto item = static_cast<ItemId>(id);
-                    EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(item), mm8::canWear(face, hero.classType, pItemTable->items[item].type, id));
+                    const ItemData &definition = pItemTable->items[item];
+                    const bool trollPlate = engine->config->gameplay.FixMM8TrollPlateArmor.value() &&
+                        mm8::isPlateArmorOnTrollBody(face, definition.type, definition.skill);
+                    EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(item), !trollPlate && mm8::canWear(face, hero.classType, definition.type, id));
                 }
             }
         }

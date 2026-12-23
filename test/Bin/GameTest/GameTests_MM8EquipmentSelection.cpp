@@ -16,6 +16,7 @@
 #include "MM8ProfileTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8ArtifactAttributeTestReference.h"
+#include "Application/GameConfig.h"
 #include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -203,6 +204,13 @@ bool appearanceAllows(int face, ItemType type) {
     if (face == 24 || face == 25)
         return type > ITEM_TYPE_BOOTS && type != ITEM_TYPE_WAND;
     return true;
+}
+
+bool bodyAllows(int face, ItemId id) {
+    const ItemData &item = pItemTable->items[id];
+    if (engine->config->gameplay.FixMM8TrollPlateArmor.value() && mm8::isPlateArmorOnTrollBody(face, item.type, item.skill))
+        return false;
+    return appearanceAllows(face, item.type);
 }
 
 size_t nativeSubject(int face) {
@@ -542,7 +550,8 @@ GAME_TEST(MM8EquipmentSelection, ActualNativeHitsWithZeroEnduranceRecoveryKeepSe
 
 
 GAME_TEST(MM8EquipmentSelection, EveryNativeBodyGateKeepsActualCursorAndRetainedOwnership) {
-    // Native Minotaur and Dragon restrictions follow appearance independently of learned skills and class.
+    // Native Minotaur and Dragon restrictions, and the Troll plate refusal, follow appearance independently of learned
+    // skills and class.
     namespace fe = family_equipment;
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ::testing::Test::RecordProperty("initialized_games", 1);
@@ -562,7 +571,7 @@ GAME_TEST(MM8EquipmentSelection, EveryNativeBodyGateKeepsActualCursorAndRetained
             }
             for (size_t artifact = 0; artifact < fe::artifacts.size(); ++artifact) {
                 const ItemId id = static_cast<ItemId>(fe::artifacts[artifact]);
-                const bool allow = (fe::classMasks[artifact] & (1u << cls)) && fe::appearanceAllows(face, pItemTable->items[id].type);
+                const bool allow = (fe::classMasks[artifact] & (1u << cls)) && fe::bodyAllows(face, id);
                 EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(id), allow);
                 ++queries;
             }

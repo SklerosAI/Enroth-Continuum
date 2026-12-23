@@ -273,10 +273,11 @@ UNIT_TEST(MM8MonsterPalettes, RepointsTheFramesOfTheOriginalTable) {
         changed++;
     }
     EXPECT_EQ(changed, 1230);
-    for (size_t i = 0; i < static_cast<size_t>(8 + frameCount * 60); i++)
+    const size_t framesEnd = 8 + static_cast<size_t>(frameCount) * 60;
+    for (size_t i = 0; i < framesEnd; i++)
         if (i < 8 || ((i - 8) % 60 != 50 && (i - 8) % 60 != 51))
             ASSERT_EQ((*fixed)[i], original[i]) << "at " << i;
-    EXPECT_EQ(fixed->substr(8 + frameCount * 60), original.substr(8 + frameCount * 60));
+    EXPECT_EQ(fixed->substr(framesEnd), original.substr(framesEnd));
     EXPECT_FALSE(mm8::repointMonsterFrames(GameTitle::MM8, "dsft.bin", *fixed, palettes));
 
     std::unordered_map<int, Palette> withoutWererats = palettes;

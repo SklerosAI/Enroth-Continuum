@@ -360,7 +360,7 @@ TEST(MM6HouseServiceData, DecodesAllReferencedRoomMovieFirstFramesWithoutAudioOr
         } else if (const auto frame = mm6::probeRoomMovieFirstFrame(movie)) {
             if (frame->size.w > 0 && frame->size.h > 0 && frame->size.w <= 1024 &&
                 frame->size.h <= 1024 &&
-                frame->decodedBytes >= static_cast<size_t>(frame->size.w * frame->size.h * 4)) {
+                frame->decodedBytes >= static_cast<size_t>(frame->size.w) * frame->size.h * 4) {
                 ++decoded;
             } else {
                 failures.emplace_back(name, "decoded_frame_invalid");

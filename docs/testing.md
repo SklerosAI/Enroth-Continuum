@@ -1476,9 +1476,9 @@ The harness helpers (`driveMovementInput`, `fightActorWithAttackInput`) are in
 | `ENROTH_MM8_NATIVE_SAVE_DIR` | `MM8OriginalSaves` | Absolute read-only fixture folder. Run each exact case separately with `--headless` and `--gtest_also_run_disabled_tests`. |
 | `ENROTH_MM7_NATIVE_SAVE_DIR` | `MM7OriginalSaves.ManualSaveControl` | Absolute read-only fixture folder. The control uses the ordinary RAM test profile. |
 
-`MM8SaveSchema.OldNeutralMigratesAndFutureRngRefusesBackup` uses an automatic disposable profile without
-original fixtures. Run that exact headless filter to exercise old-neutral migration and the Load menu refusal
-of a save with a newer required RNG owner and a readable older backup.
+`MM8SaveSchema.DISABLED_OldNeutralMigratesAndFutureRngRefusesBackup` uses an automatic disposable profile without
+original fixtures. Run that exact filter alone with `--headless` and `--gtest_also_run_disabled_tests` to exercise
+old-neutral migration and the Load menu refusal of a save with a newer required RNG owner and a readable older backup.
 | `ENROTH_MM7_MOD_DIR`, `ENROTH_MM7_ALL_ARTIFACTS_STORAGE`, `ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY` | Engine, MM7 mod tests | See [Mods and Atlas](mods-and-atlas.md). |
 | `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` | Engine, MM6 vendor refresh tests | See [Mods and Atlas](mods-and-atlas.md). The tests set it themselves. |
 | `ENROTH_MM6_MINOTAUR_CLERIC`, `ENROTH_MM6_MINOTAUR_ICONS` | MM6 Minotaur Cleric tests | To run the complete suite, set the class flag to `1` and the art path to the original MM8 `icons.lod` in the selection's `env` object. |

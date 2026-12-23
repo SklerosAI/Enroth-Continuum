@@ -98,6 +98,87 @@ long-play acceptance retain their separate scope.
 For `ECv0.1.0` the install check verified Atlas rendering and exact bytes. Neither game was launched in that final
 check.
 
+## Local MM8 delivery gate
+
+Run this gate from the clean candidate checkout. Use a new external build and staging root and the same
+repository-owned dependency prefix for the helper and its test binaries. Keep the existing Atlas available as the
+MM6 and MM7 comparison until staging passes. Record both siblings' Atlas launch evidence before replacement.
+This gate also works for a personal candidate with no new tag.
+
+### Frozen build and staged identity
+
+Choose the Release arm64 local-only configuration in [Build and dev setup](build-and-dev-setup.md#atlas-assembly-and-title-preservation).
+Use `tools/build_mm7_macos_dependencies.py` in Release mode for the pinned media libraries. Record the actual tools,
+SDK, configuration arguments, dependency report and MM8 link command. Set `SOURCE_DATE_EPOCH` to the candidate commit
+time before configuring so the embedded build time can be reproduced. The helper and GameTest must come from this
+configuration. Use a fresh configure to establish version metadata.
+
+Use `EC_LOCAL_ONLY_CONFIGURE=ON`, `EC_MM7_MAC_ICONV_ADAPTER=ON`, `OE_USE_PREBUILT_DEPENDENCIES=OFF`,
+`EC_LOCAL_DEPS_PREFIX` pointing to the report's `prefix`, `CMAKE_OSX_ARCHITECTURES=arm64`,
+`CMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `OE_BUILD_TESTS=ON`. Resolve OpenGL to Apple's framework and PNG to the
+recipe's static archive. Check the final MM8 link command for the nine reported static archives. Keep the
+compiler, linker, SDK and configuration fixed for the repeat build. Compare pre-assembly helper files and record
+any file that differs. Signing changes the bundle, so keep the final signed identity separately.
+
+The following commands assume `build` and `dependencies` are the absolute build and dependency recipe roots,
+`stage` is a new external Atlas app path, `installed` is the current Atlas app path, `icon_source` is the
+owner's MM8-Rel.exe and `receipt` is an external JSON path outside both bundles.
+
+```sh
+(
+    set -e
+    helper_dir="$build/src/Bin/OpenEnroth"
+    {
+        printf 'commit: %s\n' "$(git rev-parse HEAD)"
+        printf 'tree: %s\n' "$(git rev-parse 'HEAD^{tree}')"
+        printf 'version: %s\n' "$(git describe --always --tags HEAD)"
+        printf 'architecture: arm64\n'
+        printf 'cmake-cache-sha256: %s\n' "$(shasum -a 256 "$build/CMakeCache.txt" | cut -d ' ' -f 1)"
+        printf 'dependency-report-sha256: %s\n' "$(shasum -a 256 "$dependencies/build-report.json" | cut -d ' ' -f 1)"
+    } > "$helper_dir/BUILD-INFO.txt"
+    python3 launcher/assemble.py --reuse-from "$installed" --mm8-app "$helper_dir/MM8.app" \
+        --mm8-icon-source "$icon_source" --mm7-deps-build-root "$dependencies" --output "$stage"
+    python3 launcher/verify_mm8_delivery.py candidate "$stage" --siblings-from "$installed" \
+        --icon-source "$icon_source" --build "$build" --dependencies "$dependencies" > "$receipt"
+)
+```
+
+The receipt checks strict signatures, plist version and identity, thin arm64 and Apple system linkage, upstream and
+dependency notices, the original dragon icon and its provenance. It compares the carried MM6 and MM7 helpers and
+their records with the prior Atlas. It captures a digest of the complete signed stage. Keep the build record,
+receipt and private launch evidence together. Verify the embedded revision, startup, title refusal and saved-game
+continuation through the staged executable checks below.
+
+### Staged executable and native profile
+
+- Run the staged `Contents/Helpers/MM8.app/Contents/MacOS/MM8` with `--game mm6 --headless` and
+  `--game mm7 --headless` separately. Require nonzero exit and the exact MM8 title refusal in each case within
+  five seconds. Inspect the actual process result and its output.
+- Launch the staged helper with `--game mm8 --data-path "$mm8_data" --user-path "$scratch_profile"` and
+  `--log-level info`. Use owned MM8 data and a new owner-only scratch profile outside the data root. Check the
+  startup revision against `git log -1 --format=%h`, confirm the expected title and main menu, and quit normally.
+  Keep logs private.
+- Run the [native-profile GameTest chain](testing.md#game-tests) from the exact build with its
+  three separate admitted processes. In the staged production helper, create a party, complete the starting
+  greeting and manually save in a fresh scratch profile. Quit, relaunch with the same arguments, and load that
+  slot from the main menu. Compare location, party and inventory to the saved scene and compare the slot hash
+  across the load. This is continuation of a port-produced native-format save.
+
+### Installed Atlas
+
+After the staged gate passes and the owner authorizes replacement, follow the save protection and replacement
+policy. Before accepting, compare the installed artifact to the stage receipt.
+
+```sh
+python3 launcher/verify_mm8_delivery.py installed "$installed" "$receipt"
+```
+
+Use the installed Atlas Play buttons and an approved disposable account/profile setup or an owner-controlled
+session. For MM8 record the actual child PID, executable path under the installed Atlas, data argument, profile
+argument and main-menu result. For MM6 and MM7 confirm the same points against the previous Atlas baseline and
+quit each title normally. Check the actual game process if diagnostics interposes a supervisor. Keep owner data
+comparisons and process evidence in the private release ledger.
+
 ## Packaging follow-ups
 
 - **Post-install launch.** Neither `ECv0.1.0` nor `ECv0.1.1` launched a game from the installed app. The next

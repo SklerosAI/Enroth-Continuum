@@ -223,6 +223,41 @@ class NativeMM8Icon(unittest.TestCase):
 
 
 class AssemblerMM8Icon(unittest.TestCase):
+    def test_mm8_replacement_retains_sibling_signatures_and_icon_records(self):
+        with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", [str(LAUNCHER)] + sys.path):
+            import assemble
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "installed/Enroth Continuum.app"
+            helpers = {title: make_bundle(baseline / "Contents/Helpers", title) for title in ("MM6", "MM7")}
+            helpers["MM8"] = make_bundle(root / "build", "MM8")
+            records = baseline / "Contents/Resources/Helpers"
+            records.mkdir(parents=True)
+            record = records / "MM6-ICON-SOURCE.json"
+            record.write_text("{}\n")
+            signatures = []
+            sdk, swiftc = root / "sdk", root / "swiftc"
+            sdk.mkdir()
+            swiftc.touch()
+
+            def run(*args):
+                if args[0] == "/usr/bin/xcrun":
+                    return mock.Mock(stdout=str(sdk if args[-1] == "--show-sdk-path" else swiftc))
+                if args[0] == "ditto":
+                    shutil.copytree(args[1], args[2])
+                if args[:2] == ("codesign", "--force"):
+                    signatures.append(args[-1].name)
+                return mock.Mock(stdout="")
+
+            output = root / "staged/Enroth Continuum.app"
+            with mock.patch.object(assemble, "run", side_effect=run), mock.patch.object(assemble, "verify_helper"), \
+                    mock.patch.object(Path, "home", return_value=root), mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch.object(assemble, "default_icon_source") as mm6_icon_source:
+                assemble.assemble(output, helpers, reuse_from=baseline)
+            mm6_icon_source.assert_not_called()
+            self.assertEqual(signatures, ["MM8.app", "Enroth Continuum.app"])
+            self.assertEqual((output / record.relative_to(baseline)).read_bytes(), record.read_bytes())
+
     def test_staging_wires_only_mm8_icon_before_signing_and_writes_provenance(self):
         with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", [str(LAUNCHER)] + sys.path):
             import assemble

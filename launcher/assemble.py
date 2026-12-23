@@ -140,17 +140,22 @@ def verify_mm7_dependency_notices(build_root: Path) -> Path:
 def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path | None = None,
              build_infos: dict[str, Path] | None = None, reuse_from: Path | None = None,
              mm6_icon_source: Path | None = None, mm8_icon_source: Path | None = None) -> None:
-    if mm6_icon_source is not None and "MM6" not in helpers:
-        raise ValueError("--mm6-icon-source requires an MM6 helper")
-    if mm8_icon_source is not None and "MM8" not in helpers:
-        raise ValueError("--mm8-icon-source requires an MM8 helper")
+    inherited = {
+        title for title, path in helpers.items()
+        if reuse_from is not None and path.resolve() == (reuse_from / "Contents/Helpers" / f"{title}.app").resolve()
+    }
+    replacements = helpers.keys() - inherited
+    if mm6_icon_source is not None and "MM6" not in replacements:
+        raise ValueError("--mm6-icon-source requires a replacement MM6 helper")
+    if mm8_icon_source is not None and "MM8" not in replacements:
+        raise ValueError("--mm8-icon-source requires a replacement MM8 helper")
     native_mm6_icon = None
-    if "MM6" in helpers:
+    if "MM6" in replacements:
         icon_source = mm6_icon_source if mm6_icon_source is not None else default_icon_source()
         if icon_source is not None:
             native_mm6_icon = read_native_icon(icon_source.expanduser().resolve(strict=True))
     native_mm8_icon = None
-    if "MM8" in helpers:
+    if "MM8" in replacements:
         icon_source = mm8_icon_source if mm8_icon_source is not None else default_mm8_icon_source()
         if icon_source is not None:
             native_mm8_icon = read_mm8_native_icon(icon_source.expanduser().resolve(strict=True))
@@ -201,6 +206,11 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
             destination = contents / "Helpers" / f"{title}.app"
             run("ditto", source, destination)
             verify_helper(destination, title)
+            if title in inherited:
+                icon_record = reuse_from / "Contents/Resources/Helpers" / f"{title}-ICON-SOURCE.json"
+                if icon_record.is_file():
+                    shutil.copy2(icon_record, contents / "Resources/Helpers" / icon_record.name)
+                continue
             if title == "MM6" and native_mm6_icon is not None:
                 icon_bytes, icon_provenance = native_mm6_icon
                 install_staged_mm6_icon(destination, icon_bytes, icon_provenance)
@@ -214,7 +224,7 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
             run("codesign", "--force", "--sign", "-", destination)
             run("codesign", "--verify", "--strict", destination)
         run("codesign", "--force", "--sign", "-", app)
-        run("codesign", "--verify", "--strict", app)
+        run("codesign", "--verify", "--strict", "--deep", app)
 
         previous = temporary_root / "previous.app"
         if output.exists():

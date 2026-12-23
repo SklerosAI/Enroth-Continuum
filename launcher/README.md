@@ -194,10 +194,13 @@ the upstream commit. `--reuse-from` keeps both the helper and that file.
 For a title update, pass `--reuse-from` with an existing Atlas and `--mm6-app`
 or `--mm8-app` only after its helper has passed the relevant headless gate and
 the intended Atlas action is explicitly ready for playtesting.
-The assembler carries forward any existing sibling helper not replaced by an
-explicit input. It always writes a staged bundle, never directly to
+The assembler carries forward any existing signed sibling helper and its build
+and icon records without re-signing the helper or replacing its icon. It always writes a staged bundle, never directly to
 `/Applications`; install only after verifying the playable title's launch and
 save/load behavior.
+
+Follow the [local MM8 delivery gate](../docs/releases.md#local-mm8-delivery-gate) for the frozen build,
+read-only candidate receipt, staged executable checks and installed Atlas checks.
 
 Unless the owner explicitly says otherwise, once a rebuilt app has passed that
 verification, remove all superseded installed and staged Enroth Continuum app

@@ -18,6 +18,17 @@
 
 #include "GUI/UI/UIGame.h"
 
+static void drawMM8StatusText(std::string_view text, Color color, Color shadow) {
+    GUIFont *font = assets->pFontLucida.get();
+    int measured = 0;
+    const int length = font->GetTextLenLimitedByWidth(text, mm8HudStatusTextWidth, measured);
+    text = text.substr(0, length);
+    const Recti field(mm8HudStatusTextPosition, Sizei(mm8HudStatusTextWidth, font->GetHeight()));
+    // DrawText uses a legacy 12-pixel indent at x=0.
+    const Recti origin(field.x - 1, field.y, field.w + 1, field.h);
+    GUIWindow::DrawText(font, {1 + font->AlignText_Center(field.w, text), 0}, color, text, origin, field.y + field.h, shadow);
+}
+
 const std::string &StatusBar::get() {
     return showsEvent() ? _eventStatusString : _statusString;
 }
@@ -34,6 +45,11 @@ void StatusBar::draw() {
     const std::string &status = get();
     if (status.empty())
         return;
+
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StatusTextWidth.value()) {
+        drawMM8StatusText(status, uGameUIFontMain, uGameUIFontShadow);
+        return;
+    }
 
     const int x = assets->pFontLucida->AlignText_Center(450, status) + 11;
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -52,6 +68,10 @@ void StatusBar::drawForced(std::string_view str, Color color) {
         // MM8's status background belongs to Basebar. Restore only its strip above the portraits before replacing
         // the HUD status text with a shop or guild prompt. The MM7 status texture is intentionally absent in MM8.
         render->DrawQuad2D(assets->getIcon(mm8HudBaseBar.name), Recti(0, 0, 482, 20), mm8HudBaseBar.position);
+        if (engine->config->gameplay.FixMM8StatusTextWidth.value()) {
+            drawMM8StatusText(str, color, colorTable.Black);
+            return;
+        }
     } else if (game_ui_statusbar) {
         render->DrawQuad2D(game_ui_statusbar, {0, 352});
     }

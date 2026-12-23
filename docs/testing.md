@@ -1167,6 +1167,12 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM8 | `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` |
 | MM8 | `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` |
 | MM8 | `MM8WorldSweep.DISABLED_CaptureNecromancersGuildDormitoryFurniture` |
+| MM8 | `MM8FrameComposition.DISABLED_Capture` + `Hud`, `CharacterScreens`, `HouseDialogue`, `Shop`, `Spellbook`, `Map`, `QuestBook` or `SaveLoad` |
+
+`MM8FrameComposition` writes the native 640x480 frame at the same swap that samples the text, draw and control
+tapes. Set `MM8_SYSTEMS_CAPTURE_PATH` to the output PNG or batch prefix. Capture `SaveLoad` with explicit MM8 data.
+That exact filter creates its own temporary profile and writes one ordinary save through the menu before sampling
+the Save and Load panels. Inspect the PNGs for layering and legibility after the geometry assertions pass.
 
 `MM8WorldSweep.DISABLED_CaptureNecromancersGuildDormitoryFurniture` writes one frame of the repaired
 furniture near a dormitory bed to `MM8_WORLD_CAPTURE_PATH`.

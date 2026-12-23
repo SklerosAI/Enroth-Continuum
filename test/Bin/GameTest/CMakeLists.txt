@@ -91,6 +91,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Bounties.cpp
         GameTests_MM8NativeHunt.cpp
         GameTests_MM8Spells.cpp
+        GameTests_MM8FrameComposition.cpp
         GameTests_MM8OffscreenFrame.cpp
         GameTests_MM8InterfaceCapture.cpp
         GameTests_MM8SpellsC1.cpp

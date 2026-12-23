@@ -884,6 +884,14 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8PartyPanel.DISABLED_CaptureConditionFaces" ||
                filter == "MM8InputSurfaces.DISABLED_CaptureHoverQuotesAndPopups" ||
                filter == "MM8Round52UI.DISABLED_ScreenMatrixCapture" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureHud" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureCharacterScreens" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureHouseDialogue" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureShop" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureSpellbook" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureMap" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureQuestBook" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureSaveLoad" ||
                filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
                filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
                filter == "MM8SpecialOpcodeConsumers.DISABLED_CaptureTempleEventHost" ||
@@ -1442,10 +1450,13 @@ int platformMain(int argc, char **argv) {
         );
         const bool mm8SaveSchema = opts.gameTitle == GameTitle::MM8 && filter == mm8SaveSchemaFilter && GTEST_FLAG_GET(also_run_disabled_tests);
         const bool originalSaveRun = originalMm8Save && GTEST_FLAG_GET(also_run_disabled_tests) && originalSaveDir && *originalSaveDir;
-        const bool usesAutomaticMm8Profile = (originalSaveRun || mm8SaveSchema) && !opts.listRequested;
+        const bool mm8SaveLoadCapture = opts.gameTitle == GameTitle::MM8 && filter == "MM8FrameComposition.DISABLED_CaptureSaveLoad" &&
+            GTEST_FLAG_GET(also_run_disabled_tests);
+        const bool usesAutomaticMm8Profile = (originalSaveRun || mm8SaveSchema || mm8SaveLoadCapture) && !opts.listRequested;
         if (usesAutomaticMm8Profile) {
-            if (!opts.headless || opts.offscreenCapture || opts.dataPath.isEmpty() || !opts.mm8DisposableProfile.isEmpty())
-                throw Exception("MM8 save compatibility tests require headless mode, explicit game data and a fresh automatic profile.");
+            const bool requiredRenderMode = mm8SaveLoadCapture ? opts.offscreenCapture && !opts.headless : opts.headless && !opts.offscreenCapture;
+            if (!requiredRenderMode || opts.dataPath.isEmpty() || !opts.mm8DisposableProfile.isEmpty())
+                throw Exception("MM8 automatic profiles require the filter's render mode, explicit game data and a fresh profile.");
 #ifndef _WIN32
             namespace fs = std::filesystem;
             std::string pattern = (fs::canonical(fs::temp_directory_path()) / "mm8-session-profile-XXXXXX").string();

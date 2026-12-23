@@ -367,7 +367,6 @@ void DrawPopupWindow(int uX, int uY, int uWidth, int uHeight) {
 
 //----- (0041D895) --------------------------------------------------------
 void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly) {
-    unsigned int frameXpos;     // eax@3
     int v34;             // esi@81
     int v85;
 
@@ -379,12 +378,9 @@ void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly) {
     Recti iteminfo_window(0, 40, 384, 180);
 
     Pointi pt = mouse->position();
-    if (pt.x <= 320)
-        frameXpos = pt.x + 30;
-    else
-        frameXpos = pt.x - iteminfo_window.w - 30;
-
-    iteminfo_window.x = frameXpos;
+    iteminfo_window.x = pt.x <= 320 ? pt.x + 30 : pt.x - iteminfo_window.w - 30;
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8ItemPopupBounds.value())
+        iteminfo_window.x = std::clamp(iteminfo_window.x, 0, std::max(0, render->GetRenderDimensions().w - iteminfo_window.w));
     int itemXspacing = 100 - inspect_item_image->width();
     int itemYspacing = 144 - inspect_item_image->height();
     if (itemXspacing > 0) itemXspacing = itemXspacing / 2;

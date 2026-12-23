@@ -865,6 +865,10 @@ MM8 has no separate MM7 status-background texture. Its forced shop/guild prompts
 strip before drawing, so an earlier HUD status message cannot remain beneath the new text. MM6/MM7 retain their
 existing backgrounds.
 
+The default-on `gameplay.fix_mm8_status_text_width` fits regular and forced status text to the native 450-pixel
+single line before centering it. The default-on `gameplay.fix_mm8_item_popup_bounds` keeps the item popup's
+horizontal bounds inside the render canvas when the cursor is near the middle of the inventory.
+
 The shared unimplemented-monster-spell filter excludes MM8 Paralyze while its default-on fix is enabled. With the
 fix off, the native cast completes without Paralyze or MM7 Dispel effects. The actual-caster control waits for cast
 completion before checking retained buffs and conditions. This does not establish every monster or turn-based variant.

@@ -918,6 +918,11 @@ class GameConfig : public Config {
         Bool FixMM8BookTabs = {this, "fix_mm8_book_tabs", true,
             "Display MM8's four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
 
+        Bool FixMM8StatusTextWidth = {this, "fix_mm8_status_text_width", true,
+            "MM8 only. Fit regular and forced status text to the native single-line 450-pixel field."};
+        Bool FixMM8ItemPopupBounds = {this, "fix_mm8_item_popup_bounds", true,
+            "MM8 only. Keep the item tooltip inside the render canvas at either side of the cursor."};
+
         Bool FixCreditsScrollRate = {this, "fix_credits_scroll_rate", true,
             "MM7 and MM8 only. Scroll credits at 15 pixels per second. Disabled advances the credits by a quarter pixel per rendered frame."};
 

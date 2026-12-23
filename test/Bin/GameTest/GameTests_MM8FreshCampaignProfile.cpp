@@ -26,9 +26,9 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
-#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -59,6 +59,7 @@ constexpr ItemId egg = static_cast<ItemId>(605);
 constexpr std::array<ItemId, 4> hearts = {static_cast<ItemId>(606), static_cast<ItemId>(607), static_cast<ItemId>(608), static_cast<ItemId>(609)};
 constexpr ItemId confluxKey = static_cast<ItemId>(610);
 constexpr ItemId pirateKey = static_cast<ItemId>(619);
+constexpr ItemId letter = static_cast<ItemId>(741);
 constexpr ItemId ringOfKeys = static_cast<ItemId>(629);
 constexpr ItemId cannonball = static_cast<ItemId>(662);
 constexpr size_t dyson = 34; // Roster index of Dyson Leland.
@@ -459,40 +460,39 @@ void requireAlliances() {
 } // namespace fresh_campaign
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_00_FirstBoatToRavenshore) {
-    // Leaving the outpost after the pirate leader falls ends the island raid. The first boat carries the letter to Ravenshore.
+    // The island's ship carries the party and the letter to Ravenshore on the first crossing.
     namespace fc = fresh_campaign;
-    const bool noDamage = engine->config->debug.NoDamage.value();
-    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     const MapId island = pMapTable->GetMapInfo("out01.odm");
-    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     constexpr auto ship = static_cast<HouseId>(63);
     ASSERT_EQ(engine->_currentLoadedMapId, island);
     ASSERT_TRUE(fc::has(3));
-    ASSERT_FALSE(fc::has(6));
     ASSERT_FALSE(fc::has(93));
-    ASSERT_EQ(fc::count(fc::pirateKey), 0);
-    ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
+    const auto &rules = mm8::travelRules();
+    const auto &routes = rules.houseRoutes[std::to_underlying(ship) - mm8::kFirstTransportHouse];
+    const auto choice = std::ranges::find_if(routes, [&](int route) {
+        return route != mm8::kNoTransportRoute && static_cast<MapId>(rules.routes[route].map) == ravenshore;
+    });
+    ASSERT_NE(choice, routes.end());
+    const auto &sails = rules.routes[*choice].days;
 
-    auto won = tapes.questBit(static_cast<QuestBit>(6));
     auto reached = tapes.questBit(static_cast<QuestBit>(93));
-    auto key = tapes.totalItemCount(fc::pirateKey);
+    auto letter = tapes.totalItemCount(fc::letter);
     auto maps = tapes.map();
     auto gold = tapes.gold();
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
-    ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out01.odm"));
-    ASSERT_TRUE(fc::has(6));
     ASSERT_NO_FATAL_FAILURE(standAtEventFace(game, 183));
     const auto &hours = houseTable[ship];
-    for (int wait = 0; pParty->uCurrentHour < hours.uOpenTime || pParty->uCurrentHour >= hours.uCloseTime; ++wait) {
-        ASSERT_LT(wait, 4);
+    for (int wait = 0; !sails[pParty->uCurrentDayOfMonth % 7] || pParty->uCurrentHour < hours.uOpenTime ||
+                       pParty->uCurrentHour >= hours.uCloseTime; ++wait) {
+        ASSERT_LT(wait, 16);
+        const bool today = sails[pParty->uCurrentDayOfMonth % 7] && pParty->uCurrentHour < hours.uOpenTime;
         game.pressAndReleaseKey(PlatformKey::KEY_R);
         game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_REST);
-        game.pressGuiButton(pParty->uCurrentHour < hours.uOpenTime ? "Rest_Wait1Hour" : "Rest_WaitTillDawn");
+        game.pressGuiButton(today ? "Rest_Wait1Hour" : "Rest_WaitTillDawn");
         game.tick();
         game.goToGame();
     }
@@ -503,16 +503,14 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_00_FirstBoatToRavenshore) {
         game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
         game.tick();
     }
-    game.pressGuiButton("HouseDialogue_Option0");
+    game.pressGuiButton(fmt::format("HouseDialogue_Option{}", choice - routes.begin()));
     ASSERT_NO_FATAL_FAILURE(fc::settle(game, ravenshore));
     test.stopTaping();
-    EXPECT_EQ(won, tape(false, true));
     EXPECT_EQ(reached, tape(false, true));
-    EXPECT_EQ(key, tape(0, 1));
-    EXPECT_EQ(maps, tape(outpost, island, ravenshore));
+    EXPECT_EQ(letter, tape(1));
+    EXPECT_EQ(maps, tape(island, ravenshore));
     EXPECT_TRUE(std::ranges::any_of(gold.adjacentDeltas(), [](int64_t delta) { return delta < 0; }));
     ASSERT_TRUE(fc::has(3));
-    engine->config->debug.NoDamage.setValue(noDamage);
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-first-boat"));
 }
 
@@ -745,7 +743,7 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_05H_HunterAlliance) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
-    // The council meets once the party has its three alliances and Ravenshore is free of the pirate invasion.
+    // The three alliances form the council, and Elgar sends the party against the Regnan fleet.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_NO_FATAL_FAILURE(fc::requireAlliances());
@@ -754,33 +752,9 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
     auto roster = tapes.custom([] { return fc::cp::activeRoster(*pParty); });
     auto formed = tapes.questBit(static_cast<QuestBit>(34));
     auto fleet = tapes.questBit(static_cast<QuestBit>(36));
-    auto invaded = tapes.questBit(static_cast<QuestBit>(57));
-    auto cleared = tapes.questBit(static_cast<QuestBit>(58));
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out02.odm"));
-    // The outpost starts the retaliation counter. Ravenshore checks it on entry.
-    if (fc::has(6) && !fc::has(58) && pParty->GetPlayingTime() >= pParty->PartyTimes.CounterEventValues[0] + Duration::fromDays(56))
-        ASSERT_TRUE(fc::has(57));
-    if (fc::has(57)) {
-        const auto &event = engine->_localEventMap.function(131);
-        const auto timer = std::ranges::find(event, EVENT_OnTimer, &EvtInstruction::opcode);
-        ASSERT_NE(timer, event.end());
-        const int interval = timer->data.timer_descr.alt_halfmin_interval * 10;
-        ASSERT_GT(interval, 0);
-        const bool alert = GetAlertStatus();
-        std::vector<int> pirates;
-        for (const Actor &actor : pActors)
-            if (actor.group == 10 && actor.CanAct() && bool(actor.attributes & ACTOR_UNKNOW7) == alert)
-                pirates.push_back(actor.id);
-        for (int pirate : pirates)
-            if (pActors[pirate].CanAct())
-                ASSERT_NO_FATAL_FAILURE(fc::defeatStoryActor(game, pirate));
-        for (int frame = 0; frame <= interval && fc::has(57); ++frame)
-            game.tick();
-        EXPECT_EQ(invaded, invaded.front() ? tape(true, false) : tape(false, true, false));
-        ASSERT_EQ(cleared, tape(false, true));
-    }
     ASSERT_NO_FATAL_FAILURE(fc::enterCouncil(game));
     EXPECT_FALSE(fc::has(13));
     ASSERT_NO_FATAL_FAILURE(fc::say(game, 53, 106));
@@ -794,25 +768,22 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_06_CouncilFormed) {
 }
 
 GAME_TEST(MM8FreshCampaignProfile, DISABLED_07_PirateKeyToRegna) {
-    // The key from the island raid opens the outpost's sub pen, which comes out on Regna.
+    // The council's errand opens the pirate outpost on the island. Its leader's key opens the sub pen, which comes out on Regna.
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_TRUE(fc::has(36));
+    ASSERT_EQ(fc::count(fc::pirateKey), 0);
     ASSERT_NO_FATAL_FAILURE(fc::warp(game, "out01.odm"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 502, "d06.blv"));
-    const bool hasKey = fc::count(fc::pirateKey) == 1;
-    if (fc::has(6))
-        ASSERT_TRUE(hasKey);
     auto key = tapes.totalItemCount(fc::pirateKey);
     auto maps = tapes.map();
     test.startTaping();
     game.tick();
-    if (!hasKey)
-        ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
+    ASSERT_NO_FATAL_FAILURE(fc::lootPirateKey(game));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 451, "d34.blv"));
     ASSERT_NO_FATAL_FAILURE(fc::go(game, 501, "out13.odm"));
     test.stopTaping();
-    EXPECT_EQ(key, hasKey ? tape(1) : tape(0, 1));
+    EXPECT_EQ(key, tape(0, 1));
     EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("d06.blv"), pMapTable->GetMapInfo("d34.blv"), pMapTable->GetMapInfo("out13.odm")));
     ASSERT_NO_FATAL_FAILURE(fc::checkpoint(game, "fresh-regna-reached"));
 }

@@ -17,10 +17,12 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/EngineIocContainer.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8AppearanceCatalog.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -37,6 +39,7 @@
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/HostilityTable.h"
@@ -54,6 +57,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISpell.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
@@ -286,6 +290,322 @@ static void recover(EngineController &game, size_t roster) {
     for (int frame = 0; frame < 1000 && pParty->pCharacters.rosterAt(roster).timeToRecovery; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters.rosterAt(roster).timeToRecovery, 0_ticks);
+}
+
+static constexpr std::array<size_t, 4> reorderBefore = {0, 1, 2, 7};
+static constexpr std::array<size_t, 3> reorderAfter = {0, 2, 7};
+static constexpr std::array<size_t, 4> reorderAfterRehire = {0, 2, 7, 1};
+
+static void prepareReorderAtInn(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    for (Actor &actor : pActors)
+        actor.aiState = Disabled;
+    pack_test::setOrder(reorderBefore, 0);
+    for (Character &body : pParty->pCharacters) {
+        body.conditions.resetAll();
+        body.timeToRecovery = 0_ticks;
+    }
+    ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+    game.goToGame();
+}
+
+static void bindReorderEvent() {
+    // The door runs a test EVT program that dismisses the second member without selecting them.
+    const Pid door = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid;
+    ASSERT_EQ(door.type(), OBJECT_Face);
+    auto &face = pOutdoor->faces.at(door.id());
+    ASSERT_TRUE(face.Clickable());
+    ASSERT_TRUE(engine->_localEventMap.isInteractive(face.eventId));
+    constexpr int event = 60000;
+    ASSERT_FALSE(engine->_localEventMap.hasEvent(event));
+    EvtInstruction dismiss(EVENT_Subtract);
+    dismiss.gameTitle = GameTitle::MM8;
+    dismiss.data.variable_descr.type = VAR_MM8_Players;
+    dismiss.data.variable_descr.value = 1;
+    engine->_localEventMap.add(event, dismiss);
+    EvtInstruction end(EVENT_Exit);
+    end.gameTitle = GameTitle::MM8;
+    end.step = 1;
+    engine->_localEventMap.add(event, end);
+    face.eventId = event;
+}
+
+static void pressReorderEvent(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(partyOrder(), std::vector<size_t>(reorderAfter.begin(), reorderAfter.end()));
+}
+
+static void dismissMemberAhead(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(dismissSelected(game));
+    ASSERT_EQ(partyOrder(), std::vector<size_t>(reorderAfter.begin(), reorderAfter.end()));
+}
+
+static void rehireMemberAtEnd(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(hire(game, pParty->pCharacters.rosterAt(1).name));
+    ASSERT_EQ(partyOrder(), std::vector<size_t>(reorderAfterRehire.begin(), reorderAfterRehire.end()));
+}
+
+static void teachReorderSpell(size_t roster, Class bodyClass, Skill skill, Mastery mastery, SpellId spell, int rank) {
+    auto &body = pParty->pCharacters.rosterAt(roster);
+    body.classType = bodyClass;
+    body.setSkillValue(skill, CombinedSkillValue(rank, mastery));
+    body.setSpellKnown(spell);
+    body.mana = 100;
+}
+
+GAME_TEST(MM8CustomReorder, PendingFirstAidChargesItsOriginalCasterAfterSlotCompaction) {
+    // A pending First Aid keeps its caster while the target picker is open.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    ASSERT_NO_FATAL_FAILURE(bindReorderEvent());
+    for (size_t roster : {2, 7})
+        teachReorderSpell(roster, CLASS_MM8_CLERIC, SKILL_BODY, MASTERY_NOVICE, SPELL_BODY_FIRST_AID, 5);
+    pParty->pCharacters.rosterAt(0).health = 1;
+    auto order = tapes.custom(&partyOrder);
+    auto patient = tapes.custom([] { return pParty->pCharacters.rosterAt(0).health; });
+    auto mana = tapes.custom([] {
+        return std::array{pParty->pCharacters.rosterAt(2).mana, pParty->pCharacters.rosterAt(7).mana};
+    });
+    auto pending = tapes.custom(&CastSpellInfoHelpers::hasPendingSpellCastForSave);
+    test.startTaping();
+    game.tick();
+    game.castSpell(2, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_TRUE(pGUIWindow_CastTargetedSpell);
+    ASSERT_TRUE(pending.back());
+    ASSERT_NO_FATAL_FAILURE(pressReorderEvent(game));
+    ASSERT_TRUE(pending.back());
+    ASSERT_TRUE(pGUIWindow_CastTargetedSpell);
+    EXPECT_EQ(patient, tape(1));
+    game.pressGuiButton("CastSpell_Character1");
+    game.tick();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 1, 2, 7}, std::vector<size_t>{0, 2, 7}));
+    EXPECT_EQ(pending, tape(false, true, false));
+    EXPECT_EQ(patient, tape(1, 16));
+    const int cost = pSpellDatas[SPELL_BODY_FIRST_AID].mana_per_skill[MASTERY_NOVICE];
+    EXPECT_EQ(mana, tape(std::array{100, 100}, std::array{100 - cost, 100}));
+}
+
+GAME_TEST(MM8CustomReorder, ElementalCountsAgainstItsSummonerAfterSlotCompaction) {
+    // An Expert's existing Elemental still occupies that member's only summon slot after an Inn dismissal.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    teachReorderSpell(2, CLASS_MM8_PRIEST_OF_LIGHT, SKILL_LIGHT, MASTERY_EXPERT, SPELL_LIGHT_SUMMON_ELEMENTAL, 10);
+    auto summoners = tapes.custom([] {
+        std::vector<Pid> result;
+        for (const Actor &actor : pActors)
+            if (actor.summonerId.type() == OBJECT_Character && actor.aiState != Disabled && actor.aiState != Removed && actor.aiState != Dead)
+                result.push_back(actor.summonerId);
+        return result;
+    });
+    auto status = tapes.statusBar();
+    auto mana = tapes.custom([] { return pParty->pCharacters.rosterAt(2).mana; });
+    test.startTaping();
+    game.tick();
+    game.castSpell(2, SPELL_LIGHT_SUMMON_ELEMENTAL);
+    game.tick();
+    ASSERT_EQ(summoners, tape(std::vector<Pid>{}, std::vector{Pid(OBJECT_Character, 2)}));
+    ASSERT_NO_FATAL_FAILURE(recover(game, 2));
+    ASSERT_NO_FATAL_FAILURE(clickInnDoor(game));
+    ASSERT_NO_FATAL_FAILURE(dismissMemberAhead(game));
+    ASSERT_NO_FATAL_FAILURE(rehireMemberAtEnd(game));
+    game.goToGame();
+    game.castSpell(1, SPELL_LIGHT_SUMMON_ELEMENTAL);
+    game.tick();
+    EXPECT_EQ(summoners, tape(std::vector<Pid>{}, std::vector{Pid(OBJECT_Character, 2)}));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THIS_CHARACTER_CANT_SUMMON_ANY_MORE));
+    const int cost = pSpellDatas[SPELL_LIGHT_SUMMON_ELEMENTAL].mana_per_skill[MASTERY_EXPERT];
+    EXPECT_EQ(mana, tape(100, 100 - cost));
+}
+
+GAME_TEST(MM8CustomReorder, LifedrainHealsTheMemberWhoFiredBeforeSlotCompaction) {
+    // A bolt already in flight heals its Vampire even after another member takes the firing slot.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    teachReorderSpell(2, CLASS_MM8_VAMPIRE, SKILL_VAMPIRE_ABILITY, MASTERY_NOVICE, SPELL_VAMPIRE_LIFEDRAIN, 1);
+    pParty->pCharacters.rosterAt(2).health = 1;
+    pParty->pCharacters.rosterAt(7).health = 1;
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f door = pParty->pos;
+    const int yaw = pParty->_viewYaw * 360 / 2048;
+    const int pitch = pParty->_viewPitch * 360 / 2048;
+    game.teleportTo(map, door, yaw + 180, 0);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 1800, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    auto targetHealth = actorTapes.hp(target);
+    auto partyHealth = tapes.custom([] {
+        return std::array{pParty->pCharacters.rosterAt(2).health, pParty->pCharacters.rosterAt(7).health};
+    });
+    auto bolts = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.uSpellID == SPELL_VAMPIRE_LIFEDRAIN && sprite.spell_caster_pid == Pid(OBJECT_Character, 2);
+        });
+    });
+    test.startTaping();
+    game.tick();
+    game.castSpell(2, SPELL_VAMPIRE_LIFEDRAIN);
+    game.tick();
+    ASSERT_TRUE(pGUIWindow_CastTargetedSpell);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(bolts.back(), 1);
+    ASSERT_EQ(targetHealth.size(), 1);
+    game.teleportTo(map, door, yaw, pitch);
+    ASSERT_NO_FATAL_FAILURE(clickInnDoor(game));
+    ASSERT_NO_FATAL_FAILURE(dismissMemberAhead(game));
+    ASSERT_EQ(bolts.back(), 1);
+    ASSERT_EQ(targetHealth.size(), 1);
+    game.goToGame();
+    for (int frame = 0; frame < 60 && targetHealth.size() == 1; ++frame)
+        game.tick();
+    const int damage = -targetHealth.delta();
+    ASSERT_GE(damage, 3);
+    EXPECT_EQ(partyHealth, tape(std::array{1, 1}, std::array{1 + damage / 3, 1}));
+}
+
+GAME_TEST(MM8CustomReorder, PersonalBlessAndItsEffectFollowTheRecipientAfterSlotCompaction) {
+    // The living buff, its owner and its portrait effect move together when the party closes up.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    ASSERT_NO_FATAL_FAILURE(bindReorderEvent());
+    teachReorderSpell(0, CLASS_MM8_CLERIC, SKILL_SPIRIT, MASTERY_NOVICE, SPELL_SPIRIT_BLESS, 5);
+    EngineIocContainer::ResolveSpellFxRenderer()->pCharacterBuffs.fill({});
+    auto owners = tapes.custom([] {
+        std::vector<size_t> result;
+        for (size_t roster : reorderBefore)
+            if (pParty->pCharacters.rosterAt(roster).pCharacterBuffs[CHARACTER_BUFF_BLESS].Active())
+                result.push_back(roster);
+        return result;
+    });
+    auto effects = tapes.custom([] {
+        std::vector<int> result;
+        const auto &animations = EngineIocContainer::ResolveSpellFxRenderer()->pCharacterBuffs;
+        for (int slot = 0; slot < std::ssize(animations); ++slot)
+            if (animations[slot].bRender)
+                result.push_back(slot);
+        return result;
+    });
+    auto hud = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    game.castSpell(0, SPELL_SPIRIT_BLESS);
+    game.tick();
+    game.pressGuiButton("CastSpell_Character3");
+    game.tick();
+    ASSERT_EQ(owners, tape(std::vector<size_t>{}, std::vector<size_t>{2}));
+    ASSERT_EQ(effects.back(), (std::vector{2}));
+    ASSERT_NO_FATAL_FAILURE(pressReorderEvent(game));
+    EXPECT_EQ(owners, tape(std::vector<size_t>{}, std::vector<size_t>{2}));
+    EXPECT_EQ(effects, tape(std::vector<int>{}, std::vector{2}, std::vector{1}));
+    ASSERT_GT(hud.size(), 0);
+    std::vector<Pointi> markers;
+    for (const DrawnQuad &quad : hud.back())
+        if (quad.texture == mm8HudBuffMarker)
+            markers.push_back(quad.position);
+    EXPECT_EQ(markers, (std::vector{mm8HudBuffMarkerPosition(1)}));
+}
+
+GAME_TEST(MM8CustomReorder, SelectedSurvivorKeepsTheSelectionRingAfterSlotCompaction) {
+    // Removing a different member through an event preserves the selected survivor and moves her ring.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    ASSERT_NO_FATAL_FAILURE(bindReorderEvent());
+    auto selected = tapes.custom([] {
+        return pParty->hasActiveCharacter() ? static_cast<int>(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex())) : -1;
+    });
+    auto hud = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    ASSERT_EQ(selected.back(), 2);
+    ASSERT_NO_FATAL_FAILURE(pressReorderEvent(game));
+    EXPECT_EQ(selected, tape(0, 2));
+    ASSERT_GT(hud.size(), 0);
+    const auto ring = std::ranges::find(hud.back(), mm8HudSelectionRing, &DrawnQuad::texture);
+    ASSERT_NE(ring, hud.back().end());
+    EXPECT_EQ(ring->position, mm8HudPortraitPosition(1));
+}
+
+GAME_TEST(MM8CustomReorder, NativePortraitCacheReloadsTheMembersWhoChangeSlots) {
+    // The old and new occupied slots draw their new faces immediately after the Inn closes up the party.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    for (size_t slot = 1; slot < reorderBefore.size(); ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.uCurrentFace = slot * 2;
+        GameUI_ReloadPlayerPortraits(slot, body.uCurrentFace);
+    }
+    ASSERT_NO_FATAL_FAILURE(clickInnDoor(game));
+    auto hud = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    ASSERT_GT(hud.size(), 0);
+    ASSERT_TRUE(slotPortrait(hud.back(), 1).value_or("").starts_with(portraitStem(2)));
+    ASSERT_TRUE(slotPortrait(hud.back(), 2).value_or("").starts_with(portraitStem(4)));
+    ASSERT_TRUE(slotPortrait(hud.back(), 3).value_or("").starts_with(portraitStem(6)));
+    ASSERT_NO_FATAL_FAILURE(dismissMemberAhead(game));
+    EXPECT_TRUE(slotPortrait(hud.back(), 1).value_or("").starts_with(portraitStem(4)));
+    EXPECT_TRUE(slotPortrait(hud.back(), 2).value_or("").starts_with(portraitStem(6)));
+    EXPECT_FALSE(slotPortrait(hud.back(), 3).has_value());
+}
+
+GAME_TEST(MM8CustomReorder, LloydsBeaconRetainsItsOwnerAndRecallsAfterSlotCompaction) {
+    // A member recalls their own marked location after changing slots.
+    ASSERT_NO_FATAL_FAILURE(prepareReorderAtInn(game));
+    teachReorderSpell(2, CLASS_MM8_LICH, SKILL_WATER, MASTERY_GRANDMASTER, SPELL_WATER_LLOYDS_BEACON, 10);
+    const MapId map = engine->_currentLoadedMapId;
+    const Vec3f door = pParty->pos;
+    const int yaw = pParty->_viewYaw * 360 / 2048;
+    const int pitch = pParty->_viewPitch * 360 / 2048;
+    const Vec3f away(TrigLUT.cos(pParty->_viewYaw + 1024), TrigLUT.sin(pParty->_viewYaw + 1024), 0);
+    game.teleportTo(map, door + away * 250, yaw, pitch);
+    auto locations = tapes.custom([] { return pParty->pos.xy(); });
+    auto beaconOwners = tapes.custom([] {
+        std::vector<size_t> result;
+        for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+            if (pParty->pCharacters.rosterAt(roster).vBeacons[4])
+                result.push_back(roster);
+        return result;
+    });
+    auto mana = tapes.custom([] {
+        return std::array{pParty->pCharacters.rosterAt(2).mana, pParty->pCharacters.rosterAt(7).mana};
+    });
+    test.startTaping();
+    game.tick();
+    const auto markedLocation = locations.back();
+    game.castSpell(2, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+    game.pressGuiButton("LloydsBook_SetTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot4");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(beaconOwners, tape(std::vector<size_t>{}, std::vector<size_t>{2}));
+    ASSERT_NO_FATAL_FAILURE(recover(game, 2));
+    game.teleportTo(map, door, yaw, pitch);
+    ASSERT_NO_FATAL_FAILURE(clickInnDoor(game));
+    ASSERT_NO_FATAL_FAILURE(dismissMemberAhead(game));
+    ASSERT_NO_FATAL_FAILURE(rehireMemberAtEnd(game));
+    game.goToGame();
+    ASSERT_NE(locations.back(), markedLocation);
+    game.castSpell(1, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+    game.pressGuiButton("LloydsBook_RecallTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot4");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(locations.back(), markedLocation);
+    EXPECT_EQ(beaconOwners, tape(std::vector<size_t>{}, std::vector<size_t>{2}));
+    const int cost = pSpellDatas[SPELL_WATER_LLOYDS_BEACON].mana_per_skill[MASTERY_GRANDMASTER];
+    const int otherMana = mana.front()[1];
+    EXPECT_EQ(mana, tape(std::array{100, otherMana}, std::array{100 - cost, otherMana}, std::array{100 - 2 * cost, otherMana}));
 }
 
 GAME_TEST(MM8Round52Custom, RecruitFileLookDrawsOnItsFaceAndOtherwiseKeepsTheNativeBody) {

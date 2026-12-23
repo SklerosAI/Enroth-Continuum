@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <numbers>
@@ -13,11 +14,14 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8DragonPromotionTestHelpers.h"
 #include "MM8DungeonFaceTestHelpers.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "MM8JourneyTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "MM8TrollPromotionTestHelpers.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
@@ -778,29 +782,46 @@ GAME_TEST(MM8Round52Bosses, PirateGroupFallsAndDaggerWoundSendsTwelveMore) {
     ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
     constexpr int reinforcements = 463;
     const int frames = bt::timerFrames(engine->_localEventMap.function(reinforcements));
-    const std::array<bt::KillCheck, 1> band = {{{KILL_CHECK_GROUPID, 10}}};
-    const std::vector<int> pirates = bt::standingMatches(band);
-    ASSERT_GE(pirates.size(), 2);
-
-    auto bandTape = tapes.custom([&] { return std::ssize(bt::standingMatches(band)); });
     auto warTape = tapes.questBit(static_cast<QuestBit>(6));
-    test.startTaping();
-    game.tick();
-    for (size_t i = 0; i + 1 < pirates.size(); ++i)
-        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates[i]));
-    for (int frame = 0; frame < 2 * frames + 20; ++frame)
-        game.tick(); // The timer runs twice.
-    ASSERT_TRUE(bt::standing(pActors[pirates.back()]));
-    ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates.back()));
-    for (int frame = 0; frame < 2 * frames + 20 && std::ssize(bt::standingMatches(band)) < 12; ++frame)
-        game.tick(); // The next timer run sends the new band.
-    test.stopTaping();
+    constexpr int bands = 4;
+    const auto strength = [](int group) {
+        const std::array<bt::KillCheck, 1> band = {{{KILL_CHECK_GROUPID, group}}};
+        return std::ssize(bt::standingMatches(band));
+    };
+    for (int i = 0; i < bands; ++i) {
+        const int group = 10 + i;
+        SCOPED_TRACE(group);
+        const std::array<bt::KillCheck, 1> band = {{{KILL_CHECK_GROUPID, group}}};
+        const auto pirates = bt::standingMatches(band);
+        ASSERT_GE(pirates.size(), 2);
+        auto bandTape = tapes.custom([&] {
+            std::array<std::ptrdiff_t, bands> result = {};
+            for (int band = 0; band < bands; ++band)
+                result[band] = strength(10 + band);
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        for (size_t pirate = 0; pirate + 1 < pirates.size(); ++pirate)
+            ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates[pirate]));
+        for (int frame = 0; frame < frames + 1; ++frame)
+            game.tick(); // Waits through a timer run with one pirate left.
+        ASSERT_EQ(bandTape.back()[i], 1);
+        ASSERT_TRUE(bt::standing(pActors[pirates.back()]));
+        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates.back()));
+        for (int frame = 0; frame < 2 * frames + 20 && bandTape.back()[i] < 12; ++frame)
+            game.tick();
+        test.stopTaping();
 
-    const auto zero = std::ranges::find(bandTape, 0);
-    ASSERT_NE(zero, bandTape.end());
-    EXPECT_TRUE(std::ranges::is_sorted(bandTape.begin(), zero + 1, std::greater<>()));
-    EXPECT_EQ(bandTape.front(), std::ssize(pirates));
-    EXPECT_EQ(bandTape.back(), 12);
+        const auto counts = bandTape.map([=](const auto &row) { return row[i]; }).unique();
+        const auto zero = std::ranges::find(counts, 0);
+        ASSERT_NE(zero, counts.end());
+        EXPECT_TRUE(std::ranges::is_sorted(counts.begin(), zero + 1, std::greater<>()));
+        EXPECT_EQ(counts.front(), std::ssize(pirates));
+        EXPECT_EQ(counts.back(), 12);
+        const auto otherBands = bandTape.map([=](auto row) { row[i] = 0; return row; }).unique();
+        EXPECT_EQ(otherBands.size(), 1);
+    }
     EXPECT_EQ(warTape, tape(false));
 }
 
@@ -943,4 +964,114 @@ GAME_TEST(MM8Round52Bosses, ShadowspireStashAsksForPerceptionThree) {
     EXPECT_EQ(rewardTape.size(), 2);
     EXPECT_EQ(rewardTape.delta(), 1);
     EXPECT_EQ(bitTape, tape(false, true));
+}
+
+GAME_TEST(MM8EarnedPromotions, TrollEarnsWarTrollAfterFindingTheHome) {
+    // Leaving the home with lizards alive keeps the reward hidden.
+    namespace bt = bosses_test;
+    namespace tt = troll_test;
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_TROLL));
+    auto clazz = charTapes.clazz(0);
+    auto experience = charTapes.experience(0);
+    auto active = tapes.questBit(tt::activeQuest);
+    auto found = tapes.questBit(tt::visibleQuest);
+    auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits[tt::promotedAward]; });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(tt::enterHouse(game));
+    ASSERT_EQ(pNPCStats->pNPCData[tt::initialNpc].dialogue_1_evt_id, 35u);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+    EXPECT_TRUE(active.back());
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "out07.odm"));
+    useDungeonFace(game, 504);
+    game.pressGuiButton("Transition_Yes");
+    finishDungeonTransition(game, pMapTable->GetMapInfo("d43.blv"));
+    EXPECT_FALSE(found.back());
+    const auto lizards = bt::standingMatches(bt::monsters({88, 89, 90}));
+    ASSERT_FALSE(lizards.empty());
+    for (int lizard : lizards)
+        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, lizard));
+    std::optional<DungeonFaceInput> exit;
+    ASSERT_NO_FATAL_FAILURE(bt::walkOut(game, 501, exit));
+    ASSERT_TRUE(found.back());
+    ASSERT_NO_FATAL_FAILURE(tt::enterHouse(game));
+    const int64_t before = experience.back();
+    ASSERT_NO_FATAL_FAILURE(tt::choose(game, tt::initialEvent));
+    test.stopTaping();
+
+    EXPECT_EQ(clazz, tape(CLASS_MM8_TROLL, CLASS_MM8_WAR_TROLL));
+    EXPECT_EQ(active, tape(false, true, false));
+    EXPECT_EQ(found, tape(false, true));
+    EXPECT_EQ(award, tape(false, true));
+    EXPECT_EQ(experience.back() - before, 35000);
+}
+
+GAME_TEST(MM8EarnedPromotions, DragonEarnsGreatWyrmFromTheSlayerCampClearAndCorpseLoot) {
+    // The camp timer and the leader's carried item are separate reward prerequisites.
+    namespace bt = bosses_test;
+    namespace dt = dragon_test;
+    bt::ScopedNoDamage noDamage;
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    constexpr auto site = dt::Site::MAIN_CAVE;
+    constexpr size_t dragon = 8;
+    auto item = tapes.totalItemCount(dt::questItem);
+    auto active = tapes.questBit(dt::activeQuest);
+    auto cleared = tapes.questBit(dt::visibleQuest);
+    auto clazz = tapes.custom([=]() -> std::optional<Class> {
+        if (const auto slot = pParty->pCharacters.activeIndexForRoster(dragon))
+            return pParty->pCharacters[*slot].classType;
+        return std::nullopt;
+    });
+    auto experience = tapes.custom([=] { return pParty->pCharacters.rosterAt(dragon).experience; });
+    auto award = tapes.custom([=] { return pParty->pCharacters.rosterAt(dragon)._achievedAwardsBits[dt::promotedAward]; });
+    auto recruited = tapes.custom([=] { return pParty->pCharacters.activeIndexForRoster(dragon).has_value(); });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(dt::enterHouse(game, site));
+    ASSERT_EQ(pNPCStats->pNPCData[dt::mainNpc].dialogue_2_evt_id, 60u);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2));
+    EXPECT_TRUE(active.back());
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "out05.odm"));
+    const std::array<bt::KillCheck, 1> slayerCamp = {{{KILL_CHECK_GROUPID, 24}}};
+    const auto targets = bt::standingMatches(slayerCamp);
+    const auto carrier = std::ranges::find_if(targets, [](int id) { return pActors[id].carriedItemId == dt::questItem; });
+    ASSERT_NE(carrier, targets.end());
+    for (int target : targets)
+        if (target != *carrier)
+            ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, target));
+    ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, *carrier));
+    ASSERT_NO_FATAL_FAILURE(bt::lootCorpse(game, *carrier, dt::questItem));
+    const int frames = bt::timerFrames(engine->_localEventMap.function(131));
+    for (int frame = 0; frame < frames + 20 && !cleared.back(); ++frame)
+        game.tick();
+    ASSERT_TRUE(cleared.back());
+
+    ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "d17.blv"));
+    useEventFace(game, 132, [] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == static_cast<HouseId>(351);
+    });
+    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 457));
+    ASSERT_EQ(pNPCStats->pNPCData[457].dialogue_1_evt_id, 608u);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_MM8_RECRUIT_JOIN));
+    ASSERT_TRUE(recruited.back());
+    ASSERT_EQ(clazz.back(), CLASS_MM8_DRAGON);
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(dt::enterHouse(game, site));
+    const int64_t before = experience.back();
+    ASSERT_NO_FATAL_FAILURE(dt::choose(game, site, dt::initialEvent));
+    test.stopTaping();
+
+    EXPECT_EQ(clazz, tape<std::optional<Class>>(std::nullopt, CLASS_MM8_DRAGON, CLASS_MM8_GREAT_WYRM));
+    EXPECT_EQ(active, tape(false, true, false));
+    EXPECT_EQ(cleared, tape(false, true));
+    EXPECT_EQ(recruited, tape(false, true));
+    EXPECT_EQ(award, tape(false, true));
+    EXPECT_EQ(item, tape(0, 1, 0));
+    EXPECT_EQ(experience.back() - before, 35000);
 }

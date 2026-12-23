@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -16,16 +17,23 @@
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/EvtVariables.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/GameResourceArchive.h"
+#include "Engine/Resources/LOD.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/QuestTable.h"
 #include "GUI/GUIWindow.h"
 #include "Library/LodFormats/LodFormats.h"
+#include "Library/Random/SequentialRandomEngine.h"
+#include "Library/Snapshots/CommonSnapshots.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "Utility/String/Ascii.h"
@@ -421,6 +429,82 @@ GAME_TEST(MM8CampaignLedger, ShippedScriptStepsHaveHandledValues) {
         EVENT_EndCanShowDialogItem, EVENT_SetCanShowDialogItem, EVENT_SetNPCGroupNews, EVENT_SetNPCGreeting,
         EVENT_IsActorKilled, EVENT_OnMapLeave, EVENT_CharacterAnimation, EVENT_StopAnimation, EVENT_CheckItemsCount,
         EVENT_RemoveItems, EVENT_SpecialJump, EVENT_IsTotalBountyHuntingAwardInRange, EVENT_IsNPCInParty}));
+}
+
+GAME_TEST(MM8CampaignLedger, UnusedHeapVariantsAndTrollHomeFallbackHaveNoShippedEntry) {
+    // No shipped entry reaches the unused heap scripts or the alternate Troll Home check for item zero.
+    namespace cl = campaign_ledger_test;
+    createClassProfileHero(game);
+    constexpr int alternateTrollHome = 131;
+    constexpr std::array unusedGlobal = {281, 283, 598};
+    const auto checkGlobalEntry = [&](int event) {
+        EXPECT_EQ(std::ranges::find(unusedGlobal, event), unusedGlobal.end()) << event;
+    };
+    for (const NPCData &npc : pNPCStats->pNPCData) {
+        for (unsigned int event : {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                                   npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id})
+            checkGlobalEntry(event);
+    }
+    for (const auto &script : cl::scripts()) {
+        SCOPED_TRACE(script.name);
+        const auto check = [&](int event, const EvtInstruction &ir) {
+            if (ir.opcode == EVENT_SetNPCTopic)
+                checkGlobalEntry(ir.data.npc_topic_descr.event_id);
+            if (ir.opcode == EVENT_ChangeEvent)
+                checkGlobalEntry(ir.data.event_id);
+            if (script.name == "out07" && event == alternateTrollHome)
+                EXPECT_FALSE(ir.opcode == EVENT_OnMapReload || ir.opcode == EVENT_OnMapLeave ||
+                             ir.opcode == EVENT_OnTimer || ir.opcode == EVENT_OnLongTimer || ir.opcode == EVENT_OnDateTimer);
+        };
+        cl::forEachInstruction(script.authored, check);
+        const auto effective = EvtProgram::load(engine->resources()->eventsData(script.name + ".evt"), GameTitle::MM8);
+        cl::forEachInstruction(effective, check);
+    }
+
+    std::set<DecorationId> nativeInteractive;
+    const auto collectDecorations = [&](const auto &map, bool trollHomeRegion) {
+        ASSERT_EQ(map.decorations.size(), map.decorationNames.size());
+        for (size_t i = 0; i < map.decorations.size(); ++i) {
+            const int event = map.decorations[i].uEventID;
+            if (trollHomeRegion)
+                EXPECT_NE(event, alternateTrollHome);
+            if (event)
+                continue;
+            std::string name;
+            reconstruct(map.decorationNames[i], &name);
+            const DecorationId id = pDecorationTable->decorationId(name);
+            if (mm8IsInteractiveDecoration(id))
+                nativeInteractive.insert(id);
+        }
+    };
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        SCOPED_TRACE(file);
+        if (file.ends_with(".blv")) {
+            auto base = std::make_unique<IndoorLocation_MM8>();
+            decodeMM8IndoorBase(pGames_LOD->read(file), base.get());
+            collectDecorations(*base, false);
+        } else if (file.ends_with(".odm")) {
+            auto base = std::make_unique<OutdoorLocation_MM8>();
+            decodeMM8OutdoorBase(pGames_LOD->read(file), base.get());
+            const bool trollHomeRegion = file == "out07.odm";
+            collectDecorations(*base, trollHomeRegion);
+            if (trollHomeRegion)
+                for (const auto &model : base->modelExtras)
+                    for (const auto &face : model.faces)
+                        EXPECT_NE(face.eventId, alternateTrollHome);
+        }
+    }
+    std::set<int> initialGlobal;
+    for (DecorationId decoration : nativeInteractive) {
+        SequentialRandomEngine rng;
+        for (int roll = 0; roll < 8; ++roll) {
+            const int event = mm8DecorationGlobalEvent(decoration, rng);
+            checkGlobalEntry(event);
+            initialGlobal.insert(event);
+        }
+    }
+    EXPECT_TRUE(initialGlobal.contains(282));
 }
 
 GAME_TEST(MM8CampaignLedger, EndingEpilogueA) {

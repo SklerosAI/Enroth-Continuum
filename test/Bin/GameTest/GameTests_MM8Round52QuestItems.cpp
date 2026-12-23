@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <numbers>
@@ -14,8 +15,12 @@
 
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8DarkElfPromotionTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "MM8JourneyTestHelpers.h"
+#include "MM8KnightRelocationTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8QuestRepairsTestHelpers.h"
@@ -44,6 +49,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/QuestTable.h"
 #include "Engine/mm7_data.h"
 
 #include "Library/Lod/LodReader.h"
@@ -218,6 +224,36 @@ DialogueId option(int slot) {
     return static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + slot);
 }
 
+void pressTopic(EngineController &game, int npc, unsigned int topic) {
+    const NPCData &data = pNPCStats->pNPCData[npc];
+    const std::array topics = {data.dialogue_1_evt_id, data.dialogue_2_evt_id, data.dialogue_3_evt_id,
+                               data.dialogue_4_evt_id, data.dialogue_5_evt_id, data.dialogue_6_evt_id};
+    const auto found = std::ranges::find(topics, topic);
+    ASSERT_NE(found, topics.end());
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, option(found - topics.begin())));
+}
+
+void beginPromotion(EngineController &game, Class family) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, family));
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+}
+
+void takeExit(EngineController &game, int event, std::string_view destination) {
+    const MapId source = engine->_currentLoadedMapId;
+    useEventFace(game, event, [=] { return offersDungeonDialog(event) || leavesMap(source); });
+    if (offersDungeonDialog(event))
+        game.pressGuiButton("Transition_Yes");
+    finishDungeonTransition(game, pMapTable->GetMapInfo(destination));
+}
+
+void visitIndoor(EngineController &game, int event, int house, int npc) {
+    useEventFace(game, event, [=] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == static_cast<HouseId>(house);
+    });
+    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
+}
+
 std::string topicText(int text) {
     return pNPCTopics[text - 1].pText;
 }
@@ -348,6 +384,62 @@ void fetch(EngineController &game, const Find &find, ItemId item) {
         ASSERT_NO_FATAL_FAILURE(pickUpFromGround(game, item));
 }
 
+void expectQuestBookEntry(EngineController &game, const TestMultiTape<std::string> &drawn, QuestBit bit, bool shown) {
+    const auto &text = pQuestTable[bit];
+    ASSERT_FALSE(text.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    EXPECT_EQ(drawn.back().contains(text), shown);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+}
+
+struct PromotionReward {
+    Class from;
+    Class to;
+    int award;
+    int experience;
+    int journal;
+    ItemId item;
+    ItemId secondItem = ITEM_NULL;
+};
+
+void verifyPromotion(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const PromotionReward &reward,
+                     const std::function<void()> &accept, const std::function<void()> &earn, const std::function<void()> &turnIn) {
+    const auto journal = static_cast<QuestBit>(reward.journal);
+    auto active = tapes.questBit(journal);
+    auto clazz = tapes.custom([] { return pParty->pCharacters[0].classType; });
+    auto award = tapes.custom([&] { return pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(reward.award)]; });
+    auto experience = tapes.totalExperience();
+    auto item = tapes.totalItemCount(reward.item);
+    std::optional<TestTape<int>> second;
+    if (reward.secondItem != ITEM_NULL)
+        second.emplace(tapes.totalItemCount(reward.secondItem));
+    auto book = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(accept());
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(expectQuestBookEntry(game, book, journal, true));
+    ASSERT_NO_FATAL_FAILURE(earn());
+    EXPECT_EQ(clazz.back(), reward.from);
+    EXPECT_FALSE(award.back());
+    const int64_t before = experience.back();
+    ASSERT_NO_FATAL_FAILURE(turnIn());
+    EXPECT_EQ(experience.back() - before, reward.experience);
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(expectQuestBookEntry(game, book, journal, false));
+    test.stopTaping();
+
+    EXPECT_EQ(clazz, tape(reward.from, reward.to));
+    EXPECT_EQ(award, tape(false, true));
+    EXPECT_EQ(active, tape(false, true, false));
+    EXPECT_EQ(item, tape(0, 1, 0));
+    if (second)
+        EXPECT_EQ(*second, tape(0, 1, 0));
+}
+
 void fetchHerbPotion(EngineController &game) {
     // Takes Languid's quest and brings the Anointed Herb Potion from Smuggler's Cove to Ravenshore.
     ASSERT_NO_FATAL_FAILURE(visit(game, "out01.odm", 229, 79));
@@ -373,6 +465,19 @@ struct Errand {
     int award; // 0 for none.
     int after; // Topic the giver shows once the item is handed in.
     Find find;
+};
+
+constexpr Errand drumOfVictory = {
+    "out05.odm", 318, 274, 0, 223, 225, 615, 774, 670, 1500, 20000, 160, 0, 0, {"d18.blv", {-500, -1567, -63}, 83}
+};
+constexpr Errand boneOfDoom = {
+    "out06.odm", 384, 275, 0, 226, 228, 637, 775, 673, 9000, 7500, 166, 0, 0, {"d08.blv", {2157, 1003, 1}, 82}
+};
+constexpr Errand puzzleBox = {
+    "out06.odm", 372, 276, 0, 229, 231, 613, 776, 676, 1500, 15000, 162, 0, 0, {"d20.blv", {-900, -127, 1}, 82}
+};
+constexpr Errand vialOfGraveEarth = {
+    "out06.odm", 366, 277, 0, 235, 237, 614, 936, 682, 1500, 22000, 164, 0, 0, {"d21.blv", {-457, -1749, 1}, 0}
 };
 
 void runErrand(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const Errand &errand) {
@@ -613,26 +718,22 @@ GAME_TEST(MM8Round52QuestItems, IdolOfTheSnake) {
 
 GAME_TEST(MM8Round52QuestItems, DrumOfVictory) {
     // Zelim asks for the Drum of Victory from the Naga Vault and pays for it once.
-    quest_items_test::runErrand(game, test, tapes, {"out05.odm", 318, 274, 0, 223, 225, 615, 774, 670, 1500, 20000, 160, 0, 0,
-                                                    {"d18.blv", Vec3f(-500, -1567, -63), 83}});
+    quest_items_test::runErrand(game, test, tapes, quest_items_test::drumOfVictory);
 }
 
 GAME_TEST(MM8Round52QuestItems, BoneOfDoom) {
     // Tantilion asks for the Bone of Doom from the Dire Wolf Den and pays for it once, in two sums.
-    quest_items_test::runErrand(game, test, tapes, {"out06.odm", 384, 275, 0, 226, 228, 637, 775, 673, 9000, 7500, 166, 0, 0,
-                                                    {"d08.blv", Vec3f(2157, 1003, 1), 82}});
+    quest_items_test::runErrand(game, test, tapes, quest_items_test::boneOfDoom);
 }
 
 GAME_TEST(MM8Round52QuestItems, PuzzleBox) {
     // Benefice asks for the Puzzle Box from the Mad Necromancer's Lab and pays for it once.
-    quest_items_test::runErrand(game, test, tapes, {"out06.odm", 372, 276, 0, 229, 231, 613, 776, 676, 1500, 15000, 162, 0, 0,
-                                                    {"d20.blv", Vec3f(-900, -127, 1), 82}});
+    quest_items_test::runErrand(game, test, tapes, quest_items_test::puzzleBox);
 }
 
 GAME_TEST(MM8Round52QuestItems, VialOfGraveEarth) {
     // Hallien asks for the Vial of Grave Earth lying in the Vampire Crypt and pays for it once.
-    quest_items_test::runErrand(game, test, tapes, {"out06.odm", 366, 277, 0, 235, 237, 614, 936, 682, 1500, 22000, 164, 0, 0,
-                                                    {"d21.blv", Vec3f(-457, -1749, 1), 0}});
+    quest_items_test::runErrand(game, test, tapes, quest_items_test::vialOfGraveEarth);
 }
 
 GAME_TEST(MM8Round52QuestItems, DragonbaneFlower) {
@@ -649,7 +750,7 @@ GAME_TEST(MM8Round52QuestItems, RoyalWaspJelly) {
 }
 
 GAME_TEST(MM8Round52QuestItems, FalseReport) {
-    // Arion Hunter gives the False Report once, and the Dread Pirate Stanley pays for it once and leaves his tavern.
+    // Stanley pays for the False Report and leaves even if the party lost Arion's copy and recovered it from the Seer.
     namespace qi = quest_items_test;
     constexpr ItemId report = static_cast<ItemId>(602);
     ASSERT_NO_FATAL_FAILURE(qi::begin(game));
@@ -661,6 +762,7 @@ GAME_TEST(MM8Round52QuestItems, FalseReport) {
     auto award = tapes.custom([] { return pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(61)]; });
     auto arion = tapes.custom([] { return qi::topicAt(4, 1); });
     auto stanley = tapes.custom([] { return pNPCStats->pNPCData[296].house; });
+    auto text = tapes.custom([] { return current_npc_text; });
     test.startTaping();
     game.tick();
 
@@ -671,11 +773,20 @@ GAME_TEST(MM8Round52QuestItems, FalseReport) {
     ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 4));
     ASSERT_NO_FATAL_FAILURE(qi::ask(game, 1));
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game)); // Pockets the report the topic put on the cursor.
+    autoSave();
+    ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "out02.odm", {0, 0, 1000}));
+    ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, report));
+    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+    ASSERT_EQ(text.back(), seer_test::recovered());
+    if (pParty->pPickedItem.itemId == report)
+        ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
     ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out13.odm", 115, 296));
     ASSERT_NO_FATAL_FAILURE(qi::ask(game, 0));
     test.stopTaping();
 
-    EXPECT_EQ(items, tape(0, 1, 0));
+    EXPECT_EQ(items, tape(0, 1, 0, 1, 0));
     EXPECT_EQ(quest, tape(false, true, false));
     EXPECT_EQ(lost, tape(false, true, false));
     EXPECT_EQ(award, tape(false, true));
@@ -868,4 +979,221 @@ GAME_TEST(MM8Round52QuestItems, SeerGivesNothingForAHandedInHerbPotion) {
     EXPECT_EQ(quest, tape(false, true, false));
     EXPECT_EQ(potions, tape(0, 1, 0));
     EXPECT_EQ(text.back(), seer_test::refused());
+}
+
+GAME_TEST(MM8EarnedPromotions, ClericEarnsPriestOfLightWithTheTempleIdol) {
+    // The Cleric accepts the quest and retrieves the idol before claiming the promotion.
+    namespace qi = quest_items_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_CLERIC));
+    const auto idol = static_cast<ItemId>(626);
+    auto recovered = tapes.questBit(static_cast<QuestBit>(218));
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_CLERIC, CLASS_MM8_PRIEST_OF_LIGHT, 30, 35000, 78, idol}, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out07.odm", 390, 72));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 72, 78));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d05.blv", {-3008, -1696, 2464}, 0}, idol));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out01.odm"));
+        ASSERT_TRUE(recovered.back());
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out07.odm", 390, 72));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 72, 81));
+    });
+}
+
+GAME_TEST(MM8EarnedPromotions, NecromancerEarnsLichWithTheLibraryTomeAndAChestJar) {
+    // The promotion uses a jar from the laboratory and a tome from the library.
+    namespace qi = quest_items_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_NECROMANCER));
+    const auto tome = static_cast<ItemId>(611);
+    const auto jar = static_cast<ItemId>(628);
+    auto recovered = tapes.questBit(static_cast<QuestBit>(210));
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_NECROMANCER, CLASS_MM8_LICH, 34, 35000, 82, tome, jar}, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out06.odm", 355, 74));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 74, 86));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d20.blv", {-900, -127, 1}, 82}, jar));
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d40.blv", {-592, 624, 0}, 81}, tome));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out01.odm"));
+        ASSERT_TRUE(recovered.back());
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out06.odm", 355, 74));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 74, 89));
+    });
+}
+
+GAME_TEST(MM8EarnedPromotions, VampireEarnsNosferatuWithTheCoffinAndTheSarcophagus) {
+    // The Vampire leaves both dungeons with the paired prerequisites before the award.
+    namespace qi = quest_items_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_VAMPIRE));
+    const auto coffin = static_cast<ItemId>(627);
+    const auto sarcophagus = static_cast<ItemId>(612);
+    auto recovered = tapes.questBit(static_cast<QuestBit>(81));
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_VAMPIRE, CLASS_MM8_NOSFERATU, 32, 35000, 80, coffin, sarcophagus}, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out06.odm", 360, 75));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 75, 83));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d14.blv", {0, 0, 1}, 83}, coffin));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out04.odm"));
+        EXPECT_FALSE(recovered.back());
+        ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d26.blv", {-4436, -6538, 317}));
+        clickEvent(game, 131);
+        if (pParty->pPickedItem.itemId == sarcophagus)
+            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out08.odm"));
+        ASSERT_TRUE(recovered.back());
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out06.odm", 360, 75));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 75, 90));
+    });
+}
+
+GAME_TEST(MM8EarnedPromotions, DarkElfEarnsPatriarchWithTheScrollIssuedForTheRescue) {
+    // The Dark Elf obtains the rescuer's scroll from the quest topic before using it on the native statue.
+    namespace qi = quest_items_test;
+    namespace de = dark_elf_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_DARK_ELF));
+    auto location = tapes.custom([] { return pNPCStats->pNPCData[de::initialNpc].house; });
+    auto rescued = tapes.questBit(de::completionQuest);
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_DARK_ELF, CLASS_MM8_PATRIARCH, 19, 35000, 39, de::rescueItem}, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out03.odm", 304, 52));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 52, 22));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out07.odm", 391, 54));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 54, 27));
+        if (pParty->pPickedItem.itemId == de::rescueItem)
+            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        ASSERT_EQ(de::countItems(), 1);
+        ASSERT_NO_FATAL_FAILURE(de::rescue(game));
+        EXPECT_TRUE(rescued.back());
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, de::initialNpc, 25));
+    });
+    EXPECT_EQ(rescued, tape(false, true));
+    EXPECT_EQ(location, tape(HOUSE_INVALID, static_cast<HouseId>(304), HOUSE_INVALID));
+}
+
+GAME_TEST(MM8EarnedPromotions, KnightEarnsChampionWithTheLabSwordAndItsWitness) {
+    // The sword alone cannot open the reward topic. The laboratory witness leads the Knight to the report.
+    namespace qi = quest_items_test;
+    namespace kr = knight_relocation_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_KNIGHT));
+    const auto report = static_cast<ItemId>(623);
+    auto reportCopies = tapes.totalItemCount(report);
+    auto reportReceived = tapes.questBit(kr::visibleQuest);
+    auto swordFound = tapes.questBit(static_cast<QuestBit>(199));
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION, 23, 50000, 70, kr::questItem}, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out05.odm", 316, 62));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 62, 52));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d20.blv", {-900, -127, 1}, 83}, kr::questItem));
+        useEventFace(game, 131, [] { return current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == 295; });
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 295, 54));
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out06.odm"));
+        ASSERT_TRUE(swordFound.back());
+        EXPECT_FALSE(reportReceived.back());
+
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out03.odm", 285, 63));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 63, 50));
+        if (pParty->pPickedItem.itemId == report)
+            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        ASSERT_TRUE(reportReceived.back());
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(kr::enterHouse(game, kr::Site::MAIN_ROOM));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, kr::mainNpc, 58));
+    });
+    EXPECT_EQ(reportCopies, tape(0, 1));
+}
+
+GAME_TEST(MM8EarnedPromotions, MinotaurEarnsLordWithTheAxeAndDaderossLetter) {
+    // With the Lair drained, the Minotaur accepts the quest, finds the axe and asks for the letter it makes available.
+    namespace qi = quest_items_test;
+    ASSERT_NO_FATAL_FAILURE(qi::beginPromotion(game, CLASS_MM8_MINOTAUR));
+    ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d24.blv", {1, -100, -85}));
+    ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 203, 402, 70));
+    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 70, 66));
+    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 70, 67));
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(quest_repairs_test::selectReadyHero(game));
+    clickEvent(game, 22);
+    ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 201, 183, 13));
+    ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 13, 65));
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(23)]);
+
+    const auto axe = static_cast<ItemId>(541);
+    const auto letter = static_cast<ItemId>(732);
+    auto complete = tapes.questBit(static_cast<QuestBit>(87));
+    const auto visitPromoter = [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "d24.blv", {832, 849, 44}));
+        ASSERT_NO_FATAL_FAILURE(qi::visitIndoor(game, 456, 418, 71));
+    };
+    qi::verifyPromotion(game, test, tapes, {CLASS_MM8_MINOTAUR, CLASS_MM8_MINOTAUR_LORD, 28, 35000, 76, axe, letter}, [&] {
+        ASSERT_NO_FATAL_FAILURE(visitPromoter());
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 71, 69));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d41.blv", {-10528, -352, -896}, 82}, axe));
+        ASSERT_NO_FATAL_FAILURE(qi::takeExit(game, 501, "out03.odm"));
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out01.odm", 173, 2));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 2, 72));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 2, 73));
+        if (pParty->pPickedItem.itemId == letter)
+            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+    }, [&] {
+        ASSERT_NO_FATAL_FAILURE(visitPromoter());
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, 71, 71));
+    });
+    EXPECT_EQ(complete, tape(false, true));
+}
+
+GAME_TEST(MM8Round52QuestItems, LostErrandItemsCanBeRecoveredAndHandedInOnce) {
+    // Four distinct errands can still be finished after their original quest items are lost at sea.
+    namespace qi = quest_items_test;
+    constexpr std::array rows = {
+        std::pair{&qi::puzzleBox, 249}, std::pair{&qi::vialOfGraveEarth, 248},
+        std::pair{&qi::drumOfVictory, 246}, std::pair{&qi::boneOfDoom, 247},
+    };
+    ASSERT_NO_FATAL_FAILURE(qi::begin(game));
+    for (const auto &[errand, lostBit] : rows) {
+        const auto &row = *errand;
+        SCOPED_TRACE(row.item);
+        const auto item = static_cast<ItemId>(row.item);
+        auto copies = tapes.totalItemCount(item);
+        auto journal = tapes.questBit(static_cast<QuestBit>(row.quest));
+        auto lost = tapes.questBit(static_cast<QuestBit>(lostBit));
+        auto gold = tapes.gold();
+        auto experience = tapes.totalExperience();
+        auto text = tapes.custom([] { return current_npc_text; });
+        auto topics = tapes.custom([errand] { return qi::topicAt(errand->npc, errand->slot); });
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, row.town, row.house, row.npc));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, row.npc, row.offer));
+        ASSERT_NO_FATAL_FAILURE(qi::fetch(game, row.find, item));
+        autoSave();
+        ASSERT_NO_FATAL_FAILURE(qi::arrive(game, "out02.odm", {0, 0, 1000}));
+        ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, item));
+        ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+        ASSERT_EQ(text.back(), seer_test::recovered());
+        ASSERT_EQ(copies.back(), 1);
+        if (pParty->pPickedItem.itemId == item)
+            ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        ASSERT_NO_FATAL_FAILURE(qi::visit(game, row.town, row.house, row.npc));
+        ASSERT_NO_FATAL_FAILURE(qi::pressTopic(game, row.npc, row.handIn));
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+        test.stopTaping();
+
+        EXPECT_EQ(copies, tape(0, 1, 0, 1, 0));
+        EXPECT_EQ(journal, tape(false, true, false));
+        EXPECT_EQ(lost, tape(false, true, false));
+        EXPECT_EQ(gold.adjacentDeltas(), tape(row.gold));
+        EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{row.experience}));
+        EXPECT_EQ(topics, tape(row.offer, row.handIn, row.after));
+        EXPECT_EQ(text.back(), seer_test::refused());
+    }
 }

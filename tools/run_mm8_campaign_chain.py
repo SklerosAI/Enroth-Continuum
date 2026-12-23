@@ -52,6 +52,16 @@ FINALE = filters(CAMPAIGN_SUITE, "06_CouncilFormed", "07_PirateKeyToRegna", "08_
 IMPORT_OFFER = filters("MM8EarlyQuestProfile", "ImportAndAcceptLetter")[0]
 IMPORT_CHAIN = filters("MM8EarlyQuestProfile", "ImportAndDeliverLetter", "ContinueImportedLetterReward", "VerifyImportedAssignment")
 FORTUNE_STORAGE = filters("MM8FortuneStorageProfile", "WriteProfile", "ContinueProfile", "VerifyRetainedProfile")
+ENHANCED_MINOTAUR_PROFILE = filters("MM8EnhancedMinotaurProfile", "WriteNativeBaseline", "WriteProfile", "ContinueProfile",
+                                    "VerifyRetainedProfile", "RefuseDisabledProfile")
+ENHANCED_MINOTAUR_RECRUITS = filters("MM8EnhancedMinotaurRecruitProfile", "WriteNativeRecruits", "AdoptNativeRecruits",
+                                     "VerifyRetainedRecruits")
+STEP_SETTINGS = {  # Settings a step of a chain changes on top of its configuration.
+    ENHANCED_MINOTAUR_PROFILE[0]: {"ENROTH_MM8_ENHANCED_MINOTAUR": "0"},
+    ENHANCED_MINOTAUR_PROFILE[-1]: {"ENROTH_MM8_ENHANCED_MINOTAUR": "0"},
+    ENHANCED_MINOTAUR_RECRUITS[0]: {"ENROTH_MM8_ENHANCED_MINOTAUR": "0"},
+    ENHANCED_MINOTAUR_RECRUITS[-1]: {"ENROTH_MM8_MINOTAUR_DEFAULT_PATH": "dark"},
+}
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,9 @@ def build_plan(configuration):
     plan.extend([ProfilePlan("import-offer", (IMPORT_OFFER,)), ProfilePlan("import", IMPORT_CHAIN)])
     if configuration == "fortune-storage":
         plan.append(ProfilePlan("fortune-storage", FORTUNE_STORAGE))
+    if configuration == "enhanced-minotaur":
+        plan.extend([ProfilePlan("enhanced-minotaur-profile", ENHANCED_MINOTAUR_PROFILE),
+                     ProfilePlan("enhanced-minotaur-recruits", ENHANCED_MINOTAUR_RECRUITS)])
     return plan
 
 
@@ -84,6 +97,10 @@ def configuration_environment(configuration, native_save_dir, ambient):
     env.update({f"ENROTH_MM8_{flag}": "1" if flag in enabled else "0" for flag in MOD_FLAGS})
     env["ENROTH_MM8_NATIVE_SAVE_DIR"] = str(native_save_dir)
     return env
+
+
+def step_environment(env, name):
+    return {**env, **STEP_SETTINGS.get(name, {})}
 
 
 def require_file(path):
@@ -143,6 +160,7 @@ def run_configuration(args, configuration, output, temp_root):
         "test_path": str(args.test_path),
         "environment": {key: value for key, value in env.items() if key.startswith("ENROTH_MM8_")},
         "profiles": [asdict(step) for step in plan],
+        "step_settings": {name: STEP_SETTINGS[name] for step in plan for name in step.filters if name in STEP_SETTINGS},
     }, indent=2) + "\n", encoding="utf-8")
 
     with ExitStack() as cleanup:
@@ -154,7 +172,7 @@ def run_configuration(args, configuration, output, temp_root):
             logs.mkdir()
             for name in branch.filters:
                 require_free_space(output, temp_root)
-                run_filter(args, profile, name, logs / f"{name}.log", env)
+                run_filter(args, profile, name, logs / f"{name}.log", step_environment(env, name))
 
 
 def parse_args():

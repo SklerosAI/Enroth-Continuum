@@ -1535,10 +1535,13 @@ python3 tools/run_mm8_campaign_chain.py --binary "$GAME_TEST" --data-path "$MM8_
     --native-save-dir "$MM8_ORIGINALS" --output-dir "$PRIVATE_OUTPUT"
 ```
 
-The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, and enhanced Minotaurs. Repeat
-`--configuration` to select specific configurations. The first boat to Ravenshore runs between accepting and
-delivering the letter. The original inputs are the three owner-provided saves used by the
-[original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
+The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, and enhanced Minotaurs. The enhanced
+Minotaur configuration also runs the `MM8EnhancedMinotaurProfile` and `MM8EnhancedMinotaurRecruitProfile` save chains
+in their own profiles. Their first steps write a native save with the option off, the last
+`MM8EnhancedMinotaurProfile` step reads the converted save with the option off again, and the last recruit step runs
+with `ENROTH_MM8_MINOTAUR_DEFAULT_PATH=dark`. Repeat `--configuration` to select specific configurations. The first
+boat to Ravenshore runs between accepting and delivering the letter. The original inputs are the three owner-provided
+saves used by the [original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
 
 ### `run_mm7_pretag_checkpoints.py`
 

@@ -12,6 +12,7 @@ from tools import run_mm8_campaign_chain as chain
 
 
 FAKE_GAME_TEST = """#!/usr/bin/env python3
+import json
 import os
 from pathlib import Path
 import sys
@@ -28,6 +29,11 @@ assert "GTEST_FILTER" not in os.environ
 assert "ENROTH_MM8_MOD_DIR" not in os.environ
 assert os.environ["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == "0"
 assert not (root / "mods").exists()
+
+if "FAKE_ENV_LOG" in os.environ:
+    with open(os.environ["FAKE_ENV_LOG"], "a") as log:
+        settings = {key: os.environ.get(key) for key in ("ENROTH_MM8_ENHANCED_MINOTAUR", "ENROTH_MM8_MINOTAUR_DEFAULT_PATH")}
+        log.write(json.dumps([name, settings]) + "\\n")
 
 save = root / "saves/save000.mm8"
 print(root)
@@ -90,6 +96,21 @@ class CampaignPlanTest(unittest.TestCase):
                 self.assertNotIn("GTEST_FILTER", env)
 
 
+    def test_enhanced_minotaur_runs_its_save_chains(self):
+        # No checked-in runner drove the MM8EnhancedMinotaurProfile and MM8EnhancedMinotaurRecruitProfile chains.
+        source = (chain.REPO / "test/Bin/GameTest/GameTests_MM8EnhancedMinotaurProfile.cpp").read_text()
+        for configuration in chain.CONFIGURATIONS:
+            with self.subTest(configuration=configuration):
+                plan = {profile.name: profile for profile in chain.build_plan(configuration)}
+                for name, suite in (("enhanced-minotaur-profile", "MM8EnhancedMinotaurProfile"),
+                                    ("enhanced-minotaur-recruits", "MM8EnhancedMinotaurRecruitProfile")):
+                    self.assertEqual(name in plan, configuration == "enhanced-minotaur")
+                    if name in plan:
+                        registered = re.findall(rf"GAME_TEST\({suite}, (DISABLED_\w+)\)", source)
+                        self.assertEqual(plan[name].filters, tuple(f"{suite}.{case}" for case in registered))
+                        self.assertIsNone(plan[name].parent)
+
+
 class CampaignFakeBinaryTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -130,6 +151,26 @@ class CampaignFakeBinaryTest(unittest.TestCase):
             self.assertEqual(len(profile_roots), 1)
             self.assertTrue(used_roots.isdisjoint(profile_roots))
             used_roots.update(profile_roots)
+
+    def test_enhanced_minotaur_chain_steps_turn_the_option_off_where_they_test_it_off(self):
+        # The native baseline and the refusal steps need the option off, and the last recruit step the Dark default.
+        settings = self.root / "settings.jsonl"
+        with (patch("sys.argv", self.args + ["--configuration", "enhanced-minotaur"]),
+              patch.dict(os.environ, FAKE_ENV_LOG=str(settings), ENROTH_MM8_MINOTAUR_DEFAULT_PATH="light"),
+              patch.object(chain, "require_free_space"), contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(chain.main(), 0)
+        seen = dict(json.loads(line) for line in settings.read_text().splitlines())
+        profile = "MM8EnhancedMinotaurProfile.DISABLED_"
+        recruits = "MM8EnhancedMinotaurRecruitProfile.DISABLED_"
+        self.assertEqual({name: value["ENROTH_MM8_ENHANCED_MINOTAUR"] for name, value in seen.items() if name.startswith((profile, recruits))}, {
+            profile + "WriteNativeBaseline": "0", profile + "WriteProfile": "1", profile + "ContinueProfile": "1",
+            profile + "VerifyRetainedProfile": "1", profile + "RefuseDisabledProfile": "0",
+            recruits + "WriteNativeRecruits": "0", recruits + "AdoptNativeRecruits": "1", recruits + "VerifyRetainedRecruits": "1"})
+        self.assertEqual({name for name, value in seen.items() if value["ENROTH_MM8_MINOTAUR_DEFAULT_PATH"]},
+                         {recruits + "VerifyRetainedRecruits"})
+        self.assertEqual(seen[recruits + "VerifyRetainedRecruits"]["ENROTH_MM8_MINOTAUR_DEFAULT_PATH"], "dark")
+        self.assertTrue(all(value["ENROTH_MM8_ENHANCED_MINOTAUR"] == "1" for name, value in seen.items()
+                            if not name.startswith((profile, recruits))))
 
     def test_zero_passes_stops_the_chain(self):
         with (patch("sys.argv", self.args + ["--configuration", "vanilla"]),

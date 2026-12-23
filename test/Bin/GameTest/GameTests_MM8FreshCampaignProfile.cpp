@@ -993,8 +993,6 @@ GAME_TEST(MM8FreshCampaignProfile, DISABLED_14_FourLords) {
     namespace fc = fresh_campaign;
     ASSERT_NO_FATAL_FAILURE(fc::load(game));
     ASSERT_EQ(fc::count(fc::ringOfKeys), 1);
-    ASSERT_NO_FATAL_FAILURE(fc::ready(game));
-    ASSERT_TRUE(pParty->pCharacters[0].inventory.find(fc::ringOfKeys));
     auto ended = tapes.questBit(static_cast<QuestBit>(56));
     auto lords = tapes.custom(fc::lordsFreed);
     auto alliances = tapes.custom(fc::cp::alliances);

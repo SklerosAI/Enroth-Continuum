@@ -1940,6 +1940,8 @@ void Game::gameLoop() {
                     mm8::abandonFailedTravel();
                     game_finished = true;
                 }
+                if (!game_finished && uGameState == GAME_STATE_PLAYING)
+                    engine->Draw(); // A party whose gear keeps it dead dies again on every frame and would never draw.
                 continue;
             }
             if (uGameState == GAME_STATE_PARTY_DIED) {

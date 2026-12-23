@@ -126,7 +126,8 @@ std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::
 }
 
 void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
-    std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault) {
+    std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault,
+    const StandbySessionResources &standby) {
     requireSessionFileTitle(title);
     const bool fixedSlot = atomic_save::isFixedSaveSlot(slotName);
     atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, sessionSlotPolicy,
@@ -134,6 +135,13 @@ void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
             try {
                 return static_cast<bool>(stageSessionCandidate(candidate, resources));
             } catch (const SessionCompatibilityError &) {
+                try {
+                    if (const MM8SessionResources *other = standby ? standby() : nullptr)
+                        if (stageSessionCandidate(candidate, *other))
+                            return true;
+                } catch (const Exception &) {
+                    // The refusal of the live resources decides.
+                }
                 if (fixedSlot)
                     return false;
                 throw;

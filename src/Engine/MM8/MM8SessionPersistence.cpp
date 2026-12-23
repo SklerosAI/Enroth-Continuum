@@ -159,6 +159,8 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
     }
 }
 
+static const MM8SessionResourceBundle *dragoonSessionResources();
+
 bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary) {
     const bool admission = static_cast<bool>(rosterAdmission);
     std::string admissionQuarantineMessage;
@@ -208,7 +210,11 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         std::string selection(slot); // Allocate success metadata before durable publication.
         try {
             writeSessionFile(GameTitle::MM8, *profile, slot,
-                std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources);
+                std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources, {}, [] {
+                    // An existing save that loads with the Dragoon class is kept like any other loadable save.
+                    const auto *dragoon = mods::dragoonClassEnabled(GameTitle::MM8) ? nullptr : dragoonSessionResources();
+                    return dragoon ? &dragoon->view() : nullptr;
+                });
         } catch (const SessionCompatibilityError &error) {
             // The new bytes were staged above, so the refusal comes from the slot's existing primary or backup.
             MM_WARNING("MM8 save slot '{}' holds a save these resources refuse: {}", slot, error.what());

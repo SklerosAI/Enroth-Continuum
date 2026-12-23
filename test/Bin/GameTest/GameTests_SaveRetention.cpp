@@ -13,6 +13,8 @@
 #include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8SessionPack.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
@@ -30,6 +32,7 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+#include "MM8DragoonTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "NativeSaveProfileForTest.h"
 
@@ -473,6 +476,53 @@ GAME_TEST(MM8SaveRetention, LoadMenuRetainsASaveWithAnUnterminatedTitle) {
     using Retained = std::map<std::string, std::pair<std::string, bool>>;
     EXPECT_EQ(retained, tape(Retained(), Retained{{"save000.mm8", {"mm8", true}}}));
     EXPECT_EQ(loadMenuRow("save000.mm8"), -1);
+}
+
+GAME_TEST(MM8SaveRetention, QuickSaveKeepsAQuickSaveThatLoadsWithTheDragoonClass) {
+    // With the Dragoon option off, a quick save over a Dragoon quick save moved that loadable save aside.
+    auto live = std::exchange(engine->_mm8SessionResources, engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_INCLUDED));
+    auto standby = std::move(engine->_mm8StandbySessionResources);
+    mm8::mods::setDragoonClassAdopted(true); // The game runs with the Dragoon option on.
+    const auto restore = [&] {
+        if (live)
+            engine->_mm8SessionResources = std::move(live);
+        engine->_mm8StandbySessionResources = std::move(standby);
+        mm8::mods::setDragoonClassAdopted(false);
+    };
+    MM_AT_SCOPE_EXIT(restore());
+    NativeSaveProfileForTest profile;
+    dragoon_test::begin(game);
+    dragoon_test::finish(game);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.mm8.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    ASSERT_TRUE(std::filesystem::exists(profile.root() / "saves/quicksave0.mm8"));
+    const std::string dragoonSave = profile.read("saves/quicksave0.mm8");
+    restore(); // The game starts again with the option off.
+    game.goToMainMenu();
+    createClassProfileHero(game);
+    engine->config->gameplay.QuickSavesCount.setValue(4);
+    auto quickSaves = tapes.custom([&] {
+        std::set<std::string> result;
+        for (const std::string &name : saveNames(profile))
+            if (name.starts_with("quicksave"))
+                result.insert(name);
+        return result;
+    });
+    auto kept = tapes.custom([&] { return profile.read("saves/quicksave0.mm8.bak") == dragoonSave; });
+    auto retained = tapes.custom([&] { return profile.retained().size(); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+
+    using Names = std::set<std::string>;
+    EXPECT_EQ(quickSaves, tape(Names{"quicksave0.mm8"}, Names{"quicksave0.mm8", "quicksave0.mm8.bak"}));
+    EXPECT_EQ(kept, tape(false, true));
+    EXPECT_EQ(retained, tape(static_cast<size_t>(0)));
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {

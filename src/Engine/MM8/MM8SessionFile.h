@@ -35,14 +35,19 @@ using SessionCandidateAdmission = std::function<void(const MM8StagedSession &)>;
 std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
     std::string_view slotName, const MM8SessionResources &resources, const SessionCandidateAdmission &admit = {}, const GameplayRandomState *originalRng = nullptr);
 
+/** Resources an existing save may load with instead of the live ones, or null when there are none. */
+using StandbySessionResources = std::function<const MM8SessionResources *()>;
+
 /**
  * Validates the entire proposed/old/readback session through the shared durable atomic transaction. Explicit MM8
  * title, ordinary native paths and .mm8/64MiB policy are mandatory. Startup/profile/UI admission belongs to the
  * outer session bridge. Content refusals preserve existing files. Allocation/process/IO
  * failures propagate. A post-rename failure has an uncertain commit, never an implied successful save or rollback.
- * Fault callbacks are deterministic test seams and must not be installed by gameplay.
+ * Fault callbacks are deterministic test seams and must not be installed by gameplay. An existing file the live
+ * resources refuse as incompatible still counts as loadable when the `standby` resources stage it.
  */
 void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
-    std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault = {});
+    std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault = {},
+    const StandbySessionResources &standby = {});
 
 } // namespace mm8

@@ -24,6 +24,8 @@
 
 #include "Io/KeyboardActionMapping.h"
 
+#include "Media/Audio/AudioPlayer.h"
+
 static bool shipsArt(const std::string &name) {
     // Names a drawn image whose art MM8's icons, language, bitmap or sprite archive holds.
     std::string_view source = name;
@@ -183,8 +185,10 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
         test.startTaping();
         game.tick();
         useEventFace(game, event, isMoving);
-        for (int frame = 0; frame < 300 && isMoving(); ++frame)
+        for (int frame = 0; frame < 300 && isMoving(); ++frame) {
+            pAudioPlayer->stopSounds(); // OpenAL's wall clock can keep the moving sample on the door's PID through the stop frame.
             game.tick(); // The door slides to its stop.
+        }
         test.stopTaping();
         EXPECT_EQ(moving, tape(false, true, false));
         EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(movingSound));

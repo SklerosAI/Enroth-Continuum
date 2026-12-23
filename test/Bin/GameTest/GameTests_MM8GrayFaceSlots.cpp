@@ -33,9 +33,9 @@ static void closeSlotMenu(EngineController &game, bool save) {
 }
 
 static std::string selectedSaveFile() {
-    if (current_screen_type != SCREEN_SAVEGAME && current_screen_type != SCREEN_LOADGAME)
+    const auto *menu = dynamic_cast<const GUIWindow_SaveLoad *>(pGUIWindow_CurrentMenu.get());
+    if (!menu)
         return "<closed>";
-    const GUIWindow_SaveLoad *menu = saveLoadMenu();
     return menu->hasSelectedSlot() ? menu->selectedSlot().fileName : "<empty>";
 }
 
@@ -68,30 +68,27 @@ GAME_TEST(MM8CodexUiContracts, DISABLED_SelectionsSurviveCancelScrollingAndAlter
             return ascii::noCaseEquals(quad.texture, "but_thum") && quad.position == Pointi(283, 401);
         });
     };
+    const auto selectFromBottom = [&](std::string_view row, std::string_view file) {
+        game.pressAndReleaseButton(BUTTON_LEFT, {291, 415});
+        for (int frame = 0; frame < 4 && !thumbAtBottom(); ++frame)
+            game.tick();
+        ASSERT_TRUE(thumbAtBottom());
+        game.pressGuiButton(row);
+        game.tick();
+        for (int frame = 1; frame < 4 && selected.back() != file; ++frame)
+            game.tick();
+        ASSERT_EQ(selected.back(), file);
+    };
     test.startTaping();
     game.tick();
     for (bool remember : {false, true}) {
         fix.setValue(remember);
         ASSERT_NO_FATAL_FAILURE(openSlotMenu(game, true));
-        for (int i = 0; i < 3; ++i) {
-            game.pressGuiButton("SaveMenu_Down");
-            game.tick();
-        }
-        game.pressGuiButton("SaveMenu_Slot8");
-        game.tick();
-        ASSERT_EQ(selected.back(), "save010.mm8");
+        ASSERT_NO_FATAL_FAILURE(selectFromBottom("SaveMenu_Slot8", "save010.mm8"));
         closeSlotMenu(game, true);
 
         ASSERT_NO_FATAL_FAILURE(openSlotMenu(game, false));
-        for (int scroll = 0; scroll < 4; ++scroll) {
-            game.pressGuiButton("LoadMenu_Slot8");
-            game.tick();
-            if (selected.back() == "save008.mm8")
-                break;
-            game.pressGuiButton("LoadMenu_Down");
-            game.tick();
-        }
-        ASSERT_EQ(selected.back(), "save008.mm8");
+        ASSERT_NO_FATAL_FAILURE(selectFromBottom("LoadMenu_Slot6", "save008.mm8"));
         closeSlotMenu(game, false);
 
         ASSERT_NO_FATAL_FAILURE(openSlotMenu(game, true));

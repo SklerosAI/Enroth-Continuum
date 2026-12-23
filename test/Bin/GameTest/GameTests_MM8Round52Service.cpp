@@ -37,7 +37,7 @@ struct NpcScriptWrite {
 
 static constexpr int guildGreeter = 58;
 static constexpr int silentGreeting = 144;
-static constexpr int guildGreetingFaceEvent = 15;
+static constexpr int guildGreetingFace = 2359;
 
 static bool isNpcWrite(EvtOpcode opcode) {
     return opcode == EVENT_MoveNPC || opcode == EVENT_SetNPCGreeting || opcode == EVENT_SetNPCTopic ||
@@ -264,14 +264,25 @@ GAME_TEST(MM8NpcScriptDomains, DISABLED_SaveSilentGreeting) {
         auto &member = pParty->pCharacters[1];
         member.conditions.resetAll();
         member.health = member.GetMaxHealth();
+        member.conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime()); // An able Dyson makes the panel open the door.
         GameUI_ReloadPlayerPortraits(1, member.uCurrentFace);
     });
+    const Vec3f stand(0, 3050, 513);
+    ASSERT_TRUE(hasIndoorFloor(stand));
+    ASSERT_EQ(pIndoor->faces.at(guildGreetingFace).eventId, 15);
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, stand, 90, 28);
+    game.pointMouseAtFace(guildGreetingFace);
+
     auto screens = tapes.screen();
     auto greeted = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == guildGreeter; });
     auto silent = tapes.custom([] { return pNPCStats->pNPCData[guildGreeter].greetingIndex == silentGreeting; });
     test.startTaping();
     game.tick();
-    useEventFace(game, guildGreetingFaceEvent, [&] { return greeted.back(); });
+    ASSERT_EQ(engine->PickMouseForInteraction().pid, Pid::face(guildGreetingFace));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    for (int frame = 0; frame < 4 && !greeted.back(); ++frame)
+        game.tick();
     EXPECT_EQ(greeted, tape(false, true));
     EXPECT_EQ(silent, tape(false, true));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);

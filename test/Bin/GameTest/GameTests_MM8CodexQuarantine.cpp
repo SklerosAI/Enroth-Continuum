@@ -91,8 +91,8 @@ GAME_TEST(MM8SaveQuarantine, DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValid
     auto maps = tapes.map();
     auto screens = tapes.screen();
     auto reviewTitle = tapes.custom([] {
-        if (current_screen_type == SCREEN_LOADGAME)
-            for (const auto &slot : saveLoadMenu()->slots())
+        if (const auto *menu = dynamic_cast<const GUIWindow_Load *>(pGUIWindow_CurrentMenu.get()))
+            for (const auto &slot : menu->slots())
                 if (slot.fileName == "save001.mm8")
                     return slot.header.name;
         return std::string();
@@ -106,8 +106,8 @@ GAME_TEST(MM8SaveQuarantine, DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValid
     EXPECT_TRUE(retained.back().empty());
     engine->config->gameplay.FixMM8QuarantineDamagedSaves.setValue(true);
     ASSERT_NO_FATAL_FAILURE(openLoad(game));
-    EXPECT_FALSE(files.back().contains("save001.mm8"));
-    EXPECT_FALSE(files.back().contains("save002.mm8"));
+    ASSERT_FALSE(files.back().contains("save001.mm8"));
+    ASSERT_FALSE(files.back().contains("save002.mm8"));
     EXPECT_EQ(files.back().at("save000.mm8"), healthy);
     EXPECT_EQ(files.back().at("save002.mm8.bak"), healthy);
     EXPECT_EQ(retained.back(), (std::map<std::string, std::string>{{"save001.mm8", truncated}, {"save002.mm8", truncated}}));
@@ -172,6 +172,7 @@ GAME_TEST(MM8SaveCompatibility, DISABLED_LoadMenuDistinguishesMissingPortOwners)
     writeWithoutOwners(source, "save004.mm8", {MM8_SESSION_SCHEMA_ENTRY, MM8_FORK_STATE_ENTRY, MM8_SESSION_RNG_ENTRY});
     ufs->write("saves/save004.dod", ufs->read("saves/save004.mm8"));
     ufs->write("saves/save005.dod", source);
+    ufs->write("saves/save007.dod", Blob::fromString(std::string(source.str().substr(0, 64))));
 
     deserialize(ufs->read("saves/save003.mm8"), &legacy);
     legacy.upsert(MM8_NATIVE_IMPORT_ENTRY, Blob::fromString(std::string(MM8_NATIVE_IMPORT_VERSION)));
@@ -179,14 +180,14 @@ GAME_TEST(MM8SaveCompatibility, DISABLED_LoadMenuDistinguishesMissingPortOwners)
     serialize(legacy, &missingMigratedOwners);
     ufs->write("saves/save006.mm8", missingMigratedOwners);
 
-    const auto files = profileSaveFiles();
+    const auto files = tapes.custom(profileSaveFiles);
     const auto gold = tapes.gold();
     const auto maps = tapes.map();
     const auto screens = tapes.screen();
     const auto slots = tapes.custom([] {
         std::map<std::string, std::string> result;
-        if (current_screen_type == SCREEN_LOADGAME)
-            for (const auto &slot : saveLoadMenu()->slots())
+        if (const auto *menu = dynamic_cast<const GUIWindow_Load *>(pGUIWindow_CurrentMenu.get()))
+            for (const auto &slot : menu->slots())
                 result.emplace(slot.fileName, slot.refusal);
         return result;
     });
@@ -195,8 +196,11 @@ GAME_TEST(MM8SaveCompatibility, DISABLED_LoadMenuDistinguishesMissingPortOwners)
     ASSERT_NO_FATAL_FAILURE(openLoad(game));
     for (const char *name : {"save001.mm8", "save002.mm8", "save004.mm8", "save006.mm8"})
         EXPECT_FALSE(slots.back().contains(name)) << name;
-    ASSERT_TRUE(slots.back().contains("save005.dod"));
-    EXPECT_FALSE(slots.back().at("save005.dod").empty());
+    EXPECT_TRUE(files.back().contains("save007.dod"));
+    for (const char *name : {"save005.dod", "save007.dod"}) {
+        ASSERT_TRUE(slots.back().contains(name)) << name;
+        EXPECT_FALSE(slots.back().at(name).empty()) << name;
+    }
     for (const char *name : {"save003.mm8", "save004.dod"}) {
         ASSERT_TRUE(slots.back().contains(name));
         ASSERT_TRUE(slots.back().at(name).empty()) << name;
@@ -207,5 +211,5 @@ GAME_TEST(MM8SaveCompatibility, DISABLED_LoadMenuDistinguishesMissingPortOwners)
         EXPECT_EQ(gold.back(), gold.front());
         EXPECT_EQ(maps.back(), maps.front());
     }
-    EXPECT_TRUE(profileSaveFiles() == files);
+    EXPECT_TRUE(files.back() == files.front());
 }

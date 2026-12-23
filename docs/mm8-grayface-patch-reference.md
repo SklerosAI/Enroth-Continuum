@@ -273,14 +273,14 @@ Ours says where our engine stands today and what MM8 needs:
 | O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
 | O35 | Town Portal autosaved after setting recovery | engine | bounded accepted | Independent portal snapshot policy and dialog cross-product/fresh files pass. |
-| O36 | A Prismatic Light beam that didn't disappear | interface | unchecked | |
+| O36 | A Prismatic Light beam that didn't disappear | interface | replacement | The renderer starts with a zero duration and draws the beam only while its animation time remains. |
 | O37 | Movement rounding made walking imprecise and jumps low | engine | n/a | Party walking, strafing and jumps run through our float movement, which has no fixed-point step to round, see S26 |
-| O38 | Save failures on some systems | crash | n/a | |
+| O38 | Save failures on some systems | crash | n/a | GrayFace attributes the failure to external system software. The macOS save path uses validated atomic writes and reports I/O errors. |
 | O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
 | K1 | Hour of Power's Haste part didn't work (Mok) | engine | bounded accepted | Actual Hour of Power Haste recovery, refusal, expiry weakness and weak recast through real attacks pass. |
 | K2 | Psychic Shock used one-sided damage dice (Mok) | data | corrected | Optional original-bank d12 projection; frozen forty-eight actual impacts, native/off and provider controls pass. |
-| K3 | Rare crash after an Arcomage duel (Mok) | crash | n/a | |
-| K4 | Buggy free disk space check removed (Mok) | crash | n/a | |
+| K3 | Rare crash after an Arcomage duel (Mok) | crash | replacement | Mok fixed an early Miles buffer release. The OpenAL audio cache and playback pool retain sound data across duel exit. |
+| K4 | Buggy free disk space check removed (Mok) | crash | n/a | The save writer uses actual I/O and durable replacement, with no `GetDiskFreeSpaceA` precheck. |
 
 K2's `fix_mm8_psychic_shock` option takes effect when numeric spell rules load. It changes Psychic Shock's die
 sides in the complete recognized original numeric bank, giving twelve plus one twelve-sided die per Mind skill

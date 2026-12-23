@@ -47,16 +47,18 @@ Palette recolourPalette(const Palette &palette, std::span<const PaletteRecolourR
 
 /**
  * Computes our recolour of the A, B and C variants of the MM8 monster families that shared a palette or looked alike.
- * A family is recoloured only when every original palette it starts from is recognized, so modified palettes remain as
- * supplied.
+ * A family is recoloured only when every original palette it starts from is recognized and the install leaves its
+ * palette ids and sprite frames as MM8 ships them, so palettes and frames a mod supplies remain as supplied.
  *
  * @param title                         Title whose `bitmaps.lod` the palettes come from.
+ * @param frameTable                    The decompressed `dsft.bin` of the install.
  * @param originalPalette               Returns the palette with the given id as `bitmaps.lod` stores it, or
  *                                      `std::nullopt` if there is none.
  * @return                              The recoloured palettes by palette id. A variant's palette id is its sprite
- *                                      number. Empty for titles other than MM8.
+ *                                      number. Empty for titles other than MM8, and for a frame table that is cut short.
  */
-std::unordered_map<int, Palette> monsterPalettes(GameTitle title, const std::function<std::optional<Palette>(int)> &originalPalette);
+std::unordered_map<int, Palette> monsterPalettes(GameTitle title, std::string_view frameTable,
+                                                 const std::function<std::optional<Palette>(int)> &originalPalette);
 
 /**
  * Points the sprite frames of each monster variant that `monsterPalettes()` gave a new palette id at that id. Only the

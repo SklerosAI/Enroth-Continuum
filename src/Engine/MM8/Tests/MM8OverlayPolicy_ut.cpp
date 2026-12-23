@@ -140,9 +140,9 @@ UNIT_TEST(MM8OverlayPolicy, MonsterFramesAModChangedKeepTheirPalette) {
         GTEST_SKIP() << mm8TestDataMissing;
     LodReader bitmaps;
     bitmaps.open(data->read("data/bitmaps.lod"));
-    const std::unordered_map<int, Palette> palettes =
-        mm8::monsterPalettes(GameTitle::MM8, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
     const std::string original(data->textData("dsft.bin").str());
+    const std::unordered_map<int, Palette> palettes =
+        mm8::monsterPalettes(GameTitle::MM8, original, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
     const std::optional<std::string> shipped = mm8::repointMonsterFrames(GameTitle::MM8, "dsft.bin", original, palettes);
     ASSERT_TRUE(shipped);
     const int frameCount = static_cast<unsigned char>(original[0]) | (static_cast<unsigned char>(original[1]) << 8);

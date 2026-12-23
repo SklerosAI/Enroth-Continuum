@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "Utility/Sha256.h"
@@ -197,6 +198,14 @@ static constexpr std::array<std::pair<int, std::string_view>, 29> originalHashes
     {616, "397cfb807ed1195d047870c6e2da26137d7272d3841e62614efb5e613835d93c"},
 }};
 
+// SHA-256 of the 768 RGB bytes of the unused original palettes at recoloured ids. No original palette exists at the
+// other recoloured ids that differ from their source.
+static constexpr std::array<std::pair<int, std::string_view>, 3> originalTargetHashes = {{
+    {503, "0aefb206e769f42ec45dfa01224c952f02dcdde12c80bd565cf20f0599290e99"},
+    {513, "af9fedf97eff2252aba78766f7f45d72905467d8c1cefdf465e2404a2b161ae4"},
+    {515, "27d5073e8675e5a2c81588cd22d81691e89c1a7d8db8cce06e9ccf194d09edb9"},
+}};
+
 // dsft.bin is two 32-bit counts followed by 60-byte SpriteFrame_MM7 records.
 static constexpr size_t frameTableHeaderSize = 8;
 static constexpr size_t frameSize = 60;
@@ -319,6 +328,52 @@ static int monsterSpriteNumber(std::string_view name) {
     return result;
 }
 
+/**
+ * @param table                         The decompressed `dsft.bin`.
+ * @param callback                      Called with the monster sprite number of each frame's group, see
+ *                                      `monsterSpriteNumber()`, and the offset of the frame in `table`.
+ * @return                              Whether `table` holds as many frames as its header says.
+ */
+static bool forEachFrame(std::string_view table, const std::function<void(int, size_t)> &callback) {
+    if (table.size() < frameTableHeaderSize)
+        return false;
+    const size_t frameCount = dword(table, 0);
+    if (frameCount > (table.size() - frameTableHeaderSize) / frameSize)
+        return false;
+    int group = 0;
+    for (size_t i = 0; i < frameCount; i++) {
+        const size_t offset = frameTableHeaderSize + i * frameSize;
+        std::string_view name = table.substr(offset, frameNameSize);
+        name = name.substr(0, name.find('\0'));
+        if (!name.empty())
+            group = monsterSpriteNumber(name); // Frames without a name continue the group before them.
+        callback(group, offset);
+    }
+    return true;
+}
+
+/**
+ * @param variant                       Variant to check.
+ * @param originalPalette               Returns the installed palette with the given id.
+ * @param groupPalettes                 Palette ids named by the frames of each sprite group in the installed `dsft.bin`.
+ * @return                              Whether the install leaves the variant's palette id and frames as MM8 ships them.
+ */
+static bool variantAsShipped(const MonsterPaletteVariant &variant, const std::function<std::optional<Palette>(int)> &originalPalette,
+                             const std::unordered_map<int, std::unordered_set<int>> &groupPalettes) {
+    if (variant.targetId != variant.sourceId && !std::ranges::contains(originalHashes, variant.targetId, &std::pair<int, std::string_view>::first)) {
+        const std::optional<Palette> installed = originalPalette(variant.targetId);
+        const auto original = std::ranges::find(originalTargetHashes, variant.targetId, &std::pair<int, std::string_view>::first);
+        if (original == originalTargetHashes.end() ? installed.has_value() : !installed || sha256(rgbBytes(*installed)) != original->second)
+            return false; // A mod's own palette at this id.
+    }
+    const auto pos = groupPalettes.find(variant.targetId);
+    if (pos == groupPalettes.end())
+        return true;
+    if (variant.targetId != variant.frameId)
+        return !pos->second.contains(variant.targetId); // A mod pointed these frames at its own palette.
+    return variant.targetId == variant.sourceId || std::ranges::all_of(pos->second, [&](int id) { return id == variant.targetId; });
+}
+
 Palette mm8::recolourPalette(const Palette &palette, std::span<const PaletteRecolourRule> rules) {
     Palette result = palette;
     for (int i = 1; i < 256; i++) {
@@ -337,9 +392,14 @@ Palette mm8::recolourPalette(const Palette &palette, std::span<const PaletteReco
     return result;
 }
 
-std::unordered_map<int, Palette> mm8::monsterPalettes(GameTitle title, const std::function<std::optional<Palette>(int)> &originalPalette) {
+std::unordered_map<int, Palette> mm8::monsterPalettes(GameTitle title, std::string_view frameTable,
+                                                       const std::function<std::optional<Palette>(int)> &originalPalette) {
     std::unordered_map<int, Palette> result;
     if (title != GameTitle::MM8)
+        return result;
+    std::unordered_map<int, std::unordered_set<int>> groupPalettes;
+    const auto collectPalette = [&](int group, size_t offset) { groupPalettes[group].insert(word(frameTable, offset + framePaletteOffset)); };
+    if (!forEachFrame(frameTable, collectPalette))
         return result;
     std::unordered_map<int, Palette> originals;
     for (const auto &[id, hash] : originalHashes)
@@ -347,7 +407,8 @@ std::unordered_map<int, Palette> mm8::monsterPalettes(GameTitle title, const std
             originals.emplace(id, *palette);
     for (const MonsterPaletteVariant &variant : variants) {
         const bool recognized = std::ranges::all_of(variants, [&](const MonsterPaletteVariant &other) {
-            return other.family != variant.family || originals.contains(other.sourceId);
+            return other.family != variant.family ||
+                   (originals.contains(other.sourceId) && variantAsShipped(other, originalPalette, groupPalettes));
         });
         if (recognized)
             result.emplace(variant.targetId, recolourPalette(originals.at(variant.sourceId), variant.rules));
@@ -363,27 +424,20 @@ std::optional<std::string> mm8::repointMonsterFrames(GameTitle title, std::strin
     for (const MonsterPaletteVariant &variant : variants)
         if (variant.frameId != variant.targetId && palettes.contains(variant.targetId))
             framePalettes.emplace(variant.targetId, variant.frameId);
-    const size_t frameCount = dword(original, 0);
-    if (framePalettes.empty() || frameCount > (original.size() - frameTableHeaderSize) / frameSize)
+    if (framePalettes.empty())
         return std::nullopt;
 
     std::string result(original);
     bool changed = false;
-    int group = 0;
-    for (size_t i = 0; i < frameCount; i++) {
-        const size_t offset = frameTableHeaderSize + i * frameSize;
-        std::string_view name = original.substr(offset, frameNameSize);
-        name = name.substr(0, name.find('\0'));
-        if (!name.empty())
-            group = monsterSpriteNumber(name); // Frames without a name continue the group before them.
+    const bool complete = forEachFrame(original, [&](int group, size_t offset) {
         const auto pos = framePalettes.find(group);
         if (pos == framePalettes.end() || static_cast<int>(word(original, offset + framePaletteOffset)) != pos->second)
-            continue;
+            return;
         result[offset + framePaletteOffset] = static_cast<char>(group & 0xFF);
         result[offset + framePaletteOffset + 1] = static_cast<char>(group >> 8);
         changed = true;
-    }
-    if (!changed)
+    });
+    if (!complete || !changed)
         return std::nullopt;
     return result;
 }

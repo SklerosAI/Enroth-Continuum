@@ -257,8 +257,9 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     _mm8MonsterPalettes.clear();
-    if (mm8MonsterPalettes) {
-        _mm8MonsterPalettes = mm8::monsterPalettes(gameTitle, [this](int paletteId) -> std::optional<Palette> {
+    if (gameTitle == GameTitle::MM8 && mm8MonsterPalettes && _eventsLodReader.exists("dsft.bin")) {
+        const Blob frameTable = lod::decodeMaybeCompressed(_eventsLodReader.read("dsft.bin"));
+        _mm8MonsterPalettes = mm8::monsterPalettes(gameTitle, frameTable.str(), [this](int paletteId) -> std::optional<Palette> {
             std::string name = fmt::format("pal{:03}", paletteId);
             if (!_bitmapsLodReader.exists(name))
                 return std::nullopt;

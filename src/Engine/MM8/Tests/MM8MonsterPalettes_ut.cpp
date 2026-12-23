@@ -184,9 +184,10 @@ UNIT_TEST(MM8MonsterPalettes, CrystalShiftsLandOnOneColour) {
 UNIT_TEST(MM8MonsterPalettes, UnrecognizedPalettesAreLeftAlone) {
     // Only the exact original palettes are recoloured. Other palettes and other titles get nothing.
     const Palette grey = makePalette({{1, Color(128, 128, 128)}});
+    const std::string table(8, '\0');
     for (GameTitle title : {GameTitle::MM6, GameTitle::MM7, GameTitle::MM8}) {
-        EXPECT_TRUE(mm8::monsterPalettes(title, [&](int) { return std::optional<Palette>(grey); }).empty());
-        EXPECT_TRUE(mm8::monsterPalettes(title, [](int) { return std::optional<Palette>(); }).empty());
+        EXPECT_TRUE(mm8::monsterPalettes(title, table, [&](int) { return std::optional<Palette>(grey); }).empty());
+        EXPECT_TRUE(mm8::monsterPalettes(title, table, [](int) { return std::optional<Palette>(); }).empty());
     }
 }
 
@@ -227,16 +228,18 @@ UNIT_TEST(MM8MonsterPalettes, RecognizesTheOriginalPalettes) {
     LodReader bitmaps;
     bitmaps.open(data->read("data/bitmaps.lod"));
     auto original = [&](int paletteId) { return lodPalette(bitmaps, paletteId); };
+    const std::string table(data->textData("dsft.bin").str());
 
-    const std::unordered_map<int, Palette> palettes = mm8::monsterPalettes(GameTitle::MM8, original);
+    const std::unordered_map<int, Palette> palettes = mm8::monsterPalettes(GameTitle::MM8, table, original);
     EXPECT_EQ(palettes.size(), recolouredHashes.size());
     for (const auto &[paletteId, hash] : recolouredHashes) {
         ASSERT_TRUE(palettes.contains(paletteId)) << "pal" << paletteId;
         EXPECT_EQ(sha256(rgbBytes(palettes.at(paletteId))), hash) << "pal" << paletteId;
     }
 
-    EXPECT_TRUE(mm8::monsterPalettes(GameTitle::MM7, original).empty());
-    const std::unordered_map<int, Palette> withoutWererats = mm8::monsterPalettes(GameTitle::MM8, [&](int paletteId) {
+    EXPECT_TRUE(mm8::monsterPalettes(GameTitle::MM7, table, original).empty());
+    EXPECT_TRUE(mm8::monsterPalettes(GameTitle::MM8, table.substr(0, table.size() / 2), original).empty());
+    const std::unordered_map<int, Palette> withoutWererats = mm8::monsterPalettes(GameTitle::MM8, table, [&](int paletteId) {
         std::optional<Palette> result = original(paletteId);
         if (paletteId == 452)
             result->colors[5].r ^= 1;
@@ -254,8 +257,9 @@ UNIT_TEST(MM8MonsterPalettes, RepointsTheFramesOfTheOriginalTable) {
         GTEST_SKIP() << mm8TestDataMissing;
     LodReader bitmaps;
     bitmaps.open(data->read("data/bitmaps.lod"));
-    const std::unordered_map<int, Palette> palettes = mm8::monsterPalettes(GameTitle::MM8, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
     const std::string original(data->textData("dsft.bin").str());
+    const std::unordered_map<int, Palette> palettes =
+        mm8::monsterPalettes(GameTitle::MM8, original, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
 
     const std::optional<std::string> fixed = mm8::repointMonsterFrames(GameTitle::MM8, "dsft.bin", original, palettes);
     ASSERT_TRUE(fixed);
@@ -284,4 +288,61 @@ UNIT_TEST(MM8MonsterPalettes, RepointsTheFramesOfTheOriginalTable) {
     for (int frame = 0; frame < frameCount; frame++)
         partiallyChanged += framePalette(*partial, frame) != framePalette(original, frame);
     EXPECT_EQ(partiallyChanged, 1230 - 3 * 34);
+}
+
+UNIT_TEST(MM8MonsterPalettes, AModPaletteAtARecolouredIdKeepsItsFamilyAsSupplied) {
+    // A palette a mod ships at a recoloured id, new or in place of an unused original, is served as the mod supplies it.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    LodReader bitmaps;
+    bitmaps.open(data->read("data/bitmaps.lod"));
+    const std::string table(data->textData("dsft.bin").str());
+    const Palette modded = makePalette({{1, Color(10, 20, 30)}});
+    for (const auto &[moddedId, family] : {std::pair{454, std::array{453, 454, 455}}, std::pair{503, std::array{501, 502, 503}}}) {
+        SCOPED_TRACE(moddedId);
+        const std::unordered_map<int, Palette> palettes = mm8::monsterPalettes(GameTitle::MM8, table, [&](int paletteId) {
+            return paletteId == moddedId ? std::optional<Palette>(modded) : lodPalette(bitmaps, paletteId);
+        });
+        EXPECT_EQ(palettes.size(), recolouredHashes.size() - 3);
+        for (int paletteId : family)
+            EXPECT_FALSE(palettes.contains(paletteId)) << "pal" << paletteId;
+    }
+}
+
+UNIT_TEST(MM8MonsterPalettes, FramesAModRepointedKeepTheirFamilyAsSupplied) {
+    // A frame table that already swaps the Water Elemental A and B palettes, or points the Wererat B frames at pal454,
+    // is not recoloured on top.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    LodReader bitmaps;
+    bitmaps.open(data->read("data/bitmaps.lod"));
+    const std::string original(data->textData("dsft.bin").str());
+    const int frameCount = static_cast<unsigned char>(original[0]) | (static_cast<unsigned char>(original[1]) << 8);
+    auto repointed = [&](std::initializer_list<std::pair<std::string_view, int>> groups) {
+        std::string result = original;
+        std::string_view group;
+        for (int frame = 0; frame < frameCount; frame++) {
+            const size_t offset = 8 + frame * 60;
+            if (result[offset] != '\0')
+                group = std::string_view(result).substr(offset, 4);
+            for (const auto &[prefix, paletteId] : groups) {
+                if (group != prefix)
+                    continue;
+                result[offset + 50] = static_cast<char>(paletteId & 0xFF);
+                result[offset + 51] = static_cast<char>(paletteId >> 8);
+            }
+        }
+        return result;
+    };
+    for (const auto &[table, family] : {std::pair{repointed({{"m501", 502}, {"m502", 501}}), std::array{501, 502, 503}},
+                                        std::pair{repointed({{"m454", 454}}), std::array{453, 454, 455}}}) {
+        SCOPED_TRACE(family[0]);
+        const std::unordered_map<int, Palette> palettes =
+            mm8::monsterPalettes(GameTitle::MM8, table, [&](int paletteId) { return lodPalette(bitmaps, paletteId); });
+        EXPECT_EQ(palettes.size(), recolouredHashes.size() - 3);
+        for (int paletteId : family)
+            EXPECT_FALSE(palettes.contains(paletteId)) << "pal" << paletteId;
+    }
 }

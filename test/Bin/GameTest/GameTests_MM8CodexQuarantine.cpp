@@ -90,6 +90,10 @@ GAME_TEST(MM8SaveQuarantine, DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValid
     auto gold = tapes.gold();
     auto maps = tapes.map();
     auto screens = tapes.screen();
+    auto emptySaveSelected = tapes.custom([] {
+        const auto *menu = dynamic_cast<const GUIWindow_Save *>(pGUIWindow_CurrentMenu.get());
+        return menu && menu->selectedSlot().fileName.empty();
+    });
     auto reviewTitle = tapes.custom([] {
         if (const auto *menu = dynamic_cast<const GUIWindow_Load *>(pGUIWindow_CurrentMenu.get()))
             for (const auto &slot : menu->slots())
@@ -125,9 +129,19 @@ GAME_TEST(MM8SaveQuarantine, DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValid
     game.pressGuiButton("GameMenu_SaveGame");
     game.tick(3);
     ASSERT_EQ(screens.back(), SCREEN_SAVEGAME);
-    game.pressGuiButton("SaveMenu_Slot0");
-    game.tick();
-    ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty());
+    const auto &saveSlots = saveLoadMenu()->slots();
+    const auto emptySlot = std::ranges::find(saveSlots, std::string_view(), &SavegameSlot::fileName);
+    ASSERT_NE(emptySlot, saveSlots.end());
+    constexpr int visibleSaveRows = 10;
+    const auto row = emptySlot - saveSlots.begin();
+    ASSERT_LT(row, visibleSaveRows);
+    if (std::ssize(saveSlots) > visibleSaveRows) {
+        game.pressAndReleaseButton(BUTTON_LEFT, {291, 225});
+        game.tick(2);
+    }
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row));
+    game.tick(2);
+    ASSERT_TRUE(emptySaveSelected.back());
     game.pressGuiButton("SaveMenu_Save");
     game.tick(3);
     ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);

@@ -27,6 +27,7 @@ GraphicsImage *ui_book_calendar_moon_2_2 = nullptr;
 GraphicsImage *ui_book_calendar_moon_full = nullptr;
 
 static constexpr LstrId LSTR_MM6_TIME_IN_ENROTH = static_cast<LstrId>(525);
+static constexpr Pointi mm8CalendarClosePosition{555, 445};
 
 // 4E1B18
 static std::array<int, 28> pDayMoonPhase = {
@@ -45,6 +46,14 @@ GUIWindow_CalendarBook::GUIWindow_CalendarBook() : GUIWindow_Book() {
     this->eWindowType = WINDOW_CALENDAR_BOOK;
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{570, 354}, Sizei{0, 0}, pBtn_Calendar);
+
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8CalendarResources.value()) {
+        ui_book_calendar_background = assets->getIcon("irbgrnd");
+        GraphicsImage *close = assets->getLocalizedIcon("c_close_up");
+        vButtons.front()->id = "CalendarBook_Close";
+        vButtons.front()->rect = Recti(mm8CalendarClosePosition, close->size());
+        return;
+    }
 
     ui_book_calendar_background = assets->getIcon(calendarBackgroundIcon(engine->gameTitle()));
     ui_book_calendar_moon_new = assets->getIcon("moon_new");
@@ -72,8 +81,9 @@ static std::string getDayPart(int hour) {
 }
 
 void GUIWindow_CalendarBook::Update() {
-    drawExitButton();
-
+    const bool useMM8Resources = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8CalendarResources.value();
+    if (!useMM8Resources)
+        drawExitButton();
     CivilTime time = pParty->GetPlayingTime().toCivilTime();
     if (engine->gameTitle() == GameTitle::MM6) {
         const std::array<GraphicsImage *, 5> moons = {ui_book_calendar_moon_new, ui_book_calendar_moon_4, ui_book_calendar_moon_2,
@@ -81,6 +91,10 @@ void GUIWindow_CalendarBook::Update() {
         render->DrawQuad2D(ui_book_calendar_background, mm6::books::kPagePosition);
         render->DrawQuad2D(moons[pDayMoonPhase[time.day - 1]], mm6::books::kMoonPosition);
         DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_calendar_title_color, localization->str(LSTR_MM6_TIME_IN_ENROTH), 3, mm6::books::kTitleFrame);
+    } else if (useMM8Resources) {
+        render->DrawQuad2D(ui_book_calendar_background, {0, 0});
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.Black, localization->str(LSTR_CALENDAR), 3, pViewport);
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), mm8CalendarClosePosition);
     } else {
         render->DrawQuad2D(ui_book_calendar_background, pViewport.topLeft());
         DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_calendar_title_color, localization->str(LSTR_TIME_IN_ERATHIA), 3, pViewport);

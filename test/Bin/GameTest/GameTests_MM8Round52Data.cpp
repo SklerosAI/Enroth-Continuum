@@ -17,6 +17,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -164,6 +165,28 @@ GAME_TEST(MM8Round52Data, TextOnTheWalkedScreensFitsItsFrames) {
     ASSERT_NO_FATAL_FAILURE(walkBooksRestAndMenu(game));
     EXPECT_GT(texts.flatten().size(), 0u);
     EXPECT_EQ(overflowingText(texts), std::vector<std::string>());
+}
+
+GAME_TEST(MM8Round52Data, CalendarDrawsTheMM8BookAndClosesAtItsLocalizedButton) {
+    // The calendar requested a missing MM7 background and showed the Erathia title in Jadame.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    auto quads = tapes.hudQuads();
+    auto texts = tapes.textBounds();
+    auto screens = tapes.screen();
+    test.startTaping();
+    game.tick();
+    pressAction(game, INPUT_ACTION_OPEN_CALENDAR);
+    ASSERT_EQ(screens.back(), SCREEN_BOOKS);
+    EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"irbgrnd", {0, 0}}));
+    EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"c_close_up", {555, 445}}));
+    const auto drawnText = texts.flatten();
+    EXPECT_TRUE(std::ranges::any_of(drawnText, [](const DrawnTextBounds &text) {
+        return text.text == localization->str(LSTR_CALENDAR);
+    }));
+    game.pressAndReleaseButton(BUTTON_LEFT, {600, 460});
+    game.tick();
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
 }
 
 GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {

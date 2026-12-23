@@ -870,6 +870,9 @@ class GameConfig : public Config {
         Bool FixMM8VolumePreviewSounds = {this, "fix_mm8_volume_preview_sounds", true,
             "MM8 only. Play the original MM8 preview cues when changing the Controls volume sliders."};
 
+        Bool FixMM8CalendarResources = {this, "fix_mm8_calendar_resources", true,
+            "MM8 only. Use the MM8 book background, Calendar title and localized close button for the calendar."};
+
         Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
             "Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
 

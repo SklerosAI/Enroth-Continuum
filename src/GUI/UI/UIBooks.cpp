@@ -111,7 +111,8 @@ bool GUIWindow_Book::isButtonPressed(BookButtonAction action) const {
 void GUIWindow_Book::initializeFonts() {
     pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
 
-    ui_book_map_frame = assets->getIcon("mapbordr");
+    if (engine->gameTitle() != GameTitle::MM8)
+        ui_book_map_frame = assets->getIcon("mapbordr");
 
     if (!assets->pFontBookCalendar)
         assets->pFontBookCalendar = GUIFont::LoadFont("book.fnt");

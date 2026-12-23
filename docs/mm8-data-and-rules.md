@@ -1319,6 +1319,10 @@ The executable still requests several MM7 HUD names that neither MM8 archive has
 [MM8HudLayout.h](../src/GUI/MM8HudLayout.h) holds MM8's names and positions, and its tests pin each position to the
 executable.
 
+Default-on `gameplay.fix_mm8_calendar_resources` gives the calendar the native scroll background and localized close
+button used by MM8's other books. The heading uses the localized Calendar label. The installed MM8 archives have
+neither the MM7 calendar background nor the MM6 moon images.
+
 With `gameplay.fix_mm8_minimap_hint_center` enabled by default, minimap clicks use the drawn center at (560, 425)
 with the default `gameplay.fix_mm8_minimap_centering`. Disabling minimap centering puts the drawn center at (566, 425).
 Disabling hint centering restores MM8's hint origin at (564, 425). A click hint displays for two seconds before the

@@ -450,18 +450,23 @@ int timerFrames(std::span<const EvtInstruction> function) {
     return timer->data.timer_descr.alt_halfmin_interval * 10;
 }
 
-void clearOutdoorHunt(EngineController &game, const BossGate &gate) {
+void clearOutdoorHunt(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const BossGate &gate) {
     ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
     const std::vector<int> targets = standingMatches(gate.checks);
     ASSERT_FALSE(targets.empty());
+    const int frames = timerFrames(engine->_localEventMap.function(gate.event));
+    auto firstClear = tapes.questBit(static_cast<QuestBit>(gate.done));
+    auto standingTape = tapes.custom([&gate] { return std::ssize(standingMatches(gate.checks)); });
+    test.startTaping();
+    ScopeGuard stop([&] { test.stopTaping(); });
+    game.tick(); // The first outdoor update settles actors onto the terrain after the warp.
     for (int target : targets)
         ASSERT_NO_FATAL_FAILURE(strikeDown(game, target));
 
-    const QuestBit firstClear = static_cast<QuestBit>(gate.done);
-    const int frames = timerFrames(engine->_localEventMap.function(gate.event));
-    for (int frame = 0; frame < 2 * frames + 20 && !pParty->_questBits[firstClear]; ++frame)
+    for (int frame = 0; frame < 2 * frames + 20 && !firstClear.back(); ++frame)
         game.tick();
-    ASSERT_TRUE(pParty->_questBits[firstClear]);
+    ASSERT_EQ(firstClear, tape(false, true));
+    ASSERT_EQ(standingTape.back(), 0);
 }
 
 void playBossGate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const BossGate &gate) {
@@ -478,7 +483,7 @@ void playBossGate(EngineController &game, TestController &test, CommonTapeRecord
     if (gate.prepare)
         ASSERT_NO_FATAL_FAILURE(gate.prepare(game));
     if (gate.hunt) {
-        ASSERT_NO_FATAL_FAILURE(clearOutdoorHunt(game, bossGates()[gate.hunt->outdoorGate]));
+        ASSERT_NO_FATAL_FAILURE(clearOutdoorHunt(game, test, tapes, bossGates()[gate.hunt->outdoorGate]));
         enterHuntDungeon();
     } else {
         ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
@@ -558,17 +563,43 @@ void askTopic(EngineController &game, std::string_view map, HouseId house, int n
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
 }
 
+static void openThirdTempleChest(EngineController &game, int event, int chest) {
+    constexpr int top = 323;
+    const BLVFace &lid = pIndoor->faces.at(top);
+    ASSERT_EQ(lid.eventId, event);
+    const auto center = lid.boundingBox.center();
+    for (float x : {-392.0f, -632.0f}) {
+        const Vec3f stand(x, -768, -383);
+        ASSERT_TRUE(pIndoor->GetSector(stand) && hasIndoorFloor(stand));
+        const int yaw = x < center.x ? 0 : 180;
+        const float distance = std::abs(center.x - x) + pParty->_yawGranularity;
+        const int pitch = std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, distance) * 180 / std::numbers::pi);
+        pParty->velocity = {};
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (chestWindow() == chest)
+            return;
+        game.goToGame();
+        for (int face : {top, yaw == 0 ? 326 : 320}) {
+            ASSERT_EQ(pIndoor->faces.at(face).eventId, event);
+            try {
+                game.pointMouseAtFace(face);
+            } catch (const Exception &) {
+                continue;
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            if (chestWindow() == chest)
+                return;
+            game.goToGame();
+        }
+    }
+}
+
 void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     if (pIndoor->filename == "d46.blv") {
-        const Vec3f ledge(-632, -768, -383);
-        constexpr int lid = 326;
-        ASSERT_TRUE(hasIndoorFloor(ledge));
-        ASSERT_EQ(pIndoor->faces.at(lid).eventId, event);
-        game.teleportTo(engine->_currentLoadedMapId, ledge, 0, -35);
-        game.pointMouseAtFace(lid);
-        game.pressAndReleaseButton(BUTTON_LEFT);
-        for (int frame = 0; frame < 2 && chestWindow() != chest; ++frame)
-            game.tick();
+        ASSERT_NO_FATAL_FAILURE(openThirdTempleChest(game, event, chest));
     } else {
         useEventFace(game, event, [chest] { return chestWindow() == chest; });
     }

@@ -36,7 +36,7 @@ struct CampaignPromotionReward {
     std::optional<QuestBit> completedJournal;
 };
 
-static void expectPromotion(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+static void expectPromotion(EngineController &game, TestController &test, CommonTapeRecorder &tapes, TestMultiTape<DrawnText> &drawn,
                             size_t slot, const CampaignPromotionReward &reward, auto pressTopic) {
     SCOPED_TRACE(reward.reply);
     auto classes = tapes.custom([slot] { return pParty->pCharacters[slot].classType; });
@@ -45,7 +45,6 @@ static void expectPromotion(EngineController &game, TestController &test, Common
     auto reply = tapes.custom([] { return current_npc_text; });
     auto gold = tapes.gold();
     auto items = tapes.totalItemCount();
-    auto drawn = tapes.drawnTexts();
     std::optional<TestTape<int>> handIn;
     if (reward.handIn != ITEM_NULL)
         handIn = tapes.totalItemCount(reward.handIn);
@@ -110,6 +109,7 @@ static void promoteThroughAlliance(EngineController &game, TestController &test,
     constexpr auto hunterAlliance = static_cast<QuestBit>(21);
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
     ScopedPromotionNoDamage noDamage;
+    auto drawn = tapes.drawnTexts();
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([&] {
         knight::initializeNative();
@@ -118,12 +118,12 @@ static void promoteThroughAlliance(EngineController &game, TestController &test,
     }));
     ASSERT_NO_FATAL_FAILURE(knight::prepareSite(game, knightSite));
     ASSERT_NO_FATAL_FAILURE(knight::enterHouse(game, knightSite));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 0, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 0, {
         CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION, knight::promotedAward, alliedWithDragons ? 71 : 70, 50000, knight::questItem, knight::activeQuest
     }, [&] { knight::choose(game, knightSite, knight::initialEvent); }));
     prepareLaterRecruit(CLASS_MM8_KNIGHT, knight::promotedAward);
     ASSERT_NO_FATAL_FAILURE(knight::enterHouse(game, knightSite));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION, knight::promotedAward, 924
     }, [&] { knight::choose(game, knightSite, knight::followupEvent); }));
 
@@ -134,12 +134,12 @@ static void promoteThroughAlliance(EngineController &game, TestController &test,
     }));
     ASSERT_NO_FATAL_FAILURE(dragon::prepareSite(game, dragonSite));
     ASSERT_NO_FATAL_FAILURE(dragon::enterHouse(game, dragonSite));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 0, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 0, {
         CLASS_MM8_DRAGON, CLASS_MM8_GREAT_WYRM, dragon::promotedAward, alliedWithDragons ? 79 : 80, 35000, dragon::questItem, dragon::activeQuest
     }, [&] { dragon::choose(game, dragonSite, dragon::initialEvent); }));
     prepareLaterRecruit(CLASS_MM8_DRAGON, dragon::promotedAward);
     ASSERT_NO_FATAL_FAILURE(dragon::enterHouse(game, dragonSite));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_DRAGON, CLASS_MM8_GREAT_WYRM, dragon::promotedAward, 926
     }, [&] { dragon::choose(game, dragonSite, dragon::followupEvent); }));
 }
@@ -161,13 +161,14 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheResidentTopicsWithPriorParty
     namespace lich = lich_test;
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
     ScopedPromotionNoDamage noDamage;
+    auto drawn = tapes.drawnTexts();
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([] {
         de::initializeNative();
         pParty->pCharacters.front()._achievedAwardsBits.set(de::darkElfHonoraryAward);
     }));
     ASSERT_NO_FATAL_FAILURE(de::enterFollowup(game));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_DARK_ELF, CLASS_MM8_PATRIARCH, de::promotedAward, 920, 0, ITEM_NULL, de::activeQuest
     }, [&] { de::choose(game, de::followupEvent); }));
 
@@ -176,7 +177,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheResidentTopicsWithPriorParty
         pParty->pCharacters.front()._achievedAwardsBits.set(troll::trollHonoraryAward);
     }));
     ASSERT_NO_FATAL_FAILURE(troll::enterHouse(game, true));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_TROLL, CLASS_MM8_WAR_TROLL, troll::promotedAward, 922
     }, [&] { troll::choose(game, troll::followupEvent); }));
 
@@ -188,7 +189,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheResidentTopicsWithPriorParty
         lich::giveItem(lich::order[4], lich::jar);
     }));
     ASSERT_NO_FATAL_FAILURE(lich::enterHouse(game, true));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_NECROMANCER, CLASS_MM8_LICH, lich::promotedAward, 930, 0, lich::jar
     }, [&] { lich::choose(game, lich::followupEvent); }));
 }
@@ -200,6 +201,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheTopicsUnlockedByTheFirstProm
     namespace minotaur = minotaur_test;
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
     ScopedPromotionNoDamage noDamage;
+    auto drawn = tapes.drawnTexts();
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([] {
         cleric::initializeNative();
@@ -209,7 +211,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheTopicsUnlockedByTheFirstProm
     ASSERT_NO_FATAL_FAILURE(cleric::choose(game, cleric::initialEvent));
     prepareLaterRecruit(CLASS_MM8_CLERIC, cleric::promotedAward);
     ASSERT_NO_FATAL_FAILURE(cleric::enterHouse(game));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_CLERIC, CLASS_MM8_PRIEST_OF_LIGHT, cleric::promotedAward, 928
     }, [&] { cleric::choose(game, cleric::followupEvent); }));
 
@@ -222,7 +224,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheTopicsUnlockedByTheFirstProm
     ASSERT_NO_FATAL_FAILURE(vampire::choose(game, vampire::initialEvent));
     prepareLaterRecruit(CLASS_MM8_VAMPIRE, vampire::promotedAward);
     ASSERT_NO_FATAL_FAILURE(vampire::enterHouse(game));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_VAMPIRE, CLASS_MM8_NOSFERATU, vampire::promotedAward, 932
     }, [&] { vampire::choose(game, vampire::followupEvent); }));
 
@@ -235,7 +237,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheTopicsUnlockedByTheFirstProm
     ASSERT_NO_FATAL_FAILURE(minotaur::choose(game, minotaur::initialEvent));
     prepareLaterRecruit(CLASS_MM8_MINOTAUR, minotaur::promotedAward);
     ASSERT_NO_FATAL_FAILURE(minotaur::enterHouse(game));
-    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, 4, {
+    ASSERT_NO_FATAL_FAILURE(expectPromotion(game, test, tapes, drawn, 4, {
         CLASS_MM8_MINOTAUR, CLASS_MM8_MINOTAUR_LORD, minotaur::promotedAward, 934
     }, [&] { minotaur::choose(game, minotaur::followupEvent); }));
 }

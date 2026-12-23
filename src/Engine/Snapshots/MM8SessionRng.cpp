@@ -6,6 +6,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "Engine/MM8/MM8SessionCompatibility.h"
+
 #include "Library/Random/MersenneTwisterRandomEngine.h"
 
 #include "Utility/Exception.h"
@@ -68,8 +70,11 @@ void decodeMM8SessionRng(const Blob &src, GameTitle title, GameplayRandomState *
     if (src.size() < headerSize || src.size() > headerSize + maximumMtText || src.str().substr(0, 4) != "EC8G")
         throw Exception("Invalid MM8 gameplay RNG leaf header or size");
     const auto *bytes = static_cast<const unsigned char *>(src.data());
-    if (readRngWord(bytes + 4) != wireVersion || readRngWord(bytes + 8) != wireTitle)
-        throw Exception("Unsupported MM8 gameplay RNG leaf version or title");
+    const uint32_t version = readRngWord(bytes + 4);
+    if (version == 0 || readRngWord(bytes + 8) != wireTitle)
+        throw Exception("Invalid MM8 gameplay RNG leaf version or title");
+    if (version != wireVersion)
+        throw mm8::SessionCompatibilityError("MM8 save needs a newer gameplay RNG reader");
     const uint32_t type = readRngWord(bytes + 12);
     const uint32_t length = readRngWord(bytes + 16);
     if (length > maximumMtText || length != src.size() - headerSize)

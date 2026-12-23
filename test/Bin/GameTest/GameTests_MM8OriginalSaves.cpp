@@ -1,34 +1,51 @@
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
+#include "Engine/Snapshots/MM8SessionClock.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SessionRng.h"
+#include "Engine/Snapshots/MM8SessionSchema.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Lod/LodReader.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Random/MersenneTwisterRandomEngine.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 struct OriginalSaveState {
@@ -40,6 +57,125 @@ struct OriginalSaveState {
 
     bool operator==(const OriginalSaveState &) const = default;
 };
+
+struct ImportedCharacterProgress {
+    Class characterClass = {};
+    uint64_t experience = 0;
+    int skillPoints = 0;
+    int health = 0;
+    int mana = 0;
+    std::array<ItemId, MM8CharacterRecord::nativeItemCount> items = {};
+    std::array<ItemId, MM8CharacterRecord::equipmentLinkCount> worn = {};
+
+    bool operator==(const ImportedCharacterProgress &) const = default;
+};
+
+struct ImportedMM8Progress {
+    std::vector<ImportedCharacterProgress> roster;
+    IndexedBitset<1, 512> quests;
+    IndexedBitset<1, 300> autonotes;
+    Vec3f position;
+    int64_t calendar = 0;
+    int64_t simulationTime = 0;
+    bool paused = false;
+    bool turnBased = false;
+    GameplayRandomState rng;
+    decltype(OutdoorDelta_MM8::fullyRevealedCells) explored;
+    decltype(OutdoorDelta_MM8::partiallyRevealedCells) glimpsed;
+    decltype(PersistentVariables_MM7::mapVars) mapVariables;
+    int64_t lastVisit = 0;
+};
+
+static ImportedMM8Progress readMM8Progress(const MM8SaveEnvelope &packet, const std::string &map, const GameplayRandomState &rng) {
+    ImportedMM8Progress result;
+    const MM8PartyRecord party(packet.read("party.bin"));
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        const auto body = party.character(index);
+        ImportedCharacterProgress progress{body.classType(), static_cast<uint64_t>(body.experience()),
+            static_cast<int>(body.skillPoints()), body.health(), body.mana()};
+        for (int item = 0; item < MM8CharacterRecord::nativeItemCount; ++item)
+            progress.items[item] = static_cast<ItemId>(body.rawItem(item).rawDword(MM8ItemDword::NUMBER));
+        for (int slot = 0; slot < MM8CharacterRecord::equipmentLinkCount; ++slot) {
+            const int link = body.rawEquipmentLink(slot);
+            if (link)
+                progress.worn[slot] = progress.items.at(link - 1);
+        }
+        result.roster.push_back(std::move(progress));
+    }
+    const auto globals = readMM8PartyGlobals(party);
+    result.quests = globals.questBits;
+    result.autonotes = globals.autonoteBits;
+    result.position = Vec3f(globals.position[0], globals.position[1], globals.position[2]);
+    result.calendar = globals.playingTimeTicks;
+    MM8SessionClock clock;
+    deserialize(packet.read("clock.bin"), &clock);
+    result.simulationTime = clock.totalElapsedTicks;
+    result.paused = true;
+    result.rng = rng;
+
+    const auto &games = engine->_mm8SessionResources->view().originalGames;
+    auto base = std::make_unique<OutdoorLocation_MM8>();
+    decodeMM8OutdoorBase(games.read(map), base.get());
+    OutdoorDelta_MM8 delta;
+    decodeMM8OutdoorDelta(packet.read(map.substr(0, map.size() - 3) + "ddm"), *base, &delta);
+    result.explored = delta.fullyRevealedCells;
+    result.glimpsed = delta.partiallyRevealedCells;
+    result.mapVariables = delta.eventVariables.mapVars;
+    result.lastVisit = delta.lastVisitTime;
+    return result;
+}
+
+static ImportedMM8Progress liveMM8Progress() {
+    ImportedMM8Progress result;
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        const auto &body = pParty->pCharacters.rosterAt(index);
+        ImportedCharacterProgress progress{body.classType, body.experience, body.uSkillPoints, body.GetHealth(), body.GetMana()};
+        for (const auto entry : body.inventory.entries())
+            progress.items.at(entry.index()) = entry->itemId;
+        for (const auto entry : body.inventory.equipment())
+            progress.worn.at(static_cast<int>(entry.slot()) - 1) = entry->itemId;
+        result.roster.push_back(std::move(progress));
+    }
+    for (auto id : result.quests.indices())
+        result.quests.set(id, pParty->_questBits[static_cast<QuestBit>(id)]);
+    result.autonotes = pParty->mm8AutonoteBits;
+    result.position = pParty->pos;
+    result.calendar = pParty->GetPlayingTime().ticks();
+    result.simulationTime = gameTimer->time().ticks();
+    result.paused = gameTimer->isPaused();
+    result.turnBased = gameTimer->isTurnBased();
+    result.rng = application->component<EngineRandomComponent>()->captureGameplayState();
+    result.explored = pOutdoor->uFullyRevealedCellOnMap;
+    result.glimpsed = pOutdoor->uPartiallyRevealedCellOnMap;
+    result.mapVariables = engine->_persistentVariables.mapVars;
+    result.lastVisit = pOutdoor->lastVisitTime.ticks();
+    return result;
+}
+
+static void expectMM8Progress(const ImportedMM8Progress &actual, const ImportedMM8Progress &expected) {
+    EXPECT_TRUE(actual.roster == expected.roster) << "Native character progression or equipment changed";
+    EXPECT_TRUE(actual.quests == expected.quests) << "Quest book state changed";
+    EXPECT_TRUE(actual.autonotes == expected.autonotes) << "Autonote book state changed";
+    EXPECT_TRUE(actual.explored == expected.explored) << "Fully explored cells changed";
+    EXPECT_TRUE(actual.glimpsed == expected.glimpsed) << "Partially explored cells changed";
+    EXPECT_TRUE(actual.mapVariables == expected.mapVariables) << "Local event state changed";
+    EXPECT_TRUE(actual.position == expected.position) << "Saved party position changed at publication";
+    EXPECT_TRUE(actual.lastVisit == expected.lastVisit) << "Map visit time changed at publication";
+    EXPECT_TRUE(actual.calendar == expected.calendar) << "Party calendar changed at publication";
+    EXPECT_TRUE(actual.simulationTime == expected.simulationTime) << "Simulation clock changed at publication";
+    EXPECT_EQ(actual.paused, expected.paused);
+    EXPECT_EQ(actual.turnBased, expected.turnBased);
+    EXPECT_TRUE(actual.rng == expected.rng) << "Incorrect gameplay RNG state at publication";
+}
+
+static void expectParkedMaps(const MM8SaveEnvelope &original, const MM8SaveEnvelope &resaved, const std::string &currentMap) {
+    const auto currentDelta = currentMap.substr(0, currentMap.size() - 3) + "ddm";
+    for (const auto &entry : original.entries()) {
+        const auto name = ascii::toLower(entry.name);
+        if (name != currentDelta && (name.ends_with(".ddm") || name.ends_with(".dlv")))
+            EXPECT_TRUE(original.read(name).str() == resaved.read(name).str()) << "Parked map changed: " << name;
+    }
+}
 
 static OriginalSaveState readOriginalSave(const Blob &bytes, GameTitle title) {
     OriginalSaveState result;
@@ -157,6 +293,24 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     const OriginalSaveState expected = readOriginalSave(original, title);
     ASSERT_FALSE(expected.names.empty());
     ASSERT_FALSE(expected.map.empty());
+    MM8SaveEnvelope originalPacket;
+    GameplayRandomState resetRng;
+    std::vector<ImportedMM8Progress> checkpoints;
+    MM_AT_SCOPE_EXIT(mm8::testing::setRestorePreEventCheckpoint({}));
+    if (title == GameTitle::MM8) {
+        ASSERT_TRUE(expected.map.ends_with(".odm"));
+        deserialize(original, &originalPacket);
+        ASSERT_TRUE(std::ranges::none_of(originalPacket.entries(), [](const auto &entry) {
+            return ascii::noCaseStartsWith(entry.name, "ec8");
+        }));
+        auto *random = application->component<EngineRandomComponent>();
+        resetRng.type = random->type();
+        if (resetRng.type == RANDOM_ENGINE_MERSENNE_TWISTER)
+            resetRng.mtState = MersenneTwisterRandomEngine().stateText();
+        random->seed(37);
+        ASSERT_NE(random->captureGameplayState(), resetRng);
+        mm8::testing::setRestorePreEventCheckpoint([&] { checkpoints.push_back(liveMM8Progress()); });
+    }
     const std::string staged = fmt::format("saves/{}", name);
     ASSERT_FALSE(ufs->exists(staged));
     ufs->write(staged, original);
@@ -172,6 +326,23 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     EXPECT_EQ(loadedSlot.back(), name);
     ASSERT_NO_FATAL_FAILURE(expectOriginalSave(state.back(), expected));
 
+    GameplayRandomState continuationRng;
+    if (title == GameTitle::MM8) {
+        ASSERT_EQ(checkpoints.size(), 1u);
+        const auto native = readMM8Progress(originalPacket, expected.map, resetRng);
+        ASSERT_NO_FATAL_FAILURE(expectMM8Progress(checkpoints.front(), native));
+        game.pressGuiButton("Game_MapBook");
+        game.tick();
+        ASSERT_EQ(screen.back(), SCREEN_BOOKS);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        ASSERT_EQ(screen.back(), SCREEN_GAME);
+
+        auto *random = application->component<EngineRandomComponent>();
+        random->seed(123);
+        continuationRng = random->captureGameplayState();
+        ASSERT_NE(continuationRng, resetRng);
+    }
     ASSERT_NO_FATAL_FAILURE(saveOriginalCampaignAsNewSlot(game));
     ASSERT_EQ(screen.back(), SCREEN_GAME);
     const std::string_view resaved = title == GameTitle::MM8 ? "save000.mm8" : "save001.mm7";
@@ -180,10 +351,30 @@ static void exerciseOriginalSave(EngineController &game, TestController &test, C
     EXPECT_EQ(loadedSlot.back(), resaved);
     ASSERT_NO_FATAL_FAILURE(expectOriginalSave(readOriginalSave(ufs->read(resavedPath), title), expected));
 
+    ImportedMM8Progress portProgress;
+    if (title == GameTitle::MM8) {
+        MM8SaveEnvelope portPacket;
+        deserialize(ufs->read(resavedPath), &portPacket);
+        EXPECT_TRUE(readMM8SessionOwnerFeatures(portPacket).requiresFork);
+        GameplayRandomState portRng;
+        decodeMM8SessionRng(portPacket.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &portRng);
+        EXPECT_NE(portRng, resetRng);
+        EXPECT_EQ(portRng.type, continuationRng.type);
+        portProgress = readMM8Progress(portPacket, expected.map, portRng);
+        EXPECT_TRUE(portProgress.calendar == portProgress.lastVisit) << "Port capture did not rebase the current map visit";
+        expectParkedMaps(originalPacket, portPacket, expected.map);
+        auto *random = application->component<EngineRandomComponent>();
+        random->seed(41);
+        ASSERT_NE(random->captureGameplayState(), portRng);
+    }
     ASSERT_NO_FATAL_FAILURE(loadOriginalSaveThroughMenu(game, resaved, title));
     ASSERT_EQ(screen.back(), SCREEN_GAME);
     EXPECT_EQ(loadedSlot.back(), resaved);
     ASSERT_NO_FATAL_FAILURE(expectOriginalSave(state.back(), expected));
+    if (title == GameTitle::MM8) {
+        ASSERT_EQ(checkpoints.size(), 2u);
+        ASSERT_NO_FATAL_FAILURE(expectMM8Progress(checkpoints.back(), portProgress));
+    }
     EXPECT_TRUE(ufs->read(staged).str() == original.str()) << "The original slot changed during import or round-trip";
 }
 
@@ -200,6 +391,77 @@ GAME_TEST(MM8OriginalSaves, FirstManualSave) {
 GAME_TEST(MM8OriginalSaves, SecondManualSave) {
     // A second original manual slot restores its own occupied party order and balances.
     exerciseOriginalSave(game, test, tapes, GameTitle::MM8, "save002.dod");
+}
+
+GAME_TEST(MM8SaveSchema, OldNeutralMigratesAndFutureRngRefusesBackup) {
+    // A newer required RNG owner silently loaded the previous backup.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_NO_FATAL_FAILURE(saveOriginalCampaignAsNewSlot(game));
+    const auto modern = ufs->read("saves/save000.mm8");
+    MM8SaveEnvelope packet;
+    deserialize(modern, &packet);
+    MM8ForkState fork;
+    decodeMM8ForkState(packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    ASSERT_EQ(fork, makeMM8NeutralForkState(makeMM8NativeForkContext()));
+    const auto expected = readOriginalSave(modern, GameTitle::MM8);
+
+    packet.removeOwnedOptional(MM8_FORK_STATE_ENTRY);
+    packet.removeOwnedOptional(MM8_SESSION_SCHEMA_ENTRY);
+    Blob oldNeutral;
+    serialize(packet, &oldNeutral);
+    ufs->write("saves/save000.mm8", oldNeutral);
+
+    const auto state = tapes.custom(liveOriginalSave);
+    const auto screen = tapes.screen();
+    const auto loadedSlot = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    const auto texts = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(loadOriginalSaveThroughMenu(game, "save000.mm8", GameTitle::MM8));
+    ASSERT_EQ(screen.back(), SCREEN_GAME);
+    EXPECT_EQ(loadedSlot.back(), "save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(expectOriginalSave(state.back(), expected));
+    EXPECT_TRUE(ufs->read("saves/save000.mm8").str() == oldNeutral.str());
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    const auto migrated = ufs->read("saves/save000.mm8");
+    deserialize(migrated, &packet);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresFork);
+    decodeMM8ForkState(packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    EXPECT_EQ(fork, makeMM8NeutralForkState(makeMM8NativeForkContext()));
+    EXPECT_TRUE(ufs->read("saves/save000.mm8.bak").str() == oldNeutral.str());
+
+    std::string future(packet.read(MM8_SESSION_RNG_ENTRY).str());
+    future[4] = 2;
+    packet.replace(MM8_SESSION_RNG_ENTRY, Blob::fromString(std::move(future)));
+    Blob futurePort;
+    serialize(packet, &futurePort);
+    ufs->write("saves/save001.mm8", futurePort);
+    ufs->write("saves/save001.mm8.bak", migrated);
+    packet.removeOwnedOptional(MM8_SESSION_RNG_ENTRY);
+    Blob missingRng;
+    serialize(packet, &missingRng);
+    ufs->write("saves/save002.mm8", missingRng);
+
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(screen.back(), SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    ASSERT_EQ(loadMenuRefusal("save000.mm8"), std::optional<std::string>(""));
+    EXPECT_EQ(loadMenuRefusal("save002.mm8"), std::nullopt);
+    const auto futureRow = std::ranges::find(slots, "save001.mm8", &SavegameSlot::fileName);
+    ASSERT_NE(futureRow, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", futureRow - slots.begin()));
+    game.tick();
+    EXPECT_FALSE(saveLoadMenu()->hasLoadableSelectedSlot());
+    game.pressGuiButton("LoadMenu_Load");
+    game.tick(3);
+    EXPECT_CONTAINS(texts.flatten(), "MM8 save needs a newer gameplay RNG reader");
+    EXPECT_EQ(screen.back(), SCREEN_LOADGAME);
+    EXPECT_TRUE(ufs->read("saves/save001.mm8").str() == futurePort.str());
+    EXPECT_TRUE(ufs->read("saves/save001.mm8.bak").str() == migrated.str());
 }
 
 GAME_TEST(MM7OriginalSaves, ManualSaveControl) {

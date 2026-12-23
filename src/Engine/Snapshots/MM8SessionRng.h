@@ -10,7 +10,7 @@ class Blob;
 inline constexpr std::string_view MM8_SESSION_RNG_ENTRY = "ec8rng.bin";
 
 /**
- * Port-owned optional native-envelope leaf, not native CRT RNG state. Wire tags are explicitly version1/title8,
+ * Required port continuation leaf. Original MM8 imports initialize a new port state. Wire tags are version1/title8,
  * engine1=Mersenne Twister and2=sequential, independent of runtime enum ordinals. MT text has a64KiB outer wire
  * limit and must also satisfy the local endpoint's stricter parser. This does not restore globals or admit a session.
  */

@@ -526,12 +526,21 @@ date bank above remains independent. See [native rules](../src/Engine/MM8/MM8Map
 `ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
 endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. The internal restore
 coordinator restores it after map preparation and before callbacks. The title-owned atomic file layer retains the
-complete packet receipt. Explicit source profiles use this route. The RAM-only preview and native-import
-compatibility retain their separate admission boundaries.
+complete packet receipt. An otherwise framed MM8 RNG owner with a future version refuses compatibility. The Load
+menu keeps that slot visible with the required reader, even when an older readable backup exists.
+
+An original `.dod` import initializes the selected gameplay generator to its default state. The native file has
+no serialized generator endpoint. The Party clock supplies the calendar and the native clock's elapsed word
+supplies the paused simulation time. Prior-process platform timestamps and frame durations are discarded. The
+current map's native last-visit time may precede the Party calendar. The first ordinary `.mm8` save writes the live
+generator state and captures the current map at the Party calendar. Reloading that slot requires its RNG owner
+and restores its saved endpoint before map callbacks.
 
 `ec8session.bin` declares the port producer schema and required extension owners. Version 1 requires the paired
 `ec8fork.bin` owner. A packet containing only one of the pair, an unknown schema or unknown required features
 refuses staging. Earlier port packets containing neither owner decode with explicitly neutral fork state.
+They still require the port RNG entry and full native-owner validation. The next ordinary save writes the
+current schema and paired owner. Overwriting that slot keeps the previous bytes as its backup.
 Required flag `0x8` pairs the complete `ec8forms.bin` class owner with every retained native/additional identity.
 Body coverage precedes class-provider compatibility, and saved refs attach before semantic validation. Retained
 capture keeps this owner even after explicit conversion to native forms. Future producer schemas and missing class

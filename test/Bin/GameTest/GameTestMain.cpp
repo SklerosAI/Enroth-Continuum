@@ -34,6 +34,7 @@ static constexpr std::string_view mm8NativeProfileMarker = ".enroth-mm8-profile"
 static constexpr std::array<std::string_view, 3> mm8OriginalSaveFilters = {
     "MM8OriginalSaves.Autosave", "MM8OriginalSaves.FirstManualSave", "MM8OriginalSaves.SecondManualSave",
 };
+static constexpr std::string_view mm8SaveSchemaFilter = "MM8SaveSchema.OldNeutralMigratesAndFutureRngRefusesBackup";
 static constexpr std::string_view mm8ProfileWriteFilter = "MM8SessionPersistence.DISABLED_WriteNativeProfile";
 static constexpr std::string_view mm8ProfileReadFilter = "MM8SessionPersistence.DISABLED_ReloadNativeProfile";
 static constexpr std::string_view mm8ProfileVerifyFilter = "MM8SessionPersistence.DISABLED_VerifyRetainedNativeProfile";
@@ -1419,15 +1420,16 @@ int platformMain(int argc, char **argv) {
                 std::filesystem::remove_all(originalSaveProfile, error);
             }
         );
-        const bool usesOriginalSaveProfile = originalMm8Save && originalSaveDir && *originalSaveDir && !opts.listRequested;
-        if (usesOriginalSaveProfile) {
+        const bool mm8SaveSchema = opts.gameTitle == GameTitle::MM8 && filter == mm8SaveSchemaFilter;
+        const bool usesAutomaticMm8Profile = ((originalMm8Save && originalSaveDir && *originalSaveDir) || mm8SaveSchema) && !opts.listRequested;
+        if (usesAutomaticMm8Profile) {
             if (!opts.headless || opts.offscreenCapture || opts.dataPath.isEmpty() || !opts.mm8DisposableProfile.isEmpty())
-                throw Exception("MM8 original-save tests require headless mode, explicit game data and a fresh automatic profile.");
+                throw Exception("MM8 save compatibility tests require headless mode, explicit game data and a fresh automatic profile.");
 #ifndef _WIN32
             namespace fs = std::filesystem;
             std::string pattern = (fs::canonical(fs::temp_directory_path()) / "mm8-session-profile-XXXXXX").string();
             if (!::mkdtemp(pattern.data()))
-                throw Exception("Cannot create an owner-only MM8 original-save test profile.");
+                throw Exception("Cannot create an owner-only MM8 save compatibility profile.");
             originalSaveProfile = pattern;
             std::ofstream marker(originalSaveProfile / mm8DisposableMarker);
             marker << "disposable-mm8-session-profile-v1\n";
@@ -1438,7 +1440,7 @@ int platformMain(int argc, char **argv) {
             opts.mm8FoundationTest = false;
             opts.mm8SessionPreview = true;
 #else
-            throw Exception("The MM8 original-save test profile requires an owner-only system-temp directory.");
+            throw Exception("The MM8 save compatibility profile requires an owner-only system-temp directory.");
 #endif
         }
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
@@ -1499,11 +1501,11 @@ int platformMain(int argc, char **argv) {
         int exitCode = 0;
         starter.runInstrumented([&] (EngineController *game) {
             NativeFileSystem tfs(opts.testPath);
-            TestController test(game, &tfs, opts.speed, opts.disposableMm7Profile || usesMm8Profile || usesOriginalSaveProfile,
+            TestController test(game, &tfs, opts.speed, opts.disposableMm7Profile || usesMm8Profile || usesAutomaticMm8Profile,
                                 (usesMm8Profile && !mm8ProfileWriter) || (opts.disposableMm7Profile &&
                                     (usesMm7WarDarkChainProfile ? warDarkGate->preserveSave :
                                      usesMm7DarkChainProfile ? darkGate->preserveSave : gate->preserveSave)),
-                                (usesMm8Profile || usesOriginalSaveProfile) ? std::string(mm8DisposableMarker) :
+                                (usesMm8Profile || usesAutomaticMm8Profile) ? std::string(mm8DisposableMarker) :
                                 usesMm7WarDarkChainProfile ? std::string(mm7WarDarkChainProfileLayout.marker) :
                                 usesMm7DarkChainProfile ? std::string(mm7DarkChainProfileLayout.marker) :
                                                          std::string(mm7ProfileLayout.marker), customMm8Profile);

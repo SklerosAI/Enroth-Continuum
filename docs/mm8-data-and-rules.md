@@ -1554,6 +1554,10 @@ Default-on `gameplay.fix_mm8_break_and_steal_sound` plays star2 (155) when a mon
 MM8-Rel.exe dispatches the break kinds to `0x48F072` and Steal to `0x48F08F`. Both successful branches reach the
 sound operand at `0x48F0E8`. Turning the flag off restores the metal clash (47).
 
+MM6, MM7 and MM8 use the walking-wood cue when the party walks on a visible outdoor model floor under default-on
+`gameplay.fix_outdoor_model_walk_sound`. Running uses the running-wood cue. Turning the fix off selects the
+running-wood cue for both gaits on those floors. Terrain and indoor floors have their own cue selection.
+
 Default-on `gameplay.fix_mm8_lloyd_departure_save` gives a cross-map Lloyd recall's departure save its pre-charge
 spell points and zero character recovery. The live character's charged mana and recovery are restored before
 map-leave callbacks. Native payment, turn-action and map-leave order stay unchanged. Off retains the native paid

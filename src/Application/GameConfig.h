@@ -814,6 +814,9 @@ class GameConfig : public Config {
         Bool FixMM8BreakAndStealSound = {this, "fix_mm8_break_and_steal_sound", true,
             "MM8 only. A monster that breaks or steals a party item plays star2. Turning this off restores the metal clash."};
 
+        Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
+            "Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
+
         Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
             "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
             "GrayFace patch does. Live payment and action order stay unchanged; off saves their native paid values."};

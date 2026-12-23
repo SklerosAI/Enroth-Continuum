@@ -1,10 +1,14 @@
 #include <string>
 
 #include "Testing/Game/GameTest.h"
+#include "MM6SideQuests.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -14,6 +18,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
+
+#include "Io/KeyboardActionMapping.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/FileSystem/Merging/MergingFileSystem.h"
@@ -121,6 +127,88 @@ static AccessibleVector<SoundId> pageTurns(const TestMultiTape<SoundId> &sounds)
 
 static AccessibleVector<SoundId> questChimes(const TestMultiTape<SoundId> &sounds) {
     return sounds.flatten().filter([](SoundId id) { return id == kMM8Quest || id == SOUND_quest; });
+}
+
+static void witnessOutdoorModelFootsteps(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const char *map, Vec3f position) {
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->settings.AlwaysRun.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo(map), position, 0);
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    auto positions = tapes.custom([] { return pParty->pos; });
+    auto onModel = tapes.custom([] { return pParty->floor_face_id >= 0 && pOutdoor->faces[pParty->floor_face_id].Visible(); });
+    auto footsteps = tapes.custom([] { return pParty->currentWalkingSound; });
+    auto samplePlaying = tapes.custom([] { return pAudioPlayer->isWalkingSoundPlays(); });
+    auto &fix = engine->config->gameplay.FixOutdoorModelWalkSound;
+    ASSERT_TRUE(fix.value());
+    MM_AT_SCOPE_EXIT(fix.setValue(true));
+    fix.setValue(false);
+    test.startTaping();
+    game.tick();
+    game.pressKey(forward);
+    game.tick();
+    EXPECT_TRUE(samplePlaying.back());
+    fix.setValue(true);
+    game.tick();
+    EXPECT_TRUE(samplePlaying.back());
+    game.pressKey(PlatformKey::KEY_SHIFT);
+    game.tick();
+    EXPECT_TRUE(samplePlaying.back());
+    game.releaseKey(forward);
+    game.releaseKey(PlatformKey::KEY_SHIFT);
+    game.tick();
+    test.stopTaping();
+    EXPECT_GT(positions.back().x, positions.front().x);
+    EXPECT_EQ(onModel, tape(true));
+    EXPECT_EQ(footsteps, tape(SOUND_Invalid, SOUND_RunWood, SOUND_WalkWood, SOUND_RunWood));
+}
+
+GAME_TEST(MM8Sounds, WalkingAndRunningOnTheOutdoorModelPlayDifferentFootsteps) {
+    // Walking on an outdoor model used the running sample even while the party walked.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_NO_FATAL_FAILURE(witnessOutdoorModelFootsteps(game, test, tapes, "out01.odm", {3696, 11264, 1505}));
+}
+
+GAME_TEST(MM7InterfaceSounds, WalkingAndRunningOnTheOutdoorModelPlayDifferentFootsteps) {
+    // Walking on an outdoor model used the running sample even while the party walked.
+    game.startNewGame();
+    ASSERT_NO_FATAL_FAILURE(witnessOutdoorModelFootsteps(game, test, tapes, "out02.odm", {7424, -18688, 545}));
+}
+
+GAME_TEST(MM6OutdoorSounds, WalkingAndRunningOnTheOutdoorModelPlayDifferentFootsteps) {
+    // Walking on an outdoor model used the running sample even while the party walked.
+    ASSERT_NO_FATAL_FAILURE(startMM6SideQuestGame(game));
+    ASSERT_NO_FATAL_FAILURE(witnessOutdoorModelFootsteps(game, test, tapes, "oute3.odm", {-14200, -6952, 753}));
+}
+
+GAME_TEST(MM8Sounds, AHitPlaysTheMonsterPainCueAndTheWeaponSwing) {
+    // A real melee hit makes the target's native pain sound as well as the party's unarmed swing.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    engine->config->debug.NoActors.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero._stats[ATTRIBUTE_ACCURACY] = 200;
+    const int target = game.spawnMonster(pParty->pos + Vec3f(0, 200, 0), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+    pActors[target].hp = 1000;
+    pActors[target].monsterInfo.ac = 0;
+    auto hp = actorTapes.hp(target);
+    auto state = actorTapes.aiState(target);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    game.pointMouseAtActor(target);
+    for (int frame = 0; frame < 20 && hp.size() == 1; ++frame) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    test.stopTaping();
+    EXPECT_LT(hp.delta(), 0);
+    EXPECT_CONTAINS(state, InPain);
+    EXPECT_CONTAINS(sounds.flatten(), SOUND_swing_with_blunt_weapon01);
+    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(1012));
 }
 
 GAME_TEST(MM8Sounds, TempleDonationPlaysTheCoinSound) {

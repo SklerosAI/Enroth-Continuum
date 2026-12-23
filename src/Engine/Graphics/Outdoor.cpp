@@ -1822,7 +1822,7 @@ void ODM_ProcessPartyActions() {
                     } else if (partyIsWalking) {
                         if (walkDelta >= 2) {
                             if (isModelWalk) {
-                                sound = SOUND_RunWood;
+                                sound = engine->config->gameplay.FixOutdoorModelWalkSound.value() ? SOUND_WalkWood : SOUND_RunWood;
                             } else {
                                 if (engine->gameTitle() == GameTitle::MM6) {
                                     const Pointi grid = worldToGrid(partyOldPosition);

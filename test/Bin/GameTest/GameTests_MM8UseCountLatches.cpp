@@ -645,6 +645,7 @@ GAME_TEST(MM8UseCountLatches, Out13OfferingTakesItsItemAndCountsIt) {
     auto items = tapes.totalItemCount(static_cast<ItemId>(662));
     auto count = tapes.custom([=] { return mapVariable(map, 39); });
     auto status = tapes.statusBar();
+    auto sounds = tapes.sounds();
     test.startTaping();
     game.tick();
     clickEvent(game, 451);
@@ -653,6 +654,8 @@ GAME_TEST(MM8UseCountLatches, Out13OfferingTakesItsItemAndCountsIt) {
     EXPECT_EQ(items, tape(1, 0));
     EXPECT_EQ(count, tape<std::optional<int>>(0, 1));
     EXPECT_CONTAINS(status, refusal);
+    const SoundId offeringCue = static_cast<SoundId>(473);
+    EXPECT_EQ(sounds.flatten().filter([=](SoundId sound) { return sound == offeringCue; }), tape(offeringCue));
 }
 
 GAME_TEST(MM8UseCountLatches, TempleLightPuzzleForgetsUnfinishedProgressWhenThePartyComesBack) {

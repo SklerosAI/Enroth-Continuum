@@ -2072,6 +2072,17 @@ frame-start floor. The drowning threshold still uses raw terrain, as the native 
 floor checks use the post-move context. Raw terrain, actors, objects, MM6 and MM7 keep their own floors.
 Disabling the option preserves the previous unadjusted port floor.
 
+## MM8 presentation identity
+
+These gameplay fixes default on for MM8. Outdoor terrain still uses the selected native tile bank.
+
+| Option | Effect |
+| --- | --- |
+| `gameplay.fix_mm8_decoration_season` | Outdoor decorations keep their selected native sprite frames throughout the year. |
+| `gameplay.fix_mm8_decoration_lights` | Outdoor decorations use their native sprite frame's glow radius. |
+| `gameplay.fix_mm8_bow_projectile` | Equipping the native artifact mace alongside a bow keeps the bow's arrow art. |
+| `gameplay.fix_mm8_monster_portrait_offset` | The inspection popup uses the signed per-family offsets at MM8-Rel.exe `0x4f5a70`, selected by the draw routine at `0x41e113`. |
+
 ## Native exploration lighting
 
 MM8's indoor party light uses a baseline of 800 units, multiplied by Torch Light power (MM8-Rel.exe at `0x43D0D5`).
@@ -2087,6 +2098,7 @@ The normal map updates and a focused edge regression preserve this native asymme
 
 ## Source
 
+- [Outdoor decoration rendering and monster portrait placement](../test/Bin/GameTest/GameTests_MM8Data12.cpp)
 - [Native exploration edge and lighting capture](../test/Bin/GameTest/GameTests_MM8CodexFloor.cpp)
 - [Party light radius and brazier switches](../test/Bin/GameTest/GameTests_MM8Exploration.cpp)
 - [Inherited side-system absence](../test/Bin/GameTest/GameTests_MM8InheritedAbsence.cpp)

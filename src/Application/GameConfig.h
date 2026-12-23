@@ -444,6 +444,9 @@ class GameConfig : public Config {
         Bool FixMM8BowProjectile = {this, "fix_mm8_bow_projectile", true,
             "MM8 only. Use the bow projectile when a character wears the native mace that shares MM7 Ulysses' item number."};
 
+        Bool FixMM8MonsterPortraitOffset = {this, "fix_mm8_monster_portrait_offset", true,
+            "MM8 only. Frame monster inspection portraits using native offsets for MM8 monster types."};
+
         Bool FixMM8PickRay = {this, "fix_mm8_pick_ray", true,
             "MM8 only. The mouse picks along the exact ray through the pointed pixel, as the GrayFace patch does. "
             "In vanilla the ray tilted away from it off the center of the view, so the bottoms of sprites took no clicks."};

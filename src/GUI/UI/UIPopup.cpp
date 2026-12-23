@@ -14,6 +14,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8Executable.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineIocContainer.h"
@@ -749,9 +750,17 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
             render->EndLines2D();
 
             // Draw portrait
-            int Popup_Y_Offset = engine->gameTitle() == GameTitle::MM6 ? mm6::monsterPopupPictureOffset(monsterInfo.id) :
-                monster_popup_y_offsets[monsterTypeForMonsterId(monsterInfo.id)] - 40;
-            render->DrawMonsterPortrait(doll_rect, Portrait_Sprite, Popup_Y_Offset);
+            int portraitOffset = -40;
+            if (engine->gameTitle() == GameTitle::MM6) {
+                portraitOffset = mm6::monsterPopupPictureOffset(monsterInfo.id);
+            } else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8MonsterPortraitOffset.value()) {
+                const int id = std::to_underlying(monsterInfo.id);
+                if (id >= 1 && id <= 198)
+                    portraitOffset += std::bit_cast<int8_t>(mm8::executable().u8(0x4f5a70 + (id - 1) / 3)); // MM8-Rel.exe 0x41e113.
+            } else {
+                portraitOffset += monster_popup_y_offsets[monsterTypeForMonsterId(monsterInfo.id)];
+            }
+            render->DrawMonsterPortrait(doll_rect, Portrait_Sprite, portraitOffset);
         }
         pMonsterInfoUI_Doll.currentActionTime += animTimer->dt();
 

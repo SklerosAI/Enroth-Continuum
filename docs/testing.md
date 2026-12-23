@@ -1527,7 +1527,8 @@ python3 tools/run_mm8_campaign_chain.py --binary "$GAME_TEST" --data-path "$MM8_
 ```
 
 The defaults run vanilla, Fortune's Turn with All Artifacts and Storage, enhanced Minotaurs, and the standalone
-custom recruit pack. Repeat `--configuration` to select specific configurations. The recruit pack uses a
+custom recruit pack. Repeat `--configuration` to select specific configurations. The first boat to Ravenshore runs
+between accepting and delivering the letter. The recruit pack uses a
 native-compatible `recruits.json` with definitions and instances. The original inputs are the three owner-provided
 saves used by the [original campaign continuation](#mm8-original-campaign-continuation) and pre-offer checks.
 

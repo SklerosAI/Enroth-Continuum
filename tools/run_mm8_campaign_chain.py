@@ -33,18 +33,20 @@ def filters(suite, *stages):
     return tuple(f"{suite}.DISABLED_{stage}" for stage in stages)
 
 
+CAMPAIGN_SUITE = "MM8FreshCampaignProfile"
 OPENING = (
     filters("MM8JourneyProfile", "WriteProfile", "ContinueProfile", "VerifyRetainedProfile")
     + filters("MM8RegionalJourneyProfile", "BeginRegional", "ContinueRegional", "VerifyRegional")
     + filters("MM8DungeonJourneyProfile", "BeginDungeon", "ContinueDungeon", "VerifyDungeon")
-    + filters("MM8EarlyQuestProfile", "AcceptLetter", "DeliverLetter", "TrainProgress", "VerifyProgress")
+    + filters("MM8EarlyQuestProfile", "AcceptLetter")
+    + filters(CAMPAIGN_SUITE, "00_FirstBoatToRavenshore")
+    + filters("MM8EarlyQuestProfile", "DeliverLetter", "TrainProgress", "VerifyProgress")
     + filters("MM8CampaignEarnedProfile", "A_BlackmailOffer", "B_BlackmailHandin", "C_BlackmailReward", "D_AlvarReport",
               "E_WitnessErrand", "F_VerifyWitnessErrand", "H_ElevenNativeOffers", "G_EarnedLessons", "I_VerifyEarnedLessons")
     + filters("MM8SystemsJourney", "A_EarnRemainsObjective", "B_WitnessRewardAndFullRefusal", "C_MakeRoomAndRecruitWitness",
               "D_CouncilMembershipCapabilityAndReward", "E_VerifyCouncilAndEnterUnlockedGuild")
 )
-CAMPAIGN_SUITE = "MM8FreshCampaignProfile"
-THROUGH_EGG = filters(CAMPAIGN_SUITE, "00_FirstBoatToRavenshore", "01_MinotaurAlliance", "02_DragonEgg")
+THROUGH_EGG = filters(CAMPAIGN_SUITE, "01_MinotaurAlliance", "02_DragonEgg")
 FINALE = filters(CAMPAIGN_SUITE, "06_CouncilFormed", "07_PirateKeyToRegna", "08_RegnanFleetSunk", "09_CouncilRewardAndHeartsQuest",
                  "10_FireAndAirHearts", "11_WaterAndEarthHearts", "12_ConfluxKeyAndCrystal", "13_EscatonsRiddles", "14_FourLords",
                  "15_Ending", "16_VerifyEnding")

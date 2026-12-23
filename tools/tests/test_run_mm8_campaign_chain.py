@@ -54,6 +54,10 @@ class CampaignPlanTest(unittest.TestCase):
         planned = {name.split(".", 1)[1] for profile in plan.values() for name in profile.filters if name.startswith("MM8FreshCampaignProfile.")}
         self.assertEqual(planned, registered)
         self.assertEqual(plan["campaign"].filters[-1], "MM8FreshCampaignProfile.DISABLED_02_DragonEgg")
+        boat = plan["campaign"].filters.index("MM8FreshCampaignProfile.DISABLED_00_FirstBoatToRavenshore")
+        self.assertEqual(plan["campaign"].filters[boat - 1:boat + 2:2], (
+            "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
+        ))
         for faction, before in (("necromancer", "03N_NecromancerAlliance"), ("sun", "04S_SunAlliance")):
             self.assertEqual(plan[faction].parent, "campaign")
             self.assertEqual(plan[faction].filters[-1], f"MM8FreshCampaignProfile.DISABLED_{before}")

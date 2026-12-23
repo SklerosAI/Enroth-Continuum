@@ -2,8 +2,6 @@
 
 #include <cstdlib>
 #include <algorithm>
-#include <optional>
-#include <span>
 #include <vector>
 #include <utility>
 
@@ -38,6 +36,14 @@ Vis_SelectionFilter vis_decoration_noevent_filter = {
 
 static constexpr float kTerrainPickStep = 16.0f;
 static constexpr float kTerrainPickSlack = 16.0f; // Keeps a face that stands on the ground usable along its bottom edge.
+
+static bool fixDecorationInteractionObstruction() {
+    return engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixDecorationInteractionObstruction.value();
+}
+
+static bool hasDecorationInteraction(LevelDecoration &decoration) {
+    return decoration.uEventID || decoration.IsInteractive();
+}
 
 /**
  * @param origin                        Start of the segment.
@@ -78,41 +84,6 @@ static bool isFaceBehindTerrain(const BLVFace &face) {
     return true;
 }
 
-/**
- * Cuts the hits of an outdoor pick ray off at the nearest face that the terrain hides, so that neither that face nor
- * anything behind it is picked.
- *
- * @param rayOrigin                     Start of the pick ray.
- * @param rayStep                       The pick ray, as long as the pick depth.
- * @param list                          What the ray hit.
- */
-static void removeHitsBehindTerrain(const Vec3f &rayOrigin, const Vec3f &rayStep, Vis_SelectionList *list) {
-    const auto hits = std::span(list->object_pool).first(list->uSize);
-    const auto isFace = [](const Vis_ObjectInfo &info) { return info.object_type == VisObjectType_Face; };
-    if (std::ranges::none_of(hits, isFace))
-        return;
-
-    const float length = rayStep.length();
-    std::optional<float> terrainDepth;
-    for (int step = 1; step * kTerrainPickStep <= length && !terrainDepth; ++step) {
-        const Vec3f point = rayOrigin + rayStep * (step * kTerrainPickStep / length);
-        if (pOutdoor->pTerrain.heightByPos(point) > point.z)
-            terrainDepth = pCamera3D->ViewTransform(&point).x;
-    }
-    if (!terrainDepth)
-        return;
-
-    std::optional<int> hiddenDepth;
-    for (const Vis_ObjectInfo &info : hits)
-        if (isFace(info) && info.depth > *terrainDepth + kTerrainPickSlack)
-            hiddenDepth = std::min<int>(hiddenDepth.value_or(info.depth), info.depth);
-    if (!hiddenDepth)
-        return;
-
-    const auto kept = std::ranges::remove_if(hits, [&](const Vis_ObjectInfo &info) { return info.depth >= *hiddenDepth; });
-    list->uSize -= kept.size();
-}
-
 //----- (004C1026) --------------------------------------------------------
 Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pick_depth) {
     //  char *v4; // eax@4
@@ -141,8 +112,6 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
             }
         }
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-        if (isFaceBehindTerrain(*face))
-            return nullptr;
         for (unsigned i = 0; i < face->vertexIds.size(); ++i)
             static_DetermineFacetIntersection_array_F8F200[i].vWorldPosition = pOutdoor->vertices[face->vertexIds[i]];
     } else {
@@ -185,10 +154,18 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
     SelectedPointersList.sort_object_pointers();
     if (!SelectedPointersList.uSize) return nullptr;
 
-    if (!SelectedPointersList.SelectionPointers(VisObjectType_Face, pid))
+    const Vis_ObjectInfo *target = SelectedPointersList.SelectionPointers(VisObjectType_Face, pid);
+    if (!target)
         return nullptr;
 
-    if (engine->gameTitle() == GameTitle::MM6 && SelectedPointersList.object_pointers[0]->object_pid != pid) {
+    Vis_ObjectInfo *nearest = SelectedPointersList.object_pointers[0];
+    if (nearest != target && engine->gameTitle() != GameTitle::MM6 && engine->config->gameplay.FixSpaceWallCandidates.value())
+        return nullptr;
+
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && engine->config->gameplay.FixFaceTerrainReach.value() && isFaceBehindTerrain(*face))
+        return nullptr;
+
+    if (engine->gameTitle() == GameTitle::MM6 && nearest != target) {
         const int center = pViewport.x + (pViewport.w - 1) / 2;
         float left = center + 50, right = center - 50;
         float top = pViewport.y + pViewport.h, bottom = pViewport.y;
@@ -223,7 +200,7 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
         }
         return nullptr;
     }
-    return SelectedPointersList.object_pointers[0];
+    return nearest;
 }
 // F91E08: using guessed type char
 // static_DetermineFacetIntersection_byte_F91E08__init_flags;
@@ -234,9 +211,12 @@ bool Vis::IsPolygonOccludedByBillboard(RenderVertexSoft *vertices,
     int v13 = -1;
     // v5 = 0;
 
-    // v6 = render->pBillboardRenderListD3D;
+    const bool ignoreDecorations = fixDecorationInteractionObstruction();
     for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i) {
         RenderBillboardD3D *billboard = render->pSortedBillboardRenderListD3D[i];
+        if (ignoreDecorations && billboard->sParentBillboardID != -1 &&
+            pBillboardRenderList[billboard->sParentBillboardID].object_pid.type() == OBJECT_Decoration)
+            continue;
         if (IsPointInsideD3DBillboard(billboard, x, y)) {
             if (v13 == -1) {
                 v13 = i;
@@ -459,7 +439,7 @@ bool IsCylinderInFrustum(Vec3f center, float radius) {
 void Vis::PickOutdoorFaces_Mouse(float fDepth, const Vec3f &rayOrigin, const Vec3f &rayStep,
                                  Vis_SelectionList *list,
                                  Vis_SelectionFilter *filter,
-                                 bool only_reachable) {
+                                 bool only_reachable, int terrainCheckDepth) {
     if (!pOutdoor) return;
 
     for (BSPModel &model : pOutdoor->pBModels) {
@@ -480,6 +460,8 @@ void Vis::PickOutdoorFaces_Mouse(float fDepth, const Vec3f &rayOrigin, const Vec
                 if (Intersect_Ray_Face(rayOrigin, rayStep, &intersection,
                                        &face, model.index)) {
                     pCamera3D->ViewTransform(&intersection, 1);
+                    if (terrainCheckDepth > 0 && intersection.vWorldViewPosition.x < terrainCheckDepth && isTerrainBetween(rayOrigin, intersection.vWorldPosition))
+                        continue;
                     // int v13 = fixpoint_from_float(/*v12,
                     // */intersection.vWorldViewPosition.x); v13 &= 0xFFFF0000;
                     // v13 += Pid(OBJECT_Face, j | (i << 6));
@@ -798,7 +780,7 @@ Vis_PIDAndDepth Vis::PickKeyboard(float pick_depth, Vis_SelectionFilter *sprite_
 
 //----- (004C0646) --------------------------------------------------------
 Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
-                               Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter) {
+                               Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter, int interactionDepth) {
     _selectionList.uSize = 0;
 
     Vec3f rayOrigin, rayStep;
@@ -813,8 +795,8 @@ Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         PickIndoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter);
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-        PickOutdoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter, false);
-        removeHitsBehindTerrain(rayOrigin, rayStep, &_selectionList);
+        const int terrainCheckDepth = engine->config->gameplay.FixFaceTerrainReach.value() ? interactionDepth : 0;
+        PickOutdoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter, false, terrainCheckDepth);
     } else {
         MM_WARNING("Picking mouse in undefined level");  // picking in main menu is
                                                   // default (buggy) game
@@ -826,9 +808,15 @@ Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
     _selectionList.create_object_pointers(Vis_SelectionList::All);
     _selectionList.sort_object_pointers();
 
-    if (!_selectionList.uSize)
-        return Vis_PIDAndDepth();
-    return get_object_zbuf_val(_selectionList.object_pointers[0]);
+    const bool ignoreScenery = interactionDepth > 0 && fixDecorationInteractionObstruction();
+    for (unsigned i = 0; i < _selectionList.uSize; ++i) {
+        Vis_ObjectInfo *hit = _selectionList.object_pointers[i];
+        Pid pid = hit->object_pid;
+        if (ignoreScenery && pid.type() == OBJECT_Decoration && !hasDecorationInteraction(pLevelDecorations[pid.id()]))
+            continue;
+        return get_object_zbuf_val(hit);
+    }
+    return Vis_PIDAndDepth();
 }
 
 //----- (004C06F8) --------------------------------------------------------
@@ -874,11 +862,9 @@ bool Vis::isBillboardPartOfSelection(int billboardId, Vis_SelectionFilter *filte
         }
         // GOG MM8-Rel.exe 0x4C0A08 accepts the native ID alone. GrayFace's 1.1 hook at 0x4BE379
         // skips that branch, while retaining the following actual-event and intrinsic-interaction checks.
-        const bool idMakesInteractive = pLevelDecorations[object_idx].uCog &&
+        const bool idMakesInteractive = pLevelDecorations[object_idx].uCog && !fixDecorationInteractionObstruction() &&
             (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8DecorationIdInteraction.value());
-        if (idMakesInteractive || pLevelDecorations[object_idx].uEventID)
-            return true;
-        return pLevelDecorations[object_idx].IsInteractive();
+        return idMakesInteractive || hasDecorationInteraction(pLevelDecorations[object_idx]);
     }
     if (object_type == filter->object_type) {
         if (object_type != OBJECT_Actor) {

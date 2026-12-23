@@ -106,6 +106,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8EnvironmentEventsProfile.cpp
         GameTests_MM8NativeBookshelves.cpp
         GameTests_MM8UseCountLatches.cpp
+        GameTests_MM8InteractionOcclusion.cpp
         GameTests_MM8ObjectInteraction.cpp
         GameTests_MM8MovingWorld.cpp
         GameTests_MM8PartyMovement.cpp

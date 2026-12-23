@@ -89,7 +89,7 @@ class Engine {
     void Initialize();
     // TODO(captainurist): take a Pointi instead of two coordinates.
     Vis_PIDAndDepth PickMouse(float fPickDepth, int uMouseX, int uMouseY,
-                              Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter);
+                              Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter, int interactionDepth = 0);
     Vis_PIDAndDepth PickKeyboard(float pick_depth, Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter);
 
     /**
@@ -99,7 +99,7 @@ class Engine {
     Vis_PIDAndDepth PickMouseForInfo();
 
     /**
-     * Picks whatever is under the cursor for attacks, targeted spells and viewport clicks. Reaches to the
+     * Picks whatever is under the cursor for attacks and targeted spells. Reaches to the
      * ranged attack depth and matches anything, so a decoration in front of a monster eats the pick.
      */
     Vis_PIDAndDepth PickMouseForTargeting();

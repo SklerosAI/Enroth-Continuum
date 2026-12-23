@@ -1,8 +1,6 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
-#include "Engine/Graphics/Camera.h"
-#include "Engine/Graphics/Outdoor.h"
 #include "Engine/MapEnums.h"
 
 #include "GUI/GUIWindow.h"
@@ -10,13 +8,6 @@
 
 constexpr int kDuneChestFront = 3153; // The front of chest 4 in Bracada Desert, south of a sand dune.
 constexpr int kDuneChestLid = 3151; // The south side of the same chest's lid.
-
-static void pointMouseAtHiddenFace(EngineController &game, int faceId) {
-    // Moves the mouse to where the middle of an outdoor face would show if nothing stood in front of it.
-    const Vec3f center = pOutdoor->faces[faceId].boundingBox.center();
-    game.moveMouse(pCamera3D->Project(pCamera3D->ViewTransform(&center)).toInt());
-    game.tick();
-}
 
 GAME_TEST(MM7FaceReach, DuneBetweenThePartyAndAChestBlocksSpaceAndClick) {
     // Space and a click opened a Bracada Desert chest through the sand dune in front of it.
@@ -27,6 +18,7 @@ GAME_TEST(MM7FaceReach, DuneBetweenThePartyAndAChestBlocksSpaceAndClick) {
     game.startNewGame();
     game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22284, 15028, 0), 98); // South of the chest, with nothing in between.
     test.startTaping();
+    game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     game.goToGame();
@@ -35,13 +27,20 @@ GAME_TEST(MM7FaceReach, DuneBetweenThePartyAndAChestBlocksSpaceAndClick) {
     game.tick(2); // The click reaches the world on the frame after it.
     game.goToGame();
 
-    game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22450, 15560, 244), 231); // Up the valley side north-east of the chest, the dune's toe in between.
-    pointMouseAtHiddenFace(game, kDuneChestFront);
-    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick(2);
+    for (bool terrainCheck : {true, false}) {
+        engine->config->gameplay.FixFaceTerrainReach.setValue(terrainCheck);
+        game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22450, 15560, 244), 231, -47);
+        game.pointMouseAtFace(kDuneChestFront);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        EXPECT_EQ(chestTape.back(), terrainCheck ? -1 : 4);
+        game.goToGame();
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        EXPECT_EQ(chestTape.back(), terrainCheck ? -1 : 4);
+        game.goToGame();
+    }
 
-    EXPECT_EQ(screenTape, tape(SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
-    EXPECT_EQ(chestTape, tape(4, -1, 4, -1));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
+    EXPECT_EQ(chestTape, tape(-1, 4, -1, 4, -1, 4, -1, 4, -1));
 }

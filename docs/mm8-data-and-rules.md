@@ -698,9 +698,22 @@ face geometry. No shipped action 3 route or natural dungeon progression is claim
 
 The default-on `gameplay.fix_mm8_decoration_id_interaction` ignores a decoration's native ID when deciding whether
 it is an interaction target. The original GOG picker at `0x4C0A08` accepts any nonzero ID before testing its actual
-event at `0x4C0A0A` or intrinsic interaction at `0x4C0A1A`; the pinned GrayFace 1.1 hook at `0x4BE379` skips only
-the first test. Disabling the switch restores ID-only selection. Real event fields and intrinsically interactive
-decorations retain their normal input and event routes. MM6/MM7 selection rules stay unchanged.
+event at `0x4C0A0A` or intrinsic interaction at `0x4C0A1A`. The pinned GrayFace 1.1 hook at `0x4BE379` skips only
+the first test. ID-only Space selection in MM8 requires both this switch and `gameplay.fix_decoration_interaction_obstruction`
+to be off.
+
+Default-on `gameplay.fix_space_wall_candidates` makes MM7 and MM8 skip an event face when a different face wins its
+Space ray. The winning wall shields the event, and a separate usable item, face, actor or decoration can still win
+the Space selection. The original MM7 and MM8 executables reject that mismatched ray at `0x4C121C` and `0x4C1456`.
+
+Default-on `gameplay.fix_face_terrain_reach` shields faces behind outdoor hills when the ordinary Space or viewport
+click could otherwise reach them. Space checks the face after its ordinary ray test. A click checks the ray up to the
+face intersection within mouse interaction depth. Billboards retain their ordinary reach, and hover and ranged
+targeting keep their ordinary pick depths. The terrain rule applies to all three titles.
+
+Default-on `gameplay.fix_decoration_interaction_obstruction` lets MM7 and MM8 Space see faces through decoration
+billboards and lets a viewport click pass through scenery with no event or intrinsic interaction. Decorations
+with an interaction remain candidates in their ordinary depth order.
 
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75

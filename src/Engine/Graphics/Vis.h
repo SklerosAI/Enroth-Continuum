@@ -78,7 +78,7 @@ class Vis {
  public:
     Vis_PIDAndDepth PickKeyboard(float pick_depth, Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter);
     Vis_PIDAndDepth PickMouse(float fDepth, float fMouseX, float fMouseY,
-                              Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter);
+                              Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter, int interactionDepth);
 
     bool DoesRayIntersectBillboard(float fDepth, unsigned int uD3DBillboardIdx);
 
@@ -101,7 +101,7 @@ class Vis {
     void PickOutdoorFaces_Mouse(float fDepth, const Vec3f &rayOrigin, const Vec3f &rayStep,
                                 Vis_SelectionList *list,
                                 Vis_SelectionFilter *filter,
-                                bool only_reachable);
+                                bool only_reachable, int terrainCheckDepth = 0);
 
     bool isBillboardPartOfSelection(int billboardId, Vis_SelectionFilter *filter);
     bool isFacePartOfSelection(BLVFace *bvlFace, Vis_SelectionFilter *filter);

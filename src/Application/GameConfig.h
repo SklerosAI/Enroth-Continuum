@@ -203,6 +203,16 @@ class GameConfig : public Config {
         Int MouseInteractionDepth = {this, "mouse_interaction_depth", 512, &ValidateInteractionDepth,
             "Maximum range for item pickup / opening chests / activating levers / etc with a mouse."};
 
+        Bool FixSpaceWallCandidates = {this, "fix_space_wall_candidates", true,
+            "MM7 and MM8 only. Space skips a face whose pick ray hits another face first, so it can use the next visible object."};
+
+        Bool FixFaceTerrainReach = {this, "fix_face_terrain_reach", true,
+            "Outdoor terrain shields faces within Space or click range. Items, decorations and actors keep their normal reach."};
+
+        Bool FixDecorationInteractionObstruction = {this, "fix_decoration_interaction_obstruction", true,
+            "MM7 and MM8 only. Scenery cannot mask a face from Space or take a viewport click. Decorations with an event "
+            "or an intrinsic interaction can still be used."};
+
         Int MouseInfoDepthIndoor = {this, "mouse_info_depth_indoor", 16192, &ValidateInteractionDepth,
             "Maximum range at which right clicking on a monster produces a popup indoors. "
             "Status bar tips on mouse over use the same depth."};

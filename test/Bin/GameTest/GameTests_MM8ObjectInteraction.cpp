@@ -329,8 +329,8 @@ GAME_TEST(MM8ObjectInteraction, SpaceReachesADecorationByItsMiddle) {
 }
 
 GAME_TEST(MM8ObjectInteraction, WallBetweenThePartyAndAnExitDoorBlocksSpaceAndClick) {
-    // A wall between the party and a door within reach keeps Space and a click from using the door. Both land on the
-    // wall, which says "Nothing here", and Space from the door's own room offers to leave.
+    // A wall between the party and a door within reach keeps Space and a click from using the door. A click on the
+    // wall says "Nothing here", and Space from the door's own room offers to leave.
     ASSERT_NO_FATAL_FAILURE(beginInteraction(game));
     const MapId fortress = pMapTable->GetMapInfo("d25.blv");
     const Vec3f behindTheWall(-2596, -964, 1); // In the hall north of the exit's room, the door's middle behind the hall's east wall.
@@ -346,7 +346,6 @@ GAME_TEST(MM8ObjectInteraction, WallBetweenThePartyAndAnExitDoorBlocksSpaceAndCl
     test.startTaping();
     game.tick();
     pressSpace(game);
-    waitForNothingHereToFade(game);
     use(game, INPUT_CLICK);
     waitForNothingHereToFade(game);
     test.stopTaping();
@@ -356,13 +355,13 @@ GAME_TEST(MM8ObjectInteraction, WallBetweenThePartyAndAnExitDoorBlocksSpaceAndCl
     game.tick();
     pressSpace(game);
     test.stopTaping();
-    EXPECT_EQ(nothingHere, tape(false, true, false, true, false));
+    EXPECT_EQ(nothingHere, tape(false, true, false));
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_INPUT_BLV));
 }
 
 GAME_TEST(MM8ObjectInteraction, DISABLED_CaptureWallHidesTheExitDoor) {
-    // Frames for review: the fortress hall with the exit door behind its east wall, the "Nothing here" that Space
-    // shows there, and the door seen from its own room.
+    // Frames for review: the fortress hall with the exit door behind its east wall, a click on the wall, and the door
+    // seen from its own room.
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
@@ -382,7 +381,8 @@ GAME_TEST(MM8ObjectInteraction, DISABLED_CaptureWallHidesTheExitDoor) {
     game.teleportTo(fortress, behindTheWall, 306);
     game.tick();
     capture("hall");
-    pressSpace(game);
+    pointMouseAtHiddenFace(game, kFortressExit);
+    use(game, INPUT_CLICK);
     ASSERT_TRUE(showsNothingHere());
     capture("nothing-here");
     pParty->velocity = Vec3f();

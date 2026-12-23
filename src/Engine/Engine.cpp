@@ -496,9 +496,9 @@ void Engine::LogEngineBuildInfo([[maybe_unused]] GameTitle title, [[maybe_unused
 
 //----- (0044EA5E) --------------------------------------------------------
 Vis_PIDAndDepth Engine::PickMouse(float fPickDepth, int uMouseX, int uMouseY,
-                                  Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter) {
+                                  Vis_SelectionFilter *sprite_filter, Vis_SelectionFilter *face_filter, int interactionDepth) {
     if (pViewport.contains(Pointi(uMouseX, uMouseY))) {
-        return vis->PickMouse(fPickDepth, uMouseX, uMouseY, sprite_filter, face_filter);
+        return vis->PickMouse(fPickDepth, uMouseX, uMouseY, sprite_filter, face_filter, interactionDepth);
     } else {
         return Vis_PIDAndDepth();
     }
@@ -537,7 +537,9 @@ void Engine::onGameViewportClick() {
         return;
     }
 
-    auto pidAndDepth = engine->PickMouseForTargeting();
+    const Pointi position = mouse->position();
+    auto pidAndDepth = PickMouse(config->gameplay.RangedAttackDepth.value(), position.x, position.y,
+                                 &vis_anything_filter, &vis_face_filter, clickable_distance);
     Pid pid = pidAndDepth.pid;
     int distance = pidAndDepth.depth;
     bool in_range = distance < clickable_distance;

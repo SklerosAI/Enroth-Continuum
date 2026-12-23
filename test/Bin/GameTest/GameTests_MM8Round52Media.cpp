@@ -258,7 +258,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
     // The MM8 ending went straight to the winner certificate without the win movie. The movie plays first, a key
     // skips it, and the certificate then takes input only after its own five seconds.
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
-    const QuestBit ended = static_cast<QuestBit>(228); // The ending's script sets it once the certificate closes.
+    const QuestBit ended = static_cast<QuestBit>(228); // Ravenshore's arrival script sets it right before the certificate.
     enum class Exit { Escape, End };
     for (Exit exit : {Exit::Escape, Exit::End}) {
         SCOPED_TRACE(static_cast<int>(exit));
@@ -273,6 +273,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             auto videos = tapes.videoRequests();
             auto screens = tapes.screen();
             auto finished = tapes.questBit(ended);
+            auto experience = tapes.totalExperience();
             test.startTaping();
             game.tick();
             game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
@@ -288,7 +289,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
             EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
-            EXPECT_FALSE(pParty->_questBits[ended]);
+            EXPECT_EQ(experience.size(), 1); // The rest of the ending's script pays the party once the certificate closes.
             game.tick(51); // The certificate ignores input for its first five seconds.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
@@ -297,6 +298,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
             EXPECT_CONTAINS(screens, SCREEN_VIDEO);
             EXPECT_EQ(screens.back(), SCREEN_GAMEOVER_WINDOW); // The farewell follows the rest of the ending's script.
             EXPECT_EQ(finished, tape(false, true));
+            EXPECT_EQ(experience.delta(), 100000 * static_cast<int64_t>(pParty->pCharacters.size()));
         };
         playTheEnding();
         if (pGameOverWindow)
@@ -395,7 +397,7 @@ GAME_TEST(MM8Round52Media, KeyResetChimesWithMM8sOwnSample) {
     auto sounds = tapes.sounds();
     test.startTaping();
     game.pressGuiButton("KeyBinding_Default");
-    game.tick();
+    game.tick(2); // The menu handles a click's message at the start of the frame after the click.
     test.stopTaping();
     EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(152)); // MM8's chimes.
 }

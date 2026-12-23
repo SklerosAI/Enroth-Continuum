@@ -78,13 +78,14 @@ static void checkBudgets(EngineController &game, TestController &test, CommonTap
     auto allocation = tapes.custom([] {
         return std::pair{pParty->pCharacters[0]._stats[ATTRIBUTE_MIGHT], CharacterCreation_GetUnspentAttributePointCount()};
     });
-    test.startTaping();
     for (int choice : {0, 50, 10, 200, -1}) {
         SCOPED_TRACE(choice);
         const int selected = choice == 50 ? native : choice > 0 ? choice * (mm8 ? 1 : 4) : 0;
         const int pool = selected ? selected : native;
         environment->setenv(budgetVariable, choice > 0 ? std::to_string(selected) : choice == -1 ? "200points" : "");
         ASSERT_NO_FATAL_FAILURE(enterCreation(game));
+        test.startTaping();
+        ScopeGuard stop([&] { test.stopTaping(); });
         game.tick();
         const int openingPool = !mm8 && !mm6 && !selected ? 0 : pool;
         ASSERT_EQ(allocation.back().second, openingPool);
@@ -135,6 +136,7 @@ static void checkBudgets(EngineController &game, TestController &test, CommonTap
     environment->setenv(budgetVariable, mm8 ? "200" : "800");
     engine->config->gameplay.FixCreationPointBudget.setValue(false);
     ASSERT_NO_FATAL_FAILURE(enterCreation(game));
+    test.startTaping();
     game.tick();
     EXPECT_NO_FATAL_FAILURE(expectShownBudget(text, mm8 || mm6 ? native : 0));
 }

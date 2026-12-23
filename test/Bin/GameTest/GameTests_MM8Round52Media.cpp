@@ -214,7 +214,7 @@ GAME_TEST(MM8Round52Media, SoundFamiliesMatchTheLedger) {
     EXPECT_EQ(unresolvedSounds(cues), std::set<int>());
     std::vector<SoundId> sharedCues = {
         mm8::kTempleHealingSound, mm8::kRestEncounterSound, mm8::kEventRewardSound, SOUND_error, SOUND_StartMainChoice02,
-        SOUND_SelectingANewCharacter, SOUND_metal_vs_metal03h};
+        SOUND_SelectingANewCharacter};
     for (SoundId sound : {SOUND_chimes, SOUND_teleport, SOUND_star1, SOUND_star2, SOUND_star4, SOUND_eradicate,
                           SOUND_eleccircle})
         sharedCues.push_back(mm8::nativeSharedSound(sound));

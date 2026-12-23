@@ -37,6 +37,40 @@ struct StolenAcquisitionMods {
 };
 } // namespace
 
+GAME_TEST(MM8StolenRecovery, SuccessfulTheftUsesTheMM8StarCue) {
+    // A monster that stole a party item played MM7's metal clash in MM8.
+    auto &fix = engine->config->gameplay.FixMM8BreakAndStealSound;
+    ASSERT_TRUE(fix.value());
+    MM_AT_SCOPE_EXIT(fix.setValue(true));
+    const int id = stolen_test::create(game);
+    auto sounds = tapes.sounds();
+    auto itemsStolen = tapes.custom([id] {
+        return (pActors[id].items[0].itemId != ITEM_NULL) + (pActors[id].items[1].itemId != ITEM_NULL);
+    });
+    auto packSize = tapes.custom([] {
+        return static_cast<int>(std::ranges::distance(pParty->pCharacters[0].inventory.entries()));
+    });
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(itemsStolen, tape(0));
+    for (int total : {1, 2}) {
+        fix.setValue(total == 1);
+        for (int frame = 0; frame < 1800 && itemsStolen.back() < total; ++frame)
+            game.tick(); // The thief closes in and lands a melee attack.
+        ASSERT_EQ(itemsStolen.back(), total);
+    }
+    test.stopTaping();
+
+    const SoundId star = static_cast<SoundId>(155);
+    AccessibleVector<SoundId> theftCues;
+    for (SoundId sound : sounds.flatten())
+        if (sound == star || sound == SOUND_metal_vs_metal03h)
+            theftCues.push_back(sound);
+    EXPECT_EQ(theftCues, tape(star, SOUND_metal_vs_metal03h));
+    EXPECT_EQ(itemsStolen, tape(0, 1, 2));
+    EXPECT_EQ(packSize, tape(4, 3, 2));
+}
+
 GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrectedFeedbackRequiresATransfer) {
     const bool oldFix = engine->config->gameplay.FixMM8StolenItemRecovery.value();
     auto *random = application->component<EngineRandomComponent>();

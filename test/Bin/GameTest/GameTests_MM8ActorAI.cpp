@@ -1647,6 +1647,7 @@ GAME_TEST(MM8NativeActorPrograms, EightRemainingOriginalSpecialSourcesReachTheir
         Row{152, SPECIAL_ATTACK_INSANE, CONDITION_INSANE, false}};
     int onsets = 0;
     auto delivered = tapes.specialAttacks(); // One call observer for the whole initialized source matrix.
+    auto sounds = tapes.sounds();
     for (const auto &row : rows) {
         SCOPED_TRACE(fmt::format("Original special body{} kind{}", row.native, std::to_underlying(row.special)));
         ASSERT_NO_FATAL_FAILURE(native_actor_programs::reset(game));
@@ -1704,6 +1705,7 @@ GAME_TEST(MM8NativeActorPrograms, EightRemainingOriginalSpecialSourcesReachTheir
         ASSERT_EQ(source.monsterInfo.specialAttackLevel, original.specialAttackLevel);
         ASSERT_EQ(source.monsterInfo.level, original.level);
         const size_t priorDeliveries = delivered.flatten().size();
+        const auto priorStarCues = std::ranges::count(sounds.flatten(), static_cast<SoundId>(155));
         auto state = actorTapes.aiState(actor);
         auto health = charTapes.hp(0);
         auto mana = charTapes.mp(0);
@@ -1740,6 +1742,10 @@ GAME_TEST(MM8NativeActorPrograms, EightRemainingOriginalSpecialSourcesReachTheir
         }
         // Selected shared M29 corrects original Disease1->severe and Disease2/3->no effect, this is no native-off claim.
         EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+        if (row.broken) {
+            EXPECT_EQ(std::ranges::count(sounds.flatten(), static_cast<SoundId>(155)), priorStarCues + 1);
+            EXPECT_MISSES(sounds.flatten(), SOUND_metal_vs_metal03h);
+        }
         EXPECT_EQ(mana, row.special == SPECIAL_ATTACK_MANA_DRAIN ? tape(17, 0) : tape(17));
         EXPECT_EQ(inactiveMana, tape(inactiveMana.front()));
         EXPECT_EQ(inactiveConditions, tape(inactiveConditions.front()));

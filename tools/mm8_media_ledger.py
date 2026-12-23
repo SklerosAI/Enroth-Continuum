@@ -129,7 +129,7 @@ ENGINE_SOUNDS = {
         ("teleport within a map", 165),
         ("special attack curse, weak, sleep, drunk, fear", 154), ("special attack poison, disease", 155),
         ("special attack insane, paralyzed, unconscious", 157), ("special attack dead, stone, eradicated", 158),
-        ("special attack aging, mana drain", 159), ("special attack break, steal", 47),
+        ("special attack aging, mana drain", 159), ("special attack break, steal", 155),
     ],
     "item": [
         ("Enchanted Amulet", 152), ("Enchanted Amulet curse", 148), ("flute, fixed", 149), ("flute, vanilla", 135),

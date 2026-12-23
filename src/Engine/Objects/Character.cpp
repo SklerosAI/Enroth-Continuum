@@ -1861,6 +1861,8 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
         return 0;
     } else {
         int whichplayer = pParty->getCharacterIdInParty(this);
+        const SoundId breakAndStealSound = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BreakAndStealSound.value()
+            ? SOUND_star2 : SOUND_metal_vs_metal03h;
 
         // pass this to new fucntion??
         // atttypecast - whichplayer - itemtobreak - itemtostealinvindex
@@ -1984,7 +1986,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 if (!(itemtobreak->flags & ITEM_HARDENED)) {
                     playReaction(SPEECH_ITEM_BROKEN);
                     itemtobreak->SetBroken();
-                    pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
+                    pAudioPlayer->playUISound(breakAndStealSound);
                 }
                 spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
                 return 1;
@@ -2006,7 +2008,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 }
 
                 *actoritems = inventory.take(itemtostealinvindex);
-                pAudioPlayer->playUISound(SOUND_metal_vs_metal03h);
+                pAudioPlayer->playUISound(breakAndStealSound);
                 spell_fx_renderer->SetPlayerBuffAnim(SPELL_DISEASE, whichplayer);
                 return 1;
                 break;

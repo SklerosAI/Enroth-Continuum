@@ -745,6 +745,9 @@ class GameConfig : public Config {
         Bool FixMM8ClubSound = {this, "fix_mm8_club_sound", true,
             "MM8 only. Clubs request the mace swing sound, as the GrayFace patch does. In vanilla they swung silently."};
 
+        Bool FixMM8BreakAndStealSound = {this, "fix_mm8_break_and_steal_sound", true,
+            "MM8 only. A monster that breaks or steals a party item plays star2. Turning this off restores the metal clash."};
+
         Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
             "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
             "GrayFace patch does. Live payment and action order stay unchanged; off saves their native paid values."};

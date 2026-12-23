@@ -10,12 +10,15 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/MapEnums.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/HostilityTable.h"
+
+#include "GUI/GUIWindow.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
@@ -238,23 +241,37 @@ GAME_TEST(MM7ActorAudit, IndoorSummonKeepsOrdinaryFloorAndRejectsOutsideSector) 
 }
 
 GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
-    // A monster summoning on a map that already holds as many monsters as it can summons nothing.
+    // A summon on a full map leaves the actor count and the summoner's quota unchanged.
     engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoMargaret.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
+    engine->config->debug.NoActors.setValue(false);
+    Vec3f stand = pParty->pos + Vec3f(0, 400, 0);
+    Vec3f spawn = stand + Vec3f(0, 320, 0);
+    for (Vec3f *position : {&stand, &spawn}) {
+        bool onWater = false;
+        int face = -1;
+        position->z = ODM_GetFloorLevel(*position, &onWater, &face) + 1;
+        ASSERT_FALSE(onWater);
+        ASSERT_FALSE(pOutdoor->pTerrain.isSlopeTooHighByPos(*position));
+    }
+    game.teleportTo(MAP_EMERALD_ISLAND, stand, 90);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const int limit = engine->config->gameplay.MaxActors.value();
     for (bool full : {false, true}) {
         SCOPED_TRACE(full);
-        for (Actor &actor : pActors)
-            actor.aiState = Removed;
+        pActors.clear();
         auto &ability = pMonsterStats->infos[MONSTER_NECROMANCER_A].specialAbilityType;
         ASSERT_EQ(ability, MONSTER_SPECIAL_ABILITY_SUMMON);
         int necromancer;
         {
             ScopedRollback abilityGuard(&ability, MONSTER_SPECIAL_ABILITY_NONE);
-            necromancer = game.spawnMonster(pParty->pos + Vec3f(0, 1500, 0), MONSTER_NECROMANCER_A)->id;
+            necromancer = game.spawnMonster(spawn, MONSTER_NECROMANCER_A, SPAWN_STATIONARY)->id;
         }
         fillActorSlots(full ? 0 : 1);
         auto onField = actorTapes.totalCount();
+        auto screen = tapes.screen();
         auto minions = tapes.custom([necromancer] {
             return static_cast<int>(std::ranges::count_if(pActors, [necromancer](const Actor &actor) {
                 return actor.aiState != Removed && actor.summonerId == Pid::actor(necromancer);
@@ -263,13 +280,21 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
         auto quota = tapes.custom([necromancer] { return pActors[necromancer].monsterInfo.specialAbilityDamageDiceBonus; });
         test.startTaping();
         game.tick();
-        pActors[necromancer].monsterInfo.specialAbilityType = ability;
-        SummonAttemptCounter summons(grng);
+        ASSERT_EQ(screen.back(), SCREEN_GAME);
+        Actor &actor = pActors[necromancer];
+        ASSERT_TRUE(actor.CanAct());
+        ASSERT_TRUE(actor.attributes & ACTOR_FULL_AI_STATE);
+        actor.aiState = Standing;
+        actor.currentActionTime = actor.currentActionLength = 0_ticks;
+        actor.monsterInfo.recoveryTime = 0_ticks;
+        actor.monsterInfo.specialAbilityType = ability;
+        constexpr int passingSummonRoll = 0;
+        SummonAttemptCounter summons(grng, passingSummonRoll);
         ScopedRollback<RandomEngine *> summonsGuard(&grng, &summons);
-        for (int frame = 0; frame < 3000 && summons.attempts() == 0; ++frame)
-            game.tick(); // The necromancer fights the party, and one of its attack decisions in twenty summons a ghost.
+        game.tick();
         test.stopTaping();
         ASSERT_EQ(summons.attempts(), 1);
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
         if (full) {
             EXPECT_EQ(onField, tape(limit));
             EXPECT_EQ(minions, tape(0));

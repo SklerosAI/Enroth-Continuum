@@ -153,6 +153,8 @@ static OutdoorTerrain daggerWoundWithRidge() {
 
 static void useGoldPileBehindRidge(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Vec3f position) {
     for (bool useSpace : {true, false}) {
+        SCOPED_TRACE(useSpace);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
         const int pile = placeGold(position);
         ASSERT_GE(pile, 0);
         if (!useSpace)
@@ -169,8 +171,8 @@ static void useGoldPileBehindRidge(EngineController &game, TestController &test,
             game.tick(2); // The viewport message is processed on the next frame.
         }
         test.stopTaping();
+        ASSERT_EQ(screen, tape(SCREEN_GAME));
         EXPECT_EQ(gold.delta(), kGold);
-        EXPECT_EQ(screen, tape(SCREEN_GAME));
         EXPECT_EQ(remaining, tape(true, false));
     }
 }
@@ -202,10 +204,17 @@ GAME_TEST(MM8InteractionOcclusion, SceneryLetsSpaceAndClicksUseAChest) {
 GAME_TEST(MM7FaceReach, GoldPileBehindDuneKeepsItsReach) {
     // Space and a click can pick up a gold pile within reach on the far side of the dune.
     startAtBracadaChest(game);
-    game.teleportTo(MAP_BRACADA_DESERT, onGround(Vec3f(22560, 15500, 0)), 225, -31);
-    const Vec3f pile = onGround(Vec3f(22390, 15330, 0));
-    const Vec3f sightline = (cameraPosition() + pile + Vec3f(0, 0, 16)) * 0.5f;
+    const Vec3f stand = onGround(Vec3f(22096, 15108, 0));
+    const Vec3f pile = onGround(Vec3f(21824, 14836, 0));
+    game.teleportTo(MAP_BRACADA_DESERT, stand, 225, -19);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pos, stand);
+    const Vec3f pileCenter = pile + Vec3f(0, 0, 16);
+    const Vec3f sightline = (cameraPosition() * 3 + pileCenter * 5) / 8;
     ASSERT_GT(pOutdoor->pTerrain.heightByPos(sightline), sightline.z);
+    const float depth = pCamera3D->ViewTransform(&pileCenter).x;
+    ASSERT_LT(depth, engine->config->gameplay.KeyboardInteractionDepth.value());
+    ASSERT_LT(depth, engine->config->gameplay.MouseInteractionDepth.value());
     useGoldPileBehindRidge(game, test, tapes, pile);
 }
 

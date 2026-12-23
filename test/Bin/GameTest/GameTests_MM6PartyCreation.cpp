@@ -7,6 +7,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -121,8 +122,10 @@ GAME_TEST(MM6PartyCreationHeadless, AttributeColorsFollowNativeClassAndPointChan
 }
 
 GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
+    // The Minotaur Cleric uses the native Cleric growth and shared creation budget with Axe and Body.
     if (!minotaur::ready(engine->gameTitle()))
         GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt()) << "Set ENROTH_MM6_MINOTAUR_ICONS to the original MM8 icons.lod";
     openPartyCreation(game);
     game.pressGuiButton("PartyCreation_Class18");
     game.tick();

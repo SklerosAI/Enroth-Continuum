@@ -892,8 +892,10 @@ GAME_TEST(MM6CharacterScreenHeadless, ArmorKeepsTheForearmUnderItsSleeveOverlay)
 }
 
 GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) {
+    // Minotaur bodies accept armor while helmet, boot and shield clicks leave the item on the cursor.
     if (!minotaur::ready(engine->gameTitle()))
         GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt()) << "Set ENROTH_MM6_MINOTAUR_ICONS to the original MM8 icons.lod";
     startNewGameThroughInput(game);
     Character &character = pParty->pCharacters[0];
     character.ChangeClass(static_cast<Class>(18));

@@ -79,6 +79,7 @@ static void quickLoadBackupOnlyQuickSave(EngineController &game, TestController 
     auto loaded = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
     auto screen = tapes.screen();
     test.startTaping();
+    game.tick();
 
     if (fromMainMenu)
         game.goToMainMenu();

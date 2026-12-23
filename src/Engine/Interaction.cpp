@@ -46,6 +46,7 @@ void ItemInteraction(int item_id) {
             pParty->setHoldingItem(pSpriteObjects[item_id].containing_item);
         }
     }
+    pSpriteObjects[item_id].containing_item.Reset(); // MM8 keeps removed sprite records, and a map load shows their items again.
     SpriteObject::Remove(item_id);
 }
 

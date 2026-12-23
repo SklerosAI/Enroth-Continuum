@@ -1018,6 +1018,46 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsItsFloorHoardUntilThePartyTakes
     }
 }
 
+GAME_TEST(MM8FortuneChests, FullPackPickupLeavesNoCopyOnTheFloor) {
+    // An artifact picked up from the Dragon Cave floor with full packs went to the cursor but showed on the floor again
+    // when the party came back, a second copy.
+    const std::array<Vec3f, 3> spots = {Vec3f(-15616, -6016, 2800), Vec3f(-15872, -6528, 2800), Vec3f(-16256, -6784, 2800)};
+    const MapId cave = pMapTable->GetMapInfo("d17.blv");
+    const MapId gorge = pMapTable->GetMapInfo("out05.odm");
+    for (bool full : {false, true}) {
+        SCOPED_TRACE(full);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true); // The cave's dragons would attack the party.
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        game.teleportTo(cave, Vec3f(223, -8, 170), 191); // Where the Garrote Gorge door puts the party.
+        if (full)
+            while (mm8::addItemById(&pParty->pCharacters[0].inventory, kAmber)) {} // Declared fixture: the packs are full.
+        auto hoardTape = tapes.custom([&] { return hoard(cave, spots); });
+        auto partyTape = tapes.custom([] { return partyArtifacts(); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        const std::vector<std::vector<ItemId>> rolled = *hoardTape.back();
+        ASSERT_EQ(rolled[0].size(), 1);
+        pickUpGroundItem(game, groundItemsAt(spots[0]).front());
+        useDungeonFace(game, 501);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, gorge);
+        useDungeonFace(game, 502);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, cave);
+
+        const std::vector<std::vector<ItemId>> taken = {{}, rolled[1], rolled[2]};
+        EXPECT_EQ(mapTape, tape(cave, gorge, cave));
+        EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, taken, std::nullopt, taken));
+        EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), rolled[0]));
+        EXPECT_EQ(heldTape, full ? tape(ITEM_NULL, rolled[0][0]) : tape(ITEM_NULL));
+    }
+}
+
 GAME_TEST(MM8FortuneChests, EscatonsPalaceHoardSurvivesTwoRefillsAndAReload) {
     // An Escaton's Palace refill rolled a new artifact on each of its seven floor spots, the emptied ones too. With
     // three taken, two refills and a save and reload in between should leave the other four where they lay and the

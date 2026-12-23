@@ -666,3 +666,7 @@ Map music and ambient sounds. The round reaches one hundred and thirty seven of 
 
 Movement, boundaries, shops, recruits, media, input, mod controls, rest, transport and event effects. The round
 reaches one hundred and forty eight of two hundred.
+
+Event census and ordering, campaign ledgers, media catalog, world sweep and reconstruction, terrain,
+original save providers, save states, long sessions and data overlays. The round reaches one hundred and
+sixty two of two hundred.

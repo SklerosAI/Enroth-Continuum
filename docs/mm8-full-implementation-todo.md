@@ -247,7 +247,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
 - [x] **DATA-11** Define explicit resource/mod reload behavior and rebuild frozen contexts when definitions change.
 - [ ] **DATA-12** Audit every remaining MM7 map, enum, table, localization and resource-name assumption reached by
   MM8.
-- [ ] **DATA-13** Verify optional overlays/data corrections preserve recognized original input and leave unknown
+- [x] **DATA-13** Verify optional overlays/data corrections preserve recognized original input and leave unknown
   modified input intact.
 - [ ] **DATA-14** Keep proprietary decoded inventories and per-record results out of Git, docs, issues and messages.
 
@@ -505,10 +505,10 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 
 ## 9. World geometry, movement, travel and parked state
 
-- [ ] **WORLD-01** Complete a private finite sweep of every reachable indoor/outdoor map and its referenced resources.
-- [ ] **WORLD-02** Verify base/delta reconstruction, sectors, BSP/face/vertex links, doors, decorations, models and
+- [x] **WORLD-01** Complete a private finite sweep of every reachable indoor/outdoor map and its referenced resources.
+- [x] **WORLD-02** Verify base/delta reconstruction, sectors, BSP/face/vertex links, doors, decorations, models and
   chests.
-- [ ] **WORLD-03** Verify native tile-table selection, terrain, textures, frames, palettes, sky and weather.
+- [x] **WORLD-03** Verify native tile-table selection, terrain, textures, frames, palettes, sky and weather.
 - [x] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
 - [x] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
 - [x] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
@@ -556,8 +556,8 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 
 ## 10. Events, variables, timers and continuation
 
-- [ ] **EVT-01** Close a private census of reachable opcodes, variable IDs, selectors and event recipients.
-- [ ] **EVT-02** Verify framing, operands, native ID conversion and original execution order.
+- [x] **EVT-01** Close a private census of reachable opcodes, variable IDs, selectors and event recipients.
+- [x] **EVT-02** Verify framing, operands, native ID conversion and original execution order.
 - [x] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
 - [x] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
 - [x] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
@@ -580,7 +580,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   manager enables arbitrary custom scripts.
 - [x] **EVT-14** Verify callback RNG ordering and do not reset away gameplay changes made by restored on-load events.
 - [x] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
-- [ ] **EVT-16** Give every unreachable or unsupported operation an evidence-backed disposition instead of a silent
+- [x] **EVT-16** Give every unreachable or unsupported operation an evidence-backed disposition instead of a silent
   skip.
 - [x] **EVT-17** Give bookshelves an explicit native interaction census covering random rewards, fixed books,
   quest/lore-only shelves, empty shelves, prerequisites and once-only behavior.
@@ -752,7 +752,7 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
   Other travel mechanisms and failed-save boundaries remain open.
 - [x] **SAVE-12** Derive native policy for Arena, combat, turn mode, rest, targeted spells, queued actions and modal
   windows.
-- [ ] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as
+- [x] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as
   completion.
 - [x] **SAVE-14** Verify refusal leaves pending actions, resources, live state, slot selection and quicksave counters
   correct.
@@ -766,7 +766,7 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [x] **SAVE-20** Capture and persist the native save preview, load it into the menu, and verify native presentation
   through a fresh process. Source `a844a4f4a` passes real-save hidden rendering, image-free-save upgrade and bounded
   corrupt/oversized-picture compatibility. Current installed delivery remains separate.
-- [ ] **SAVE-21** Verify save, quit, fresh relaunch, load, continue, save again and a further fresh reload over
+- [x] **SAVE-21** Verify save, quit, fresh relaunch, load, continue, save again and a further fresh reload over
   long-lived sessions.
 
 Source and existing controls: [capture](../src/Engine/Snapshots/MM8FreshSessionCapture.h),
@@ -848,7 +848,7 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 
 ## 16. Audio, music, movies and presentation
 
-- [ ] **MEDIA-01** Complete the native sound/music/movie catalog and every required trigger/provider mapping.
+- [x] **MEDIA-01** Complete the native sound/music/movie catalog and every required trigger/provider mapping.
 - [ ] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
   Twelve typed interface cues and thirteen Arcomage cues pass native sample/routing checks while raw IDs and MM6/MM7
   meanings remain intact. Broader trigger/provider coverage and actual heard playback remain open.
@@ -867,13 +867,13 @@ tests](../test/Bin/GameTest/GameTests_MM8Presentation.cpp).
 
 - [ ] **CAMPAIGN-01** Build one finite private coverage ledger covering every main, side, regional, promotion and
   special quest route.
-- [ ] **CAMPAIGN-02** Record all authored mutually exclusive choices, alliances, refusals, failures and repeat/reward
+- [x] **CAMPAIGN-02** Record all authored mutually exclusive choices, alliances, refusals, failures and repeat/reward
   states.
 - [ ] **CAMPAIGN-03** Determine actual ending/outcome coverage from the original content rather than importing MM6/MM7
   branch assumptions.
-- [ ] **CAMPAIGN-04** Map every campaign prerequisite to its event/NPC/item/map/service dependency and test
+- [x] **CAMPAIGN-04** Map every campaign prerequisite to its event/NPC/item/map/service dependency and test
   disposition.
-- [ ] **CAMPAIGN-05** Implement every remaining reachable missing handler or unsafe fallback before calling the
+- [x] **CAMPAIGN-05** Implement every remaining reachable missing handler or unsafe fallback before calling the
   campaign playable.
 - [ ] **CAMPAIGN-06** Verify every promotion path through real prerequisites and rewards for the appropriate native
   family.
@@ -1005,7 +1005,7 @@ These rows split the required class delivery into concrete steps. Completed deta
   hidden captures and fresh-process ordinary-file continuation pass. Shared cleanup follows held, active and
   grid/equipment order. Unsupported class-writing functions refuse before effects when registered characters
   could participate. Ordinary acquisition and campaign acceptance remain separate CLASS/CAMPAIGN gates.
-- [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
+- [x] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
   Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file
   refusal with a usable native backup. Copied current/previous appearance/model providers now pass whole-session

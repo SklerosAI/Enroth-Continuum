@@ -4442,6 +4442,76 @@ every shared route to its own arrival for its own fare, and the way back brings 
 MM8 rank awards, rumor gates, autonote compares, reagent and price refusals and the pirate bank wipe behave as their
 scripts say, and a mod script's class Subtract changes nothing and the script goes on.
 
+### EVT-01
+
+MM8 script effects honor their authored recipients, including the fifth party member. Events that choose a random party
+member prefer the leader when eligible, and the MM6 disease trap skips members who cannot act.
+
+### EVT-02
+
+The Dragon Cave runs its leave checks in the authored order. The checked MM6 and MM7 fountains and the MM7 school timer
+also continue past the extra trigger marker so their delayed effects can run.
+
+### EVT-16
+
+Shipped MM8 quests use their supported event operations. Scripts that ask for unsupported group operations are
+explicitly refused when loaded.
+
+### CAMPAIGN-02
+
+An alliance with the Necromancers blocks access through Oskar's door at the Temple of the Sun. An alliance with the
+Temple of the Sun prevents the rival Guild from accepting the Brazier.
+
+### CAMPAIGN-04
+
+Campaign progress checks use the authored quest steps, people, items, maps and services linked to those steps. Arriving
+in Ravenshore before the last lord is freed leaves the ending pending.
+
+### CAMPAIGN-05
+
+Shipped quest events accept the values they use, including weekday checks. The Ancient Troll Home is marked found on
+leaving after clearing the Thunder Lizards.
+
+### MEDIA-01
+
+MM8 resolves the shipped providers checked for music, movies and game sounds. Resetting the controls and being cursed
+each use MM8's own sound.
+
+### WORLD-01
+
+The authored travel network reaches the mapped regions and dungeons from Dagger Wound Island, apart from the
+disconnected Shoals. The world sweep checks that visited maps can resolve their referenced resources.
+
+### WORLD-02
+
+Returning to a map that retains its state restores its doors, decorations, chests and monsters with the map geometry.
+The checked fresh reload also restores retained visits and preserves the manual checkpoint.
+
+### WORLD-03
+
+The checked outdoor maps use their authored terrain, sky and fog behavior. In the Necromancers' Guild, the repaired
+alcove and dormitory surfaces show plaster and wood.
+
+### CUSTOM-41
+
+The Load menu gives a reason when a save requires missing or incompatible class or appearance content and leaves the
+current party intact. A usable older native backup stays intact.
+
+### SAVE-13
+
+You can save while walking or fighting in supported real-time play. If an action temporarily blocks saving, the
+existing files stay intact, and you can try again once the action finishes.
+
+### SAVE-21
+
+After saving and quitting, you can relaunch, load, keep playing and save again. In the long-stay route, the next quick
+save advances to a new slot, and a further relaunch can still load the retained manual and quick saves.
+
+### DATA-13
+
+In MM8, the checked data corrections apply to recognized original assets and leave unfamiliar modified inputs alone. In
+all three games, the Arcomage ring overlay refuses to overwrite an occupied item slot even when it uses the same icon.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

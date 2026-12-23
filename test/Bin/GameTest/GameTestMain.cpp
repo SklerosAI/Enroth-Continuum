@@ -28,6 +28,7 @@
 
 #include "GameTestOptions.h"
 #include "MM6CampaignChain.h"
+#include "MM8MediaStartupCapture.h"
 
 static constexpr std::string_view mm8DisposableMarker = ".codex-mm8-disposable-profile";
 static constexpr std::string_view mm8NativeProfileMarker = ".enroth-mm8-profile";
@@ -924,7 +925,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8FortunesTurn.SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolAndSpendCastManaAndRecoveryOnce" ||
                filter == "MM8FortunesTurn.DISABLED_CapturePendingOffersAndBothHudSwitches" ||
                filter == mm8FatalCrashProfileFilters.back() || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
-               filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
+               filter == "MM8OffscreenFrame.DISABLED_MenusCapture" || filter == mm8IntroCaptureFilter ||
                filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8Currency.DISABLED_OffscreenCapture" ||
                filter == "MM8Bounties.DISABLED_AuthoredBountyCapture" ||
@@ -1259,6 +1260,10 @@ int platformMain(int argc, char **argv) {
         if (opts.offscreenCapture && (!isOffscreenCaptureFilter(opts.gameTitle, GTEST_FLAG_GET(filter)) || !GTEST_FLAG_GET(also_run_disabled_tests)))
             throw Exception("--offscreen-gl requires one of the title's isolated disabled capture test filters.");
         const std::string filter = GTEST_FLAG_GET(filter);
+        if (filter == mm8IntroCaptureFilter && !opts.listRequested &&
+            (opts.gameTitle != GameTitle::MM8 || !opts.offscreenCapture || !opts.ramFsUserData ||
+             !GTEST_FLAG_GET(also_run_disabled_tests) || GTEST_FLAG_GET(repeat) != 1))
+            throw Exception("The MM8 intro capture requires one isolated --offscreen-gl launch with RAM-only user data.");
         const bool admissionMm8Profile = filter == mm8AdmissionProfileWriteFilter || filter == mm8AdmissionProfileAdmitFilter ||
             filter == mm8AdmissionProfileReadFilter;
         const bool classMm8Profile = std::ranges::find(mm8ClassProfileFilters, filter) != mm8ClassProfileFilters.end();
@@ -1511,6 +1516,10 @@ int platformMain(int argc, char **argv) {
             return RUN_ALL_TESTS();
 
         GameStarter starter(opts);
+        if (filter == mm8IntroCaptureFilter) {
+            NativeFileSystem tfs(opts.testPath);
+            return runMM8IntroCapture(starter, &tfs);
+        }
 
         int exitCode = 0;
         starter.runInstrumented([&] (EngineController *game) {

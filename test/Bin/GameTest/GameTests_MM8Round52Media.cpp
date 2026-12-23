@@ -58,16 +58,16 @@ static auto endingScene() {
     return std::tuple(current_screen_type, pMovie_Track != nullptr, gameTimer->isPaused());
 }
 
-static std::vector<EvtProgram> nativeEventPrograms() {
+static std::vector<std::pair<std::string, EvtProgram>> nativeEventPrograms() {
     // global.evt and the evt file of every map in mapstats.txt.
-    std::vector<EvtProgram> result;
-    result.push_back(EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8));
+    std::vector<std::pair<std::string, EvtProgram>> result;
+    result.emplace_back("global.evt", EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8));
     for (MapId map : pMapTable->pInfos.indices()) {
         const std::string &file = pMapTable->pInfos[map].fileName;
         if (!file.ends_with(".odm") && !file.ends_with(".blv"))
             continue;
-        const std::string evt = file.substr(0, file.size() - 4) + ".evt";
-        result.push_back(EvtProgram::load(engine->resources()->eventsData(evt), GameTitle::MM8));
+        const std::string evt = ascii::toLower(file.substr(0, file.size() - 4)) + ".evt";
+        result.emplace_back(evt, EvtProgram::load(engine->resources()->eventsData(evt), GameTitle::MM8));
     }
     return result;
 }
@@ -111,22 +111,34 @@ GAME_TEST(MM8Round52Media, MediaLedgerMatchesTheRuntime) {
     for (std::string_view movie : {"3dologo", "new world logo", "jvc", "Intro", "losegame", "wingame"})
         EXPECT_TRUE(pMediaPlayer->hasHouseMoviePayload(movie)) << movie;
 
-    std::vector<EvtProgram> programs = nativeEventPrograms();
+    auto programs = nativeEventPrograms();
     EXPECT_EQ(programs.size(), 62);
-    std::vector<std::string> scriptMovies;
+    using MovieStep = std::tuple<std::string, int, int, std::string>;
+    std::set<MovieStep> scriptMovies;
+    const std::set<MovieStep> expectedMovies = {
+        {"d06.evt", 451, 3, "Subcut"},
+        {"d19.evt", 131, 10, "skeltrans"},
+        {"d19.evt", 201, 22, "nightshade"},
+        {"d24.evt", 22, 28, "savemino"},
+        {"global.evt", 49, 9, "dragonsrevenge"},
+        {"global.evt", 64, 9, "dragonhunters"},
+        {"out02.evt", 75, 14, "confluxkey"},
+        {"out03.evt", 197, 5, "overrept"},
+    };
     int soundSteps = 0;
     std::set<SoundId> scriptSounds;
-    for (EvtProgram &program : programs) {
-        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_ShowMovie))
-            scriptMovies.push_back(trimRemoveQuotes(program.instruction(trigger.eventId, trigger.eventStep).str));
+    for (auto &[file, program] : programs) {
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_ShowMovie)) {
+            const std::string movie = trimRemoveQuotes(program.instruction(trigger.eventId, trigger.eventStep).str);
+            EXPECT_TRUE(pMediaPlayer->hasHouseMoviePayload(movie)) << movie;
+            EXPECT_TRUE(scriptMovies.emplace(file, trigger.eventId, trigger.eventStep, movie).second);
+        }
         for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_PlaySound)) {
             ++soundSteps;
             scriptSounds.insert(program.instruction(trigger.eventId, trigger.eventStep).data.sound_descr.sound_id);
         }
     }
-    EXPECT_EQ(scriptMovies.size(), 8);
-    for (const std::string &movie : scriptMovies)
-        EXPECT_TRUE(pMediaPlayer->hasHouseMoviePayload(movie)) << movie;
+    EXPECT_EQ(scriptMovies, expectedMovies);
     EXPECT_EQ(soundSteps, 63);
     EXPECT_EQ(scriptSounds.size(), 22);
     for (SoundId sound : scriptSounds)
@@ -433,9 +445,13 @@ GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
         givePromotionItem();
     });
     engine->config->debug.NoVideo.setValue(false);
-    ASSERT_NO_FATAL_FAILURE(enterAuthoredPromotionHouse(game));
-
     auto videos = tapes.videoRequests();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(enterAuthoredPromotionHouse(game));
+    test.stopTaping();
+    ASSERT_EQ(videos.flatten(), tape<std::string>("cquixote"));
+
     auto scene = tapes.custom([] { return endingScene(); });
     auto classes = tapes.custom([] { return pParty->pCharacters[0].classType; });
     auto movies = tapes.custom([] { return pMovie_Track; });
@@ -444,7 +460,7 @@ GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
     game.tick();
     ASSERT_NO_FATAL_FAILURE(pressPromotionChoice(game, initialPromotionTopic));
     test.stopTaping();
-    EXPECT_TRUE(videos.flatten().empty());
+    EXPECT_EQ(videos.flatten(), tape<std::string>("cquixote"));
     EXPECT_EQ(scene, tape(std::tuple(SCREEN_HOUSE, true, true)));
     EXPECT_EQ(classes, tape(CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION));
     EXPECT_NE(movies.front(), nullptr);

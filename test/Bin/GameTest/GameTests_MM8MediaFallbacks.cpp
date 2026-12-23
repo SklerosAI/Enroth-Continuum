@@ -532,6 +532,7 @@ GAME_TEST(MM8Media, RoomMovieStaysThroughSpaceAndAClickAndClosesWithTheHouse) {
     // Space and a click, which skip a fullscreen movie, leave a house and its room movie as they are. Escape closes
     // both, and the game comes back with time and music running.
     createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoVideo.setValue(false);
     auto videos = tapes.videoRequests();
     auto scene = tapes.custom([] { return movieScene(); });
@@ -539,14 +540,14 @@ GAME_TEST(MM8Media, RoomMovieStaysThroughSpaceAndAClickAndClosesWithTheHouse) {
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(enterTempleWithSpace(game));
-    const HouseId temple = window_SpeakInHouse->houseId();
+    const HouseId temple = static_cast<HouseId>(74);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     game.pressAndReleaseButton(BUTTON_LEFT, 100, 100); // On the room movie, where a temple does nothing with a click.
     game.tick();
     ASSERT_NO_FATAL_FAILURE(leaveHouseWithEscape(game));
     test.stopTaping();
-    EXPECT_EQ(videos.flatten(), tape(houseAnimation(houseTable[temple].uAnimationID).video_name));
+    EXPECT_EQ(videos.flatten(), tape<std::string>("ltemple"));
     EXPECT_EQ(scene, tape(std::tuple(SCREEN_GAME, false, false, false), std::tuple(SCREEN_HOUSE, true, true, true),
                           std::tuple(SCREEN_GAME, false, false, false)));
     EXPECT_EQ(houses, tape(HOUSE_INVALID, temple, HOUSE_INVALID));

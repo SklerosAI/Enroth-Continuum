@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <string>
+#include <tuple>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ArrivalTestHelpers.h"
@@ -295,6 +296,40 @@ GAME_TEST(MM8BorderTravel, ReturningToRavenshoreBeforeTheLastLordDoesNotPlayTheE
     EXPECT_EQ(rescued, tape(false));
     EXPECT_EQ(completed, tape(false));
     EXPECT_EQ(experience.delta(), 0);
+}
+
+GAME_TEST(MM8BorderTravel, ReturningToRavenshoreAfterTheLastLordPlaysTheEndingMovie) {
+    // Confirming the trip to Ravenshore after the final rescue plays the ending movie before the certificate.
+    createBorderParty(game);
+    const MapId alvar = pMapTable->GetMapInfo("out03.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const auto &borders = mm8::travelRules().borders[2];
+    const auto route = std::ranges::find(borders, 2, &mm8::BorderRoute::map);
+    ASSERT_NE(route, borders.end());
+    openBorder(game, alvar, route - borders.begin());
+    pParty->SetFood(route->travelDays);
+    pParty->_questBits.set(static_cast<QuestBit>(56)); // The last lord has been freed.
+    engine->config->debug.NoVideo.setValue(false);
+
+    auto maps = tapes.map();
+    auto requests = tapes.videoRequests();
+    auto scene = tapes.custom([] { return std::tuple(current_screen_type, pMediaPlayer->IsMoviePlaying(), gameTimer->isPaused()); });
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("Transition_Yes");
+    for (int frame = 0; frame < 100 && current_screen_type != SCREEN_VIDEO && current_screen_type != SCREEN_GAMEOVER_WINDOW; ++frame)
+        game.tick(); // Cross the border and load Ravenshore before its arrival event presents the ending.
+
+    EXPECT_EQ(scene.back(), std::tuple(SCREEN_VIDEO, true, true));
+    if (current_screen_type == SCREEN_VIDEO) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    EXPECT_EQ(scene.back(), std::tuple(SCREEN_GAMEOVER_WINDOW, false, true));
+    EXPECT_EQ(maps, tape(alvar, ravenshore));
+    EXPECT_EQ(requests.flatten(), tape<std::string>("wingame"));
+    test.stopTaping();
+    game.goToGame();
 }
 
 GAME_TEST(MM8BorderTravel, DISABLED_BorderOfferAndArrivalCapture) {

@@ -625,7 +625,9 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
     pParty->pCharacters[4].SetCondition(CONDITION_ERADICATED, 0);
     game.tick(2); // The first frame still draws the old expressions, then the condition expressions take over.
     const std::array<std::string, 5> faces = {nativeFace(0, 3), nativeFace(1, 4), nativeFace(2, 12), "dead", "eradcate"};
-    const std::vector<DrawnQuad> mistformSleeper = {{faces[1], {118, 389}}, {"sptext01", {118, 389}}, {"sptext01", {118, 453}},
+    const Color halfOpaque(255, 255, 255, 128);
+    const std::vector<DrawnQuad> mistformSleeper = {{faces[1], {118, 389}}, {"sptext01", {118, 389}, halfOpaque},
+                                                    {"sptext01", {118, 453}, halfOpaque},
                                                     {"facemask", {118, 389}}}; // The shimmer tiles 64 pixels high over the face.
     std::vector<DrawnQuad> expected = {{faces[0], {19, 389}}};
     expected.insert(expected.end(), mistformSleeper.begin(), mistformSleeper.end());
@@ -652,7 +654,7 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
         if (slot == 1)
             expected.insert(expected.end(), mistformSleeper.begin(), mistformSleeper.end()); // Mistform wins over party invisibility.
         else
-            expected.insert(expected.end(), {{faces[slot], position}, {faces[slot], position}, {"facemask", position}}); // Drawn, darkened, masked.
+            expected.insert(expected.end(), {{faces[slot], position}, {faces[slot], position, Color(0, 0, 0, 128)}, {"facemask", position}}); // Drawn, darkened, masked.
     }
     EXPECT_EQ(portraitQuads(quads.back()), expected);
     EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));

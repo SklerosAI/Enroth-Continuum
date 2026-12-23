@@ -28,6 +28,8 @@
 
 void PrintTo(const DrawnQuad &quad, std::ostream *stream) {
     *stream << quad.texture << "@(" << quad.position.x << ", " << quad.position.y << ")";
+    if (quad.tint != Color(255, 255, 255))
+        *stream << " in (" << int(quad.tint.r) << ", " << int(quad.tint.g) << ", " << int(quad.tint.b) << ", " << int(quad.tint.a) << ")";
 }
 
 void PrintTo(const DrawnText &text, std::ostream *stream) {

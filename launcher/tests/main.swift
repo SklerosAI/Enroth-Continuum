@@ -244,7 +244,9 @@ precondition(GameBuild.mm8.isAvailable(in: stubApp))
 let mm8ForeignFlags = mm6FlagBase.merging(minotaurBase) { $1 }.merging([
     "ENROTH_MM6_FUTURE_MOD": "1", "ENROTH_MM7_FUTURE_MOD": "1",
     "ENROTH_MINOTAUR_FUTURE_ART": "/stale/art", "ENROTH_MM8_UNRELATED": "preserve",
-    "LANG": "en_US.UTF-8", "ENROTH_MM8_CHEST_REROLL": "stale", "ENROTH_MM8_MONSTER_LOOT_REROLL": "stale"
+    "LANG": "en_US.UTF-8", "ENROTH_MM8_CHEST_REROLL": "stale", "ENROTH_MM8_MONSTER_LOOT_REROLL": "stale",
+    "OPENENROTH_MM6_PATH": "/stale/mm6", "OPENENROTH_MM7_PATH": "/stale/mm7",
+    "ENROTH_CONTINUUM_MM7_PATH": "/stale/preferred-mm7", "OPENENROTH_MM8_PATH": "/stale/mm8"
 ]) { $1 }
 for enabled in [false, true] {
     let clean = GameBuild.mm8.environment(base: mm8ForeignFlags, modRoot: enabled ? mods : nil,
@@ -259,6 +261,9 @@ for enabled in [false, true] {
     precondition(clean["HOME"] == "/home")
     precondition(clean["LANG"] == "en_US.UTF-8")
     precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
+    precondition(clean["OPENENROTH_MM6_PATH"] == nil)
+    precondition(clean["OPENENROTH_MM7_PATH"] == nil)
+    precondition(clean["ENROTH_CONTINUUM_MM7_PATH"] == nil)
     precondition(clean["ENROTH_MM8_CHEST_REROLL"] == (enabled ? "1" : "0"))
     precondition(clean["ENROTH_MM8_MONSTER_LOOT_REROLL"] == (enabled ? "1" : "0"))
 }
@@ -268,8 +273,9 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     let sibling = build.environment(base: mm8ForeignFlags, modRoot: nil, vendorRefresh: false,
                                     allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
                                     dragoonClass: false, mm8FortunesTurn: true)
-    precondition(sibling["ENROTH_MM8_CHEST_REROLL"] == nil)
-    precondition(sibling["ENROTH_MM8_MONSTER_LOOT_REROLL"] == nil)
+    precondition(sibling.keys.allSatisfy { !$0.hasPrefix("ENROTH_MM8_") })
+    precondition(sibling["OPENENROTH_MM8_PATH"] == nil)
+    precondition(sibling["LANG"] == "en_US.UTF-8")
 }
 
 // Opt-in policy retains legacy diagnostics while video is never used to arm the recorder.

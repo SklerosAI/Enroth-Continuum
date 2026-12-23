@@ -112,14 +112,23 @@ struct CustomRecruitBuiltins {
 /** Whether a definition or instance ID is in the namespace reserved for builtins. */
 bool isBuiltinRecruitId(std::string_view id);
 
+struct CustomRecruitDependencies {
+    bool dragoon = false;
+    bool enhancedMinotaur = false;
+    bool appearance = false;
+
+    bool any() const { return dragoon || enhancedMinotaur || appearance; }
+};
+
 /** Copied, validated external definitions and factory rules; no mutable runtime Character store. */
 class CustomRecruitCatalog {
  public:
     CustomRecruitCatalog() = default;
     CustomRecruitCatalog(std::span<const CustomRecruitDefinition> definitions, std::span<const CustomRecruitInstance> instances,
-                         const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules);
+                         const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules, CustomRecruitDependencies missing = {});
     std::vector<CustomRecruitDefinition> definitions() const;
     const std::vector<CustomRecruitInstance> &instances() const { return _instances; }
+    const CustomRecruitDependencies &missingDependencies() const { return _missingDependencies; }
     std::optional<CustomRecruitDefinition> findDefinition(std::string_view id) const;
     MM8CharacterRecord initialBody(std::string_view definitionId) const;
     /** Explicit NEW-instance factory at the checked campaign year; never an imported-body fallback. */
@@ -134,6 +143,7 @@ class CustomRecruitCatalog {
     CustomRecruitRules _rules;
     std::optional<MM8InventoryContext> _inventory;
     std::vector<CustomRecruitInstance> _instances;
+    CustomRecruitDependencies _missingDependencies;
 };
 
 /** Validate the complete actual1172 new-game batch without changing any live owner or consuming RNG. */

@@ -620,6 +620,20 @@ GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
         EXPECT_EQ(shown, tape(lit ? 31 : 0));
         EXPECT_EQ(drawn, tape(lit));
 
+        auto texts = tapes.allGUIWindowsText();
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_MENU);
+        game.pressGuiButton("GameMenu_SessionMods");
+        game.tick(2); // The pause menu handles its message after the first draw.
+        ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
+        EXPECT_CONTAINS(texts.back(), std::string("Arena torches: ") + (lit ? "On" : c.fixed ? "Needs MM7 art" : "Off"));
+        test.stopTaping();
+        game.goToGame();
+
         if (!lit)
             continue;
 

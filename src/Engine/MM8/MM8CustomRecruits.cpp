@@ -184,7 +184,8 @@ static CustomRecruitDefinition withLevelExperience(CustomRecruitDefinition defin
 }
 
 CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefinition> definitions,
-    std::span<const CustomRecruitInstance> instances, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
+    std::span<const CustomRecruitInstance> instances, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules,
+    CustomRecruitDependencies missing) : _missingDependencies(missing) {
     auto copiedRules = rules;
     if (!definitions.empty() && !copiedRules.classForms)
         throw Exception("MM8 custom recruit definitions require a copied selected class catalog");
@@ -237,6 +238,8 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         const auto definition = copied.find(instance.definitionId);
         if (definition == copied.end() || instance.definitionVersion != definition->second.identity.definitionVersion)
             throw Exception("MM8 recruit instance references a missing or incompatible definition");
+        if (definition->second.appearance && !appearances.contains(instance.definitionId))
+            _missingDependencies.appearance = true;
         bindings.push_back({instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + bindings.size()});
     }
     (void)MM8ForkContext(GameTitle::MM8, bindings); // Shared stable/reserved ID and instance uniqueness contract.
@@ -511,24 +514,35 @@ CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8
     assert(std::ranges::all_of(builtins.definitions, [](const auto &definition) { return isBuiltinRecruitId(definition.identity.id); }));
     assert(std::ranges::all_of(builtins.instances, [](const auto &instance) { return isBuiltinRecruitId(instance.instanceId); }));
     auto combined = builtins;
+    CustomRecruitDependencies missing;
     if (files.exists(customRecruitManifestPath)) {
         auto parsed = parseCustomRecruitManifest(files.read(customRecruitManifestPath));
-        std::set<std::string> disabled;
+        std::map<std::string, bool, std::less<>> disabledIsDragoon;
         for (const auto &definition : parsed.definitions) {
             if (isDisabledBuiltinForm(definition.classForm, rules)) {
                 MM_WARNING("MM8 recruit '{}' needs the class form '{}', whose option is off. It is not offered.",
                            definition.identity.id, definition.classForm->id);
-                disabled.insert(definition.identity.id);
+                disabledIsDragoon.emplace(definition.identity.id, isDragoonFormId(definition.classForm->id));
             }
         }
-        std::erase_if(parsed.definitions, [&](const CustomRecruitDefinition &definition) { return disabled.contains(definition.identity.id); });
-        std::erase_if(parsed.instances, [&](const CustomRecruitInstance &instance) { return disabled.contains(instance.definitionId); });
+        std::erase_if(parsed.definitions, [&](const CustomRecruitDefinition &definition) { return disabledIsDragoon.contains(definition.identity.id); });
+        std::erase_if(parsed.instances, [&](const CustomRecruitInstance &instance) {
+            const auto form = disabledIsDragoon.find(instance.definitionId);
+            if (form == disabledIsDragoon.end())
+                return false;
+            if (form->second) {
+                missing.dragoon = true;
+            } else {
+                missing.enhancedMinotaur = true;
+            }
+            return true;
+        });
         std::ranges::move(parsed.definitions, std::back_inserter(combined.definitions));
         std::ranges::move(parsed.instances, std::back_inserter(combined.instances));
     }
-    if (combined.definitions.empty() && combined.instances.empty())
+    if (combined.definitions.empty() && combined.instances.empty() && !missing.any())
         return {};
-    return CustomRecruitCatalog(combined.definitions, combined.instances, context, rules);
+    return CustomRecruitCatalog(combined.definitions, combined.instances, context, rules, missing);
 }
 
 } // namespace mm8

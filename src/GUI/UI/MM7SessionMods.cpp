@@ -11,6 +11,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Mods/MM8PrivateMods.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -40,14 +41,29 @@ static std::string privateMM8Status(const mm8::mods::PrivateModReport &report) {
     return "Not loaded";
 }
 
-static std::string customRecruitStatus() {
-    const mm8::CustomRecruitCatalog *catalog = engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
+static std::string customRecruitStatus(const mm8::CustomRecruitCatalog *catalog) {
     if (!catalog)
         return "None";
     const auto count = std::ranges::count_if(catalog->instances(), [](const mm8::CustomRecruitInstance &instance) {
         return !mm8::isBuiltinRecruitId(instance.instanceId); // Valkyrie comes with the Dragoon class, not recruits.json.
     });
     return count ? std::to_string(count) + " loaded" : "None";
+}
+
+static std::string missingRecruitClasses(const mm8::CustomRecruitDependencies &missing) {
+    if (missing.dragoon && missing.enhancedMinotaur)
+        return "Custom recruits need: Dragoon class, Enhanced Minotaur";
+    if (missing.dragoon)
+        return "Custom recruits need: Dragoon class";
+    if (missing.enhancedMinotaur)
+        return "Custom recruits need: Enhanced Minotaur";
+    return {};
+}
+
+static std::string arenaTorchStatus() {
+    if (!engine->config->gameplay.FixMM8ArenaTorches.value())
+        return "Off";
+    return engine->resources()->hasMM8ArenaTorch() ? "On" : "Needs MM7 art";
 }
 
 void drawMM7SessionModsButton() {
@@ -77,6 +93,8 @@ void GUIWindow_MM7SessionMods::Update() {
         const bool portraitsEnabled = mm8::mods::privatePortraitsEnabled(GameTitle::MM8);
         const std::string portraits = !portraitsEnabled ? "Off" : portraitReport.status == mm8::mods::PrivateModStatus::DISABLED ?
             "Not loaded" : privateMM8Status(portraitReport);
+        const auto *catalog = engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
+        const auto missing = catalog ? catalog->missingDependencies() : mm8::CustomRecruitDependencies{};
         const std::array rows = {
             std::string("Fortune's Turn: ") + (enabled ? "On" : chests ? "Chests only" : "Off"),
             std::string("Monster loot: ") + onOff(enabled && engine->config->gameplay.MM8MonsterLootRerollInGame.value()),
@@ -89,9 +107,10 @@ void GUIWindow_MM7SessionMods::Update() {
         const std::array classRows = {
             "Dragoon class: " + onOff(mm8::mods::dragoonClassEnabled(GameTitle::MM8)),
             "Enhanced Minotaur: " + onOff(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)),
-            "Custom recruits: " + customRecruitStatus(),
+            "Custom recruits: " + customRecruitStatus(catalog),
             "Fresh vendor stock: " + onOff(mm8::mods::vendorRefreshEnabled(GameTitle::MM8)),
-            "Horseshoe choices: " + onOff(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8))
+            "Horseshoe choices: " + onOff(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8)),
+            "Arena torches: " + arenaTorchStatus()
         };
         int y = 136;
         for (const auto &row : rows) {
@@ -103,8 +122,12 @@ void GUIWindow_MM7SessionMods::Update() {
             DrawText(assets->pFontLucida.get(), {372, y}, colorTable.PaleCanary, row, frameRect);
             y += 24;
         }
-        DrawText(assets->pFontLucida.get(), {68, 306}, colorTable.White,
-                 "Change launch options in Atlas.\nUse the in-game loot switches for this session.", frameRect);
+        if (missing.appearance)
+            DrawText(assets->pFontLucida.get(), {372, y}, colorTable.PaleCanary, "Recruit art missing: Native fallback", frameRect);
+        const std::string missingClasses = missingRecruitClasses(missing);
+        if (!missingClasses.empty())
+            DrawText(assets->pFontLucida.get(), {68, 306}, colorTable.White, missingClasses, frameRect);
+        DrawText(assets->pFontLucida.get(), {68, 326}, colorTable.White, "Change launch options in Atlas.", frameRect);
         if (mm8::mods::storageEnabled(GameTitle::MM8))
             drawButton({254, 354, 132, 28}, "Item storage");
         drawButton({254, 398, 132, 28}, "Back");

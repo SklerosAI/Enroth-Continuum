@@ -236,6 +236,7 @@ class AssemblerMM8Icon(unittest.TestCase):
             sdk.mkdir()
             swiftc.touch()
             signed = []
+            verified = []
             native_requested = True
 
             def run(*args):
@@ -254,6 +255,11 @@ class AssemblerMM8Icon(unittest.TestCase):
                         self.assertEqual(info["CFBundleIconFile"], "MM8.icns" if native_requested else "AtlasIcon")
                         self.assertEqual((helper / "Contents/Resources/MM8.icns").is_file(), native_requested)
                     signed.append(helper.name)
+                elif args[:2] == ["codesign", "--verify"]:
+                    bundle = Path(args[-1]).name
+                    self.assertIn("--strict", args)
+                    self.assertIn(bundle, signed)
+                    verified.append(bundle)
                 return result
 
             output = root / "stage/Enroth Continuum.app"
@@ -267,6 +273,7 @@ class AssemblerMM8Icon(unittest.TestCase):
             self.assertEqual((contents / "Helpers/MM7.app/Contents/Resources/AtlasIcon.icns").read_bytes(), b"AtlasIcon.icns")
             self.assertEqual((contents / "Resources/AtlasIcon.icns").read_bytes(), assemble.ATLAS_ICON.read_bytes())
             self.assertEqual(signed, ["MM7.app", "MM8.app", "Enroth Continuum.app"])
+            self.assertEqual(verified, signed)
             with self.assertRaises(ValueError):
                 assemble.assemble(output, {"MM7": helpers["MM7"]}, mm8_icon_source=native_source)
             native_requested = False

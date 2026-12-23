@@ -846,6 +846,10 @@ and native fallback status without changing items or launch options. Its actual-
 have bounded source acceptance. Valid, disabled and invalid startup processes all pass native armor equip/AC
 controls. Four MM7 portrait slots, raw MM7 item IDs and MM7 launch flags are not MM8 contracts.
 
+**Session mods** names disabled class options that keep configured recruits out of the Inn, even when the catalog
+has no other hires. Missing registered recruit art is shown as a native fallback. The Arena torches row reports
+whether the session loaded the optional MM7 art, needs that art or has the fix turned off.
+
 ## Shared implementation and save compatibility
 
 The owner also plans an [adjustable creation-point mod](mods-and-atlas.md#planned-character-creation-bonus-point-mod)

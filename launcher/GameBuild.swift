@@ -162,23 +162,12 @@ enum GameBuild: String {
                      mm8PrivatePortraits: Bool = false, mm8ArmorOverrides: Bool = false,
                      mm8ModRoot: URL? = nil) -> [String: String] {
         var environment = base
-        // Only the current opt-in launch may arm recording; never inherit a previous session.
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
-        environment.removeValue(forKey: "ENROTH_MM8_DRAGOON_CLASS")
-        environment.removeValue(forKey: "ENROTH_MM8_MOD_DIR")
-        environment.removeValue(forKey: "ENROTH_MM8_PRIVATE_PORTRAITS")
-        environment.removeValue(forKey: "ENROTH_MM8_ARMOR_OVERRIDES")
-        environment.removeValue(forKey: "ENROTH_MM8_ALL_ARTIFACTS")
-        environment.removeValue(forKey: "ENROTH_MM8_STORAGE")
-        environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
-        environment.removeValue(forKey: "ENROTH_MM8_MONSTER_LOOT_REROLL")
-        environment.removeValue(forKey: "ENROTH_MM8_MINOTAUR_DEFAULT_PATH")
-        environment.removeValue(forKey: "ENROTH_MM8_ENHANCED_MINOTAUR")
-        environment.removeValue(forKey: "ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY")
-        environment.removeValue(forKey: "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE")
-        environment.removeValue(forKey: "ENROTH_MM8_MM7_DATA")
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
+                environment.removeValue(forKey: key)
+            }
+            for key in ["OPENENROTH_MM6_PATH", "OPENENROTH_MM7_PATH", "ENROTH_CONTINUUM_MM7_PATH", "ENROTH_MM8_MOD_DIR", "ENROTH_MM8_MM7_DATA"] {
                 environment.removeValue(forKey: key)
             }
             environment["ENROTH_MM8_DRAGOON_CLASS"] = mm8DragoonClass ? "1" : "0"
@@ -197,6 +186,10 @@ enum GameBuild: String {
             environment["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] = mm8HorseshoeSkillPoints ? "1" : "0"
             return environment
         }
+        for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM8_") {
+            environment.removeValue(forKey: key)
+        }
+        environment.removeValue(forKey: "OPENENROTH_MM8_PATH")
         for key in ["ENROTH_MM6_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_ICONS", "ENROTH_MINOTAUR_MM8_DATA"] {
             environment.removeValue(forKey: key)
         }

@@ -173,7 +173,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle
     const auto &view = native->view();
     const MM8ExtendedCharacterContext context{view.portraits, view.inventory, view.presentation, view.beacons};
     auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules, builtins);
-    if (catalog.instances().empty() && catalog.definitions().empty())
+    if (catalog.instances().empty() && catalog.definitions().empty() && !catalog.missingDependencies().any())
         return native;
     MM8SessionResourceInputs complete = inputs;
     complete.customRecruits = &catalog;

@@ -17,6 +17,7 @@
 
 #include "MM8ChestTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -1024,6 +1025,55 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
         EXPECT_EQ(configured, tape(false));
         EXPECT_EQ(roster, tape(option.forms.empty() ? size_t{51} : size_t{52}));
         EXPECT_EQ(classesTape, tape(std::vector<mm8::ClassFormIdentity>{}, std::vector<mm8::ClassFormIdentity>{option.identity}));
+        game.goToMainMenu();
+    }
+}
+
+GAME_TEST(MM8CustomRecruits, SessionModsExplainsMissingRecruitDependencies) {
+    // Session mods could show no recruits with no indication that class options kept them out of the Inn.
+    game.goToMainMenu();
+    auto previous = std::move(engine->_mm8SessionResources);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    const auto &native = previous->view();
+    const auto nativeClasses = copyProfileNativeClasses(*native.classForms);
+    const auto bull = mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false);
+    const std::string manifest = recruitManifest(native.portraits, {
+        {"test.extra:bull", "test.extra:bull", "Extra Bull", CLASS_MM8_MINOTAUR, classFormField(*bull.form)},
+        {"test.extra:lancer", "test.extra:lancer", "Extra Lancer", CLASS_MM8_KNIGHT, classFormField(*mm8::dragoonClass(false).form)
+            + R"(,"appearance":{"id":"test.extra:missing-look","version":1})"}});
+    const auto dragoonForms = mm8::dragoonForms(nativeClasses);
+    const auto minotaurForms = mm8::enhancedMinotaurForms(nativeClasses);
+    std::vector<mm8::ClassFormDefinition> bothForms(dragoonForms.begin(), dragoonForms.end());
+    bothForms.insert(bothForms.end(), minotaurForms.begin(), minotaurForms.end());
+    const std::string missingBoth = "Custom recruits need: Dragoon class, Enhanced Minotaur";
+    const std::string missingArt = "Recruit art missing: Native fallback";
+    for (bool enabled : {false, true}) {
+        SCOPED_TRACE(enabled);
+        const auto forms = enabled ? std::span<const mm8::ClassFormDefinition>(bothForms) : std::span<const mm8::ClassFormDefinition>();
+        const mm8::ClassFormCatalog classes(GameTitle::MM8, nativeClasses, forms);
+        engine->_mm8SessionResources = manifestRecruitProvider(native, manifest, classes);
+        createCustomRecruitHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        auto texts = tapes.allGUIWindowsText();
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_MENU);
+        game.pressGuiButton("GameMenu_SessionMods");
+        game.tick(2); // The pause menu handles its message after the first draw.
+        ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
+        if (enabled) {
+            EXPECT_CONTAINS(texts.back(), std::string("Custom recruits: 2 loaded"));
+            EXPECT_MISSES(texts.back(), missingBoth);
+            EXPECT_CONTAINS(texts.back(), missingArt);
+        } else {
+            EXPECT_CONTAINS(texts.back(), std::string("Custom recruits: None"));
+            EXPECT_CONTAINS(texts.back(), missingBoth);
+            EXPECT_MISSES(texts.back(), missingArt);
+        }
+        test.stopTaping();
         game.goToMainMenu();
     }
 }

@@ -1,11 +1,24 @@
 {
   "exceptions": {
+    "GF-02/fix_mm8_calendar_resources/off": {
+      "decision": "OWNER-DECISIONS-2026-12-22.md B82",
+      "reason": "The MM8 calendar key opens History, and no MM8 input reaches Calendar."
+    },
     "GF-02/fix_mm8_monsters_blocking_shots/default=false": {
       "decision": "OWNER-DECISIONS-GF-2026-12-21.md GF-M2",
       "reason": "The requested Atlas toggle defaults off."
     }
   },
   "mm7_flags": {
+    "fix_chest_quest_items_first": "OWNER-DECISIONS-2026-12-22.md B15, place quest items first in all three titles",
+    "fix_creation_point_budget": "OWNER-DECISIONS-2026-12-22.md B83 and B85, opt-in Atlas creation point budget for all three titles",
+    "fix_muted_music_resume": "OWNER-DECISIONS-2026-12-22.md B79, preserve paused music while muted",
+    "fix_outdoor_model_walk_sound": "OWNER-DECISIONS-2026-12-22.md B79, walking cue for outdoor model floors",
+    "fix_potential_artifact_minimap": "OWNER-DECISIONS-2026-12-22.md B69, mark unresolved tier-six loot with All Artifacts on in all three titles",
+    "fix_standing_run_recovery": "OWNER-DECISIONS-2026-12-22.md B79, apply running recovery only while moving",
+    "fix_stationary_light_spam": "OWNER-DECISIONS-2026-12-22.md B79, throttle rejected stationary light diagnostics",
+    "fix_steep_slope_climbing": "OWNER-DECISIONS-2026-12-22.md B79, reduced uphill resistance",
+    "fix_unimplemented_monster_spells": "OWNER-DECISIONS-2026-12-22.md B79, refuse unimplemented monster spells",
     "fix_crash_autosave_on_abort": "OWNER-DECISIONS-2026-12-22.md B10 and B29, dedicated crash slot and fatal-exit hook",
     "fix_decoration_interaction_obstruction": "OWNER-DECISIONS-2026-12-22.md B2, B40, B41 and B54, face reach with event scenery passthrough",
     "fix_event_trigger_headers": "OWNER-DECISIONS-2026-12-22.md B44, match the MM6 and MM7 executable header rule",
@@ -17,7 +30,17 @@
   "inherited_mm7_flags": {
     "fix_water_walk_mana_drain": "Upstream OpenEnroth 32481a880, existing default before the MM8 GrayFace round"
   },
+  "scope_decisions": {
+    "fix_chest_packing": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_credits_scroll_rate": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_numeric_reputation": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_right_click_dialog_exit": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_right_click_hints": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_right_click_inventory_tint": "OWNER-DECISIONS-2026-12-22.md B80",
+    "fix_mm8_arena_torches": "OWNER-DECISIONS-2026-12-22.md B28 and B38"
+  },
   "required_scopes": {
+    "fix_mm8_arena_torches": ["MM8"],
     "fix_chest_packing": ["MM8"],
     "fix_credits_scroll_rate": ["MM8"],
     "fix_numeric_reputation": ["MM8"],
@@ -25,15 +48,78 @@
     "fix_right_click_hints": ["MM8"],
     "fix_right_click_inventory_tint": ["MM8"]
   },
-  "mm7_pending": {
-    "fix_steep_slope_climbing": "OWNER-DECISIONS-2026-12-22.md #12 and B46 authorize standing-party slide and ramp contact. Reduced uphill resistance in MM7 has no separate decision located",
-    "fix_stationary_light_spam": "Diagnostics only. Review the shared logging scope",
-    "fix_standing_run_recovery": "a5d1eaa24 cites intended recovery and MM8 as reference. The separate MM7 default change lacks an owner decision",
-    "fix_unimplemented_monster_spells": "4f8208a58 documents native cases and a shared patch policy. The MM7 authored or modded spell choice still needs a separate decision",
-    "fix_muted_music_resume": "1f85b4b08 describes the shared correction. No separate MM7 decision located",
-    "fix_outdoor_model_walk_sound": "49bc47b9c applies to all three games. No separate MM7 decision located"
-  },
   "reviewed_gates": [
+    {
+      "flag": "fix_mm8_title_menu_buttons",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UIMainMenu.cpp",
+        "code": "mainMenuResources(engine->gameTitle(), engine->config->gameplay.FixMM8TitleMenuButtons.value())"
+      },
+      "gate": {
+        "path": "src/GUI/UI/MainMenuResources.h",
+        "code": "if (title == GameTitle::MM8) { if (fixMM8TitleButtons) {"
+      }
+    },
+    {
+      "flag": "fix_mm8_save_menu_hover",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UISaveLoad.cpp",
+        "code": "const bool hovered = engine->config->gameplay.FixMM8SaveMenuHover.value()"
+      },
+      "gate": {
+        "path": "src/GUI/UI/UISaveLoad.cpp",
+        "code": "if (engine->gameTitle() == GameTitle::MM8) { drawMM8SaveLoadPanel(",
+        "count": 2
+      }
+    },
+    {
+      "flag": "fix_mm8_missing_portrait_fallbacks",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UIDialogue.cpp",
+        "code": "if (mm8 && engine->config->gameplay.FixMM8MissingPortraitFallbacks.value()"
+      },
+      "gate": {
+        "path": "src/GUI/UI/UIDialogue.cpp",
+        "code": "const bool mm8 = engine->gameTitle() == GameTitle::MM8; const std::string name = fmt::format(\"npc{:0{}}\", portraitId, mm8 ? 4 : 3); if (mm8 &&"
+      }
+    },
+    {
+      "flag": "fix_mm8_ending_certificate_order",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UIGameOver.cpp",
+        "code": "engine->config->gameplay.FixMM8EndingCertificateOrder.value() ? nullptr : &CreateMM8WinnerCertificate"
+      },
+      "gate": {
+        "path": "src/Engine/Evt/EvtInterpreter.cpp",
+        "code": "if (engine->gameTitle() == GameTitle::MM8 && (ir.data.house_id == HOUSE_THRONEROOM_WIN_GOOD || ir.data.house_id == HOUSE_THRONEROOM_WIN_EVIL)) { pGameOverWindow = std::make_unique<GUIWindow_MM8GameOver>(continuation(ir.step + 1));"
+      }
+    },
+    {
+      "flag": "fix_mm8_biography_line_breaks",
+      "titles": [
+        "MM8"
+      ],
+      "read": {
+        "path": "src/GUI/UI/UICharacter.cpp",
+        "code": "if (engine->config->gameplay.FixMM8BiographyLineBreaks.value())"
+      },
+      "gate": {
+        "path": "src/GUI/UI/UICharacter.cpp",
+        "code": "if (engine->gameTitle() != GameTitle::MM8 || !window_SpeakInHouse || !engine->_mm8SessionResources)"
+      }
+    },
     {
       "flag": "fix_chest_overflow",
       "titles": [
@@ -130,7 +216,7 @@
       },
       "gate": {
         "path": "src/GUI/UI/MM7SessionMods.cpp",
-        "code": "void GUIWindow_MM7SessionMods::Update() { if (engine->gameTitle() == GameTitle::MM8)"
+        "code": "if (engine->gameTitle() == GameTitle::MM8) { render->FillRect({0, 0, 640, 480}, colorTable.Tacha);"
       }
     },
     {
@@ -435,7 +521,7 @@
     },
     "artifact-minimap-dots": {
       "path": "src/GUI/UI/UIGame.cpp",
-      "code": "if (!std::ranges::any_of(chest.inventory.entries(), isArtifact))",
+      "code": "const bool known = std::ranges::any_of(chest.inventory.entries(), isArtifact) || markers.guaranteed;",
       "change": "9ae40d1ec marks artifact loot and chests with the mod on",
       "decision": "OWNER-DECISIONS-2026-12-22.md B21 and B22"
     },
@@ -460,28 +546,33 @@
     "leave-message-timing": {
       "path": "src/GUI/UI/UIStatusBar.cpp",
       "code": "void StatusBar::endMapLoad()",
-      "change": "497fbcba1 starts the message timer after map load and lets a click dismiss it. B9 describes the behavior in the MM8 round. MM7 approval remains open"
+      "change": "497fbcba1 starts the message timer after map load and lets a click dismiss it",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B9 and B81"
     },
     "outward-item-velocity": {
       "path": "src/Engine/Objects/SpriteObject.cpp",
       "code": "if (dotp < 0)",
-      "change": "5fb1b49f4 cancels only inward velocity on a steep slope"
+      "change": "5fb1b49f4 cancels only inward velocity on a steep slope",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B79"
     },
     "dead-actor-collision": {
       "path": "src/Engine/Graphics/Collisions.cpp",
       "code": "const bool reacts = actor.aiState != Dying && actor.aiState != Dead;",
       "change": "72fe3859a prevents collision reactions on dying and dead actors including restored MM7 corpses",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B79",
       "count": 2
     },
     "outdoor-terrain-endpoints": {
       "path": "src/Engine/Graphics/OutdoorTerrain.cpp",
       "code": "assert(lpos >= 0 && lpos <= 512);",
-      "change": "0a27840d3 accepts the exact rounded terrain edge"
+      "change": "0a27840d3 accepts the exact rounded terrain edge",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B79"
     },
     "arcomage-reserved-rows": {
       "path": "src/Engine/Mods/ArcomageArtifacts.cpp",
       "code": "void initializeArtifacts(ItemTable *table, GameTitle title)",
-      "change": "ba8dad75c refuses occupied reserved ring rows"
+      "change": "ba8dad75c refuses occupied reserved ring rows",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B79"
     },
     "ramp-fall-damage": {
       "path": "src/Engine/Graphics/Indoor.cpp",
@@ -504,12 +595,14 @@
     "mm7-architect-ring-refill": {
       "path": "src/Engine/Mods/ArcomageArtifacts.cpp",
       "code": "std::optional<StoredArchitectRing> storedArchitectRing(",
-      "change": "49750b9ca preserves the returned Architect's Ring through refill. B20 approves preservation with the mod on. This code also runs with it off"
+      "change": "49750b9ca preserves the returned Architect's Ring through refill with the mod on or off",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B20 and B79"
     },
     "event-opcode-refusal": {
       "path": "src/Engine/Evt/EvtInstruction.cpp",
       "code": "throw Exception(\"Unsupported evt opcode {}\", std::to_underlying(ir.opcode));",
-      "change": "f4943b779 refuses unsupported group opcodes during load including in MM7 mods"
+      "change": "f4943b779 refuses unsupported group opcodes during load including in MM7 mods",
+      "decision": "OWNER-DECISIONS-2026-12-22.md B79"
     },
     "terrain-reach": {
       "path": "src/Engine/Graphics/Vis.cpp",
@@ -519,6 +612,35 @@
     }
   },
   "off_routes": {
+    "fix_creation_point_budget": {
+      "test": "MM8CreationPointBudget.NativeAndCustomPoolsRespectExchangeAndClear",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_CreationPointBudget.cpp",
+        "code": "engine->config->gameplay.FixCreationPointBudget.setValue(false);"
+      },
+      "checks": [
+        "checkBudgets(game, test, tapes)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_CreationPointBudget.cpp",
+          "code": "EXPECT_NO_FATAL_FAILURE(expectShownBudget(text, mm8 || mm6 ? native : 0));"
+        }
+      ]
+    },
+    "fix_chest_quest_items_first": {
+      "test": "MM8ChestTransactions.QuestItemGetsTheFirstCellEvenWhenBothItemsFit",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp",
+        "code": "policy.setValue(fixed);"
+      },
+      "checks": [
+        "auto &policy = engine->config->gameplay.FixChestQuestItemsFirst;",
+        "for (bool fixed : {true, false})",
+        "const std::pair<int, int> expectedStone(fixed ? 0 : 1, 0);",
+        "EXPECT_EQ(stoneCell, tape(std::pair(-1, -1), expectedStone, std::pair(-1, -1)));"
+      ]
+    },
     "fix_chest_packing": {
       "test": "MM8ChestTransactions.CrowdedChestShowsTheMoreValuableGemFirst",
       "setup": {
@@ -624,7 +746,7 @@
       "checks": [
         "for (bool fixed : {true, false})",
         "rampPlates.setValue(false);",
-        "EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(120));"
+        "EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(0, 120));"
       ]
     },
     "fix_indoor_ramp_plates": {

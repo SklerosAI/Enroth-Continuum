@@ -30,6 +30,7 @@ TEST = re.compile(r"\b(?:GAME_TEST|UNIT_TEST|TEST|TEST_F)\s*\(\s*(\w+)\s*,\s*(\w
 ASSERTION = r"\b(?:ASSERT|EXPECT)_[A-Z_]+\s*\("
 COMPARE_TITLE = re.compile(r"(?:[\w.>\-]*gameTitle\(\)|_?gameTitle|_?title)\s*(==|!=)\s*GameTitle::(MM[678])")
 TITLE_PREFIX = re.compile(r"(?:^|\.\s+(?:Applies to )?)(MM[678](?:\s*(?:/|,\s*(?:and\s+)?|and)\s*MM[678])*)(?:\s+only)?[.]")
+ALL_TITLES = re.compile(r"(?:^|\.\s+)All three titles\.")
 B26 = {
     "fix_mm8_trash_perception": "_mm8TrashPerception = mm8TrashPerception && mm8EventSkills;",
     "fix_mm8_secret_perception": "_mm8SecretPerception = mm8SecretPerception && mm8EventSkills;",
@@ -76,7 +77,9 @@ def parse_config(source, gameplay_only=True):
             raise ValueError(f"{CONFIG} has unsupported fix entry {member}")
         description = "".join(s[1:-1] for s in re.findall(STRING, strings))
         scope = TITLE_PREFIX.search(description)
-        if scope:
+        if ALL_TITLES.search(description):
+            titles = TITLES
+        elif scope:
             titles = frozenset(re.findall(r"MM[678]", scope[1]))
         else:
             titles = frozenset()
@@ -342,6 +345,7 @@ class Audit:
         mm8_tests = {name: case for name, case in tests.items() if name.startswith("MM8")}
         approvals = self.policy.get("mm7_flags", {})
         required_scopes = self.policy.get("required_scopes", {})
+        scope_decisions = self.policy.get("scope_decisions", {})
         for key in sorted(required_scopes.keys() - {flag.key for flag in flags.values()}):
             self.finding("GF-07", f"{key}/scope", "Required scoped flag is missing")
         for entry in sorted(flags.values(), key=lambda flag: flag.key):
@@ -379,6 +383,8 @@ class Audit:
                 if possible != required or entry.titles != required:
                     self.finding("GF-07", f"{key}/scope",
                                  f"Expected {'/'.join(sorted(required))} scope in both config and production reads")
+                elif decision := scope_decisions.get(key):
+                    self.row("GF-07", f"{key}/scope", "DECIDED", decision)
             if "MM7" in possible:
                 approval = approvals.get(key)
                 if approval:
@@ -386,8 +392,7 @@ class Audit:
                 elif inherited := self.policy.get("inherited_mm7_flags", {}).get(key):
                     self.row("GF-03", key, "INHERITED", inherited)
                 else:
-                    rationale = self.policy.get("mm7_pending", {}).get(key, "Separate owner decision required")
-                    self.finding("GF-03", key, f"MM7 is in the possible read scope. {rationale}")
+                    self.finding("GF-03", key, "MM7 is in the possible read scope. Separate owner decision required")
             else:
                 self.row("GF-03", key, "SCOPED", f"Read sites restrict this flag to {'/'.join(sorted(possible)) or 'no recognized titles'}")
             if "MM8" in possible:

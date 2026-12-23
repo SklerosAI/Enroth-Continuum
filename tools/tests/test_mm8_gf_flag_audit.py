@@ -159,6 +159,14 @@ void useFeature() {
         self.write(audit.CONFIG, self.config.replace("MM8 only. ", "", 1))
         self.assertIn(("GF-07", "fix_example/description"), self.findings())
 
+    def test_all_three_titles_still_needs_owner_approval(self):
+        self.write(audit.CONFIG, self.config.replace("MM8 only. ", "All three titles. ", 1))
+        self.write("src/Shared.cpp", "void useFeature() { resolve(gameplay.FixExample.value()); }")
+        self.assertEqual(audit.parse_config((self.root / audit.CONFIG).read_text())[0].titles, audit.TITLES)
+        self.assertIn(("GF-03", "fix_example"), self.findings())
+        self.policy["mm7_flags"] = {"fix_example": "Fixture owner decision 3"}
+        self.assertEqual(self.findings(), [])
+
     def test_off_setting_and_assertion_need_same_test(self):
         path = self.root / self.test_path
         source = path.read_text()

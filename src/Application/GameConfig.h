@@ -167,10 +167,10 @@ class GameConfig : public Config {
             "Use condition priorities from Grayface patches (e.g. Zombie has the lowest priority)."};
 
         Bool FixMutedMusicResume = {this, "fix_muted_music_resume", true,
-            "MM6, MM7 and MM8. Keep a muted music track paused when focus returns or a dialog closes."};
+            "All three titles. Keep a muted music track paused when focus returns or a dialog closes."};
 
         Bool FixCreationPointBudget = {this, "fix_creation_point_budget", true,
-            "Honor the optional Atlas creation point pool for new characters in MM6, MM7 and MM8."};
+            "All three titles. Honor the optional Atlas creation point pool for new characters."};
 
         Int ArtifactLimit = {this, "artifact_limit", 13, &ValidateArtifactLimit,
             "Max number of artifacts that the game can generate as loot in any one playthrough. Use 0 for unlimited."};
@@ -217,7 +217,7 @@ class GameConfig : public Config {
             "or an intrinsic interaction can still be used."};
 
         Bool FixStationaryLightSpam = {this, "fix_stationary_light_spam", true,
-            "MM6, MM7 and MM8. Skip warnings for each stationary light beyond the 400-light limit. Disable to log every rejected light."};
+            "All three titles. Skip warnings for each stationary light beyond the 400-light limit. Disable to log every rejected light."};
 
         Int MouseInfoDepthIndoor = {this, "mouse_info_depth_indoor", 16192, &ValidateInteractionDepth,
             "Maximum range at which right clicking on a monster produces a popup indoors. "
@@ -428,7 +428,7 @@ class GameConfig : public Config {
             "Offhand additions still need Master Spear. Disable to retain the original replacement refusal."};
 
         Bool FixMM8NativePaperdoll = {this, "fix_mm8_native_paperdoll", true,
-            "MM8 character records use a scaled native canvas. Native paperdolls use item-specific artifact fits, "
+            "MM8 only. Character records use a scaled native canvas. Native paperdolls use item-specific artifact fits, "
             "native jewelry placement and the correct two-handed pose."};
 
         Bool FixMM8TrollPlateArmor = {this, "fix_mm8_troll_plate_armor", true,
@@ -724,7 +724,7 @@ class GameConfig : public Config {
             "as the GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest "
             "after them rolled something else."};
         Bool FixPotentialArtifactMinimap = {this, "fix_potential_artifact_minimap", true,
-            "With All Artifacts on, defer chest loot that can roll a tier-six artifact until first open. "
+            "All three titles. With All Artifacts on, defer chest loot that can roll a tier-six artifact until first open. "
             "Wizard Eye marks unresolved artifact-capable chests and unlooted artifact-capable corpses in lilac."};
         Bool FixChestOverflow = {this, "fix_chest_overflow", true,
             "MM6 and MM8 only. Show the items that don't fit on a chest's grid on further pages, which a button on the chest "
@@ -736,7 +736,7 @@ class GameConfig : public Config {
             "MM8 only. When chest loot does not all fit, place more valuable loot first and try compact placement, as the GrayFace patch does."};
 
         Bool FixChestQuestItemsFirst = {this, "fix_chest_quest_items_first", true,
-            "Lay out quest items before ordinary chest loot even when every item could fit. Applies in all three games independently of chest overflow."};
+            "All three titles. Lay out quest items before ordinary chest loot even when every item could fit, independently of chest overflow."};
 
         Bool FixChestVerticalPlacement = {this, "fix_chest_vertical_placement", true,
             "MM8 only. Look down columns first when automatically placing a held item into a chest."};
@@ -853,7 +853,7 @@ class GameConfig : public Config {
             "Modified or unrecognized files are left as supplied."};
 
         Bool FixUnimplementedMonsterSpells = {this, "fix_unimplemented_monster_spells", true,
-            "MM7 and MM8. Monsters don't pick Implosion or Mass Distortion, nor Paralyze in MM8, as the GrayFace patch does. "
+            "MM7 and MM8 only. Monsters don't pick Implosion or Mass Distortion, nor Paralyze in MM8, as the GrayFace patch does. "
             "In vanilla a monster that picked one of them lost its turn and nothing happened. A monster's Paralyze in MM7 "
             "casts Dispel Magic and isn't affected."};
 
@@ -896,7 +896,7 @@ class GameConfig : public Config {
             "MM8 only. Use the native placeholder directly for NPCs with no portrait and the two empty party face sets."};
 
         Bool FixOutdoorModelWalkSound = {this, "fix_outdoor_model_walk_sound", true,
-            "MM6, MM7 and MM8. Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
+            "All three titles. Use walking footsteps when walking on outdoor model floors. Turning this off plays the running cue there."};
 
         Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
             "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "

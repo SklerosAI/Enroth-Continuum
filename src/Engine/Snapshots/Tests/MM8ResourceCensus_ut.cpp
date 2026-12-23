@@ -665,7 +665,7 @@ UNIT_TEST(MM8ResourceCensus, SpriteSequencesUseNativeImagesAndPalettes) {
         if (group.empty())
             return;
         const int first = frames.FastFindSprite(group);
-        ASSERT_GT(first, 0) << group;
+        ASSERT_TRUE(ascii::noCaseEquals(frames.pSpriteSFrames[first].spriteName, group)) << group; // "null" is frame 0.
         starts.insert(first);
     };
     for (const MonsterDesc &monster : monsters.monsters)

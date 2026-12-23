@@ -16,6 +16,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Objects/Actor.h"
+#include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
@@ -31,6 +32,12 @@ bool enabled() {
     return false; // Disabled baseline is an explicit refusal; positive provider cases require the startup opt-in.
 }
 
+bool classChoiceShown() {
+    return std::ranges::any_of(lWindowList, [](GUIWindow *window) {
+        return std::ranges::contains(window->vButtons, "PartyCreation_ClassNext", &GUIButton::id);
+    });
+}
+
 void browseKnightClasses(EngineController &game) {
     // Steps a new Knight hero through every class choice party creation offers.
     game.pressGuiButton("MainMenu_NewGame");
@@ -40,6 +47,8 @@ void browseKnightClasses(EngineController &game) {
         game.tick();
     }
     ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
+    if (!classChoiceShown())
+        return; // Party creation shows no class arrows while no class form beyond the native ones is registered.
     const size_t limit = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + mm8::kClassCount + 1;
     for (size_t i = 0; i < limit; ++i) {
         game.pressGuiButton("PartyCreation_ClassNext");
@@ -301,6 +310,7 @@ GAME_TEST(MM8Dragoon, SaveThatFailsLateInItsRestoreLeavesTheClassOff) {
 
     auto option = tapes.custom([] { return mm8::mods::dragoonClassEnabled(GameTitle::MM8); });
     auto classes = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
+    auto choice = tapes.custom(classChoiceShown);
     test.startTaping();
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
@@ -317,6 +327,7 @@ GAME_TEST(MM8Dragoon, SaveThatFailsLateInItsRestoreLeavesTheClassOff) {
     ASSERT_NO_FATAL_FAILURE(browseKnightClasses(game));
     test.stopTaping();
     EXPECT_EQ(option, tape(false));
+    EXPECT_EQ(choice, tape(false));
     EXPECT_MISSES(classes, mm8::dragoonClass(false));
 
     game.runGameRoutine([] { mm8::testing::setRestoreCompletionCheckpoint({}); });

@@ -905,6 +905,7 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
         Actor &dragon = pActors[0];
         // Declared fixture: the original carrier fights on the ground, in place and one hit from death.
         dragon.hp = 1;
+        dragon.monsterInfo.hp = 1;
         dragon.monsterInfo.ac = 0;
         dragon.monsterInfo.flying = false;
         dragon.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;

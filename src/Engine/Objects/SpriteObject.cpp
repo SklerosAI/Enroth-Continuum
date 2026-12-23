@@ -217,8 +217,9 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             pSpriteObjects[uLayingItemID].vPosition.z = level + 1;
             pSpriteObjects[uLayingItemID].vVelocity.z -= (gameTimer->dt().ticks() * GetGravityStrength());
 
-            float dotp = std::abs(dot(normf, pSpriteObjects[uLayingItemID].vVelocity));
-            pSpriteObjects[uLayingItemID].vVelocity += dotp * normf;
+            float dotp = dot(normf, pSpriteObjects[uLayingItemID].vVelocity);
+            if (dotp < 0)
+                pSpriteObjects[uLayingItemID].vVelocity -= dotp * normf; // Only the part going into the slope.
         } else {
             mm8::releaseSpriteCarrierFor(uLayingItemID); // Native472206, at ground resolution.
             if (object->uFlags & OBJECT_DESC_INTERACTABLE) {

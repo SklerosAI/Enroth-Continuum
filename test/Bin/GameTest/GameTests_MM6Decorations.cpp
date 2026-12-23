@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -6,7 +8,9 @@
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "GUI/GUIWindow.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -104,4 +108,32 @@ GAME_TEST(MM6Decorations, BarrelNamesAndRunsItsGlobalEvent) {
     EXPECT_EQ(mightTape.delta(), tape(1, 0, 0, 0));
     EXPECT_CONTAINS(statusTape, pNPCTopics[411].pTopic);
     EXPECT_EQ(statusTape.back(), pNPCTopics[410].pTopic);
+}
+
+GAME_TEST(MM6MapItems, NewSorpigalSlopeItemsStayOnTheMap) {
+    // Items lying against steep slopes in New Sorpigal doubled their speed with every rest there, until their
+    // positions overflowed and they were gone from the map.
+    startNewGameThroughInput(game);
+    pParty->SetFood(1000); // Fixture, food for the nights.
+    engine->config->debug.NoActors.setValue(true); // No encounter breaks a night's rest.
+    game.teleportTo(pMapTable->GetMapInfo("outd3.odm"), Vec3f(0, 0, 3000), 0);
+    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-10346, -9472, 161), 180); // By the stable.
+    test.startTaping();
+    auto itemsTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
+            return object.containing_item.itemId == static_cast<ItemId>(161) && std::isfinite(object.vPosition.x) &&
+                   std::isfinite(object.vPosition.y);
+        });
+    });
+
+    for (int night = 0; night < 160; night++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        game.pressGuiButton("Rest_RestAndHeal");
+        game.tick();
+        while (current_screen_type == SCREEN_REST)
+            game.tick(); // The party rests eight hours, and the rest screen closes.
+    }
+
+    EXPECT_EQ(itemsTape, tape(12));
 }

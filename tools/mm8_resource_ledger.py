@@ -3,13 +3,13 @@
 media reference those tables, the maps, the event scripts and the executable make, and a disposition for every
 archive entry nothing references.
 
-The ledger is decoded game data. It is an inventory in the sense of docs/source-and-privacy.md and stays outside Git:
-the tool refuses an output path inside a Git work tree unless it is under local-game-data/.
+The ledger is decoded game data. Write it to ENROTH_MM8_LEDGER_DIR outside Git or in the ignored local-game-data vault.
+The command exits with status 1 when the ledger has unclassified findings.
 
 The decoders here are written from the record layouts, independently of the engine's C++ readers, so that
 the MM8ResourceCensus and MM8ResourceProviders tests can compare the two. Usage:
 
-    tools/mm8_resource_ledger.py --data <MM8 folder> --out <private.json> [--summary <private.md>]
+    ENROTH_MM8_LEDGER_DIR=<private directory> tools/mm8_resource_ledger.py --data <MM8 folder>
 """
 
 import argparse
@@ -20,7 +20,9 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
+from pathlib import Path
 
 MM8_LOD_VERSION = 'MMVIII'
 LANGUAGE_NAME_SIZE = 64
@@ -29,6 +31,9 @@ LANGUAGE_HEADER_SIZE = LANGUAGE_NAME_SIZE + LOD_IMAGE_HEADER_SIZE - 16
 PALETTE_SIZE = 0x300
 HOUSE_MOVIES_VA = 0x4F86A0  # mm8::decodeHouseMovies, 161 records of 16 bytes.
 HOUSE_MOVIE_COUNT = 161
+SPRITE_FRAME_FORMAT = '<12s12s8hiihhhhhh'
+SPRITE_FRAME_FIELDS = ['spriteName', 'textureName'] + [f'hardwareSpriteId{i}' for i in range(8)] + [
+    'scale', 'flags', 'glowRadius', 'paletteId', 'paletteIndex', 'frameLength', 'animationLength', 'pad']
 
 # Flag bits each engine enum names. A bit outside the mask in shipped data is reported.
 KNOWN_FLAGS = {
@@ -94,20 +99,18 @@ TEXT_TABLES = {
     'merchant.txt': ('src/Engine/Tables/MerchantTable.cpp initializeMerchants', 1),
     'monsters.txt': ('src/Engine/Tables/MonsterStats.cpp MonsterStats::Initialize', 4),
     'npcdata.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCData', 1),
-    'npcdist.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCDist', 1),
     'npcgreet.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGreets', 1),
     'npcgroup.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGroups', 1),
-    'npcnames.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCNames', 1),
     'npcnews.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCNews', 1),
-    'npcprof.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCProfs', 1),
     'npctext.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCText', 1),
     'npctopic.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCTopics', 1),
+    'pcnames.txt': ('src/Engine/MM8/MM8PcNames.cpp mm8::parsePcNames', 1),
     'placemon.txt': ('src/Engine/Tables/MonsterStats.cpp InitializePlacements', 1),
     'potion.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
     'potnotes.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
     'quests.txt': ('src/Engine/Tables/QuestTable.cpp initializeQuests', 1),
     'rnditems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
-    'roster.txt': ('src/Engine/MM8/MM8Roster.cpp mm8::parseRoster', 1),
+    'roster.txt': ('src/Engine/MM8/MM8Roster.cpp mm8::parseRoster', 2),
     'scroll.txt': ('src/Engine/Tables/MessageScrollTable.cpp initializeMessageScrolls', 1),
     'skilldes.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
     'spcitems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
@@ -115,6 +118,27 @@ TEXT_TABLES = {
     'stats.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
     'stditems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
     'trans.txt': ('src/Engine/Tables/TransitionTable.cpp initializeTransitions', 1),
+}
+
+TEXT_CONTRACTS = {
+    'history.txt': {
+        'fields': ['signed table index', 'body', 'ignored notes', 'page title'],
+        'tailPolicy': 'Blank lines skipped. Columns past the fourth are ignored. Index must fit the history array.',
+        'runtimeEvidence': 'MM8BooksAndNotes.NativeHistoryUsesFirstMemberNameAndFacePronouns',
+    },
+    'pcnames.txt': {
+        'fields': ['eight name columns selected by native class family and sex'],
+        'tailPolicy': 'Each column stops at its first empty cell or *end. Every column must supply a name. '
+                      'Extra columns are ignored.',
+        'runtimeEvidence': 'MM8CreationNames.EveryStartingFaceShowsANameFromItsPcNamesColumn',
+    },
+    'roster.txt': {
+        'fields': ['physical character record number, identity, vitals, stats, skills, spells and inventory'],
+        'tailPolicy': 'Read the fixed roster size after the header. Each physical record must have its expected '
+                      'number and enough cells. Additional cells and rows are ignored.',
+        'runtimeEvidence': 'Party::Reset fills the roster from mm8::parseRoster. '
+                           'MM8SystemsRoster.RealInnCyclesKeepDistinctDerivedConsumersOnTheRetainedBody',
+    },
 }
 
 # Names MM8 code asks for. Movies: src/Engine/MM8/MM8PartyDeath.cpp. Sprite groups: src/Engine/Engine.cpp,
@@ -134,7 +158,8 @@ KNOWN_GAPS = {
     ('decoration', 'on'): 'out07.evt SetSprite names a decoration ddeclist.bin lacks. MM8-Rel.exe 0x446C17 and '
                           'setDecorationSprite both look it up as decoration 0 ("null") and the hide byte 0 hides it.',
     ('decoration', 'torch01'): 'd42.blv places decorations ddeclist.bin lacks. MM8-Rel.exe 0x446C9E and '
-                               'DecorationTable::decorationId both give decoration 0 ("null"), which draws nothing.',
+                               'unpatched MM8 resolve decoration 0. The default Arena fix supplies MM7 torches from '
+                               'owned data when available. MM8Arena.WallTorchesBurnWithMM7Art observes the overlay.',
     ('movie', 'rav_nest'): 'House movie of house 215 that neither VID holds. MPlayer::tryOpenHouseMovie fails and the '
                            'house opens without a movie.',
     ('movie', 'null'): 'House movie placeholder of house 499. MPlayer::tryOpenHouseMovie fails and the house opens '
@@ -155,20 +180,15 @@ def gap(item):
 
 # Dispositions of catalog entries the reference census can't reach by name.
 ENTRY_NOTES = {
-    'englisht.lod pcnames.txt': 'mm8::parsePcNames reads it, but nothing at runtime calls the parser. MM8-Rel.exe '
-                                '0x492094 resets the creation hero and names it from this table at 0x48FC58.',
-    'englisht.lod declist.txt, ift.txt, monlist.txt, objlist.txt, sft.txt, sounds.txt': 'Text sources of the .bin '
-        'tables. Neither the engine nor MM8-Rel.exe reads them.',
-    'englisht.lod intro.txt, launcher.txt, quest.txt': 'Neither the engine nor MM8-Rel.exe names them.',
-    'englisht.lod out09.str, out10.str': 'Strings of maps games.lod does not hold.',
-    'englisht.lod legal.fnt, calig.fnt': 'Fonts no engine code and no MM8-Rel.exe string names.',
     'dtft.bin flag 0x2': 'A bit FrameFlag does not name, on frames of texture animations no MM8 face or script uses.',
     'dift.bin torchA-C, wizeyeA-C': 'MM7 HUD animations. The MM8 HUD never draws the torch or the wizard eye.',
     'dsft.bin frames without images': 'Frames of sprite groups no decoration, object, overlay, monster or code '
                                       'names.',
-    'items.txt rows with picture null': 'No rnditems.txt chance and no GiveItem, SummonItem or inventory Add/Set step '
-                                        'of the 62 scripts names them. Placed map items and chest contents were not '
-                                        'scanned.',
+}
+
+TEXT_BINARY_SOURCES = {
+    'declist.txt': 'ddeclist.bin', 'ift.txt': 'dift.bin', 'monlist.txt': 'dmonlist.bin',
+    'objlist.txt': 'dobjlist.bin', 'sft.txt': 'dsft.bin', 'sounds.txt': 'dsounds.bin',
 }
 
 
@@ -176,32 +196,41 @@ ENTRY_NOTES = {
 # does with them. Each runtime cell names the test that observes it.
 CATALOG_DISPOSITIONS = [
     ('LOD archives (games, bitmaps, icons, sprites)', 'LodReader, 32-byte entries, MMVI/MMVII headers',
-     'entry name, offset, size. Duplicates, subdirectories and out-of-bounds entries rejected',
-     'ResourceManager opens each role. MM8ResourceCensus.ArchivesOpenStrictly'),
+     'entry name, offset, size', 'ResourceManager opens each role. MM8ResourceCensus.ArchivesOpenStrictly checks '
+     'the reader, and MM8WorldSweep.EveryMapDrawsOnlyResourcesItsArchivesHold checks the world consumer'),
     ('Language LODs (EnglishT, EnglishD)', 'LodReader, MMVIII 76-byte entries with 64-byte names',
      'payload header: 64-byte name then the rest of the 48-byte image header, rebuilt by lod::convertLanguageEntry',
-     'GameResourceArchive converts every read. MM8ResourceCensus.LanguagePayloadsDecode'),
+     'GameResourceArchive converts reads. MM8ResourceCensus.LanguagePayloadsDecode checks the reader, '
+     'and MM8ResourceProviders.SoundIdsReachTheirSamples checks sound lookup'),
     ('VID archives', 'VidSnapshots, name, offset, size', 'Smacker or Bink by payload magic',
-     'gameMovieArchivePaths(MM8) order, .bik before .smk. MM8ResourceCensus.MovieReferencesResolve'),
-    ('Binary tables (13 .bin)', 'Blob deserialize with leftover-data errors',
-     'record layouts in EntitySnapshots.h, flags against their enums',
-     'ResourceManager tables. MM8Tables.OwnedBinaryTablesLoad, MM8ResourceCensus.BinaryTablesRejectTrailingData'),
-    ('Text tables (34 consumed .txt)', 'tab-separated rows, header rows dropped per reader',
-     'column meanings per reader in TEXT_TABLES', 'MM8Tables.OwnedTextTablesSkipBlankRows and the table tests'),
+     'MM8ResourceProviders.HouseAndScriptMoviesResolve checks lookup. '
+     'MM8Media.LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning exercises playback'),
+    ('Binary tables', 'count-prefixed layouts. MM8ResourceCensus.BinaryTablesRejectTrailingAndMissingBytes',
+     'field widths, values and flags in binaryTables. Runtime projection in EntitySnapshots.cpp',
+     'Engine::Initialize and MM8 outdoor table selection. MM8ResourceProviders checks specific media consumers'),
+    ('Text tables', 'tab-separated rows with reader-specific headers and tail policies',
+     'textTables reports observed column shape and locates the semantic reader. '
+     'MM8Tables.OwnedTextTablesSkipBlankRows covers selected consumers',
+     'MM8CreationNames and MM8BooksAndNotes cover creation and book input. Other consumers need individual evidence'),
     ('Event scripts (.evt)', 'EvtProgram size-prefixed records', 'MM8 opcode layouts in EvtInstruction.cpp',
-     'EvtInterpreter. MM8ResourceCensus.ScriptReferencesResolve'),
+     'EvtInterpreter. MM8Media.LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning covers a movie event'),
     ('Maps (.blv, .odm)', 'MM8 BLV/ODM layouts', 'face textures, decoration names, sky field',
-     'Indoor/Outdoor load. MM8ResourceCensus.MapReferencesResolve'),
+     'Indoor/Outdoor load. MM8WorldSweep.EveryMapDrawsOnlyResourcesItsArchivesHold'),
     ('Sprites', 'dsft.bin frames, octant naming in SpriteFrameTable::InitializeSprite',
-     'palette ids index bitmaps.lod palNNN', 'ResourceManager::sprite. MM8ResourceCensus.ReachableSpritesResolve'),
+     'palette ids select bitmaps.lod palNNN', 'ResourceManager::sprite. MM8ResourceProviders.ReachableSpritesResolve'),
     ('Icons and icon animations', 'dift.bin, icons.lod images', 'animation names MM8 code asks for',
-     'IconFrameTable::animationFrame. MM8ResourceCensus.ReachableIconsResolve'),
+     'IconFrameTable::animationFrame. MM8ResourceProviders.IconAnimationsAndItemPicturesResolve'),
     ('Fonts', 'FNT in icons.lod and EnglishT.lod', 'byte-identical copies',
-     'ResourceManager::font reads icons.lod. MM8ResourceCensus.FontsMatchTheLanguageCopies'),
+     'ResourceManager::font reads icons.lod. MM8LanguageResources.FontsInIconsMatchTheLanguageArchive checks identity. '
+     'MM8CodexBooks.PopulatedParagraphsStayOnNativePaperAcrossEveryQuestHistoryAndNotesPage observes rendering'),
     ('Sounds', 'dsounds.bin names, EnglishD.lod WAV payloads', 'sound id to name',
-     'GameSoundArchive. MM8ResourceCensus.SoundReferencesResolve'),
+     'GameSoundArchive. MM8ResourceProviders.SoundIdsReachTheirSamples'),
     ('Music', 'music/<id>.mp3 files', 'mapstats.txt music column', 'AudioPlayer::MusicPlayTrack. '
-     'MM8ResourceCensus.MusicReferencesResolve'),
+     'MM8Media.WaitingUntilDawnKeepsTheIslandTrackPlaying and '
+     'MM8Media.MissingOrUndecodableMapMusicLeavesTheMusicOff'),
+    ('Original executable', 'PE virtual addresses mapped to file-backed sections',
+     'house movie pointers and literal candidates. Other rule tables have readers under src/Engine/MM8',
+     'MM8ResourceProviders.HouseAndScriptMoviesResolve checks the movie consumer'),
 ]
 
 # Fonts the engine loads (src/GUI/GUIWindow.cpp, UIBooks.cpp, UISpellbook.cpp, UIRest.cpp, UICredits.cpp,
@@ -361,10 +390,8 @@ def decode_sprite_frame_table(blob):
     frames, eframes = struct.unpack_from('<II', blob, 0)
     records = []
     for i in range(frames):
-        values = struct.unpack_from('<12s12s8hiihhhhhh', blob, 8 + i * 60)
-        records.append({'spriteName': cstr(values[0]), 'textureName': cstr(values[1]), 'scale': values[10],
-                        'flags': values[11], 'glowRadius': values[12], 'paletteId': values[13],
-                        'paletteIndex': values[14], 'frameLength': values[15], 'animationLength': values[16]})
+        values = struct.unpack_from(SPRITE_FRAME_FORMAT, blob, 8 + i * 60)
+        records.append({k: (cstr(v) if isinstance(v, bytes) else v) for k, v in zip(SPRITE_FRAME_FIELDS, values)})
     eframe_values = struct.unpack_from('<%dH' % eframes, blob, 8 + frames * 60)
     trailing = len(blob) - (8 + frames * 60 + eframes * 2)
     return frames, eframes, records, list(eframe_values), trailing
@@ -541,17 +568,28 @@ def engine_name_patterns(repo):
 
 
 def refuse_tracked_output(path):
-    folder = os.path.dirname(os.path.abspath(path)) or '.'
-    while not os.path.isdir(folder):
-        folder = os.path.dirname(folder)
-    try:
-        top = subprocess.run(['git', '-C', folder, 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
-                             check=True).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    path = path.resolve()
+    folder = next(parent for parent in path.parents if parent.is_dir())
+    result = subprocess.run(['git', '-C', folder, 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    if result.returncode and 'not a git repository' in result.stderr:
         return
-    relative = os.path.relpath(os.path.abspath(path), top)
-    if not relative.startswith('local-game-data' + os.sep):
-        sys.exit('Refusing to write a game-data ledger inside the Git work tree %s' % top)
+    result.check_returncode()
+    top = Path(result.stdout.strip()).resolve()
+    relative = path.relative_to(top)
+    if (relative.parts[0] != 'local-game-data' or
+            subprocess.run(['git', '-C', top, 'check-ignore', '-q', '--', relative]).returncode):
+        sys.exit('Refusing to write an MM8 ledger outside the ignored vault in a Git work tree')
+
+
+def write_private(path, write):
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            write(stream)
+            stream.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def build(root, repo):
@@ -564,7 +602,8 @@ def build(root, repo):
                     return full
         return None
 
-    ledger = {'source': {'root': 'MM8 data folder given on the command line'}}
+    ledger = {'source': {'root': 'MM8 data folder given on the command line'}, 'unclassified': []}
+    unclassified = ledger['unclassified']
     lods = {name: Lod(path('data', name)) for name in
             ['englisht.lod', 'englishd.lod', 'icons.lod', 'bitmaps.lod', 'sprites.lod', 'games.lod']}
     text, lang, icons, bitmaps, sprites, games = (lods[n] for n in
@@ -594,7 +633,7 @@ def build(root, repo):
             else:
                 consumer = consumers.get(relative)
             files.append({'path': relative, 'size': os.path.getsize(full), 'consumer': consumer,
-                          'disposition': 'consumed' if consumer else 'unused: not opened by the MM8 runtime'})
+                          'disposition': 'provider' if consumer else 'outside enumerated engine providers'})
     ledger['files'] = files
 
     # Archive catalogs, wire format and payload headers.
@@ -637,14 +676,23 @@ def build(root, repo):
             'payloadKinds': dict(kinds), 'languageHeaderNames': dict(header_names),
             'decodeErrors': decode_errors,
         }
+        archive = archives[name]
+        if (archive['caseInsensitiveCollisions'] or archive['subdirectories'] or archive['outOfBounds'] or
+                archive['decodeErrors'] or header_names['differs']):
+            unclassified.append({'catalog': name, 'reason': 'archive framing, naming or payload errors'})
     vids = {}
     for name in ['anims/mightdod.vid', 'anims/magicdod.vid']:
         entries, size = read_vid(path(*name.split('/')))
         lower = collections.Counter(e['name'].lower() for e in entries)
+        directory_size = 4 + 44 * len(entries)
         vids[name] = {'entryCount': len(entries), 'formats': dict(collections.Counter(e['format'] for e in entries)),
                       'caseInsensitiveCollisions': sum(1 for v in lower.values() if v > 1),
-                      'outOfBounds': sum(1 for e in entries if e['offset'] + e['size'] > size or e['size'] <= 0),
+                      'outOfBounds': sum(1 for e in entries if e['offset'] < directory_size or
+                                         e['offset'] + e['size'] > size or e['size'] <= 0),
+                      'entries': entries,
                       'names': sorted(e['name'] for e in entries)}
+        if vids[name]['caseInsensitiveCollisions'] or vids[name]['outOfBounds']:
+            unclassified.append({'catalog': name, 'reason': 'movie directory collisions or invalid payload spans'})
     both = set(n.lower() for n in vids['anims/mightdod.vid']['names']) & \
         set(n.lower() for n in vids['anims/magicdod.vid']['names'])
     ledger['archives'] = archives
@@ -665,49 +713,67 @@ def build(root, repo):
                 flags |= r['flags'] & 0xFFFFFFFF
             tables[name] = {'reader': 'src/Engine/Snapshots/CompositeSnapshots.cpp deserialize(SpriteFrameTable_MM7)',
                             'recordSize': 60, 'count': frames, 'eframeCount': eframes, 'trailingBytes': trailing,
+                            'fields': field_stats(SPRITE_FRAME_FORMAT, SPRITE_FRAME_FIELDS, records),
                             'flagsSeen': hex(flags), 'unknownFlags': hex(flags & ~KNOWN_FLAGS[name]),
                             'eframeIndexOutOfRange': sum(1 for v in eframe_values if v >= frames),
                             'negativePaletteIds': sum(1 for r in records if r['paletteId'] < 0)}
+            if tables[name]['eframeIndexOutOfRange'] or tables[name]['negativePaletteIds']:
+                unclassified.append({'catalog': name, 'reason': 'invalid sprite-frame index or palette ID'})
             continue
         if name not in BINARY_TABLES:
             tables[name] = {'reader': None}
+            unclassified.append({'catalog': name, 'reason': 'no binary layout or reader disposition'})
             continue
         fmt, size, fields, flag_field, reader = BINARY_TABLES[name]
         count, records = decode_table(name, blob)
         decoded[name] = records
         entry = {'reader': reader, 'recordSize': size, 'count': count,
                  'trailingBytes': len(blob) - 4 - count * size, 'fields': field_stats(fmt, fields, records)}
+        if name == 'dchest.bin':
+            entry['runtime'] = 'MM8 draws the chest layouts from ChestTable.cpp. The shipped table is unused.'
         if flag_field == 'flags':
             seen = 0
             for r in records:
-                seen |= r['flags'] & 0xFFFF if fmt.count('h') or fmt.count('H') else r['flags']
+                seen |= r['flags'] & (0xFFFFFFFF if name == 'dsounds.bin' else 0xFFFF)
             known = KNOWN_FLAGS.get(name if not name.startswith('dtile') else 'dtile.bin', 0xFFFFFFFF)
             entry['flagsSeen'] = hex(seen)
             entry['unknownFlags'] = hex(seen & ~known)
         tables[name] = entry
+    for name, table in tables.items():
+        if table.get('trailingBytes'):
+            unclassified.append({'catalog': name, 'reason': 'counted records do not exhaust the payload'})
+        explained_flags = 0x2 if name == 'dtft.bin' else 0
+        if int(table.get('unknownFlags', '0'), 16) & ~explained_flags:
+            unclassified.append({'catalog': name, 'reason': 'flag bits lack a disposition'})
     ledger['binaryTables'] = tables
 
     # Text tables: rows and column counts.
     text_tables = {}
     for name in sorted(n for n in (e['name'].lower() for e in text.entries) if n.endswith('.txt')):
         reader, header = TEXT_TABLES.get(name, (None, 0))
-        lines, data, columns = text_rows(text.payload(name), header)
+        payload = text.payload(name)
+        lines, data, columns = text_rows(payload, header)
+        cells = [line.split('\t') for line in data]
         text_tables[name] = {'reader': reader, 'headerRows': header, 'dataRows': len(data),
                              'minColumns': min(columns) if columns else 0, 'maxColumns': max(columns) if columns else 0,
-                             'disposition': 'consumed' if reader else ENTRY_NOTES['englisht.lod pcnames.txt']
-                             if name == 'pcnames.txt' else
-                             ('unused: no MM8 reader. ' + ('The executable names it.' if name in exe.lowerStrings
-                                                           else 'The executable does not name it either.'))}
+                             'emptyLinesAfterHeader': sum(not line for line in lines[header:]),
+                             'trailingLineBreak': payload.endswith(b'\r\n'), 'nulBytes': payload.count(b'\0'),
+                             'columns': [{'rowsWithColumn': sum(i < len(row) for row in cells),
+                                          'rowsWithValue': sum(i < len(row) and bool(row[i].strip()) for row in cells)}
+                                         for i in range(max(columns, default=0))],
+                             'disposition': 'engine reader located' if reader else 'no enumerated engine reader',
+                             'namedByOriginalExecutable': name in exe.lowerStrings,
+                             'fieldContract': TEXT_CONTRACTS.get(name)}
     ledger['textTables'] = text_tables
 
     # Maps, event scripts and map strings.
     map_names = sorted(e['name'].lower() for e in games.entries if e['name'].lower().endswith(('.blv', '.odm')))
-    stats_lines, stats_rows, _ = text_rows(text.payload('mapstats.txt'), 3)
+    _, stats_rows, _ = text_rows(text.payload('mapstats.txt'), 3)
     stats_maps = {}
     for row in stats_rows:
         cells = row.split('\t')
-        if len(cells) > 29 and cells[2].strip():
-            stats_maps[cells[2].strip().lower()] = int(cells[28]) if cells[28].strip().lstrip('-').isdigit() else 0
+        if len(cells) > 28 and cells[2].strip():
+            stats_maps[cells[2].strip().strip('"').lower()] = int(cells[28]) if cells[28].strip().lstrip('-').isdigit() else 0
     evts = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.evt'))
     strs = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.str'))
     stems = set(m.rsplit('.', 1)[0] for m in map_names)
@@ -907,44 +973,62 @@ def build(root, repo):
         ref('texture', 'dtft.bin %s frame %d' % (animation, i), frame['textureName'], 'bitmaps.lod',
             bitmaps.exists(frame['textureName']), animation in used_texture_animations)
 
-    referenced = {'icons.lod': set(), 'bitmaps.lod': set(), 'sprites.lod': set(), 'englishd.lod': set()}
+    referenced = {name: set() for name in lods}
     for kind, items in refs.items():
         for item in items:
             provider = item['provider'].split(' ')[0]
-            if provider in referenced and item['resolved']:
-                referenced[provider].add(item['name'].lower())
-    for frame in frames:
-        referenced['sprites.lod'] |= set(n.lower() for n in sprite_octant_names(frame, sprites))
+            name = item['name'].lower()
+            if kind == 'texture' and bitmaps.exists(name):
+                provider = 'bitmaps.lod'
+            if provider in referenced and item['resolved'] and item['reachable']:
+                referenced[provider].add(name)
 
-    # Every archive entry nothing above references gets a disposition.
     engine_names = engine_name_patterns(repo)
     dispositions = {}
-    for archive, lod in (('icons.lod', icons), ('bitmaps.lod', bitmaps), ('sprites.lod', sprites),
-                         ('englishd.lod', lang)):
+    for archive, lod in lods.items():
         counts = collections.Counter()
-        unused = []
+        rows = []
         for entry in lod.entries:
             name = entry['name'].lower()
             stem = name.rsplit('.', 1)[0] if name.endswith(('.wav', '.pcx', '.fnt', '.txt')) else name
             if name in referenced[archive]:
-                counts['referenced by a decoded table, map or script'] += 1
-            elif name.startswith('pal') and name[3:].isdigit():
-                counts['palette, reachable by palette id (dsft, dmonlist tint and monster palette fixes)'] += 1
+                disposition = 'resolved reference from the enumerated consumers'
+            elif archive == 'games.lod' and name in stats_maps:
+                disposition = 'base map selected by MapTable and loaded by the world reader'
+            elif archive == 'games.lod' and name.endswith(('.dlv', '.ddm')) and name.rsplit('.', 1)[0] in stems:
+                disposition = 'shipped delta associated with a base map'
+            elif archive == 'englisht.lod' and name == 'dchest.bin':
+                disposition = tables[name]['runtime']
+            elif archive == 'englisht.lod' and (name in TEXT_TABLES or name in tables):
+                disposition = (text_tables[name]['disposition'] if name in text_tables else tables[name]['reader']) or 'unclassified'
+            elif archive == 'englisht.lod' and name in TEXT_BINARY_SOURCES:
+                disposition = f'unused by the engine. Engine initialization reads {TEXT_BINARY_SOURCES[name]}'
+            elif archive == 'englisht.lod' and (name == 'global.evt' or
+                    (name.endswith(('.evt', '.str')) and name.rsplit('.', 1)[0] in stems)):
+                disposition = 'global script or base-map script/string resource'
+            elif archive == 'englisht.lod' and name.endswith('.str'):
+                disposition = 'unused by the enumerated base maps. No paired map in games.lod'
+            elif archive == 'bitmaps.lod' and name.startswith('pal') and name[3:].isdigit():
+                disposition = 'numbered palette candidate available to ResourceManager::palette'
             elif name in exe.lowerStrings or stem in exe.lowerStrings:
-                counts['named literally by MM8-Rel.exe'] += 1
+                disposition = 'original executable literal candidate'
             elif engine_names.match(name):
-                counts['named by an engine string literal or format pattern in src/'] += 1
+                disposition = 'engine literal or format-pattern candidate'
             else:
-                counts['unreferenced: no table, map, script or executable literal names it'] += 1
-                unused.append(entry['name'])
-        dispositions[archive] = {'counts': dict(counts), 'unreferenced': sorted(unused)}
+                disposition = 'no reference found in the enumerated sources'
+            counts[disposition] += 1
+            rows.append({'name': entry['name'], 'disposition': disposition})
+        dispositions[archive] = {'counts': dict(counts), 'entries': rows}
 
     for items in refs.values():
         for item in items:
             if item['reachable'] and not item['resolved']:
                 item['disposition'] = gap(item)
+                if not item['disposition']:
+                    unclassified.append(item)
     ledger['references'] = {kind: {'total': len(items), 'reachable': sum(1 for i in items if i['reachable']),
                                    'distinctNames': len(set(i['name'].lower() for i in items)),
+                                   'rows': items,
                                    'reachableUnresolved': [i for i in items if i['reachable'] and not i['resolved']],
                                    'undisposed': [i for i in items if i['reachable'] and not i['resolved'] and
                                                   not i['disposition']],
@@ -955,6 +1039,11 @@ def build(root, repo):
     ledger['pins'] = pins
     ledger['catalogDispositions'] = [{'catalog': c, 'sourceFormat': f, 'decodedMeaning': m, 'runtime': r}
                                      for c, f, m, r in CATALOG_DISPOSITIONS]
+    ledger['coverageLimits'] = [
+        'Static references and literal matches do not establish runtime reachability or prove that an entry is unused.',
+        'Placed items, chest contents and executable rule tables outside the movie table are outside this scan.',
+        'Column shape and source-reader locations do not verify every decoded text field or its tail policy.',
+    ]
     return ledger
 
 
@@ -1010,27 +1099,34 @@ def summary(ledger):
     out.append('## Entry dispositions')
     for archive, d in ledger['entryDispositions'].items():
         out.append('- %s: %s' % (archive, d['counts']))
+    out.extend(['', '## Unclassified findings', '', '- %d' % len(ledger['unclassified']), '', '## Coverage limits', ''])
+    out.extend('- ' + limit for limit in ledger['coverageLimits'])
     return '\n'.join(out) + '\n'
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--data', default=os.environ.get('OPENENROTH_MM8_PATH'), help='MM8 data folder')
-    parser.add_argument('--out', required=True, help='private JSON ledger')
-    parser.add_argument('--summary', help='private Markdown summary')
     args = parser.parse_args()
     if not args.data:
-        sys.exit('Pass --data or set OPENENROTH_MM8_PATH')
-    refuse_tracked_output(args.out)
-    if args.summary:
-        refuse_tracked_output(args.summary)
-    ledger = build(args.data, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    with open(args.out, 'w') as f:
-        json.dump(ledger, f, indent=1, sort_keys=True)
-    if args.summary:
-        with open(args.summary, 'w') as f:
-            f.write(summary(ledger))
+        parser.error('pass --data or set OPENENROTH_MM8_PATH')
+    if not os.environ.get('ENROTH_MM8_LEDGER_DIR'):
+        parser.error('set ENROTH_MM8_LEDGER_DIR to a private output directory')
+    root = Path(args.data).resolve()
+    directory = Path(os.environ['ENROTH_MM8_LEDGER_DIR']).resolve()
+    if directory.is_relative_to(root):
+        parser.error('the output directory must be outside the game installation')
+    output = directory / 'mm8-resource-ledger.json'
+    report = directory / 'mm8-resource-ledger.md'
+    for path in (output, report):
+        refuse_tracked_output(path)
+    directory.mkdir(parents=True, exist_ok=True)
+    ledger = build(root, Path(__file__).resolve().parents[1])
+    write_private(output, lambda stream: json.dump(ledger, stream, indent=1, sort_keys=True))
+    write_private(report, lambda stream: stream.write(summary(ledger)))
+    print(f"{len(ledger['unclassified'])} unclassified MM8 resource ledger findings", file=sys.stderr)
+    return int(bool(ledger['unclassified']))
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

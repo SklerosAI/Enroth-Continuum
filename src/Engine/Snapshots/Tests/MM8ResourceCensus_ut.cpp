@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -65,6 +67,10 @@ static void loadTable(std::string_view name, const Blob &data) {
         OverlayTable table;
         deserialize(data, &table);
     }
+}
+
+static uint16_t readNativeWord(std::string_view bytes, size_t offset) {
+    return static_cast<uint8_t>(bytes[offset]) | (static_cast<uint8_t>(bytes[offset + 1]) << 8);
 }
 
 UNIT_TEST(MM8ResourceCensus, ArchivesOpenStrictly) {
@@ -216,6 +222,55 @@ UNIT_TEST(MM8ResourceCensus, BinaryTableCountsMatchTheLedger) {
         TileTable tiles;
         deserialize(data->textData(name), &tiles, GameTitle::MM8);
         EXPECT_EQ(tiles.tileCount(), count) << name;
+    }
+}
+
+UNIT_TEST(MM8ResourceCensus, DecorationFieldsMatchTheNativeRecords) {
+    // Decoration names and hints keep their original fields, and colored lights keep unsigned RGB channels.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const Blob source = data->textData("ddeclist.bin");
+    DecorationTable table;
+    deserialize(source, &table, GameTitle::MM8);
+    ASSERT_EQ(source.size(), 4 + 84 * table.decorations.size());
+    for (size_t i = 0; i < table.decorations.size(); ++i) {
+        SCOPED_TRACE(i);
+        const std::string_view record = source.str().substr(4 + 84 * i, 84);
+        const std::string_view name = record.substr(0, 32);
+        const std::string_view hint = record.substr(32, 32);
+        const DecorationData &decoration = table.decorations[i];
+        EXPECT_TRUE(decoration.internalName == name.substr(0, name.find('\0')));
+        EXPECT_TRUE(decoration.hint == hint.substr(0, hint.find('\0')));
+        EXPECT_EQ(decoration.uType, std::bit_cast<int16_t>(readNativeWord(record, 64)));
+        EXPECT_EQ(decoration.uDecorationHeight, readNativeWord(record, 66));
+        EXPECT_EQ(decoration.uRadius, std::bit_cast<int16_t>(readNativeWord(record, 68)));
+        EXPECT_EQ(decoration.uLightRadius, std::bit_cast<int16_t>(readNativeWord(record, 70)));
+        EXPECT_EQ(decoration.uSpriteID, readNativeWord(record, 72));
+        EXPECT_EQ(static_cast<DecorationDataFlags::underlying_type>(decoration.uFlags), readNativeWord(record, 74));
+        EXPECT_EQ(std::to_underlying(decoration.uSoundID), std::bit_cast<int16_t>(readNativeWord(record, 76)));
+        EXPECT_EQ(decoration.uColoredLight, Color(static_cast<uint8_t>(record[80]), static_cast<uint8_t>(record[81]),
+                                                  static_cast<uint8_t>(record[82])));
+    }
+}
+
+UNIT_TEST(MM8ResourceCensus, SpriteFrameIndexMatchesTheNativeRecords) {
+    // MM8 sprite lookup uses the shipped name index, whose entries select frames from the physical array.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const Blob source = data->textData("dsft.bin");
+    SpriteFrameTable table;
+    deserialize(source, &table, GameTitle::MM8);
+    const size_t indexOffset = 8 + 60 * table.pSpriteSFrames.size();
+    ASSERT_EQ(source.size(), indexOffset + 2 * table.pSpriteEFrames.size());
+    for (size_t i = 0; i < table.pSpriteEFrames.size(); ++i) {
+        SCOPED_TRACE(i);
+        const uint16_t index = readNativeWord(source.str(), indexOffset + 2 * i);
+        EXPECT_LT(index, table.pSpriteSFrames.size());
+        EXPECT_EQ(table.pSpriteEFrames[i], index);
     }
 }
 

@@ -80,7 +80,8 @@ long-play acceptance retain their separate scope.
 
 1. **Gate on source.** Run the full build, `check_style`, the unit tests and the title's game tests, plus the other
    title's controls for any shared-code change. The release title's campaign chains and durable save pairs must pass.
-2. **Tag.** Create the annotated tag on the release commit and push it.
+2. **Tag.** Run the [release privacy checks](source-and-privacy.md#history-and-publishing) before creating and pushing
+   the annotated tag on the release commit.
 3. **Build the exact tag.** Build Release arm64 from a clean export of the tagged source with the pinned dependency
    recipe, built from tracked dependency sources. `tools/build_mm7_macos.py` wraps
    `tools/build_mm7_macos_dependencies.py`, configures with the local-only options, checks link inputs and system

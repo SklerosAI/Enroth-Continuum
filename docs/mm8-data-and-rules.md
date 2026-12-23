@@ -304,6 +304,11 @@ The deserializers in [TableSerialization.cpp](../src/Engine/Snapshots/TableSeria
 the counted records, and must consume the whole entry. Most have one count. `dsft` has a frame count and an index
 count. The verdicts below are about framing. Field meanings still need checking where a consumer reads them.
 
+The [private resource ledger tool](../tools/mm8_resource_ledger.py) reads the installed MM8 data and writes its
+reports to `ENROTH_MM8_LEDGER_DIR`. It records source framing, decoded fields and runtime evidence separately.
+Static references and literal candidates describe the search scope. The ledger lists the limits of the search
+and surfaces unclassified findings for private review.
+
 | Table | MM7 record | MM8 record | Verdict |
 | --- | --- | --- | --- |
 | `dchest`, `doverlay`, `dpft`, `dtft` | MM7 | MM7, same contents | Reuse |

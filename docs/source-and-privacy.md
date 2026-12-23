@@ -106,6 +106,15 @@ pushing a branch, check its current tree and every new commit on it, not just th
 `git status --short` and the staged paths before every commit, and run `git check-ignore -v <path>` when unsure
 whether a private file is covered.
 
+Run [the private-data scanner](../tools/check_private_data.py) with `--tree` and a `--data` argument for each
+available owned installation to check current tracked files. Use `--text` with the same data roots to check an
+unpublished issue, pull request or message draft. Review the draft for inventories and paraphrased game text as well.
+The scanner looks for game-file paths, exact copies and clusters of quoted strings.
+
+At the next release tag, repeat the current-tree check and add a full reachable-history scan with `--range=HEAD`
+from the candidate checkout and the same owned data roots. Review history findings and merge-only additions privately
+before publishing the tag. Keep only the aggregate conclusion in public release notes.
+
 ## The private companion wiki
 
 `local-game-data/private-wiki/` is an owner-local knowledge base with an `INDEX.md` and `mm6/`, `mm7/` and `mm8/`

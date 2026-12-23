@@ -103,7 +103,7 @@ GAME_TEST(MM8CodexFloor, DISABLED_CaptureNativeLightingAndMap) {
     ASSERT_TRUE(isOffscreenCapturePath(path));
     const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
     const auto capture = [&](std::string_view suffix) {
-        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game, true));
     };
     engine->config->debug.NoActors.setValue(true);
     ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::create(game));
@@ -111,13 +111,16 @@ GAME_TEST(MM8CodexFloor, DISABLED_CaptureNativeLightingAndMap) {
     ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::spellFixture());
     game.pressAndReleaseKey(PlatformKey::KEY_M);
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
     capture("map-glimpse");
+    EXPECT_EQ(current_screen_type, SCREEN_BOOKS);
     game.goToGame();
     walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
     capture("party-light");
-    const auto door = std::ranges::find(pIndoor->faces, 63, &BLVFace::eventId);
-    ASSERT_NE(door, pIndoor->faces.end());
-    useEventFace(game, door->eventId, [] { return litSectorLights(std::array{11}).size() == 8; });
+    ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::torch(game));
+    capture("torch-light");
+    useEventFace(game, 63, [] { return engine->_persistentVariables.mapVars[10] == 1; });
+    ASSERT_EQ(litSectorLights(std::array{11}).size(), 8u);
     capture("braziers-lit");
 }
 

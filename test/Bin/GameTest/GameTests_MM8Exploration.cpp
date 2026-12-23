@@ -122,11 +122,12 @@ GAME_TEST(MM8Exploration, TempleMapsTheBrazierRoomOnlyOnceThePartyHasItInSight) 
 }
 
 GAME_TEST(MM8Exploration, TempleBraziersLightAtTheirDoorAndGoOutAtTheirOwnClick) {
-    // The double door of the Abandoned Temple's brazier room lights all eight braziers. A click on a brazier puts it out
-    // and the next click lights it again, and the room is lit by exactly the braziers that burn.
+    // The temple's double door lights eight braziers. Clicking one toggles its light, and returning resets an unfinished room.
     engine->config->debug.NoActors.setValue(true); // The room is about its lights.
     createExplorationParty(game);
-    walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    walkThroughTempleDoor(game, temple);
     const int brazier = faceOfEvent(firstBrazier);
     auto lit = tapes.custom([] { return litBraziers(); });
     auto texture = tapes.custom([brazier] {
@@ -135,18 +136,20 @@ GAME_TEST(MM8Exploration, TempleBraziersLightAtTheirDoorAndGoOutAtTheirOwnClick)
     auto counter = tapes.custom([] { return engine->_persistentVariables.mapVars[10]; }); // The door and each brazier put out count here.
     test.startTaping();
     game.tick();
-    useEventFace(game, brazierDoor, [] { return litBraziers() == 8; });
-    const DungeonFaceInput input = useEventFace(game, firstBrazier, [] { return litBraziers() == 7; });
+    useEventFace(game, brazierDoor, [] { return engine->_persistentVariables.mapVars[10] == 1; });
+    const DungeonFaceInput input = useEventFace(game, firstBrazier, [] { return engine->_persistentVariables.mapVars[10] == 2; });
     repeatDungeonFaceInput(game, input);
     test.stopTaping();
-    EXPECT_EQ(lit, tape(0, 8, 7, 8));
-    EXPECT_EQ(texture, tape("t65b11b", "t65b11c", "t65b11b", "t65b11c")); // Dark and burning brazier.
-    EXPECT_EQ(counter, tape(0, 1, 2, 1));
+    walkThroughTempleDoor(game, island);
+    walkThroughTempleDoor(game, temple);
+    lookOnce(game, test);
+    EXPECT_EQ(lit, tape(0, 8, 7, 8, 0));
+    EXPECT_EQ(texture, tape("t65b11b", "t65b11c", "t65b11b", "t65b11c", "t65b11b")); // Dark and burning brazier.
+    EXPECT_EQ(counter, tape(0, 1, 2, 1, 0));
 }
 
 GAME_TEST(MM8Exploration, TorchLightDoublesThePartysLightInTheTempleAndDaylightOutshinesIt) {
-    // Indoors the party always lights what is around it, and Torch Light cast from the spellbook lights twice as far.
-    // Outdoors in daylight the party adds no light, Torch Light or not.
+    // Torch Light doubles the party's indoor radius, including a one-unit graphics override. Daylight suppresses it.
     engine->config->debug.NoActors.setValue(true); // The light is about the party.
     ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::create(game));
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
@@ -158,14 +161,25 @@ GAME_TEST(MM8Exploration, TorchLightDoublesThePartysLightInTheTempleAndDaylightO
         return pMobileLightsStack->uNumLightsActive ? static_cast<int>(pMobileLightsStack->pLights[0].uRadius) : -1;
     });
     auto torch = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active(); });
+    auto mana = charTapes.mp(0);
+    auto &distance = engine->config->graphics.TorchlightDistance;
     test.startTaping();
     game.tick();
+    distance.setValue(801);
+    game.tick();
+    distance.reset();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::torch(game));
+    distance.setValue(801);
+    game.tick();
+    distance.reset();
+    game.tick();
     test.stopTaping();
     walkThroughTempleDoor(game, island);
     lookOnce(game, test);
     EXPECT_EQ(torch, tape(false, true));
-    EXPECT_EQ(light, tape(800, 1600, 0)); // torchlight_distance is 800, and Torch Light of power 2 doubles it.
+    EXPECT_EQ(mana, tape(100, 99));
+    EXPECT_EQ(light, tape(800, 801, 800, 1600, 1602, 1600, 0));
 }
 
 GAME_TEST(MM8Exploration, PirateOutpostShowsItsSecretsOnlyToPerceptionTwoAndItsSwitchWorksEitherWay) {

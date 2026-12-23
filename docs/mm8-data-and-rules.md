@@ -2018,9 +2018,12 @@ Disabling the option preserves the previous unadjusted port floor.
 
 ## Native exploration lighting
 
-MM8's indoor party light uses a baseline of 800 units, multiplied by Torch Light power. The normal graphics option
-retains its 800 default. Daylight outdoors suppresses the party light. Scripted indoor light switches operate on
+MM8's indoor party light uses a baseline of 800 units, multiplied by Torch Light power (MM8-Rel.exe at `0x43D0D5`).
+The port's `graphics.torchlight_distance` defaults to 800 and sets the baseline before multiplication.
+Daylight outdoors suppresses the party light. Scripted indoor light switches operate on
 all lights in the selected group, using the native 20-byte light record's group and disabled bit.
+Returning to the Abandoned Temple restores the room's base lights. Its arrival script also resets the counters
+for an unfinished brazier puzzle and keeps the completed puzzle's doors open.
 
 The outdoor map uncovers the seven-cell disc and glimpses the ten-cell disc through a half-open coordinate sweep.
 The extreme west and north cells at distance ten are glimpsed. The corresponding east and south cells are not.
@@ -2029,6 +2032,7 @@ The normal map updates and a focused edge regression preserve this native asymme
 ## Source
 
 - [Native exploration edge and lighting capture](../test/Bin/GameTest/GameTests_MM8CodexFloor.cpp)
+- [Party light radius and brazier switches](../test/Bin/GameTest/GameTests_MM8Exploration.cpp)
 - [Inherited side-system absence](../test/Bin/GameTest/GameTests_MM8InheritedAbsence.cpp)
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
   [incoming monster impacts](../test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp)

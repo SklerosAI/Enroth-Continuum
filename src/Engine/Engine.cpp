@@ -634,6 +634,12 @@ void Engine::onGameViewportClick() {
             }
         }
 
+        if (gameTitle() == GameTitle::MM8 && config->gameplay.FixMM8ScriptlessFaceFeedback.value() &&
+            eventId != 0 && !_localEventMap.hasEvent(eventId)) {
+            _statusBar->setEvent(LSTR_NOTHING_HERE);
+            return;
+        }
+
         if (canRunInteractionEvent()) {
             beginClickedLootCapture();
             runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));

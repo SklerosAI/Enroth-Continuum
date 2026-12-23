@@ -2048,6 +2048,9 @@ Calendar, world and items:
 The BOOK-09 inventory links original script events to faces, decorations and NPC topic slots, including scripted topic assignments.
 It writes to the owner-only directory in `ENROTH_MM8_LEDGER_DIR`. Each reachable interaction still needs an input witness.
 
+`gameplay.fix_mm8_scriptless_face_feedback` defaults on. Clicking a reachable face in MM8 with the click flag and a
+nonzero event absent from the local event program shows the native status line at `global.txt` ID 521.
+
 Event script surface:
 
 | System | Origin | MM8 data | Status | Engine and controls |

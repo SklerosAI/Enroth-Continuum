@@ -460,6 +460,9 @@ class GameConfig : public Config {
             "Unarmed and Identify Monster event selectors, as the GrayFace patch does. Disable to retain the "
             "original unhandled-selector no-op and false comparison."};
 
+        Bool FixMM8ScriptlessFaceFeedback = {this, "fix_mm8_scriptless_face_feedback", true,
+            "MM8 only. Show a temporary status line when a click reaches a face whose assigned local event has no script."};
+
         Bool FixDoorStateSwitch = {this, "fix_door_state_switch", true,
             "MM6 and MM8 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
             "In vanilla action 3 did nothing. No shipped script uses it, it is there for modded scripts."};

@@ -21,21 +21,26 @@
 
 GAME_TEST(MM6TriggerHeaders, SewerFountainRefillsPastItsTimerHeader) {
     // Using the dry sewer fountain stopped at its timer header and left it dry.
-    engine->config->debug.NoActors.setValue(true);
     startMM6SideQuestGame(game);
+    engine->config->debug.NoActors.setValue(true);
     const MapId sewer = pMapTable->GetMapInfo("sewer.blv");
     const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance("sewer.blv");
     ASSERT_TRUE(entrance);
     game.teleportTo(sewer, entrance->placement.pos, 0);
-    game.tick(10); // Let the first map timer poll finish before declaring the fountain dry.
-
     constexpr int drinksVariable = 107;
     constexpr int fountainNote = 96;
+    const auto full = [] { return MM6MapByteState(pIndoor->mm6DeltaBytes).compare(drinksVariable, 20); };
     MM6MapByteState(pIndoor->mm6DeltaBytes).set(drinksVariable, 0);
-    auto fullTape = tapes.custom([] { return MM6MapByteState(pIndoor->mm6DeltaBytes).compare(drinksVariable, 20); });
+    for (int frame = 0; frame < 30 && !full(); ++frame)
+        game.tick(); // The initial daily alarm runs the same refill step as using the fountain.
+    ASSERT_TRUE(full());
+
+    MM6MapByteState(pIndoor->mm6DeltaBytes).set(drinksVariable, 0);
+    auto fullTape = tapes.custom(full);
     auto noteTape = tapes.custom([] { return pParty->hasAutonote(fountainNote); });
     test.startTaping();
     game.tick();
+    ASSERT_EQ(fullTape, tape(false));
 
     useEventFace(game, 19, [&] { return noteTape.back(); });
 

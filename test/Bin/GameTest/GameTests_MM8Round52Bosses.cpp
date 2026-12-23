@@ -1331,8 +1331,8 @@ GAME_TEST(MM8CampaignOptional, HuntAndRescueQuestGiversPayOnceForTheCompletedAss
     constexpr std::array handIns = {
         HandIn{"out02.odm", 461, 91, 186, 0, 139, 140, 141, 0, 2500, 7500, 60, 753},
         HandIn{"out03.odm", 73, 123, 198, 200, 129, 130, 131, 0, 5000, 10000, 53, 645},
-        HandIn{"out05.odm", 19, 240, 219, 220, 154, 155, 156, 22, 2500, 20000, 62, 772},
-        HandIn{"d17.blv", 131, 273, 221, 222, 157, 158, 159, 21, 2500, 20000, 63, 773},
+        HandIn{"out05.odm", 19, 240, 219, 220, 154, 155, 156, 21, 2500, 20000, 62, 772},
+        HandIn{"d17.blv", 131, 273, 221, 222, 157, 158, 159, 22, 2500, 20000, 63, 773},
         HandIn{"d07.blv", 201, 4, 187, 0, 120, 120, 0, 0, 10000, 15000, 56, 755},
     };
     bt::ScopedNoDamage noDamage;

@@ -199,7 +199,8 @@ void BaseRenderer::PrepareDecorationsRenderList_ODM() {
                     int v37 = v13;
 
 
-                    if (engine->config->graphics.AddMoreLights.value()) {
+                    if (config->graphics.AddMoreLights.value() &&
+                        (engine->gameTitle() != GameTitle::MM8 || !config->gameplay.FixMM8DecorationLights.value())) {
                         // This is an attempt to make the game look more nice.
                         // In MM7 data some sprites like a "cauldron" do not emit light.
                         // In MM8 pedestals and campfires have large radius and bright color (too bright actually).

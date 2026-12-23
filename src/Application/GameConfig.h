@@ -434,6 +434,9 @@ class GameConfig : public Config {
         Bool FixMM8DecorationSeason = {this, "fix_mm8_decoration_season", true,
             "MM8 only. Keep each outdoor decoration's native sprite across seasons."};
 
+        Bool FixMM8DecorationLights = {this, "fix_mm8_decoration_lights", true,
+            "MM8 only. Use native decoration lights without applying MM7's additional-light decoration table."};
+
         Bool FixMM8IndoorFov = {this, "fix_mm8_indoor_fov", true,
             "MM8 only. Indoors the view widens with the shape of the 3D view, as the GrayFace patch does, 76.2 degrees across "
             "the classic 640x480 view. Disable for vanilla's narrower 60 degrees."};

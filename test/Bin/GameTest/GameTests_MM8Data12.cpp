@@ -7,6 +7,8 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
+#include "Engine/Graphics/Lighting.h"
+#include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/RenderEntities.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -61,4 +63,30 @@ GAME_TEST(MM8Data12, WinterRendersTheNativeOutdoorRock) {
     test.startTaping();
     game.tick();
     EXPECT_EQ(drawsNativeRock, tape(true));
+}
+
+GAME_TEST(MM8Data12, NativeOutdoorLightKeepsItsOwnRadius) {
+    // A placed light's glow radius was overwritten because its decoration number named a pedestal in MM7.
+    constexpr int decoration = 799;
+    auto &graphics = engine->config->graphics;
+    const bool previous = graphics.AddMoreLights.value();
+    ScopeGuard restore([&] { graphics.AddMoreLights.setValue(previous); });
+    graphics.AddMoreLights.setValue(true);
+    ASSERT_NE(graphics.DefaultLightRadius.value(), 64);
+    ASSERT_NO_FATAL_FAILURE(faceOutdoorDecoration(game, decoration));
+    const LevelDecoration &placed = pLevelDecorations[decoration];
+    const DecorationData *definition = pDecorationTable->decoration(placed.uDecorationDescID);
+    ASSERT_EQ(definition->uSpriteID, 337);
+    const Vec3f lightPosition = placed.vPosition + Vec3f(0, 0, definition->uDecorationHeight / 2);
+    auto radius = tapes.custom([&] {
+        for (unsigned int i = 0; i < pStationaryLightsStack->uNumLightsActive; ++i) {
+            const StationaryLight &light = pStationaryLightsStack->pLights[i];
+            if (light.vPosition == lightPosition)
+                return static_cast<int>(light.uRadius);
+        }
+        return 0;
+    });
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(radius, tape(64));
 }

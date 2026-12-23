@@ -577,6 +577,23 @@
         "checkCreditsScrollRate(game, test, tapes);"
       ]
     },
+    "fix_decoration_interaction_obstruction": {
+      "test": "MM8InteractionOcclusion.SceneryLetsSpaceAndClicksUseAChest",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8InteractionOcclusion.cpp",
+        "code": "obstruction.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "useChestThroughScenery(game, test, tapes, kDaggerWoundApproach, fixed)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8InteractionOcclusion.cpp",
+          "code": "EXPECT_EQ(chest, fixed ? tape(-1, approach.chestId, -1, approach.chestId) : tape(-1));"
+        }
+      ]
+    },
     "fix_half_height_spell_aim": {
       "test": "MM8MonsterImpacts.DragonAttackCorrectionHitsNativeSmallRatWithoutChangingTallTarget",
       "setup": {
@@ -597,6 +614,42 @@
       "checks": [
         "for (bool fix : {true, false})",
         "EXPECT_EQ(hasteTape, tape(fix));"
+      ]
+    },
+    "fix_incapacitated_skill_identify": {
+      "test": "MM8Shops.IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConsciousSkillPaths",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Shops.cpp",
+        "code": "engine->config->gameplay.FixIncapacitatedSkillIdentify.setValue(c.fixed);"
+      },
+      "checks": [
+        "Case{false, true}, Case{true, true}, Case{false, false}",
+        "if (c.conscious || (shop && !c.fixed))",
+        "EXPECT_EQ(actual.bytes()[byte], wanted.bytes()[byte])"
+      ]
+    },
+    "fix_indoor_ground_slope": {
+      "test": "MM8PartyMovement.AShallowPlaneOfEarthRampCountsAsGrounded",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8PartyMovement.cpp",
+        "code": "groundSlope.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "rampPlates.setValue(false);",
+        "EXPECT_EQ(floor, fixed ? tape(120, 119) : tape(120));"
+      ]
+    },
+    "fix_indoor_ramp_plates": {
+      "test": "MM8PartyMovement.SteppingOntoAbandonedTempleRampPlateMovesTheDoors",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8PartyMovement.cpp",
+        "code": "rampPlates.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "EXPECT_EQ(floor, fixed ? tape(1, 2) : tape(1));",
+        "EXPECT_EQ(doors, fixed ? tape(open, {DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING, DOOR_CLOSING}) : tape(open));"
       ]
     },
     "fix_mm8_acid_burst": {
@@ -634,6 +687,27 @@
         "scene(game, sample, fixed, {}, &prepared[fixed])"
       ]
     },
+    "fix_mm8_alchemy_hardened_items": {
+      "test": "MM8ItemEffects.DestructiveAlchemyConsumesInputsOnceAndUsesNativeDamageAndHardenedModes",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ItemEffects.cpp",
+        "code": "engine->config->gameplay.FixMM8AlchemyHardenedItems.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "explode(game, level, fixed)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ItemEffects.cpp",
+          "code": "EXPECT_EQ(hero.inventory.entry(records[i])->IsBroken(), fixed ? patched[i] : vanilla[i]);"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ItemEffects.cpp",
+          "code": "EXPECT_EQ(hero.inventory.entry(records[i])->IsBroken(), !fixed && i == 1);"
+        }
+      ]
+    },
     "fix_mm8_arena_torches": {
       "test": "MM8Arena.WallTorchesBurnWithMM7Art",
       "setup": {
@@ -644,6 +718,25 @@
         "Case{false, true}",
         "reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);",
         "EXPECT_EQ(drawn, tape(lit));"
+      ]
+    },
+    "fix_mm8_artifact_damage_ranges": {
+      "test": "MM8ArtifactEffects.NativeArtifactConsumersUseTypedRangesAndDoNotBorrowMm7Identities",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+        "code": "engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(fixed); engine->config->gameplay.FixMM8ElderaxeDamage.setValue(elderaxe);"
+      },
+      "checks": [
+        "bound + static_cast<int>(fixed)",
+        "std::pair{false, false}, std::pair{false, true}, std::pair{true, false}, std::pair{true, true}",
+        "EXPECT_EQ(item._439DF3_get_additional_damage(&type, &drain), row.minimum + (upper && bound ? bound - 1 : 0));"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+          "code": "EXPECT_LE(damage, maximum);",
+          "count": 2
+        }
       ]
     },
     "fix_mm8_artifact_shop_services": {
@@ -667,6 +760,19 @@
         "EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_MAPS_BOOK, WINDOW_QUEST_BOOK, WINDOW_JOURNAL_BOOK, WINDOW_AUTONOTES_BOOK));"
       ]
     },
+    "fix_mm8_break_and_steal_sound": {
+      "test": "MM8StolenRecovery.SuccessfulTheftUsesTheMM8StarCue",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8StolenRecovery.cpp",
+        "code": "fix.setValue(total == 1);"
+      },
+      "checks": [
+        "auto &fix = engine->config->gameplay.FixMM8BreakAndStealSound;",
+        "for (int total : {1, 2})",
+        "EXPECT_EQ(theftCues, tape(star, SOUND_metal_vs_metal03h));",
+        "EXPECT_EQ(itemsStolen, tape(0, 1, 2));"
+      ]
+    },
     "fix_mm8_buff_duration_text": {
       "test": "MM8BuffDuration.ActualHeldPortraitPopupShowsTwoNonzeroUnitsWithoutChangingBuffsAndNativeOffRemainsAvailable",
       "setup": {
@@ -676,6 +782,41 @@
       "checks": [
         "for (const auto &view : views())",
         "expectPopup(text.back(), left, view.fixed)"
+      ]
+    },
+    "fix_mm8_cauri_rescue": {
+      "test": "MM8CauriRescue.RescueBeforeQuestRequestRelocatesTheActualNpcAndHerHouseRewardPreservesBuiltinHonorarySources",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8FinalQuestTestHelpers.h",
+        "code": "engine->config->gameplay.FixMM8CauriRescue.setValue(cauri);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "fq::begin(game, fixed)",
+        "fq::rescue(game, fixed)",
+        "fq::initialReward(game, fixed)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/MM8FinalQuestTestHelpers.h",
+          "code": "EXPECT_EQ(pNPCStats->pNPCData[55].house, static_cast<HouseId>(fixed ? 304 : 0));"
+        },
+        {
+          "path": "test/Bin/GameTest/MM8FinalQuestTestHelpers.h",
+          "code": "EXPECT_EQ(pParty->_questBits[static_cast<QuestBit>(430)], !fixed);"
+        }
+      ]
+    },
+    "fix_mm8_chest_front_click": {
+      "test": "MM8GFMapFixes.ChurchOfEepChestFrontOpensTheChest",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp",
+        "code": "fix->setValue(fixed); Initialize_GamesLOD_NewLOD();"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "startWithMapFix(game, test, &config.FixMM8ChestFrontClick, fixed)",
+        "EXPECT_EQ(windowTape, fixed ? tape(-1, 1, -1, 1, -1, 1, -1, 1, -1) : tape(-1, 1, -1));"
       ]
     },
     "fix_mm8_club_sound": {
@@ -690,6 +831,30 @@
         "if (!broken && skill == SKILL_CLUB && !fixed) EXPECT_FALSE(soundsAfter(soundStart).contains(expected));"
       ]
     },
+    "fix_mm8_clubs_generation": {
+      "test": "MM8ClubGenerationInput.OriginalOgreDeathsPublishClubPoolsThroughActualCorpseClicksWithIndependentNativeAndWeightControls",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ClubGenerationInput.cpp",
+        "code": "_entry(engine->config->gameplay.entry(\"fix_mm8_clubs_generation\"))"
+      },
+      "checks": [
+        "for (bool fixedClubs : {false, true})",
+        "clubs.set(fixedClubs);",
+        "c::expectedId(fixedClubs, fixedWeights, producer.tier, raw)",
+        "EXPECT_EQ(owners.back(), expectedOwners);",
+        "EXPECT_EQ(rolls.choice, fixedClubs);"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ClubGenerationInput.cpp",
+          "code": "_entry->setString(enabled ? \"true\" : \"false\");"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ClubGenerationInput.cpp",
+          "code": "if (!clubs) return 1;"
+        }
+      ]
+    },
     "fix_mm8_composite_enchantment_damage": {
       "test": "MM8GFPresentation.CompositeEnchantmentsReachActualMeleeDamageWithoutLosingTheirOtherBonuses",
       "setup": {
@@ -699,6 +864,131 @@
       "checks": [
         "Case{ITEM_ENCHANTMENT_ASSASINS, false, 0, false}",
         "if (!addsDamage) { EXPECT_EQ(damage, 0);"
+      ]
+    },
+    "fix_mm8_dead_display_inventory": {
+      "test": "MM8Shops.DisplayInventoryPicksUpAnUnconsciousMembersItem",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8Shops.cpp",
+        "code": "entry(\"fix_mm8_dead_display_inventory\")"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "option->setString(fixed ? \"true\" : \"false\");",
+        "EXPECT_EQ(held, fixed ? tape(ITEM_NULL, dagger) : tape(ITEM_NULL));",
+        "EXPECT_CONTAINS(sounds.flatten(), SOUND_error);"
+      ]
+    },
+    "fix_mm8_decoration_id_interaction": {
+      "test": "MM8EquipmentSelection.DecorationIdAloneDoesNotSelectButNativeEventsAndIntrinsicInteractionsStillWork",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp",
+        "code": "engine->config->gameplay.FixMM8DecorationIdInteraction.setValue(fix);"
+      },
+      "checks": [
+        "for (bool fix : {true, false})",
+        "engine->config->gameplay.FixDecorationInteractionObstruction.setValue(false);",
+        "EXPECT_EQ(equipment_selection::keyboardPick(), fix ? Pid() : expected);"
+      ]
+    },
+    "fix_mm8_dragon_hunting_topic": {
+      "test": "MM8DragonHuntingTopic.NativeCampDepartureBindsOnlyTheEligibleRelocatedNpcAndHisActualDialogueRemainsInformational",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8QuestRepairsTestHelpers.h",
+        "code": "config.FixMM8DragonHuntingTopic.setValue(topic);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "qr::begin(game, true, true, fixed)",
+        "qr::topicDeparture(game, fixed)",
+        "qr::talkTopic(game, fixed)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/MM8QuestRepairsTestHelpers.h",
+          "code": "EXPECT_EQ(pNPCStats->pNPCData[65].dialogue_1_evt_id, prerequisite && fixed ? 116u : nativeTopic);"
+        },
+        {
+          "path": "test/Bin/GameTest/MM8QuestRepairsTestHelpers.h",
+          "code": "EXPECT_TRUE(topicButton().empty());"
+        }
+      ]
+    },
+    "fix_mm8_duplicate_chests": {
+      "test": "MM8GFMapFixes.PlaneOfEarthChestsOpenTheirOwnContents",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp",
+        "code": "fix->setValue(fixed); Initialize_GamesLOD_NewLOD();"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "startWithMapFix(game, test, &config.FixMM8DuplicateChests, fixed)",
+        "EXPECT_EQ(windowTape, tape(-1, 6, -1, fixed ? 8 : 6));",
+        "EXPECT_EQ(contentsTape[1], contentsTape[3]);"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp",
+          "code": "EXPECT_EQ(windowTape, fixed ? tape(-1) : tape(-1, 6));"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp",
+          "code": "EXPECT_EQ(windowTape, tape(-1, 3, -1, fixed ? 14 : 3));"
+        }
+      ]
+    },
+    "fix_mm8_dyson_recruitment": {
+      "test": "MM8DysonRecruitment.ActualDoorRequiresTheExactFixedStoryAndLaterQuestGatesThenJoinsTheRetainedNativeRecordOnce",
+      "setup": {
+        "path": "test/Bin/GameTest/MM8FinalQuestTestHelpers.h",
+        "code": "engine->config->gameplay.FixMM8DysonRecruitment.setValue(dyson);"
+      },
+      "checks": [
+        "for (bool fixed : {false, true})",
+        "fq::begin(game, true, fixed)",
+        "const bool expected = fixed ? (gates[0] || gates[1]) && gates[2] && gates[3] : gates[2] || gates[3];",
+        "fq::dysonOffer(game, expected)"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/MM8FinalQuestTestHelpers.h",
+          "code": "EXPECT_EQ(found != pDialogueWindow->vButtons.end(), expected);"
+        }
+      ]
+    },
+    "fix_mm8_elderaxe_damage": {
+      "test": "MM8ArtifactEffects.LegalElderaxeHitsUseWaterByDefaultAndOriginalFireWhenDisabled",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+        "code": "engine->config->gameplay.FixMM8ElderaxeDamage.setValue(fixed); engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(fixed);"
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "const bool damage = fixed == fireImmune;",
+        "impact(game, static_cast<ItemId>(504), fixed, fireImmune"
+      ],
+      "observations": [
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+          "code": "if (maximum == 0) { EXPECT_EQ(damage, 0);"
+        },
+        {
+          "path": "test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp",
+          "code": "EXPECT_GT(damagingHits, 0);"
+        }
+      ]
+    },
+    "fix_mm8_entrance_facing": {
+      "test": "MM8DungeonTravel.OgreFortAndUpliftedLibraryEntrancesFaceTheGrayFaceDirection",
+      "setup": {
+        "path": "test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp",
+        "code": "entry(\"fix_mm8_entrance_facing\")",
+        "count": 2
+      },
+      "checks": [
+        "for (bool fixed : {true, false})",
+        "facing->setString(fixed ? \"true\" : \"false\");",
+        "EXPECT_EQ(yaw.back(), fixed ? entrance.fixedYaw : entrance.nativeYaw);"
       ]
     },
     "fix_mm8_harden_artifacts": {

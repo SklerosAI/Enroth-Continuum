@@ -413,8 +413,12 @@ class Audit:
             setup = self.anchor(reviewed["setup"])
             case_code = " ".join(strip_cpp(case[3], keep_literals=True).split()) if case else ""
             checks = reviewed["checks"]
-            if case and setup and checks and all(" ".join(code.split()) in case_code for code in checks):
-                self.row("GF-02", f"{key}/off", "REVIEWED", f"{case[0]} {case[1]}:{case[2]} via {setup}")
+            observations = [self.anchor(record) for record in reviewed.get("observations", [])]
+            if case and setup and None not in observations and checks and all(" ".join(code.split()) in case_code for code in checks):
+                evidence = f"{case[0]} {case[1]}:{case[2]} via {setup}"
+                if observations:
+                    evidence += " observing " + ", ".join(observations)
+                self.row("GF-02", f"{key}/off", "REVIEWED", evidence)
                 return
             self.finding("GF-02", f"{key}/off", f"Review the setup or observation for {reviewed['test']}")
             return

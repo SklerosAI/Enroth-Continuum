@@ -137,8 +137,10 @@ GAME_TEST(MM8WaterEquipmentProbe, Native528AndWaterWalkingProtectRealHazardsWhil
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     const Vec3f land = pParty->pos;
-    const Vec3f water = water_item_test::openWater();
+    Vec3f water = water_item_test::openWater();
     ASSERT_NE(water, Vec3f());
+    if (engine->config->gameplay.FixMM8OutdoorLiquidFloor.value())
+        water.z -= 60; // This fixture starts standing in the water rather than falling to its native floor.
     ItemId ordinary = ITEM_NULL;
     for (ItemId id : pItemTable->items.indices()) {
         const auto &definition = pItemTable->items[id];

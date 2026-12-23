@@ -344,26 +344,17 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedNamesAndWindows1252BytesFitTheSkillsH
 
 GAME_TEST(MM8FrameComposition, NewGameSelectsMM8InterfaceResources) {
     // MM8's shared interface inherited exit and NPC scroll art absent from its archives.
-    auto &fix = engine->config->gameplay.FixMM8InterfaceResources;
-    const bool initial = fix.value();
-    ScopeGuard restoreFix([&] { fix.setValue(initial); });
-    for (bool fixed : {true, false}) {
-        SCOPED_TRACE(fixed);
-        test.prepareForNextTest();
-        fix.setValue(fixed);
-        const auto icons = tapes.custom([] {
-            const auto name = [](GraphicsImage *image) { return image ? image->name() : std::string(); };
-            return std::array{name(ui_exit_cancel_button_background), name(ui_btn_npc_left), name(ui_btn_npc_right)};
-        });
-        auto screens = tapes.screen();
-        test.startTaping();
-        game.tick();
-        ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
-        EXPECT_EQ(icons.back(), fixed ? (std::array<std::string, 3>{"but24u", "", ""}) :
-            (std::array<std::string, 3>{"ib-bcu-a", "ib-npcld-a", "ib-npcrd-a"}));
-        EXPECT_CONTAINS(screens, SCREEN_PARTY_CREATION);
-        test.stopTaping();
-    }
+    ASSERT_TRUE(engine->config->gameplay.FixMM8InterfaceResources.value());
+    const auto icons = tapes.custom([] {
+        const auto name = [](GraphicsImage *image) { return image ? image->name() : std::string(); };
+        return std::array{name(ui_exit_cancel_button_background), name(ui_btn_npc_left), name(ui_btn_npc_right)};
+    });
+    auto screens = tapes.screen();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    EXPECT_EQ(icons, tape(std::array<std::string, 3>{"but24u", "", ""}));
+    EXPECT_CONTAINS(screens, SCREEN_PARTY_CREATION);
 }
 
 GAME_TEST(MM8LocalizedLayout, WidestShippedItemNamesFitTheHoverAndItemTitle) {

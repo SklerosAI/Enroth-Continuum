@@ -4,6 +4,10 @@
       "decision": "OWNER-DECISIONS-2026-12-22.md B82",
       "reason": "The MM8 calendar key opens History, and no MM8 input reaches Calendar."
     },
+    "GF-02/fix_mm8_interface_resources/off": {
+      "decision": "Source review 2026-12-23, src/GUI/GUIWindow.cpp SetUserInterface",
+      "reason": "The interface loads at startup and reloads only when the party alignment changes. MM8 ships no arbiter movie, so only the debug console's setAlignment changes it, and a new game or a load keeps the startup resources."
+    },
     "GF-02/fix_mm8_monsters_blocking_shots/default=false": {
       "decision": "OWNER-DECISIONS-GF-2026-12-21.md GF-M2",
       "reason": "The requested Atlas toggle defaults off."

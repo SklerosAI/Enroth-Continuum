@@ -44,7 +44,7 @@ OPENING = (
               "D_CouncilMembershipCapabilityAndReward", "E_VerifyCouncilAndEnterUnlockedGuild")
 )
 CAMPAIGN_SUITE = "MM8FreshCampaignProfile"
-THROUGH_EGG = filters(CAMPAIGN_SUITE, "01_MinotaurAlliance", "02_DragonEgg")
+THROUGH_EGG = filters(CAMPAIGN_SUITE, "00_FirstBoatToRavenshore", "01_MinotaurAlliance", "02_DragonEgg")
 FINALE = filters(CAMPAIGN_SUITE, "06_CouncilFormed", "07_PirateKeyToRegna", "08_RegnanFleetSunk", "09_CouncilRewardAndHeartsQuest",
                  "10_FireAndAirHearts", "11_WaterAndEarthHearts", "12_ConfluxKeyAndCrystal", "13_EscatonsRiddles", "14_FourLords",
                  "15_Ending", "16_VerifyEnding")

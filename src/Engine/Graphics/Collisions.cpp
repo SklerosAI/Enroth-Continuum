@@ -716,7 +716,8 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
         int id = collision_state.pid.id();
         ObjectType type = collision_state.pid.type();
 
-        if (type == OBJECT_Actor) {
+        const bool reacts = actor.aiState != Dying && actor.aiState != Dead; // A corpse slides along, it doesn't turn to what it touches.
+        if (type == OBJECT_Actor && reacts) {
             if (!pParty->bTurnBasedModeOn || (pTurnEngine->turn_stage != TE_ATTACK && pTurnEngine->turn_stage != TE_MOVEMENT)) {
                 bool isFriendly = actor.monsterInfo.hostilityType == HOSTILITY_FRIENDLY;
                 bool otherFriendly = pActors[id].monsterInfo.hostilityType == HOSTILITY_FRIENDLY;
@@ -730,7 +731,7 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
             }
         }
 
-        if (type == OBJECT_Character) {
+        if (type == OBJECT_Character && reacts) {
             if (actor.GetActorsRelation(0) != HOSTILITY_FRIENDLY) {
                 actor.velocity.y = 0;
                 actor.velocity.x = 0;
@@ -856,7 +857,8 @@ void ProcessActorCollisionsODM(Actor &actor, bool isFlying) {
         int id = collision_state.pid.id();
         ObjectType type = collision_state.pid.type();
 
-        if (type == OBJECT_Actor) {
+        const bool reacts = actor.aiState != Dying && actor.aiState != Dead; // A corpse slides along, it doesn't turn to what it touches.
+        if (type == OBJECT_Actor && reacts) {
             if (!pParty->bTurnBasedModeOn || (pTurnEngine->turn_stage != TE_ATTACK && pTurnEngine->turn_stage != TE_MOVEMENT)) {
                 bool isFriendly = actor.monsterInfo.hostilityType == HOSTILITY_FRIENDLY;
                 bool otherFriendly = pActors[id].monsterInfo.hostilityType == HOSTILITY_FRIENDLY;
@@ -870,7 +872,7 @@ void ProcessActorCollisionsODM(Actor &actor, bool isFlying) {
             }
         }
 
-        if (type == OBJECT_Character) {
+        if (type == OBJECT_Character && reacts) {
             if (actor.GetActorsRelation(0) != HOSTILITY_FRIENDLY) {
                 actor.velocity.y = 0;
                 actor.velocity.x = 0;

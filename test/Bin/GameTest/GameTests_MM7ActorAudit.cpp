@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -15,6 +16,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/HostilityTable.h"
 
@@ -305,4 +307,39 @@ GAME_TEST(MM7ActorAudit, NecromancerOnAFullMapSummonsNothing) {
             EXPECT_EQ(quota, tape(0, 1));
         }
     }
+}
+
+GAME_TEST(MM7ActorAudit, LoadedDragonCorpseOnThePartyStaysDead) {
+    // After a load, a dragon corpse lying on the party stood up, fidgeted and died again and again, each time with a
+    // death cry and a reagent roll.
+    engine->config->debug.NoDamage.setValue(true); // The lair's own dragon breathes on the party.
+    game.startNewGame();
+    game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
+    dragon->hp = 1;
+    const int dragonId = dragon->id;
+    const SoundId deathCry = dragon->soundSampleIds[ACTOR_DEATH_SOUND];
+    for (int frame = 0; frame < 300 && pActors[dragonId].aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    ASSERT_EQ(pActors[dragonId].aiState, Dead);
+    ASSERT_LT((pActors[dragonId].pos - pParty->pos).xy().length(), pActors[dragonId].radius);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    test.startTaping();
+    auto stateTape = actorTapes.aiStates({dragonId});
+    auto soundsTape = tapes.sounds();
+    auto itemsTape = tapes.mapItemCount();
+
+    game.tick(100); // Ten seconds with the corpse on the party, time for its AI to wake up a few times.
+
+    EXPECT_EQ(stateTape, tape({Dead}));
+    EXPECT_EQ(soundsTape.flatten().count(deathCry), 0);
+    EXPECT_EQ(itemsTape.size(), 1);
 }

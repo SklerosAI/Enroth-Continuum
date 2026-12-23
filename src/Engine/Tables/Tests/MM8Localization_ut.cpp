@@ -1,15 +1,23 @@
+#include <array>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/GameTitle.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Skills.h"
 
 #include "Utility/Memory/Blob.h"
 #include "Utility/Segment.h"
+#include "Utility/String/Transformations.h"
 
 static std::unique_ptr<Localization> loadMm8Localization(const MM8TestData &data) {
     Blob global = data.textData("global.txt");
@@ -107,4 +115,68 @@ UNIT_TEST(MM8Localization, GlobalIdPastTheTableThrows) {
     // A global.txt id past the string table was written out of bounds.
     Localization localization;
     EXPECT_THROW(localization.initialize(GameTitle::MM7, "Global Text\t\r\n\r\n1000\tText\r\n", "", "", ""), std::out_of_range);
+}
+
+static std::vector<std::vector<std::string_view>> descriptionRows(std::string_view table) {
+    std::vector<std::vector<std::string_view>> rows;
+    for (const auto &line : table | std::views::split(std::string_view("\r\n")) | std::views::drop(1)) {
+        if (line.empty())
+            continue;
+        auto &row = rows.emplace_back();
+        for (const auto &column : std::string_view(line.begin(), line.end()) | std::views::split('\t'))
+            row.emplace_back(column.begin(), column.end());
+    }
+    return rows;
+}
+
+UNIT_TEST(MM8Localization, AllClassSkillAndStatDescriptionsUseTheirNativePositions) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const auto localization = loadMm8Localization(*data);
+    const Blob classes = data->textData("class.txt");
+    const Blob skills = data->textData("skilldes.txt");
+    const Blob stats = data->textData("stats.txt");
+    const auto classRows = descriptionRows(classes.str());
+    const auto skillRows = descriptionRows(skills.str());
+    const auto statRows = descriptionRows(stats.str());
+    ASSERT_EQ(classRows.size(), 36u);
+    ASSERT_EQ(skillRows.size(), 39u);
+    ASSERT_EQ(statRows.size(), 26u);
+    for (int id = 0; id < 16; ++id) {
+        SCOPED_TRACE(id);
+        const auto type = mm8::engineClass(id);
+        ASSERT_TRUE(type);
+        ASSERT_GE(classRows[id].size(), 2u);
+        EXPECT_TRUE(localization->classDescription(*type) == unquote(classRows[id][1]));
+    }
+    for (int id = 0; id < 39; ++id) {
+        SCOPED_TRACE(id);
+        const auto skill = mm8::engineSkill(id);
+        ASSERT_TRUE(skill);
+        ASSERT_GE(skillRows[id].size(), 6u);
+        EXPECT_TRUE(localization->skillDescription(*skill) == unquote(skillRows[id][1]));
+        EXPECT_TRUE(localization->skillDescriptionNormal(*skill) == unquote(skillRows[id][2]));
+        EXPECT_TRUE(localization->skillDescriptionExpert(*skill) == unquote(skillRows[id][3]));
+        EXPECT_TRUE(localization->skillDescriptionMaster(*skill) == unquote(skillRows[id][4]));
+        EXPECT_TRUE(localization->skillDescriptionGrand(*skill) == unquote(skillRows[id][5]));
+    }
+
+    constexpr std::array getters = {
+        &Localization::hpDescription, &Localization::armourClassDescription, &Localization::spDescription,
+        &Localization::characterConditionDescription, &Localization::fastSpellDescription, &Localization::ageDescription,
+        &Localization::levelDescription, &Localization::expDescription, &Localization::meleeAttackDescription,
+        &Localization::meleeDamageDescription, &Localization::rangedAttackDescription, &Localization::rangedDamageDescription,
+        &Localization::fireResistanceDescription, &Localization::airResistanceDescription, &Localization::waterResistanceDescription,
+        &Localization::earthResistanceDescription, &Localization::mindResistanceDescription, &Localization::bodyResistanceDescription,
+        &Localization::skillPointsDescription,
+    };
+    for (size_t id = 0; id < statRows.size(); ++id) {
+        SCOPED_TRACE(id);
+        ASSERT_GE(statRows[id].size(), 2u);
+        const auto expected = unquote(statRows[id][1]);
+        const auto &actual = id < 7 ? localization->attributeDescription(static_cast<Attribute>(id)) : (*localization.*getters[id - 7])();
+        EXPECT_TRUE(actual == expected);
+    }
 }

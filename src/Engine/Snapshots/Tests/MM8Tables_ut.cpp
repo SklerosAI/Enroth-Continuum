@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstring>
@@ -7,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
@@ -37,11 +39,15 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Snapshots/TableSerialization.h"
 
+#include "Library/Serialization/Serialization.h"
+
 #include "Media/Audio/SoundList.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/String/Ascii.h"
+#include "Utility/String/Transformations.h"
 
 template<class Record, size_t N>
 static Blob makeTable(const std::array<Record, N> &records) {
@@ -483,4 +489,135 @@ UNIT_TEST(MM8Tables, SpellTextDecodesFlagsAndKeepsEveryDescriptionColumnSeparate
     EXPECT_EQ(pSpellDatas[static_cast<SpellId>(2)].flags, SpellFlags(SPELL_SHIFT_CLICK_CASTABLE));
     EXPECT_EQ(pSpellDatas[static_cast<SpellId>(3)].flags, SpellFlags(SPELL_SHIFT_CLICK_CASTABLE));
     EXPECT_EQ(stats.pInfos[static_cast<SpellId>(2)].damageType, DAMAGE_PHYSICAL);
+}
+
+static std::vector<std::string_view> mapAndHouseCells(std::string_view row, size_t minimum) {
+    std::vector<std::string_view> result;
+    for (const auto &cell : row | std::views::split('\t'))
+        result.emplace_back(cell.begin(), cell.end());
+    if (result.size() < minimum)
+        result.resize(minimum);
+    return result;
+}
+
+static int readMapOrHouseInteger(std::string_view cell) {
+    cell = trim(cell);
+    if (cell.empty())
+        return 0;
+    int value = 0;
+    const auto [end, error] = std::from_chars(cell.data(), cell.data() + cell.size(), value);
+    EXPECT_EQ(error, std::errc());
+    EXPECT_TRUE(end == cell.data() + cell.size());
+    return value;
+}
+
+UNIT_TEST(MM8Tables, MapRowsPreserveActiveIdsNumericFieldsAndThreeEncounterRanges) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const Blob source = data->textData("mapstats.txt");
+    MapTable table;
+    table.Initialize(source, GameTitle::MM8);
+    constexpr std::array eaxLabels = {
+        "GENERIC", "PADDEDCELL", "ROOM", "BATHROOM", "LIVINGROOM", "STONEROOM", "AUDITORIUM", "CONCERTHALL", "CAVE",
+        "ARENA", "HANGAR", "CARPETEDHALLWAY", "HALLWAY", "STONECORRIDOR", "ALLEY", "FOREST", "CITY", "MOUNTAIN",
+        "QUARRY", "PLAINS", "PARKINGLOT", "SEWERPIPE", "UNDERWATER", "DRUGGED", "DIZZY", "PSYCHOTIC",
+    };
+    int physicalLine = 0;
+    int active = 0;
+    int spare = 0;
+    for (const auto &line : source.str() | std::views::split(std::string_view("\r\n"))) {
+        if (physicalLine++ < 3 || line.empty())
+            continue;
+        const auto cells = mapAndHouseCells(std::string_view(line.begin(), line.end()), 30);
+        if (trim(cells[0]).empty())
+            continue;
+        const int id = readMapOrHouseInteger(cells[0]);
+        SCOPED_TRACE(id);
+        const auto map = static_cast<MapId>(id);
+        ASSERT_TRUE(table.pInfos.indices().contains(map));
+        const auto &row = table.pInfos[map];
+        if (trim(cells[2]).empty()) {
+            EXPECT_TRUE(row.fileName.empty());
+            ++spare;
+            continue;
+        }
+        ++active;
+        auto integer = [&](size_t index) { return readMapOrHouseInteger(cells[index]); };
+        EXPECT_TRUE(row.name == unquote(cells[1]));
+        EXPECT_TRUE(row.fileName == ascii::toLower(unquote(cells[2])));
+        EXPECT_EQ(row.numResets, integer(3));
+        EXPECT_EQ(row.firstVisitedAt, integer(4));
+        EXPECT_EQ(row.perceptionDifficulty, integer(5));
+        EXPECT_EQ(row.respawnIntervalDays, integer(6));
+        EXPECT_EQ(row.alertDays, integer(7));
+        EXPECT_EQ(row.baseStealingFine, integer(8));
+        EXPECT_EQ(row.disarmDifficulty, integer(9));
+        EXPECT_EQ(row.trapDamageD20DiceCount, integer(10));
+        EXPECT_EQ(std::to_underlying(row.mapTreasureLevel), integer(11));
+        EXPECT_EQ(row.encounterChance, integer(12));
+        EXPECT_EQ(row.encounter1Chance, integer(13));
+        EXPECT_EQ(row.encounter2Chance, integer(14));
+        EXPECT_EQ(row.encounter3Chance, integer(15));
+        EXPECT_TRUE(row.encounter1MonsterInternalName == unquote(cells[16]));
+        EXPECT_TRUE(row.encounter2MonsterInternalName == unquote(cells[20]));
+        EXPECT_TRUE(row.encounter3MonsterInternalName == unquote(cells[24]));
+        EXPECT_EQ(row.Dif_M1, integer(18));
+        EXPECT_EQ(row.Dif_M2, integer(22));
+        EXPECT_EQ(row.Dif_M3, integer(26));
+
+        const std::array ranges = {std::pair{row.encounter1MinCount, row.encounter1MaxCount},
+                                   std::pair{row.encounter2MinCount, row.encounter2MaxCount},
+                                   std::pair{row.encounter3MinCount, row.encounter3MaxCount}};
+        for (size_t encounter = 0; encounter < ranges.size(); ++encounter) {
+            const auto cell = cells[19 + 4 * encounter];
+            const size_t dash = cell.find('-');
+            const auto minimum = readMapOrHouseInteger(cell.substr(0, dash));
+            EXPECT_EQ(ranges[encounter].first, minimum);
+            EXPECT_EQ(ranges[encounter].second, dash == std::string_view::npos ? minimum : readMapOrHouseInteger(cell.substr(dash + 1)));
+        }
+        EXPECT_EQ(std::to_underlying(row.musicId), integer(28));
+        const auto eax = std::ranges::find_if(eaxLabels, [&](std::string_view label) { return ascii::noCaseEquals(label, cells[29]); });
+        EXPECT_EQ(row.uEAXEnv, eax - eaxLabels.begin());
+    }
+    EXPECT_EQ(active, 61);
+    EXPECT_EQ(spare, 15);
+}
+
+UNIT_TEST(MM8Tables, HouseRowsPreserveEveryScalarTextAndExitField) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    ScopedRollback restoreHouses(&houseTable, decltype(houseTable){});
+    const Blob source = data->textData("2devents.txt");
+    initializeHouses(source, GameTitle::MM8);
+    int physicalLine = 0;
+    int rows = 0;
+    for (const auto &line : source.str() | std::views::split(std::string_view("\r\n"))) {
+        if (physicalLine++ < 2 || line.empty())
+            continue;
+        const auto cells = mapAndHouseCells(std::string_view(line.begin(), line.end()), 23);
+        auto integer = [&](size_t index) { return readMapOrHouseInteger(cells[index]); };
+        int id = integer(0);
+        SCOPED_TRACE(id);
+        ASSERT_EQ(id, ++rows);
+        const auto house = static_cast<HouseId>(id);
+        ASSERT_TRUE(houseTable.indices().contains(house));
+        const auto &row = houseTable[house];
+        EXPECT_EQ(row.uAnimationID, integer(4));
+        EXPECT_TRUE(row.name == unquote(cells[5]));
+        EXPECT_TRUE(row.pProprieterName == unquote(cells[6]));
+        EXPECT_TRUE(row.pProprieterTitle == unquote(cells[7]));
+        EXPECT_FLOAT_EQ(row.fPriceMultiplier, cells[12].empty() ? 0.0f : fromString<float>(cells[12]));
+        EXPECT_FLOAT_EQ(row.flt_24, cells[13].empty() ? 0.0f : fromString<float>(cells[13]));
+        EXPECT_EQ(row.generation_interval_days, integer(15));
+        EXPECT_EQ(row.uOpenTime, integer(18));
+        EXPECT_EQ(row.uCloseTime, integer(19));
+        EXPECT_EQ(row.uExitPicID, integer(20));
+        EXPECT_EQ(std::to_underlying(row.uExitMapID), integer(21));
+        EXPECT_EQ(std::to_underlying(row._quest_bit), integer(22));
+    }
+    EXPECT_EQ(rows, 525);
 }

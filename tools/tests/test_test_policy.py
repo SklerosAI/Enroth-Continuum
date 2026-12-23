@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import signal
 import subprocess
@@ -703,6 +704,7 @@ class SerialShardTests(unittest.TestCase):
         script = r'''
 import json
 import os
+import os
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -1219,6 +1221,121 @@ with Path(sys.argv[1]).open('a') as lock:
         receipt = json.loads(self.args.receipt.read_text())
         self.assertFalse(receipt['passed'])
         self.assertEqual(receipt['status'], 'failed')
+
+class BinarySourceTests(unittest.TestCase):
+    # A fake Ninja answers -t inputs and -t deps from a JSON description next to its build tree.
+    NINJA = r'''
+import json, sys
+from pathlib import Path
+build, tool = Path(sys.argv[2]), sys.argv[4]
+spec = json.loads((build / 'fake-ninja.json').read_text())
+if tool == 'inputs':
+    sys.stdout.write(''.join(name + '\0' for name in spec['inputs']))
+else:
+    for obj, headers in spec['deps'].items():
+        print(f'{obj}: #deps {len(headers)}, deps mtime 1 (VALID)')
+        for header in headers:
+            print('    ' + header)
+        print()
+'''
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name).resolve()
+        self.root = self.checkout('repo')
+        self.build = self.base / 'build'
+        (self.build / 'test/Bin/UnitTest').mkdir(parents=True)
+        self.ninja = self.base / 'fake-ninja'
+        self.ninja.write_text('#!' + sys.executable + '\n' + self.NINJA)
+        self.ninja.chmod(0o700)
+        self.configure(self.root)
+        (self.build / 'fake-ninja.json').write_text(json.dumps({
+            'inputs': ['src/CMakeFiles/a.dir/a.cpp.o', str(self.root / 'src/a.cpp'), 'lib/libvendor.a'],
+            'deps': {'src/CMakeFiles/a.dir/a.cpp.o': ['../repo/src/a.h', '/usr/include/stdio.h'],
+                     'src/CMakeFiles/other.dir/b.cpp.o': [str(self.root / 'src/b.h')]}}))
+        self.binary = self.build / 'test/Bin/UnitTest/OpenEnroth_UnitTest'
+        self.binary.write_text('linked')
+        self.age(self.root / 'src', 100)
+
+    def checkout(self, name):
+        root = self.base / name
+        (root / 'src').mkdir(parents=True)
+        for file in ('a.cpp', 'a.h', 'b.h'):
+            (root / 'src' / file).write_text(file + '\n')
+        subprocess.run(['git', 'init', '-q', str(root)], check=True)
+        subprocess.run(['git', '-C', str(root), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(root), '-c', 'user.name=Policy Test', '-c', 'user.email=policy@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture'], check=True)
+        return root
+
+    def configure(self, source, generator='Ninja'):
+        (self.build / 'CMakeCache.txt').write_text(f'CMAKE_HOME_DIRECTORY:INTERNAL={source}\n'
+                                                   f'CMAKE_GENERATOR:INTERNAL={generator}\n'
+                                                   f'CMAKE_MAKE_PROGRAM:FILEPATH={self.ninja}\n')
+
+    def age(self, directory, seconds):
+        for path in directory.iterdir():
+            stamp = path.stat().st_mtime - seconds
+            os.utime(path, (stamp, stamp))
+
+    def check(self, root=None):
+        root = root or self.root
+        REAL_CHECK_BINARY_SOURCE(root, self.binary.resolve(), policy.runtime_identity(root))
+
+    def test_binary_built_after_its_sources_is_accepted(self):
+        self.check()
+
+    def test_binary_older_than_a_linked_source_or_header_is_refused(self):
+        # A round whose build step was skipped ran the previous binary, and the receipt said it covered the new source.
+        for name in ('a.cpp', 'a.h'):
+            with self.subTest(source=name):
+                (self.root / 'src' / name).touch()
+                with self.assertRaisesRegex(ValueError, 'older than 1 of its source files, .*' + name):
+                    self.check()
+                self.age(self.root / 'src', 100)
+        (self.root / 'src/b.h').touch()  # Belongs to another target.
+        self.check()
+
+    def test_binary_configured_from_another_checkout_needs_the_same_source(self):
+        other = self.checkout('other')
+        self.age(other / 'src', 100)
+        self.configure(other)
+        self.check()
+        (other / 'src/a.h').write_text('changed\n')
+        with self.assertRaisesRegex(ValueError, 'holds different source'):
+            self.check()
+
+    def test_binary_without_a_ninja_build_tree_is_refused(self):
+        self.configure(self.root, 'Unix Makefiles')
+        with self.assertRaisesRegex(ValueError, 'Only a Ninja build'):
+            self.check()
+        (self.build / 'CMakeCache.txt').unlink()
+        with self.assertRaisesRegex(ValueError, 'not inside a CMake build tree'):
+            self.check()
+
+    def test_runner_refuses_a_stale_binary_before_launching(self):
+        (self.root / 'src/a.h').touch()
+        args = argparse.Namespace(receipt=self.base / 'receipt.json', game_binary=self.binary, unit_binary=self.binary,
+                                  mm6_data=None, mm7_data=None, mm8_data=None, jobs=1)
+        value = {'base': 'HEAD', 'title': 'mm8', 'boundary': 'batch', 'steps': ['Fix'], 'early_reason': 'Short',
+                 'checks': [{'kind': 'unit', 'filter': 'MM8Menus.*', 'reason': 'Changed input'}]}
+        with patch.object(policy, 'check_binary_source', REAL_CHECK_BINARY_SOURCE), \
+                self.assertRaisesRegex(ValueError, 'older than'):
+            policy.run_checks(self.root, value, args, policy.fingerprint(self.root, 'HEAD'))
+        self.assertEqual(self.binary.read_text(), 'linked')
+        self.assertFalse(json.loads(args.receipt.read_text())['passed'])
+
+
+REAL_CHECK_BINARY_SOURCE = policy.check_binary_source
+
+
+def setUpModule():
+    # Runner fixtures use stand-in binaries outside any build tree. BinarySourceTests calls the real check.
+    patcher = patch.object(policy, 'check_binary_source')
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
 
 if __name__ == '__main__':
     unittest.main()

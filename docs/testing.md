@@ -381,6 +381,11 @@ terminal receipt can donate completed passing selections through `--reuse`. Runn
 cancelled or incomplete selections cannot donate acceptance. Final coverage, expected skips, source/binary/data
 fences and proof hashes retain the same requirements as serial execution.
 
+Before the first selection the guard ties each test binary to the source under test. The binary must sit in a
+Ninja build tree whose `CMakeCache.txt` names this checkout, or a checkout with the same runtime source identity
+described under `--reuse` below. It must also be newer than every source file and header that Ninja records for it.
+A build step that was skipped or failed therefore refuses the round instead of testing the previous binary.
+
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
 skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest
 of every data folder and path-valued setting, and the XML/log hashes. It rechecks the source fingerprint, every
@@ -416,7 +421,7 @@ python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.j
     --receipt "$ENROTH_ARTIFACT_ROOT/test-policy/resumed-round.json" \
     --reuse "$ENROTH_ARTIFACT_ROOT/test-policy/new-round.json"
 ```
-Build freshness and semantic coverage still require review. Skips expected in data-free CI remain CI dispositions,
+Semantic coverage still requires review. Skips expected in data-free CI remain CI dispositions,
 not passing local acceptance. The guard tests run independently in CI without game data.
 
 Existing fresh-process save/profile, campaign, retrace and hidden-capture runners retain their specialized safety

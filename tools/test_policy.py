@@ -72,6 +72,82 @@ def runtime_excluded(path):
     return path.startswith(IDENTITY_EXCLUDED) or path.endswith('.md')
 
 
+def build_tree(binary):
+    """
+    Find the CMake build tree a test binary lives in.
+
+    @param binary                       Resolved test binary.
+    @return                             Build directory and the entries of its CMakeCache.txt.
+    """
+    for directory in binary.parents:
+        cache = directory / 'CMakeCache.txt'
+        if cache.is_file():
+            entries = dict(re.findall(r'^([A-Za-z_0-9]+):[A-Z]+=(.*)$', cache.read_text(errors='replace'), re.MULTILINE))
+            return directory, entries
+    raise ValueError(f'{binary} is not inside a CMake build tree, so nothing tells which source it was built from')
+
+
+def ninja_sources(ninja, build, binary, source):
+    """
+    List the source files a Ninja build links into a binary, headers included.
+
+    @param ninja                        Ninja executable of the build tree.
+    @param build                        Build directory.
+    @param binary                       Resolved test binary inside `build`.
+    @param source                       Resolved source directory the build was configured from.
+    @return                             Existing files under `source` that the binary is built from.
+    """
+    def tool(*args):
+        result = subprocess.run([ninja, '-C', str(build), '-t', *args], capture_output=True)
+        if result.returncode:
+            raise ValueError(f'ninja -t {args[0]} failed in {build}: {result.stderr.decode(errors="replace").strip()}')
+        return result.stdout
+
+    def absolute(name):
+        return Path(os.path.normpath(build / name))  # Relative entries are relative to the build directory.
+
+    inputs = {absolute(os.fsdecode(name)) for name in tool('inputs', '-0', '-E', binary.relative_to(build).as_posix()).split(b'\0') if name}
+    wanted, headers = False, set()
+    for line in tool('deps').decode(errors='surrogateescape').splitlines():
+        if line.startswith(' '):
+            if wanted:
+                headers.add(line.strip())
+        elif match := re.match(r'(.*): #deps [0-9]+', line):
+            wanted = absolute(match[1]) in inputs
+    files = {path.resolve() for path in inputs | {absolute(name) for name in headers}}
+    return {path for path in files if path.is_relative_to(source) and not path.is_relative_to(build) and path.is_file()}
+
+
+def check_binary_source(root, binary, identity):
+    """
+    Refuse a test binary that was not built from the source under test, or that is older than a file it is built from.
+
+    @param root                         Repository root.
+    @param binary                       Resolved test binary.
+    @param identity                     Runtime identity of the source under test.
+    """
+    build, cache = build_tree(binary)
+    build = build.resolve()
+    source = Path(cache.get('CMAKE_HOME_DIRECTORY', ''))
+    if not cache.get('CMAKE_HOME_DIRECTORY') or not source.is_dir():
+        raise ValueError(f'the build tree of {binary} names no existing source directory')
+    source = source.resolve()
+    if source != root.resolve():
+        try:
+            other = runtime_identity(source)
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise ValueError(f'{binary} was configured from {source}, whose source cannot be compared: {error}') from error
+        if other != identity:
+            raise ValueError(f'{binary} was configured from {source}, which holds different source than {root}')
+    if cache.get('CMAKE_GENERATOR') != 'Ninja' or not cache.get('CMAKE_MAKE_PROGRAM'):
+        raise ValueError(f'{binary} comes from a {cache.get("CMAKE_GENERATOR", "unknown")} build tree. Only a Ninja build '
+                         'records the inputs that prove a binary is current')
+    built = binary.stat().st_mtime_ns
+    newer = sorted(path for path in ninja_sources(cache['CMAKE_MAKE_PROGRAM'], build, binary, source) if path.stat().st_mtime_ns > built)
+    if newer:
+        raise ValueError(f'{binary} is older than {len(newer)} of its source files, {newer[0]} among them. Build it first')
+
+
 def manifest(value):
     """
     Digest the names, sizes and modification times under a data or setting path. Contents are not read, so a
@@ -650,6 +726,8 @@ def run_checks_serial_internal(root, plan, args, before, paths=(), donor_paths=(
         donors = load_donors(donor_paths)
         binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
         hashes = {binary: file_hash(binary) for binary in binaries}
+        for binary in binaries:
+            check_binary_source(root, binary, report['runtime_identity'])
         for check in plan['checks']:
             data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
             if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
@@ -825,6 +903,8 @@ def run_checks_parallel(root, plan, args, before, paths=(), donor_paths=()):
         donors = load_donors(donor_paths)
         binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
         hashes = {binary: file_hash(binary) for binary in binaries}
+        for binary in binaries:
+            check_binary_source(root, binary, identity)
         metadata = [data_metadata(check, args) for check in plan['checks']]
         known = frozenset(os.fsdecode(p) for p in git(root, 'ls-files', '-z').split(b'\0') if p) | set(paths)
 

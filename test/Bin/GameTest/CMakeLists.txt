@@ -22,6 +22,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CodexCrash.cpp
         GameTests_MM8CodexGeometry.cpp
         GameTests_MM8CodexQuarantine.cpp
+        GameTests_MM8CodexTextureReload.cpp
         GameTests_MM8MediaFallbacks.cpp
         GameTests_MM8Round52Media.cpp
         GameTests_MM8ReadyActions.cpp

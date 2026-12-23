@@ -164,9 +164,9 @@ Ours says where our engine stands today and what MM8 needs:
 | --- | --- | --- | --- | --- |
 | M1 | "Nothing here" shown after a simple message dialog such as a guard's | interface | bounded accepted | Closing a street actor's group news never shows "Nothing here" |
 | M2 | Indoors, enemy monsters' bodies stopped each other's shots (`FixMonstersBlockingShots`, patch default off) | engine | mm8 | `fix_mm8_monsters_blocking_shots`, off by default and switched on the Atlas mods page, lets a monster's indoor shot pass its allies |
-| M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | |
-| M4 | Windows 10 compatibility | crash | n/a | |
-| M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |
+| M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | The [renderer factory](../src/Engine/Graphics/Renderer/RendererFactory.cpp) supplies OpenGL, OpenGL ES and the headless Null renderer. |
+| M4 | Windows 10 compatibility | crash | n/a | The port uses [SDL windows and contexts](../src/Library/Platform/Sdl/SdlWindow.cpp). GrayFace removes two bytes in the original MM8 1.1 executable at `0x49AFCD`. |
+| M5 | A script switching a static texture to an animated one crashed the next load | crash | shared | [Map deltas](../src/Engine/Snapshots/CompositeSnapshots.cpp) preserve the base map's animation kind. A [temple round trip](../test/Bin/GameTest/GameTests_MM8CodexTextureReload.cpp) exercises a mod script with native textures. |
 | M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | mm8 | `fix_mm8_far_monsters_appear_green`, an out04 troll shot from 7168 away turns hostile, native-off control |
 | M7 | The Display Inventory screen did nothing with unconscious characters | interface | mm8 | `fix_mm8_dead_display_inventory`, an unconscious member's dagger picks up in a shop, error sound when off |
 | M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | Actual MM8 hits, independent Disarm/AC and native-off controls pass. |
@@ -177,7 +177,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M13 | Souldrinker hit monsters beyond the party's range | engine | mm8 | `fix_mm8_souldrinker_range`, ranged attack depth as GrayFace's 5120, actual book casts, native-off control |
 | M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | bounded accepted | Actual MM8 replacement, offhand and native-off controls pass. |
-| M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
+| M16 | Arcomage hung or crashed | crash | replacement | [Arcomage](../src/Arcomage/Arcomage.cpp) renders quads and manages turns in C++. [Match controls](../test/Bin/GameTest/GameTests_MM8Arcomage.cpp) cover played wins and losses, resignation during animation and reopening. |
 | M17 | Walking on water dealt Fire damage | engine | verified | MM8 default Water versus native Fire. Five-slot and Levitate controls pass. |
 | M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | bounded accepted | Native MM8 Bow IDs, GM stats and actual arrow impact pass. |
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | bounded accepted | Both actual MM8 monster spell slots use their own damage school against another monster. |

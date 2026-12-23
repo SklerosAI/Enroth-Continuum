@@ -443,11 +443,15 @@ GAME_TEST(MM8InputSurfaces, ShopQuotesUnderTheMouseNameThePriceTheClickPays) {
     const std::string name = shelved.GetDisplayName();
     const Pointi shelf = {60, weaponYPos[0] + 30 + shop_ui_items_in_store[0]->height() / 2};
     auto text = tapes.allGUIWindowsText();
+    auto quads = tapes.hudQuads();
     auto gold = tapes.gold();
     auto bought = charTapes.custom(0, [id = shelved.itemId](const Character &character) {
         return static_cast<bool>(character.inventory.find(id));
     });
     test.startTaping();
+    game.tick();
+    const std::string shelfIcon = shop_ui_items_in_store[0]->name();
+    EXPECT_CONTAINS(quads.back(), [&](const DrawnQuad &quad) { return quad.texture == shelfIcon && quad.position.y < shelf.y; });
     game.moveMouse(shelf);
     game.tick();
     const std::vector<std::string> quoted(text.back().begin(), text.back().end());

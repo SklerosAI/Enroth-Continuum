@@ -706,6 +706,9 @@ class GameConfig : public Config {
             "MM8 only. The 31 wall torches of the recognized original Arena are walk-through and use MM7's torch01 "
             "art and orange light. The art is read in place from the MM7 installation the launcher names. Without "
             "MM7 data the torches stay hidden. Read at resource initialization."};
+        Bool FixMM8NecromancersGuildFurniture = {this, "fix_mm8_necromancers_guild_furniture", true,
+            "MM8 only. Draw the twelve bare dormitory furniture faces in the Necromancers' Guild with a "
+            "procedural wood texture. Read when the map loads."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

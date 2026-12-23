@@ -118,15 +118,13 @@ class ResourceManager {
     void addMM8ArenaTorch(DecorationTable *decorations, SpriteFrameTable *frames) const;
 
     /**
-     * @param filename                  Name of an image in `bitmaps.lod`, or `mm8::necromancersGuildSlitBitmap`,
-     *                                  case-insensitive.
+     * @param filename                  Name of a bitmap in `bitmaps.lod` or an embedded MM8 map bitmap, case-insensitive.
      * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
      */
     RgbaImage bitmap(std::string_view filename);
 
     /**
-     * @param filename                  Name of an image in `bitmaps.lod`, or `mm8::necromancersGuildSlitBitmap`,
-     *                                  case-insensitive.
+     * @param filename                  Name of a bitmap in `bitmaps.lod` or an embedded MM8 map bitmap, case-insensitive.
      * @return                          The bitmap's size, read without decoding it, or an empty size if there is no
      *                                  such bitmap.
      */

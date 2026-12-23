@@ -1089,6 +1089,10 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM8 | `MM8CreationScaling.DISABLED_PresentedWindowCapture` |
 | MM8 | `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` |
 | MM8 | `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` |
+| MM8 | `MM8WorldSweep.DISABLED_CaptureNecromancersGuildDormitoryFurniture` |
+
+`MM8WorldSweep.DISABLED_CaptureNecromancersGuildDormitoryFurniture` writes one frame of the repaired
+furniture near a dormitory bed to `MM8_WORLD_CAPTURE_PATH`.
 
 Ordinary `MakeFullScreenshot` captures read the internal render canvas, not the final scaled window.
 `MM8CreationScaling.DISABLED_PresentedWindowCapture` separately reads the final OpenGL backbuffer before swap.

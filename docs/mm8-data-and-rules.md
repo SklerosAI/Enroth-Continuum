@@ -652,7 +652,13 @@ and only to a map with the original face count whose two slit faces are still ba
 and grain of the plaster ceiling the slit opens in, so the renderer files it in the same texture array. With a
 replacement world artwork pack it is enlarged by `graphics.world_texture_scale` so that it tiles as before. Off keeps
 the shipped faces and their placeholder.
-[GameTests_MM8Round52World.cpp](../test/Bin/GameTest/GameTests_MM8Round52World.cpp) checks both settings.
+
+Default-on `gameplay.fix_mm8_necromancers_guild_furniture` fills the twelve dormitory faces with an original
+[wood bitmap](../resources/images/mm8-necromancers-guild-furniture.png). It checks the original face count and
+requires all twelve furniture faces to still be bare. It applies on map load, independently of the slit fix.
+[mm8_furniture_texture.py](../tools/mm8_furniture_texture.py) draws tileable grain from seeded noise at the size
+and aggregate colour and contrast of the adjacent bookcase bitmap. The same world texture scale applies to the wood.
+[GameTests_MM8Round52World.cpp](../test/Bin/GameTest/GameTests_MM8Round52World.cpp) checks each fix on and off.
 
 ## Events and strings
 

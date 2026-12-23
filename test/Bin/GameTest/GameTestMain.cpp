@@ -847,6 +847,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Hazards.DISABLED_CaptureIronsandLavaBurns" ||
                filter == "MM8Underwater.DISABLED_CapturePlaneOfWater" ||
                filter == "MM8WorldSweep.DISABLED_CaptureNecromancersGuildUntexturedFaces" ||
+               filter == "MM8WorldSweep.DISABLED_CaptureNecromancersGuildDormitoryFurniture" ||
                filter == "MM8ObjectInteraction.DISABLED_CaptureWallHidesTheExitDoor" ||
                filter == "MM8PartyPanel.DISABLED_CaptureConditionFaces" ||
                filter == "MM8InputSurfaces.DISABLED_CaptureHoverQuotesAndPopups" ||

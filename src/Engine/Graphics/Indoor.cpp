@@ -8,6 +8,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -184,24 +185,37 @@ static SoundId stoppedDoorSound(SoundId movingSound) {
 }
 
 /**
- * Gives the floor and ceiling of the slit over the north stair alcove of the recognized original MM8 Necromancers'
- * Guild the embedded plaster bitmap, if `gameplay.fix_mm8_necromancers_guild_slit` is on. The original map leaves both
- * without a texture. Other maps and modified maps remain as supplied.
+ * Assigns a bitmap only when every listed face is visible, solid and untextured.
  *
- * @param filename                      Name of the loaded map file, e.g. `d19.blv`.
- * @param faces                         Faces of the map, as its BLV gives them.
+ * @param faces                         Faces of the loaded map.
+ * @param faceIds                       Indices of the faces in the group.
+ * @param bitmap                        Bitmap name to assign to the group.
  */
-static void textureMM8NecromancersGuildSlit(std::string_view filename, std::vector<BLVFace> *faces) {
-    static constexpr std::array slitFaces = {3069, 3072};
-    if (!engine->config->gameplay.FixMM8NecromancersGuildSlit.value() || !ascii::noCaseEquals(filename, "d19.blv") || faces->size() != 4108)
-        return;
-    for (int face : slitFaces) {
-        BLVFace &slit = (*faces)[face];
-        if (slit.IsAnimated() || !slit.texture || !slit.texture->name().empty())
+static void textureBareFaces(std::vector<BLVFace> &faces, std::span<const int> faceIds, std::string_view bitmap) {
+    for (int id : faceIds) {
+        const BLVFace &face = faces[id];
+        if (face.isPortal() || face.Invisible() || face.IsAnimated() || !face.texture || !face.texture->name().empty())
             return;
     }
-    for (int face : slitFaces)
-        (*faces)[face].SetTexture(mm8::necromancersGuildSlitBitmap);
+    for (int id : faceIds)
+        faces[id].SetTexture(bitmap);
+}
+
+/**
+ * Applies the enabled surface fixes to the MM8 Necromancers' Guild.
+ *
+ * @param filename                      Name of the loaded BLV file.
+ * @param faces                         Reconstructed faces of the loaded map.
+ */
+static void textureMM8NecromancersGuild(std::string_view filename, std::vector<BLVFace> &faces) {
+    if (!ascii::noCaseEquals(filename, "d19.blv") || faces.size() != 4108)
+        return;
+    static constexpr std::array slitFaces = {3069, 3072};
+    static constexpr std::array furnitureFaces = {1244, 1247, 1249, 1387, 1390, 1392, 1594, 1597, 1599, 1704, 1707, 1709};
+    if (engine->config->gameplay.FixMM8NecromancersGuildSlit.value())
+        textureBareFaces(faces, slitFaces, mm8::necromancersGuildSlitBitmap);
+    if (engine->config->gameplay.FixMM8NecromancersGuildFurniture.value())
+        textureBareFaces(faces, furnitureFaces, mm8::necromancersGuildFurnitureBitmap);
 }
 
 //----- (0043F39E) --------------------------------------------------------
@@ -439,7 +453,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     if (mm8) {
         deserialize(baseBlob, &location);
         reconstruct(location, this);
-        textureMM8NecromancersGuildSlit(filename, &faces);
+        textureMM8NecromancersGuild(filename, faces);
     } else {
         deserialize(baseBlob, static_cast<IndoorLocation_MM7 *>(&location));
         reconstruct(static_cast<const IndoorLocation_MM7 &>(location), this);
@@ -1115,7 +1129,7 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
     engine->SetUnderwater(false);
     pStationaryLightsStack->uNumLightsActive = 0;
     reconstruct(base, pIndoor);
-    textureMM8NecromancersGuildSlit(pIndoor->filename, &pIndoor->faces);
+    textureMM8NecromancersGuild(pIndoor->filename, pIndoor->faces);
     reconstruct(delta, pIndoor, inventory, chestSizes);
     BLV_InitialiseDoors();
     // Geometry may clamp an already completed movement, but the saved state advances on the next normal tick.

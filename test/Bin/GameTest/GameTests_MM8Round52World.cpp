@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -217,12 +218,14 @@ static int untexturedSolidFaces(std::vector<std::string> *missing) {
     return untextured;
 }
 
-static std::vector<std::string> necromancersGuildSlitBitmaps() {
-    // Name and size of the bitmap the floor and the ceiling of the slit over the north stair alcove draw.
+static constexpr std::array dormitoryFurnitureFaces = {1244, 1247, 1249, 1387, 1390, 1392, 1594, 1597, 1599, 1704, 1707, 1709};
+
+static std::vector<std::string> indoorFaceBitmaps(std::span<const int> faceIds) {
     std::vector<std::string> result;
-    for (int face : {3069, 3072}) {
+    for (int face : faceIds) {
         GraphicsImage *texture = pIndoor->faces[face].GetTexture();
-        result.push_back(fmt::format("{} {}x{}", texture->name().empty() ? "(none)" : texture->name(), texture->width(), texture->height()));
+        result.push_back(texture ? fmt::format("{} {}x{}", texture->name().empty() ? "(none)" : texture->name(), texture->width(), texture->height())
+                                 : "(missing)");
     }
     return result;
 }
@@ -345,10 +348,9 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
         }
         EXPECT_EQ(missing, std::vector<std::string>());
     }
-    // Three furniture faces in each of four dormitory rooms of the Necromancers' Guild ship without a texture, and the
-    // Arena places 31 torch01 decorations that MM8's decoration list has no entry for.
-    EXPECT_EQ(untextured, (std::map<std::string, int>{{"d19.blv", 12}}));
-    // MM7's torch fills that entry when an MM7 installation is named.
+    EXPECT_EQ(untextured, (std::map<std::string, int>{}));
+    // The Arena places 31 torch01 decorations that MM8's decoration list has no entry for. MM7's torch fills that
+    // entry when an MM7 installation is named.
     if (engine->resources()->hasMM8ArenaTorch())
         EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{}));
     else
@@ -474,7 +476,7 @@ GAME_TEST(MM8WorldSweep, NecromancersGuildSlitDrawsPlaster) {
         engine->config->debug.NoActors.setValue(true);
         game.teleportTo(guild, {-192, 7250, -864}, 270, 50); // On the alcove floor, looking up at the slit.
         ASSERT_EQ(engine->_currentLoadedMapId, guild);
-        auto slitTape = tapes.custom([] { return necromancersGuildSlitBitmaps(); });
+        auto slitTape = tapes.custom([] { return indoorFaceBitmaps(std::array{3069, 3072}); });
         auto ceilingTape = tapes.custom([] { return pIndoor->faces[3228].GetTexture()->name(); }); // The ceiling the slit opens in.
         auto untexturedTape = tapes.custom([] {
             std::vector<std::string> missing;
@@ -487,14 +489,39 @@ GAME_TEST(MM8WorldSweep, NecromancersGuildSlitDrawsPlaster) {
         const std::string slit = fixed ? fmt::format("{} 128x256", mm8::necromancersGuildSlitBitmap) : fmt::format("(none) {}x{}", pending.w, pending.h);
         EXPECT_EQ(slitTape, tape(std::vector{slit, slit}));
         EXPECT_EQ(ceilingTape, tape("gnecclg2"));
-        EXPECT_EQ(untexturedTape, tape(fixed ? 12 : 14));
+        EXPECT_EQ(untexturedTape, tape(fixed ? 0 : 2));
+    }
+}
+
+GAME_TEST(MM8WorldSweep, NecromancersGuildDormitoryFurnitureDrawsWood) {
+    // The ends and undersides of the Necromancers' Guild dormitory furniture drew the missing-texture pattern.
+    const MapId guild = pMapTable->GetMapInfo("d19.blv");
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixMM8NecromancersGuildFurniture.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        engine->config->debug.NoActors.setValue(true);
+        game.teleportTo(guild, {900, 1248, 992}, 0, -30);
+        ASSERT_EQ(engine->_currentLoadedMapId, guild);
+        auto furnitureTape = tapes.custom([] { return indoorFaceBitmaps(dormitoryFurnitureFaces); });
+        auto bookcaseTape = tapes.custom([] { return indoorFaceBitmaps(std::array{1238}); });
+        auto slitTape = tapes.custom([] { return indoorFaceBitmaps(std::array{3069, 3072}); });
+        test.startTaping();
+        game.tick();
+
+        const Sizei pending = engine->resources()->bitmapSize("pending");
+        const std::string wood = fixed ? fmt::format("{} 128x128", mm8::necromancersGuildFurnitureBitmap)
+                                       : fmt::format("(none) {}x{}", pending.w, pending.h);
+        EXPECT_EQ(furnitureTape, tape(std::vector<std::string>(dormitoryFurnitureFaces.size(), wood)));
+        EXPECT_EQ(bookcaseTape, tape(std::vector<std::string>{"t1books1 128x128"}));
+        const std::string plaster = fmt::format("{} 128x256", mm8::necromancersGuildSlitBitmap);
+        EXPECT_EQ(slitTape, tape(std::vector{plaster, plaster}));
     }
 }
 
 GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
-    // Frames for review: the dormitory bed ends and the shelf undersides beside them, which the Necromancers' Guild ships
-    // without a texture, and the slit between the block over the north stair alcove and the ceiling, which
-    // fix_mm8_necromancers_guild_slit draws with its own plaster.
+    // The original bare dormitory furniture and slit surfaces draw wood and plaster respectively.
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_WORLD_CAPTURE_PATH");
@@ -510,7 +537,7 @@ GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
     game.teleportTo(guild, {900, 1248, 992}, 0);
     ASSERT_EQ(engine->_currentLoadedMapId, guild);
     for (int face : {1244, 1247, 1249})
-        ASSERT_TRUE(pIndoor->faces[face].texture->name().empty()) << face;
+        ASSERT_EQ(pIndoor->faces[face].texture->name(), mm8::necromancersGuildFurnitureBitmap) << face;
     for (int face : {3069, 3072})
         ASSERT_EQ(pIndoor->faces[face].texture->name(), mm8::necromancersGuildSlitBitmap) << face;
     capture("dormitory-bed-ends");
@@ -520,6 +547,23 @@ GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
     capture("dormitory-bed-side");
     game.teleportTo(guild, {-192, 7250, -864}, 270, 50);
     capture("stair-alcove-ceiling-slit");
+}
+
+GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildDormitoryFurniture) {
+    // A view of the repaired furniture near a dormitory bed.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_WORLD_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const MapId guild = pMapTable->GetMapInfo("d19.blv");
+    game.teleportTo(guild, {900, 1248, 992}, 0, -30);
+    ASSERT_EQ(engine->_currentLoadedMapId, guild);
+    for (int face : {1244, 1247, 1249})
+        ASSERT_EQ(pIndoor->faces[face].GetTexture()->name(), mm8::necromancersGuildFurnitureBitmap) << face;
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
 }
 
 GAME_TEST(MM8WorldSweepProfile, DISABLED_WriteProfile) {

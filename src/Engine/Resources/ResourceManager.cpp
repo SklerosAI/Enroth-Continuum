@@ -491,7 +491,7 @@ Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::str
 
 RgbaImage ResourceManager::bitmap(std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (name == mm8::necromancersGuildSlitBitmap)
+    if (name == mm8::necromancersGuildSlitBitmap || name == mm8::necromancersGuildFurnitureBitmap)
         return embeddedBitmap(name);
 
     LodImage image = rawBitmap(filename);
@@ -524,7 +524,7 @@ RgbaImage ResourceManager::bitmap(std::string_view filename) {
 
 Sizei ResourceManager::bitmapSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (name == mm8::necromancersGuildSlitBitmap) {
+    if (name == mm8::necromancersGuildSlitBitmap || name == mm8::necromancersGuildFurnitureBitmap) {
         const Sizei size = png::decodeSize(dfs->read(name));
         return {size.w * _worldTextureScale, size.h * _worldTextureScale};
     }

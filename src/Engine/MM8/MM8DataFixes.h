@@ -10,6 +10,8 @@
 #include "Library/Image/Image.h"
 
 namespace mm8 {
+inline constexpr std::string_view necromancersGuildFurnitureBitmap = "images/mm8-necromancers-guild-furniture.png";
+
 /** Embedded plaster bitmap that `gameplay.fix_mm8_necromancers_guild_slit` draws the slit in d19 with. */
 inline constexpr std::string_view necromancersGuildSlitBitmap = "images/mm8-necromancers-guild-slit.png";
 

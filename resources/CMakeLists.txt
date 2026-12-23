@@ -6,6 +6,7 @@ set(RESOURCE_SOURCES
         images/arcomage-architect.png
         images/arcomage-magister.png
         images/arcomage-warlord.png
+        images/mm8-necromancers-guild-furniture.png
         images/mm8-necromancers-guild-slit.png
         scripts/_definitions/bindings/audio.lua
         scripts/_definitions/bindings/config.lua

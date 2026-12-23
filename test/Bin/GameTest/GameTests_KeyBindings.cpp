@@ -563,16 +563,29 @@ GAME_TEST(MM8KeyBindings, CreationRoomStaysStillWhileTheNameCaretBlinks) {
         SCOPED_TRACE(frameMs);
         test.prepareForNextTest(frameMs, RANDOM_ENGINE_MERSENNE_TWISTER);
         auto screen = tapes.screen();
-        auto quads = tapes.hudQuads();
-        auto texts = tapes.drawnTexts();
         test.startTaping();
         game.tick();
         game.pressGuiButton("MainMenu_NewGame");
         for (int frame = 0; frame < 10 && current_screen_type != SCREEN_PARTY_CREATION; ++frame)
             game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+
+        auto quads = tapes.hudQuads();
+        auto texts = tapes.drawnTexts();
+        game.tick();
         game.pressGuiButton("PartyCreation_Name");
-        game.tick(1000 / frameMs);
+        game.tick();
+        int64_t cycleStart = platform->tickCount() / 1000 * 1000;
+        if (platform->tickCount() > cycleStart + 400)
+            cycleStart += 1000;
+        for (const auto &[phase, visible] : {std::pair{400, false}, {800, true}, {1100, false}}) {
+            SCOPED_TRACE(phase);
+            game.tick(static_cast<int>((cycleStart + phase - platform->tickCount()) / frameMs));
+            ASSERT_GT(texts.size(), 0);
+            EXPECT_EQ(std::ranges::any_of(texts.back(), [](const DrawnText &text) {
+                return text.text == "_" && text.position.y == 77;
+            }), visible);
+        }
         test.stopTaping();
 
         EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_PARTY_CREATION));
@@ -582,12 +595,8 @@ GAME_TEST(MM8KeyBindings, CreationRoomStaysStillWhileTheNameCaretBlinks) {
                     (quad.texture.empty() && quad.position == Pointi(4, 160));
             });
         });
-        EXPECT_EQ(room.filter([](const auto &frame) { return !frame.empty(); }).unique(),
+        EXPECT_EQ(room.unique(),
             tape(tape(DrawnQuad{"makeme.pcx", {0, 0}}, DrawnQuad{"makeme.pcx", {97, 290}}, DrawnQuad{"", {4, 160}}, DrawnQuad{"selring", {1, 156}})));
-        const auto caret = texts.map([](const AccessibleVector<DrawnText> &frame) {
-            return std::ranges::any_of(frame, [](const DrawnText &text) { return text.text == "_" && text.position.y == 77; });
-        });
-        EXPECT_EQ(caret.unique(), tape(false, true, false));
     }
 }
 

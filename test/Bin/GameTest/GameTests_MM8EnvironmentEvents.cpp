@@ -1191,7 +1191,7 @@ GAME_TEST(MM8EnvironmentEvents, OtherPedestalsCastTheirSpellsAtGrandmasterLevelF
 
 GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPedestalImmolationBurnsInsideTheTempleOfTheSun) {
     // An Immolation aura with no party caster could crash when it hit a monster inside the temple.
-    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoDamage.setValue(true);
     const Vec3f pedestal(15632, -9312, 873);
@@ -1205,9 +1205,10 @@ GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPedestalImmolationBurnsInsideTheTempl
     const int decoration = decorationAt(pedestal);
     ASSERT_EQ(decorationEvent(decoration), 538);
     clickDecoration(game, decoration);
-    walkThroughTempleDoor(game, temple);
+    ASSERT_EQ(source, tape(std::pair(false, -1), std::pair(true, -1)));
+    ASSERT_NO_FATAL_FAILURE(walkThroughTempleDoor(game, temple));
     test.stopTaping();
-    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("out07.odm"), temple));
+    ASSERT_EQ(maps, tape(pMapTable->GetMapInfo("out07.odm"), temple));
     ASSERT_EQ(source.back(), std::pair(true, -1));
 
     const auto guard = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.group == 39 || actor.group == 40; });
@@ -1223,16 +1224,21 @@ GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPedestalImmolationBurnsInsideTheTempl
     const auto health = actorTapes.hp(target->id);
     const auto mana = charTapes.mp(0);
     const auto screen = tapes.screen();
+    const auto time = tapes.time();
     test.startTaping();
     game.tick();
-    const Time deadline = pParty->GetPlayingTime() + Duration::fromMinutes(5);
-    for (int frame = 0; frame < 120 && health.back() == 1000 && pParty->GetPlayingTime() <= deadline && current_screen_type == SCREEN_GAME; ++frame)
+    const Time deadline = time.front() + Duration::fromMinutes(5);
+    for (int frame = 0; frame < 120 && health.back() == 1000 && time.back() <= deadline && screen.back() == SCREEN_GAME; ++frame)
         game.tick();
+    ASSERT_LT(health.back(), 1000);
+    ASSERT_EQ(screen, tape(SCREEN_GAME));
+    game.pressAndReleaseKey(engine->config->keybindings.QuickReference.value());
+    game.tick();
     test.stopTaping();
-    EXPECT_LT(health.back(), 1000);
+    EXPECT_EQ(maps, tape(pMapTable->GetMapInfo("out07.odm"), temple));
     EXPECT_EQ(mana.delta(), 0);
-    EXPECT_EQ(screen, tape(SCREEN_GAME));
-    EXPECT_EQ(source.back(), std::pair(true, -1));
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_QUICK_REFERENCE));
+    EXPECT_EQ(source, tape(std::pair(false, -1), std::pair(true, -1)));
 }
 
 GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {

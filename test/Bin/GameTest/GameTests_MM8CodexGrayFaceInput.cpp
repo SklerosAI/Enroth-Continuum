@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -62,15 +63,19 @@ GAME_TEST(MM8CodexGrayFaceInput, SpaceWithoutATargetIsQuietAndStillOpensTheChest
     auto warnings = tapes.custom([&] { return warning.count; });
     auto chest = tapes.custom(chestWindow);
     auto gold = tapes.gold();
+    auto screens = tapes.screen();
     test.startTaping();
     game.tick();
     ASSERT_FALSE(engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter).pid);
     pressSpace(game);
     ASSERT_EQ(chest, tape(-1));
+    EXPECT_EQ(warnings, tape(0));
+    EXPECT_EQ(screens, tape(SCREEN_GAME));
     game.teleportTo(map, approach, 180, -15);
     pressSpace(game);
 
     EXPECT_EQ(chest, tape(-1, 0));
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_CHEST));
     EXPECT_EQ(gold.size(), 1);
     EXPECT_EQ(warnings, tape(0));
 }
@@ -117,7 +122,11 @@ GAME_TEST(MM8CodexGrayFaceInput, TurningInThePlaneOfAirDoesNotLogEveryRejectedLi
     EXPECT_EQ(lights, tape(400u));
 }
 
-static void holdSpellbookConfirmation(EngineController &game, SpellId spell) {
+static WindowType currentMenuWindow() {
+    return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL;
+}
+
+static void holdSpellbookConfirmation(EngineController &game, SpellId spell, WindowType destination) {
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_SPELLBOOK));
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
@@ -130,13 +139,9 @@ static void holdSpellbookConfirmation(EngineController &game, SpellId spell) {
     const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, buttonId, &GUIButton::id);
     ASSERT_NE(button, pGUIWindow_CurrentMenu->vButtons.end());
     game.pressButton(BUTTON_LEFT, (*button)->rect.center());
-    game.tick();
-    game.tick(); // The spellcast queues its destination window.
-    game.tick(); // The destination window handles input on the next frame.
-}
-
-static WindowType currentMenuWindow() {
-    return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL;
+    for (int frame = 0; frame < 3 && currentMenuWindow() != destination; ++frame)
+        game.tick();
+    ASSERT_EQ(currentMenuWindow(), destination);
 }
 
 GAME_TEST(MM8CodexGrayFaceInput, TownPortalWaitsForAFreshClickWithMouseLookEnabled) {
@@ -155,22 +160,26 @@ GAME_TEST(MM8CodexGrayFaceInput, TownPortalWaitsForAFreshClickWithMouseLookEnabl
     game.pressAndReleaseKey(PlatformKey::KEY_F10);
     game.tick();
     ASSERT_EQ(look.back(), Io::Mouse::Enabled);
-    ASSERT_NO_FATAL_FAILURE(holdSpellbookConfirmation(game, SPELL_WATER_TOWN_PORTAL));
+    ASSERT_NO_FATAL_FAILURE(holdSpellbookConfirmation(game, SPELL_WATER_TOWN_PORTAL, WINDOW_TOWN_PORTAL));
     ASSERT_EQ(windows.back(), WINDOW_TOWN_PORTAL);
     ASSERT_EQ(look.back(), Io::Mouse::Suspended);
+    EXPECT_EQ(mana, tape(100));
+    EXPECT_EQ(position.size(), 1);
 
     game.moveMouse(daggerWoundMarker);
     game.releaseButton(BUTTON_LEFT, daggerWoundMarker);
     game.tick();
     ASSERT_EQ(windows.back(), WINDOW_TOWN_PORTAL);
+    EXPECT_EQ(look.back(), Io::Mouse::Suspended);
     EXPECT_EQ(mana, tape(100));
+    ASSERT_EQ(position.size(), 1);
     game.pressAndReleaseButton(BUTTON_LEFT, daggerWoundMarker);
     game.tick();
 
     EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL));
     EXPECT_EQ(look.back(), Io::Mouse::Enabled);
     EXPECT_EQ(map, tape(start));
-    EXPECT_EQ(position.back(), Vec2f(7924, 5335));
+    EXPECT_EQ(position, tape(position.front(), Vec2f(7924, 5335)));
     EXPECT_EQ(mana, tape(100, 80));
 }
 
@@ -181,22 +190,29 @@ GAME_TEST(MM8CodexGrayFaceInput, LloydsBeaconWaitsForAFreshClickWithMouseLookEna
     auto windows = tapes.custom(currentMenuWindow);
     auto look = tapes.custom([] { return mouse->_mouseLook; });
     auto map = tapes.map();
-    auto beacon = charTapes.hasBeacon(0, 4);
+    auto position = tapes.custom([] { return pParty->pos.xy(); });
+    auto beacons = charTapes.custom(0, [](const Character &character) {
+        return std::array{character.vBeacons[0].has_value(), character.vBeacons[1].has_value(), character.vBeacons[2].has_value(),
+                          character.vBeacons[3].has_value(), character.vBeacons[4].has_value()};
+    });
     auto mana = charTapes.mp(0);
     test.startTaping();
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_F10);
     game.tick();
     ASSERT_EQ(look.back(), Io::Mouse::Enabled);
-    ASSERT_NO_FATAL_FAILURE(holdSpellbookConfirmation(game, SPELL_WATER_LLOYDS_BEACON));
+    ASSERT_NO_FATAL_FAILURE(holdSpellbookConfirmation(game, SPELL_WATER_LLOYDS_BEACON, WINDOW_LLOYDS_BEACON));
     ASSERT_EQ(windows.back(), WINDOW_LLOYDS_BEACON);
     ASSERT_EQ(look.back(), Io::Mouse::Suspended);
+    EXPECT_EQ(beacons, tape(std::array{false, false, false, false, false}));
+    EXPECT_EQ(mana, tape(100));
 
     game.moveMouse(fifthSlot);
     game.releaseButton(BUTTON_LEFT, fifthSlot);
     game.tick();
     ASSERT_EQ(windows.back(), WINDOW_LLOYDS_BEACON);
-    EXPECT_EQ(beacon, tape(false));
+    EXPECT_EQ(look.back(), Io::Mouse::Suspended);
+    EXPECT_EQ(beacons, tape(std::array{false, false, false, false, false}));
     EXPECT_EQ(mana, tape(100));
     game.pressAndReleaseButton(BUTTON_LEFT, fifthSlot);
     game.tick();
@@ -205,6 +221,7 @@ GAME_TEST(MM8CodexGrayFaceInput, LloydsBeaconWaitsForAFreshClickWithMouseLookEna
     EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_LLOYDS_BEACON, WINDOW_NULL));
     EXPECT_EQ(look.back(), Io::Mouse::Enabled);
     EXPECT_EQ(map.size(), 1);
-    EXPECT_EQ(beacon, tape(false, true));
+    EXPECT_EQ(position.size(), 1);
+    EXPECT_EQ(beacons, tape(std::array{false, false, false, false, false}, std::array{false, false, false, false, true}));
     EXPECT_EQ(mana, tape(100, 70));
 }

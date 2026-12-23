@@ -48,6 +48,52 @@ record incomplete. Recording failure does not kill the game. A crash can leave a
 recent unflushed data. Inspect status before relying on a journal. A clean session requires the supervisor's final
 complete state and the engine's stopped state with equal accepted and written sequence counts and no reported gap.
 
+## Installed delivery checks
+
+Run these checks against one installed candidate and record its Atlas and per-title helper build identities. Use an
+isolated macOS test account for Atlas fault and permission cases. Atlas resolves its MM8 profile in that account's
+Application Support folder. For ordinary installed-helper checks outside Atlas, pass a fresh private `--user-path`
+and the title's game data path. Keep the account's test profiles and all receipts outside the checkout.
+
+1. **Recording on and off.** Use the Atlas switch and a private writable destination. Relaunch Atlas to check
+   that the requested setting persists. With recording off, launch MM8, use keyboard and mouse, and quit. Confirm
+   that no session appears. With recording on, repeat and confirm a fresh MM8 session with input, engine output,
+   frame and process samples. Check that video stays off and the session works with screen and microphone access
+   denied. Separately, deny access to the selected disposable destination, then verify the warning, absence of a
+   launched helper and absence of a fallback journal. Restore access and repeat the same launch successfully.
+2. **Quit and crash.** After ordinary Quit, verify Atlas's return message, the helper and supervisor have exited,
+   the collector reports exit code zero and no signal, and both journals finish cleanly. In an isolated profile,
+   use the authorized fatal case and check Atlas's unexpected-exit notice, any local OS crash report, and the
+   collector's matching nonzero return code or signal. Record the exact cause. For an eligible gameplay crash,
+   also load the dedicated crash slot in a fresh process and compare the ordinary save files before and after.
+   Record the crash journal's completeness separately from the exit reason. Test the normal and fatal paths in
+   separate sessions.
+3. **Retention and long play.** Keep recording on through active MM8 play beyond a fourth one-minute bucket.
+   Sample once after warmup, at intervals through the play session, and just after ordinary Quit. Collect comparable
+   play windows with the same display and frame cap. A 30-minute sample with checks at 5, 15 and 25 minutes gives
+   comparable early and late windows. Record elapsed time, RSS range and peak, CPU median and p95,
+   frame interval and present median and p95, journal bytes, and profile bytes. Include a repeat of the first scene
+   near the end to distinguish warmup from sustained growth. Compare early and late bucket IDs. Each journal must
+   retain at most three chunks within its byte cap, and expired chunks from this session must disappear. Earlier
+   sessions must still exist. Check that the exact helper and supervisor processes exit and that this session's
+   bytes stop changing. Repeat title launches in the order MM8, MM6, MM7, MM8 with independent profiles and journals.
+   Verify each helper's identity and cleanup, and compare like-for-like MM8 samples across the two launches.
+4. **Ordinary installed save and media.** Use physical keyboard and mouse to make a named manual save in MM8 after
+   observable progress. Record its identifying party/map state and confirm a real preview in Load. Quit normally,
+   confirm the helper exits, and relaunch the same installed helper. Select the slot via Load, confirm the recorded
+   state and continue moving or interacting. Record heard music, an effect and speech where available, and check
+   a visible movie and its return to gameplay. Engine sound requests and headless save tests provide separate evidence.
+
+The read-only [session summary tool](../tools/summarize_diagnostic_session.py) reports observed bucket IDs and bytes,
+retained frame and process distributions, helper identity, exit agreement, and any partial trailing lines. Run it
+at each sample point to retain numeric evidence across rotations. An active read can race a rotation. Retry a failed
+read and use the finalized session for the exit and retention verdicts. Use a separate size check for the disposable
+profile and a process inventory for cleanup. Numeric summaries and human observations belong with the private receipt.
+
+```sh
+python3 -B tools/summarize_diagnostic_session.py "$RECORDING_SESSION" > "$PRIVATE_RECEIPT/after-quit.json"
+```
+
 ## Crash autosave
 
 The journal holds no save, so a crash also writes the game into a dedicated save slot, `crashsave.mm7`,

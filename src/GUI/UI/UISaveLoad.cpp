@@ -23,6 +23,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Io/KeyboardInputHandler.h"
+#include "Io/Mouse.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
@@ -55,10 +56,10 @@ static int saveLoadVisibleSlots() { return engine->gameTitle() == GameTitle::MM8
 static void drawMM8SaveLoadPanel(bool saving) {
     render->DrawQuad2D(assets->getLocalizedIcon("Lsave640"), {0, 0});
     render->DrawQuad2D(assets->getLocalizedIcon(saving ? "bt_sageU" : "bt_loagU"), {79, 142});
-    render->DrawQuad2D(assets->getLocalizedIcon(saving ? "bt_saveU" : "bt_loadU"), {345, 384});
-    render->DrawQuad2D(assets->getLocalizedIcon("bt_cnclU"), {459, 384});
-    render->DrawQuad2D(assets->getIcon("ar_up_up"), {283, 208});
-    render->DrawQuad2D(assets->getIcon("ar_dn_up"), {283, 418});
+    for (const GUIButton *button : {pBtnLoadSlot, pBtnCancel, pBtnArrowUp, pBtnDownArrow}) {
+        const bool hovered = engine->config->gameplay.FixMM8SaveMenuHover.value() && button->rect.contains(mouse->position());
+        render->DrawQuad2D(button->vTextures[hovered ? 2 : 1], button->rect.topLeft());
+    }
 }
 
 
@@ -321,13 +322,14 @@ void GUIWindow_SaveLoad::createMM8Buttons(std::string_view prefix, std::string_v
     ui_ar_dn_dn = assets->getIcon("AR_DN_DN");
     scrollstop = assets->getIcon("but_thum");
     pBtnLoadSlot = CreateButton(std::string(action), {345, 384}, {105, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0,
-        INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+        INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved, assets->getLocalizedIcon(saving ? "bt_saveU" : "bt_loadU"),
+                                   assets->getLocalizedIcon(saving ? "bt_saveH" : "bt_loadH")});
     pBtnCancel = CreateButton(fmt::format("{}_Cancel", prefix), {459, 384}, {105, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0,
-        INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+        INPUT_ACTION_INVALID, "", {saveload_ui_x_d, assets->getLocalizedIcon("bt_cnclU"), assets->getLocalizedIcon("bt_cnclH")});
     pBtnArrowUp = CreateButton(fmt::format("{}_Up", prefix), {283, 208}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0,
-        INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
+        INPUT_ACTION_INVALID, "", {ui_ar_up_dn, assets->getIcon("ar_up_up"), assets->getIcon("ar_up_ht")});
     pBtnDownArrow = CreateButton(fmt::format("{}_Down", prefix), {283, 418}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0,
-        INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
+        INPUT_ACTION_INVALID, "", {ui_ar_dn_dn, assets->getIcon("ar_dn_up"), assets->getIcon("ar_dn_ht")});
     CreateButton(fmt::format("{}_Scroll", prefix), {283, 225}, {16, 192}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadScroll, 0);
 }
 

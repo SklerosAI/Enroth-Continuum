@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -213,11 +214,15 @@ static Json controlLedger(std::string_view screen) {
 template<class Window>
 class Round52SaveWindow : public Window {
  public:
-    Round52SaveWindow() {
+    explicit Round52SaveWindow(int count = 3) {
         this->_slots.clear();
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < count; ++i) {
             SavegameSlot slot;
             slot.header = {"", "out01.odm", pParty->GetPlayingTime()};
+            if (i && count > 3) {
+                slot.fileName = fmt::format("fixture{}.mm8", i);
+                slot.header.name = fmt::format("Slot {}", i);
+            }
             this->_slots.push_back(std::move(slot));
         }
         this->_selectedSlot = 0;
@@ -559,7 +564,11 @@ GAME_TEST(MM8Round52UI, SaveNameEntryStopsAtNineteenCharacters) {
     auto names = tapes.custom([] {
         return current_screen_type == SCREEN_SAVEGAME ? saveLoadMenu()->slots()[1].header.name : std::string("closed");
     });
+    auto focus = tapes.custom([] {
+        return current_screen_type == SCREEN_SAVEGAME && saveLoadMenu()->keyboard_input_status == WINDOW_INPUT_IN_PROGRESS;
+    });
     test.startTaping();
+    game.tick();
     game.doubleClickGuiButton("SaveMenu_Slot1");
     game.tick();
     for (int i = 0; i < 25; ++i) {
@@ -571,8 +580,72 @@ GAME_TEST(MM8Round52UI, SaveNameEntryStopsAtNineteenCharacters) {
     EXPECT_EQ(typed.map([](const std::string &name) { return name.size(); }).max(), 19);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    EXPECT_EQ(focus, tape(false, true, false));
     EXPECT_EQ(names.filter([](const std::string &name) { return name != "closed"; }).unique(), tape(std::string()));
     game.goToGame();
+}
+
+GAME_TEST(MM8Round52UI, SavePanelDrawsNativeButtonStatesAndScrollsTenRows) {
+    // Save panel controls stayed in their normal state under the mouse.
+    createHeroOfClass(game, CLASS_MM8_KNIGHT);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.runGameRoutine([] {
+        current_screen_type = SCREEN_SAVEGAME;
+        pGUIWindow_CurrentMenu = std::make_unique<Round52SaveWindow<GUIWindow_Save>>(13);
+    });
+    auto quads = tapes.hudQuads();
+    auto text = tapes.drawnTexts();
+    auto selected = tapes.custom([] {
+        return current_screen_type == SCREEN_SAVEGAME ? saveLoadMenu()->selectedSlot().header.name : std::string();
+    });
+    const auto rows = [&](int first) {
+        std::vector<std::string> visible;
+        for (const auto &line : text.back())
+            if (line.position.x == 78 && line.position.y >= 207 && line.position.y <= 419)
+                visible.push_back(line.text);
+        std::vector<std::string> expected;
+        for (int slot = first; slot < first + 10; ++slot)
+            expected.push_back(slot ? fmt::format("Slot {}", slot) : localization->str(LSTR_NEW_SAVE));
+        EXPECT_EQ(visible, expected);
+    };
+    game.moveMouse({0, 0});
+    test.startTaping();
+    game.tick();
+    rows(0);
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but_thum", {283, 225}}));
+
+    for (const auto &[mousePosition, artPosition, art] : {std::tuple{Pointi(396, 400), Pointi(345, 384), "bt_saveh"},
+            std::tuple{Pointi(510, 400), Pointi(459, 384), "bt_cnclh"}, std::tuple{Pointi(291, 216), Pointi(283, 208), "ar_up_ht"},
+            std::tuple{Pointi(291, 426), Pointi(283, 418), "ar_dn_ht"}}) {
+        game.moveMouse(mousePosition);
+        game.tick();
+        EXPECT_CONTAINS(quads.back(), (DrawnQuad{art, artPosition}));
+    }
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"ar_dn_dn", {283, 418}}));
+    rows(1);
+    game.releaseButton(BUTTON_LEFT);
+    game.pressAndReleaseButton(BUTTON_LEFT, {291, 417});
+    game.tick();
+    rows(3);
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but_thum", {283, 401}}));
+    game.pressAndReleaseButton(BUTTON_LEFT, {160, 425});
+    game.tick();
+    EXPECT_EQ(selected, tape(std::string(), std::string("Slot 12")));
+    game.pressAndReleaseButton(BUTTON_LEFT, {291, 225});
+    game.tick();
+    rows(0);
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"but_thum", {283, 225}}));
+    game.moveMouse({510, 400});
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"bt_cncld", {459, 384}}));
+    game.releaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_MENU);
 }
 
 GAME_TEST(MM8Round52UI, BankAmountEntryStopsAtTenDigits) {

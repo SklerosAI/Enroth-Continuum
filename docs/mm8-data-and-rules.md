@@ -1244,6 +1244,10 @@ checked through requests. Audible hardware output and natural campaign acquisiti
 
 ## Interface art and media names
 
+The default-on MM8 `gameplay.fix_mm8_save_menu_hover` selects the original Save, Load, Cancel and scroll-arrow
+highlight images under the pointer. The native panel registers the Cancel and arrow states at
+`0x4D01C4..0x4D0391`, the Load states at `0x45D925..0x45D94A` and the Save states at `0x45DD34..0x45DD58`.
+
 MM8's `gameplay.fix_mm8_book_tabs` option restores the four animated side tabs on the map, quest, history and
 notes books. It defaults on. The selected tab keeps its book open, while the corresponding key still toggles it.
 The original native artwork advances every 100 ms. The Notes archive contains an additional frame that the native

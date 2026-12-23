@@ -352,7 +352,12 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
         game.pressGuiButton("MainMenu_LoadGame");
         game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-        pressPanelButton(game, "LoadMenu_Load");
+        game.moveMouse({396, 400});
+        game.tick();
+        game.pressButton(BUTTON_LEFT);
+        game.tick();
+        game.releaseButton(BUTTON_LEFT);
+        game.tick();
         game.pressGuiButton("LoadMenu_Cancel");
         game.tick(2); // The pressed Cancel queues Escape as it draws, and the next update leaves the panel.
         test.stopTaping();
@@ -363,6 +368,8 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
         const std::string &island = pMapTable->pInfos[pMapTable->GetMapInfo("out01.odm")].name;
         EXPECT_FALSE(titles.flatten().contains([&](const DrawnLine &line) { return line.text == island || line.text.ends_with(" 1172"); }));
         EXPECT_FALSE(quads.flatten().contains(DrawnQuad{"", {324, 200}}));
+        EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"bt_loadh", {345, 384}}));
+        EXPECT_CONTAINS(quads.flatten(), (DrawnQuad{"bt_loadd", {345, 384}}));
         expectPanelImages(quads, false);
         EXPECT_EQ(thumbY(quads), tape(225));
     }

@@ -67,7 +67,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   retain the MM6 suite, first-map gate and MM7 default repeat at `8bf46bef1`. Earlier MM7 enabled and durability
   gates keep their recorded artifact identities. The signed Atlas candidate is staged. Installation, Atlas launch
   and ordinary visible acceptance remain deferred.
-
 - 2026-11-26: Installed the verified common `6e779e1dd` Atlas through an atomic app exchange. Exact bundle identity,
   signatures, architecture, linkage, both build records, MM7 copied-save admissions and same-version helper
   snapshots pass. MM6 headless title/data startup passes. Original saves and settings remain unchanged, with a
@@ -99,11 +98,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   authorized an alternative to managed archival. Clean source and dependency checks precede removal, with a small
   public dependency-history bundle retained privately. One continuing checkout per title and the current chat's
   neutral checkout remain. Both titles' recorded pre-playtest gates pass. The installed app and saves are untouched.
-
 - 2026-11-27: MM6 owner-repair source restores armor arms and class-relative creation colors, retains native records
   for mixed potions and adds two optional vanilla MM8 Minotaur appearances to the four-person party. Installation
   and broader acceptance remain pending. Vanilla MM8 is the first MM6/MM7 Minotaur class-mod baseline.
-
 - 2026-11-27: Added the optional Minotaur Cleric class family to MM6 and MM7 with native Cleric promotion quests,
   Cleric spell points and shared equipment restrictions. Both borrowed appearances and MM7 equipment renders pass
   focused checks. MM8 Light or Dark character creation remains planned. Installation remains pending.
@@ -146,37 +143,28 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   explicit localized-image loading. Native creation, roster gameplay and headless runtime admission remain gated.
 - 2026-11-27: MM8 native monster, hostility, house and spell catalog readers integrated; main-menu art and calendar epoch select MM8 explicitly. Runtime admission remains closed.
 - 2026-11-27: Planned machine-readable gameplay interfaces and explicit endings across MM6/MM7/MM8 for eventual agent play, with a read-only Atlas roadmap entry after MM8.
-
 - 2026-11-27: Added an isolated MM8 headless creation, first-map movement and house entry/exit path using native
   creation, portrait, starter-item, chest and house metadata. General MM8 launch and native saves remain closed.
 - 2026-11-27: The isolated MM8 creation, walking and house gate passes with unchanged MM6/MM7 suite, save and
   campaign controls. General MM8 launch and native saves remain closed.
-
 - 2026-11-27: Recorded trilogy Minotaur Cleric SP and equipment parity, MM7 priority, and planned MM8 Light/Dark creation choice.
-
 - 2026-11-27: Installed the verified common `8803edfa2` Release with MM6 owner repairs and optional MM6/MM7 Minotaur
   Cleric. Unit, MM7 default/enabled controls, MM6 native/class controls and fresh C0–C9 pass. Copied MM7 loads match
   staging, all protected originals remain unchanged, and a verified external safety snapshot is retained. The
   superseded installed app and duplicate stages are removed. Ordinary installed-game acceptance remains open.
-
 - 2026-11-27: Recorded planned MM7 Minotaur weapon and broken dual-wield presentation repairs, gameplay-portrait
   review, possible body scaling with no percentage chosen, and +2 starting Endurance for MM7 only. Armor appearance
   is accepted. No gameplay, asset or installed-app changes.
-
 - 2026-11-27: Extended the planned Minotaur +2 starting Endurance bonus to MM6 and MM7, and added planned Master
   Merchant access in both games with ordinary training requirements. Owner feedback favors the MM6 presentation.
   No gameplay, asset or installed-app changes.
-
 - 2026-11-28: Added the MM7 Minotaur race alongside the separate Minotaur-Cleric class, the owner's revised racial
   creation profile, Master Merchant access and native off-hand rotation with matching equipment click targets.
   Body and armor scale are retained. Gameplay portrait and weapon visual acceptance remain open.
-
 - 2026-11-28: Minotaur race qualifies for Dwarf- and Goblin-restricted gear while retaining learned-skill, alignment
   and prohibited-slot checks. Hybrid weapon/body-armor skills cover Cleric access, with equipment-control regressions.
-
 - 2026-11-28: Minotaur-Cleric can train Repair and Merchant through Master across its MM7 promotion family.
   Ordinary skill investment, lesson costs and teacher prerequisites remain, with Grandmaster Repair refused.
-
 - 2026-11-28: Installed the verified `c17764f79` common Release with MM7 Minotaur race/class, racial profile, Master
   Merchant/Repair, cultural gear access and off-hand rotation. Unit, MM7 default/enabled and MM6 controls pass.
   Copied-save installed loads match staging, all protected originals remain unchanged and the superseded app and
@@ -185,7 +173,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Grandmaster Armsmaster and Master Learning. Exact-party, vendor, spellbook and ordinary-teacher regressions added.
 - 2026-11-28: Added the native MM7 Architect's Ring to Gina Barnes's existing championship chest, with learned-only
   utility bonuses, equipped Alchemy training permissions, persistent earned training and a separate unique-claim ledger.
-
 - 2026-11-28: MM6 adds an inherited Arcomage championship, a locked New Sorpigal native reward chest and the optional v7 championship save owner.
 - 2026-11-28: Revised the trilogy rings to temporary minimum skill/mastery grants and a distinct three-ring set
   granting Grandmaster Meditation, Alchemy and Armsmaster plus +5 once to learned native skills; MM6 retains Master.
@@ -344,6 +331,18 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Native MM8 Knight promotion input with 1–5 members, corrected/native empty fixed targets and copied NPC
   topic provenance with owned PressAnyKey and entry/exit continuations pass combined MM8/MM7/MM6 controls. Native
   InputString questions and scoped custom quest admission remain separate work.
+- 2026-12-01: Added MM6/MM7 Fortune's Turn bookshelf book rewards with native weighted choices, separate
+  exhaustion/use limits, inactive-event recipient retention and real mouse-face capture. Focused input, save/reload,
+  disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.
+- 2026-12-01: Extended MM6 Fortune's Turn to the native mixed-item developer-area Shelves after an online/native
+  loot-source audit exposed their distinct pool. Recorded remaining prop, mining, resource and paid-prize adapter gaps.
+- 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
+  title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
+  capture checks pass. Source only, installed apps unchanged.
+- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage;
+  progress captures now use a rolling 250-image pool with a frame after each development update.
+- 2026-12-01: Shared wiki records the owner’s 3–4-step test cadence and six-checkout SSD ceiling. Local caches use
+  an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.
 - 2026-12-02: Native MM8 questions, owned answer continuations and actual NPC reply/menu return pass original-input
   and hidden-movie capture controls. Selected authored NPC definitions enable three-process riddle save continuation.
   Unit/MM8 suites and shared-title controls pass. Custom quest admission and native event cannonballs remain open.
@@ -396,19 +395,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   inactive/class coexistence, ordinary-file resave and missing-provider refusal before native-backup substitution.
 - 2026-12-02: MM8's main inventory frame adopts native grid and figure bounds, aligns item input, and hides
   exploration controls over the character record, with a displayed capture and focused cross-title controls.
-- 2026-12-01: Added MM6/MM7 Fortune's Turn bookshelf book rewards with native weighted choices, separate
-  exhaustion/use limits, inactive-event recipient retention and real mouse-face capture. Focused input, save/reload,
-  disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.
-- 2026-12-01: Extended MM6 Fortune's Turn to the native mixed-item developer-area Shelves after an online/native
-  loot-source audit exposed their distinct pool. Recorded remaining prop, mining, resource and paid-prize adapter gaps.
-- 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
-  title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
-  capture checks pass. Source only, installed apps unchanged.
-- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage;
-  progress captures now use a rolling 250-image pool with a frame after each development update.
-- 2026-12-01: Shared wiki records the owner’s 3–4-step test cadence and six-checkout SSD ceiling. Local caches use
-  an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.
-
 - 2026-12-02: Installed the MM6 interaction repairs and remappable scroll-flight controls, preserving protected saves and the MM7/MM8 helpers.
 - 2026-12-02: MM8 character tabs align with the native frame, with inspected hidden captures and passing input and shared-title controls. Source only, installed apps unchanged.
 - 2026-12-02: Detached MM8 registered-model scenes share native equipment roles and preserve physical item picking, with
@@ -416,13 +402,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 registered paperdolls and HUD portraits gain projected rendering and owned pixel picking. Source checks pass, with profile activation and full registered-art acceptance open.
 - 2026-12-02: MM8 registered equipment input validates copied body/detail fits before item movement, preserves class artifact rules and uses projected ring targets. Source checks and captures pass.
 - 2026-12-02: MM8 packs load registered art. Creation stages independent class/model choices and preserves native voices. Inn artwork resolves registered busts and corrects native face indexing.
-
 - 2026-12-02: MM8 saved-model fit admission and fresh-process appearance-file continuation pass, with atomic refusals and a hidden loaded-inventory capture. No app replacement.
-
 - 2026-12-02: MM8 creation uses native portrait, font, skill/stat controls and bottom buttons. Independent voice input and inspected hidden captures pass. Installed app unchanged.
-
 - 2026-12-02: MM8 registered creation preserves face-derived sex and independent voices through save/load. Female-human and Minotaur file gates and the loaded-inventory capture pass.
-
 - 2026-12-02: MM8 creation help resolves the selected stats, class and skill page. Hidden captures and uncovered-text pixel checks pass. Installed apps unchanged.
 - 2026-12-02: MM8 retained Inn recruits gain read-only character, biography and spellbook inspection. Input checks and hidden captures pass. Installed apps unchanged.
 - 2026-12-02: MM8 bounty dialogue gains native board, progress and reward ownership. Focused transactions and hidden offer/reward captures pass. Combat and fresh-process bounty acceptance remain open.
@@ -452,22 +434,16 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: Local regression policy gains a guarded batch/checkpoint runner, required shared-title controls and data-free CI enforcement checks.
 - 2026-12-03: MM8 level training preserves the native minute clock and passes finite hall/refusal, shared-week and
   level-ten input checks, three hidden frames and focused sibling controls. Source only.
-
 - 2026-12-03: MM8 native shop transactions and the switchable default-on artifact-service correction pass focused checks
   and ordinary-file continuation. The shared integration checkpoint, full service, campaign, import and installed acceptance remain open.
-
 - 2026-12-03: Owner sets a shared 128 GB SSD budget with no independent development-artifact count caps.
   Codex leads MM8 planning and coordinates Claude lanes, physical resource floors and end-of-round reconciliation.
-
 - 2026-12-03: MM8 authored shop doors, both stock banks, refill boundaries and native-file stock/deadline retention
   pass the shared-runtime checkpoint with declared conditional gates. Relevant MM7 vendor/artifact opt-ins pass enabled.
-
 - 2026-12-03: MM8 native defeat passes both fresh-process continuation routes and the last-lethal-frame save probe.
   Native dead/eradicated portrait bindings fix a real save refusal. Retained revival frames are inspected.
-
 - 2026-12-03: Typed MM8 interface cues, authored outdoor guild/payment controls and completed-cast Paralyze controls
   pass focused three-title checks. Raw native sound IDs and MM6/MM7 cue meanings remain intact.
-
 - 2026-12-03: MM8 native teacher/bank/temple checks and three-process guild purchase continuation pass. Forced native
   status backgrounds fix a captured overlap, with pixel regression and six inspected frames. Ninety focused checks pass.
 - 2026-12-03: Native MM8 consumables, stale teacher re-quotes and three-process bank/temple continuation pass central acceptance.
@@ -479,7 +455,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 complete numeric dialogue fallback passes bounded red/green and hidden-fixture controls, while CI now checks the HOWTO regression mandate alongside both agent entrypoints.
 - 2026-12-03: Actual learned Enslave, allied combat, mutual enslaved-aggressor alliance and strict expiry complete
   COMBAT-06 with 28 focused passes, four negative controls and an inspected hidden frame.
-
 - 2026-12-03: MM8 BOOK-06 closes for all original retained beacon owners after focused, nine-view and three-process checks.
   Explicit larger port-session capacity preserves native output limits and declares its required reader capability.
 - 2026-12-03: The regular-suite guard supports serial fresh processes for full game checkpoints, with exact binary-discovered coverage and immutable phase proofs. All 61 policy self-tests pass.
@@ -541,13 +516,63 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-05: MM8 repair `a2dad4d1a` installed after full guarded regression, source visual/transaction gates and
   bounded native checks for all three rebuilt helpers. Owner saves remain unchanged, obsolete apps are removed,
   and SAVE-20 preview work remains open.
-
 - 2026-12-05: Wrapped the verified MM8 preview batch into the local 0.2 trilogy package. Actual helpers boot with
   the SSD unmounted. MM8 feature work pauses while final native release acceptance awaits desktop unlock.
+- 2026-12-05: Installed the local `ECv0.2.0` MM6 alpha and artwork Atlas with separate MM7/MM8 helpers.
+  Verified actual helper startup with the SSD unmounted and preserved owner files. Native acceptance awaits desktop unlock.
 - 2026-12-06: Published `ECv0.2.0` after three-title offline native launch and quicksave/relaunch checks passed,
   including MM8's real save preview and complete nonvideo diagnostics. Saves are preserved; feature work stays paused.
+- 2026-12-06: Published `ECv0.2.0` after three-title offline Atlas launches, native copied-profile quicksave/relaunch
+  and complete nonvideo diagnostics passed. Original saves and backups are preserved. Feature development is paused.
+- 2026-12-06: Installed `ca9c4464a` with MM6 Arena, horseshoe and two-handed arm repairs, plus default-enabled
+  MM6/MM7 horseshoe choices. Automated, hidden visual and fresh-process Arena checks pass. Native checks await unlock.
+- 2026-12-06: Closed native acceptance for owner repairs with offline three-title Atlas launches and MM6/MM7
+  horseshoe rewards, quicksave and fresh-process reload. Original saves are preserved. Development is paused for play.
 - 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
   with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
+- 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
+  with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
+- 2026-12-08: Documented the isolated MM6 HD rendering experiment and paused Silver Helm Outpost art pilot. Engine changes remain unmerged and uninstalled.
+- 2026-12-09: `codex/trilogy-renderer` makes compact sprites, world texture compression, mipmaps and 16x anisotropy
+  shared MM6/MM7/MM8 defaults with safe fallbacks, premultiplied shorelines and an optional replacement-pack scale.
+  Source only. Build, unit, headless and hidden-GL verification on each title's branch is pending.
+- 2026-12-09: The shared renderer candidate passes focused guarded regression and native-data hidden-GPU storage,
+  bitmap black/alpha readback and matched-profile timing checks for all three titles. Current title integration is
+  pending. Generated artwork remains a separate optional Atlas mod, starting with MM6, with native archives preserved.
+- 2026-12-09: Atlas gains an independent, default-off MM6 generated-artwork selector using a separate verified pack
+  and the existing save profile. Core renderer upgrades remain active with original artwork. Source verification and
+  private pack acceptance remain pending, and no app or original asset archive is replaced.
+- 2026-12-09: The MM7 graphics source integration passes the default guarded full regression checkpoint with declared
+  optional-feature skips. Renderer history is retained, artwork remains independently optional, and installed apps stay unchanged.
+- 2026-12-10: Resumed Claude-owned sprite generation in groups of two or three sheets, writing outputs and review
+  artifacts directly to the development SSD. Owner approval remains required before game use.
+- 2026-12-10: Paused sprite and texture production at the owner's request after Claude reached its token limit.
+  Rendered results and the remaining queue are preserved in the private SSD checkpoint. MM6 status records aggregate
+  progress, the bounded remaining request and the source-linked new-session starting steps.
+- 2026-12-10: Added the deferred Phase IV Enroth Architect vision, four-phase roadmap and source-linked architectural
+  constraints. Documentation only, with no implementation or change to current trilogy priorities.
+- 2026-12-10: Installed source-owned `96cf08e84` MM6/MM7 renderer repairs after full guarded default/enabled, hidden GPU,
+  map-entry, repeated-process, installed-code identity and headless copied-save checks. Generated artwork stays off;
+  original owner data and the MM8 helper are preserved. Old and duplicate staged app bundles are removed. The owner
+  explicitly deferred visual testing.
+- 2026-12-10: Installed `7863bd8f1` after Opus-assisted MM6/MM7 test grouping and four static-analysis fixes. The
+  retained contracts remove 32 New Game setups, eight save writes and four reloads per round; final default/enabled,
+  whole-file static, hidden GPU and copied-save gates pass. Owner data, Atlas code and MM8 are preserved, generated
+  artwork stays off, and superseded bundles are removed. Visual acceptance remains owner-deferred.
+- 2026-12-11: Queued MM6 and MM7 iPad apps as the owner's next project after rendered sprites are finished and
+  integrated. Roadmap update only, with implementation deferred.
+- 2026-12-11: Installed SSD-local image tools and connected Claude to a bounded nine-sample GPU comparison.
+  The first Draw Things sample completes. Recorded the owner-authorized uncapped memory policy and Desktop resumption.
+- 2026-12-11: Completed all nine Claude-invoked SSD-local FLUX samples across three M2 GPU renderers, with unchanged
+  prompts per subject, private receipts and a comparison gallery. Updated the wiki for Claude app continuation.
+- 2026-12-11: Rendered a local MFLUX FLUX.2 Klein reference edit of the Minotaur, Death Knight and female barbarian,
+  conditioned directly on the original sprites. The owner rates it best of all attempts. Recorded the exact method.
+- 2026-12-11: Started a token-free local MFLUX reference-edit pass over every canonical MM6 sprite and texture, with
+  native masks, halo removal, colour matching and seamless texture wrapping. Effects keep a plain upscale.
+- 2026-12-11: Moved the trilogy reference-edit render to 16-core CPU job arrays on the Notre Dame CRC cluster, with
+  token-free MM7 and MM8 inventories decoded from the game archives and one review board per game.
+- 2026-12-11: Reviewed every finished MM6 reference-edit frame against its original with Claude subagents, then
+  submitted the 900 failed or missing frames to CRC as single-frame tasks with view-aware, per-frame prompts.
 - 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
   installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
 - 2026-12-12: Accepted the first ten resumed MM8 contracts: native paid-ore continuation, horseshoe choices,
@@ -578,39 +603,66 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Accepted outcomes61–70: native artifact/action/travel/projectile and effective mod-status contracts.
   All 27 focused checks and six fresh-process phases pass with eight reviewed final hidden frames. Natural casters,
   heard audio, broader catalogues and installed acceptance remain open. Full regression remains deferred to outcome 100.
-
 - 2026-12-12: MM8 outcomes 71–80 pass focused, fresh-process and hidden-world gates. Native passive effects,
   event recipients, defeat callbacks, missiles and bounded data repairs are accepted at their named scope.
-
 - 2026-12-12: MM8 outcomes 81–90 pass focused, fresh-file and hidden-frame gates, covering native combat/input,
   settled loading during turn movement and bounded quest/data owners. Broader campaign and guard/month scope remain.
+- 2026-12-12: All MM6 reference-edit re-renders are imported and the MM6 board gains Quick review and Animation
+  theatre for owner review. Monster tiers share frames by palette in all three games, so approved renders get a
+  token-free tier recolour. The 128 GB SSD budget is gone from the wiki, and the README reflects all three titles.
+- 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
+  installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
+- 2026-12-12: Claude reviewed the 900 MM6 re-renders and all MM7 reference-edit frames, labelling every frame, and
+  sent the failures to CRC one frame at a time with fresh seeds. Technical MM7 textures get a plain upscale instead.
+- 2026-12-12: Completed follow-up Codex checkout documentation cleanup, removed remaining obsolete SSD limits and
+  recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.
+- 2026-12-12: Claude's art review covers every non-effect MM6, MM7 and MM8 reference-edit frame with a label, after
+  up to three single-frame redraws of each failure. 86 MM6, 3 MM7 and 22 MM8 frames still fail and wait for owner
+  review.
+- 2026-12-12: After the owner rejected MM6 dead sprites, a strict review of every MM6 dying and dead frame replaced
+  the whole death sequences of 41 of 59 monsters with plain upscales of the originals.
+- 2026-12-12: The 67 MM6 frames still failing after three redraws became plain upscales, and Animation theatre hides
+  creatures the owner already approved.
+- 2026-12-12: At the owner's choice, MM6 WARN frames and the front walk and attack animations the owner rejected became
+  plain upscales, because frame-by-frame redraws drifted in design across a walk cycle.
+- 2026-12-12: Owner decision: every creature and decoration animation frame in MM6, MM7 and MM8 is a plain upscale,
+  and each creature's main still keeps its reference-edit redraw. Sets the owner had already approved stay as they are.
+- 2026-12-12: The MM6 animation sets the owner had approved became plain upscales too, at the owner's request.
+- 2026-12-12: Plain upscales are approved automatically on all three boards, and Quick review shows only rendered frames.
+- 2026-12-12: The monster right-click portrait and chest trap spell spawns size 4x Upscale sprites correctly, and the
+  installed Atlas carries MM6 and MM7 helpers with that fix.
 - 2026-12-13: MM8 100 bounded outcomes complete at runtime source `d1c79e47c` with final guarded full-title/unit
   regression and enabled builtin/armor complements. Temporary MM8 lanes are archived and reconciled. Campaign,
   original imports and installed delivery remain separate.
-
+- 2026-12-14: Installed the verified local MM6 plain-upscale pack, Atlas artwork fallback and self-explaining diagnostics,
+  after headless regression, hidden-render, copied-save and size checks. Original profiles and sibling helpers are preserved.
 - 2026-12-16: Move all four active checkouts and shared Git data onto the SSD, preserving original-path links,
   local branches, private files and unfinished HD work. Verify copied content and Git integrity. Installed app
   and local supporting data remain unchanged.
-
 - 2026-12-16: The natural MM8 temple-book journey passes three fresh processes through puzzle/chest acquisition,
   retained return, one quest reward, earned paid training and final no-repeat reload. Native falling-room Perception
   mechanics and reviewed hidden highlight phases pass. Frozen-candidate regression and installed delivery remain.
-
 - 2026-12-16: MM8 native and optional upscale temple journeys, retained scale controls and full shared regression
   pass. The installed helper replacement passes headless startup and copied owner-save load checks, preserves
   ordinary owner files and removes superseded full app bundles. Full campaign and owner play remain separate.
-
 - 2026-12-16: Adopt owner-directed MM8 warped campaign checkpoints. The early letter handoff and two paid earned
   levels pass four fresh processes, refusal/service controls and hidden retained capture with native scripts.
   Installed helper and ordinary owner profiles remain unchanged by the test-only extension.
-
 - 2026-12-16, by Codex: MM8's new warp campaign round verifies 250 distinct actions, including native quest handoffs,
   earned level-9 retention, services, inactive owners and five saved combat/loot journeys. One initialized game learns
   the available spell sources and casts all 111 usable spells. Stale house-topic completion rewards and Harm's long
   original sprite-prefix lookup are repaired. Frozen source `db40d4dbb` passes full units, MM8/MM7 regular regression,
   17 enabled MM8 complements and 78 fresh-process campaign/transaction/backstop phases, with declared reference and
   optional MM7 skips. Static analysis and hidden retained captures pass; source, plans and saves remain on the SSD.
-
+- 2026-12-16: Prepare independent MM8 optional artwork controls with title-owned manifest validation and an actual
+  helper-capability gate. Retain generated artwork and verify local MM6/MM7 upscale packs. MM8 pack production
+  and compatible-helper delivery remain separate.
+- 2026-12-16: Prepare independent optional UI-pack validation and render-scale helper gating in Atlas, retaining
+  legacy sprite/world pack launches. Runtime and hidden-render acceptance remain required before installed delivery.
+- 2026-12-16: Repair MM6 Abandoned Temple secret-door ramp and doorway clearance using native MM6 collision rules.
+  Real-map walking/jump, blocking, dungeon/fall and MM7 controls pass. Combined installed delivery remains pending.
+- 2026-12-16: Installed the verified MM6 `cfb68cfb6` temple movement repair after source-bound regression,
+  copied-owner save/reload and native startup checks. Protected owner state and MM7 are preserved. Ordinary owner retest remains open.
 - 2026-12-17, by Codex: MM8's systems-first round verifies 240 new systems outcomes and ten earned quest transactions
   through batched input matrices and five fresh-process continuations. Frozen source `7ebcf5b92` passes full units,
   MM8/MM7 regular regression, 17 enabled MM8 complements, scoped static analysis and hidden captures, with declared
@@ -619,13 +671,19 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-17: MM8 native-owner and save-boundary source checkpoint supports sixteen fixed requirements with native
   inventory/NPC ownership, Inn/vendor transactions, save/refusal continuation and title-correct trace refusal.
   Guarded cross-title regression, enabled MM8 complements, current fresh-process gates and scoped static checks pass.
+- 2026-12-17: Delivered Atlas optional plain-upscale controls for all three games with repaired MM6 and the verified
+  MM8 sprite-scale helper, preserving the installed MM7 runtime, owner files, native data, pack bytes and artwork
+  selections. Shared regression, hidden comparisons, copied-profile and installed startup gates pass. Generated art
+  remains retained. UI renderer delivery remains separate. Superseded and staged full app bundles are removed.
 - 2026-12-18: MM8 next-session planning saves a systems-first queue of 100 open fixed requirements, exact resume
   cursor and verified prior evidence/save locators. The census stays 260/660 checked and 400 open. No runtime edits
   or new gameplay tests occur during preparation.
 - 2026-12-19 UTC: Current MM8 source8468b48ab is installed in the rebuilt trilogy Atlas after full guarded checks,
   native profile/campaign gates, original/upscaled copied-save rendering and installed headless/Play-route checks.
   Protected saves/recordings remain exact. The next100-requirement plan remains unstarted.
-
+- 2026-12-19 UTC: Current playtest Atlas replaces the installed bundle with rebuilt MM7/MM8 and retained MM6 temple
+  repair. Full guarded candidates, copied saves, installed headless checks and hidden Play routing pass. A verified
+  local MM7 artwork-path migration preserves all other effective settings and protected saves/recordings.
 - 2026-12-20: Resume the MM8 systems-first 200-requirement objective and verify the first native class-domain batch with focused controls and hidden capture.
 - 2026-12-20: Close MM8 CLASS-01 with the complete selected native family/form census. Growth and real kill/Learning matrices pass at their bounded scope.
 - 2026-12-20: Close MM8 CLASS-07 with complete native XP/Learning, terminal-position, training fee/time, refusal and point-band consumer evidence.
@@ -645,15 +703,12 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 COMBAT-04 with all-position participation matrices and repair incapable queue filtering before initiative sorting.
 - 2026-12-20: Close MM8 COMBAT-09 and COMBAT-10 with finite condition, cure, protection and lifecycle consumers, retaining unchanged full integration evidence.
 - 2026-12-20: Restore MM8 native second-Gem selector47 through generation and active saved actor admission, with affected integration and fresh-file continuation.
-
 - 2026-12-20: Closed MM8 native item catalog acceptance with separate base/live overlays, complete family matrices, selector29 fallback repair and fresh restored-selector consumers.
 - 2026-12-20: Closed MM8 item role and mutation ownership acceptance with complete positive/opaque carrier matrices, native whole-record mutation endpoints and unchanged actual-input/file witnesses.
 - 2026-12-20: Closed MM8 item transfer input acceptance across occupied portraits, inactive inspection, ground cursor conflicts and refused grid placement recovery, preserving whole native owners.
 - 2026-12-20: Closed MM8 native equipment legality across type/skill families, class-legal hand/mastery combinations and six-ring ownership/capacity inputs, with explicit unreachable-prerequisite dispositions.
 - 2026-12-20: Added one-game MM8 item-state specialist and untrained inspection matrices, preserving whole records through actual repair and functional re-equipping while leaving harmful/Relic acceptance open.
-
 - 2026-12-20: MM8 native artifact/Relic attributes gain title-owned flat, independent and half-skill pools with actual equipment and fresh-file controls. Full affected integration passes. Remaining item-state recovery and complete effect catalogues stay open.
-
 - 2026-12-20: MM8 ITEM-08 closes ordinary/Special item-state and repair/expiry recovery with actual Relic repair, character curse removal, opaque ownership and functional consumers. The active goal reaches twenty of 200.
 - 2026-12-20: Integrate parallel MM8 item systems, repair native Club/recovery/world artifact boundaries and close ITEM-09 through ITEM-11.
 - 2026-12-20: Reconcile MM8 native artifact reservations and mod-collected history against unchanged executed consumers, closing ITEM-15.
@@ -803,109 +858,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   evidence closes WORLD-05, WORLD-20, SERVICE-06, CUSTOM-07, CUSTOM-04, MEDIA-05, UI-06, MOD-14, SERVICE-11, WORLD-10, EVT-05. The next full checkpoint remains 162.
 - 2026-12-21: MM8 next-200 round reaches 162 accepted whole requirements. Focused and retained source-bound
   evidence closes EVT-01, EVT-02, EVT-16, CAMPAIGN-02, CAMPAIGN-04, CAMPAIGN-05, MEDIA-01, WORLD-01, WORLD-02, WORLD-03, CUSTOM-41, SAVE-13, SAVE-21, DATA-13. The next full checkpoint remains 162.
-
-- 2026-12-23 — The [Atlas creation budget](mods-and-atlas.md#character-creation-bonus-point-mod) adds independent MM6, MM7 and MM8 launch choices under B83.
-- 2026-12-05: Installed the local `ECv0.2.0` MM6 alpha and artwork Atlas with separate MM7/MM8 helpers.
-  Verified actual helper startup with the SSD unmounted and preserved owner files. Native acceptance awaits desktop unlock.
-- 2026-12-06: Published `ECv0.2.0` after three-title offline Atlas launches, native copied-profile quicksave/relaunch
-  and complete nonvideo diagnostics passed. Original saves and backups are preserved. Feature development is paused.
-- 2026-12-06: Installed `ca9c4464a` with MM6 Arena, horseshoe and two-handed arm repairs, plus default-enabled
-  MM6/MM7 horseshoe choices. Automated, hidden visual and fresh-process Arena checks pass. Native checks await unlock.
-- 2026-12-06: Closed native acceptance for owner repairs with offline three-title Atlas launches and MM6/MM7
-  horseshoe rewards, quicksave and fresh-process reload. Original saves are preserved. Development is paused for play.
-- 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
-  with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
-
-- 2026-12-08: Documented the isolated MM6 HD rendering experiment and paused Silver Helm Outpost art pilot. Engine changes remain unmerged and uninstalled.
-- 2026-12-09: `codex/trilogy-renderer` makes compact sprites, world texture compression, mipmaps and 16x anisotropy
-  shared MM6/MM7/MM8 defaults with safe fallbacks, premultiplied shorelines and an optional replacement-pack scale.
-  Source only. Build, unit, headless and hidden-GL verification on each title's branch is pending.
-- 2026-12-09: The shared renderer candidate passes focused guarded regression and native-data hidden-GPU storage,
-  bitmap black/alpha readback and matched-profile timing checks for all three titles. Current title integration is
-  pending. Generated artwork remains a separate optional Atlas mod, starting with MM6, with native archives preserved.
-- 2026-12-09: Atlas gains an independent, default-off MM6 generated-artwork selector using a separate verified pack
-  and the existing save profile. Core renderer upgrades remain active with original artwork. Source verification and
-  private pack acceptance remain pending, and no app or original asset archive is replaced.
-- 2026-12-09: The MM7 graphics source integration passes the default guarded full regression checkpoint with declared
-  optional-feature skips. Renderer history is retained, artwork remains independently optional, and installed apps stay unchanged.
-- 2026-12-10: Resumed Claude-owned sprite generation in groups of two or three sheets, writing outputs and review
-  artifacts directly to the development SSD. Owner approval remains required before game use.
-- 2026-12-10: Paused sprite and texture production at the owner's request after Claude reached its token limit.
-  Rendered results and the remaining queue are preserved in the private SSD checkpoint. MM6 status records aggregate
-  progress, the bounded remaining request and the source-linked new-session starting steps.
-- 2026-12-10: Added the deferred Phase IV Enroth Architect vision, four-phase roadmap and source-linked architectural
-  constraints. Documentation only, with no implementation or change to current trilogy priorities.
-
-- 2026-12-10: Installed source-owned `96cf08e84` MM6/MM7 renderer repairs after full guarded default/enabled, hidden GPU,
-  map-entry, repeated-process, installed-code identity and headless copied-save checks. Generated artwork stays off;
-  original owner data and the MM8 helper are preserved. Old and duplicate staged app bundles are removed. The owner
-  explicitly deferred visual testing.
-- 2026-12-10: Installed `7863bd8f1` after Opus-assisted MM6/MM7 test grouping and four static-analysis fixes. The
-  retained contracts remove 32 New Game setups, eight save writes and four reloads per round; final default/enabled,
-  whole-file static, hidden GPU and copied-save gates pass. Owner data, Atlas code and MM8 are preserved, generated
-  artwork stays off, and superseded bundles are removed. Visual acceptance remains owner-deferred.
-- 2026-12-11: Queued MM6 and MM7 iPad apps as the owner's next project after rendered sprites are finished and
-  integrated. Roadmap update only, with implementation deferred.
-- 2026-12-11: Installed SSD-local image tools and connected Claude to a bounded nine-sample GPU comparison.
-  The first Draw Things sample completes. Recorded the owner-authorized uncapped memory policy and Desktop resumption.
-- 2026-12-11: Completed all nine Claude-invoked SSD-local FLUX samples across three M2 GPU renderers, with unchanged
-  prompts per subject, private receipts and a comparison gallery. Updated the wiki for Claude app continuation.
-- 2026-12-11: Rendered a local MFLUX FLUX.2 Klein reference edit of the Minotaur, Death Knight and female barbarian,
-  conditioned directly on the original sprites. The owner rates it best of all attempts. Recorded the exact method.
-- 2026-12-11: Started a token-free local MFLUX reference-edit pass over every canonical MM6 sprite and texture, with
-  native masks, halo removal, colour matching and seamless texture wrapping. Effects keep a plain upscale.
-- 2026-12-11: Moved the trilogy reference-edit render to 16-core CPU job arrays on the Notre Dame CRC cluster, with
-  token-free MM7 and MM8 inventories decoded from the game archives and one review board per game.
-- 2026-12-11: Reviewed every finished MM6 reference-edit frame against its original with Claude subagents, then
-  submitted the 900 failed or missing frames to CRC as single-frame tasks with view-aware, per-frame prompts.
-- 2026-12-12: All MM6 reference-edit re-renders are imported and the MM6 board gains Quick review and Animation
-  theatre for owner review. Monster tiers share frames by palette in all three games, so approved renders get a
-  token-free tier recolour. The 128 GB SSD budget is gone from the wiki, and the README reflects all three titles.
-- 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
-  installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
-- 2026-12-12: Claude reviewed the 900 MM6 re-renders and all MM7 reference-edit frames, labelling every frame, and
-  sent the failures to CRC one frame at a time with fresh seeds. Technical MM7 textures get a plain upscale instead.
-- 2026-12-12: Completed follow-up Codex checkout documentation cleanup, removed remaining obsolete SSD limits and
-  recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.
-- 2026-12-12: Claude's art review covers every non-effect MM6, MM7 and MM8 reference-edit frame with a label, after
-  up to three single-frame redraws of each failure. 86 MM6, 3 MM7 and 22 MM8 frames still fail and wait for owner
-  review.
-- 2026-12-12: After the owner rejected MM6 dead sprites, a strict review of every MM6 dying and dead frame replaced
-  the whole death sequences of 41 of 59 monsters with plain upscales of the originals.
-- 2026-12-12: The 67 MM6 frames still failing after three redraws became plain upscales, and Animation theatre hides
-  creatures the owner already approved.
-- 2026-12-12: At the owner's choice, MM6 WARN frames and the front walk and attack animations the owner rejected became
-  plain upscales, because frame-by-frame redraws drifted in design across a walk cycle.
-- 2026-12-12: Owner decision: every creature and decoration animation frame in MM6, MM7 and MM8 is a plain upscale,
-  and each creature's main still keeps its reference-edit redraw. Sets the owner had already approved stay as they are.
-- 2026-12-12: The MM6 animation sets the owner had approved became plain upscales too, at the owner's request.
-- 2026-12-12: Plain upscales are approved automatically on all three boards, and Quick review shows only rendered frames.
-- 2026-12-12: The monster right-click portrait and chest trap spell spawns size 4x Upscale sprites correctly, and the
-  installed Atlas carries MM6 and MM7 helpers with that fix.
-- 2026-12-14: Installed the verified local MM6 plain-upscale pack, Atlas artwork fallback and self-explaining diagnostics,
-  after headless regression, hidden-render, copied-save and size checks. Original profiles and sibling helpers are preserved.
-
-- 2026-12-16: Prepare independent MM8 optional artwork controls with title-owned manifest validation and an actual
-  helper-capability gate. Retain generated artwork and verify local MM6/MM7 upscale packs. MM8 pack production
-  and compatible-helper delivery remain separate.
-
-- 2026-12-16: Prepare independent optional UI-pack validation and render-scale helper gating in Atlas, retaining
-  legacy sprite/world pack launches. Runtime and hidden-render acceptance remain required before installed delivery.
-
-- 2026-12-17: Delivered Atlas optional plain-upscale controls for all three games with repaired MM6 and the verified
-  MM8 sprite-scale helper, preserving the installed MM7 runtime, owner files, native data, pack bytes and artwork
-  selections. Shared regression, hidden comparisons, copied-profile and installed startup gates pass. Generated art
-  remains retained. UI renderer delivery remains separate. Superseded and staged full app bundles are removed.
-- 2026-12-19 UTC: Current playtest Atlas replaces the installed bundle with rebuilt MM7/MM8 and retained MM6 temple
-  repair. Full guarded candidates, copied saves, installed headless checks and hidden Play routing pass. A verified
-  local MM7 artwork-path migration preserves all other effective settings and protected saves/recordings.
 - 2026-12-21: Owner-authorized runtime assets, recordings and generated-art exports move to verified SSD storage.
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
-- 2026-12-16: Repair MM6 Abandoned Temple secret-door ramp and doorway clearance using native MM6 collision rules.
-  Real-map walking/jump, blocking, dungeon/fall and MM7 controls pass. Combined installed delivery remains pending.
-
-- 2026-12-16: Installed the verified MM6 `cfb68cfb6` temple movement repair after source-bound regression,
-  copied-owner save/reload and native startup checks. Protected owner state and MM7 are preserved. Ordinary owner retest remains open.
+- 2026-12-23 — The [Atlas creation budget](mods-and-atlas.md#character-creation-bonus-point-mod) adds independent MM6, MM7 and MM8 launch choices under B83.
 - 2026-12-23: MM6, MM7 and MM8 share one save slot rule and retain unreadable saves in `quarantined-saves` with a
   notice. Valid backups load and are never hidden. Atlas reports retained saves of all three games.
 - 2026-12-23: Save writes that share a profile take turns on a folder lock, oversized saves are retained instead of

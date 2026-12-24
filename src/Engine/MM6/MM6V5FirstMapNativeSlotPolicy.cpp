@@ -192,17 +192,18 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
     const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
     const auto before = preflightV5FirstMapNativeWriteSlot(
         root, slotName, candidate, title, validate);
-    bool writerReturned = false;
+    std::optional<atomic_save::SaveWriteReceipt> receipt;
     try {
-        atomic_save::writeAtomicSaveSlot(root.requestedRoot, slotName, candidate, slotPolicy, readable(validate), fault);
-        writerReturned = true;
+        receipt = atomic_save::writeAtomicSaveSlot(root.requestedRoot, slotName, candidate, slotPolicy, readable(validate), fault);
     } catch (...) {
         // A failed directory sync can leave a new readable but unconfirmed
         // primary. Never turn this into a successful result.
     }
     try {
-        return classify(before, snapshot(root.requestedRoot, slotName),
-                        candidate, writerReturned, validate);
+        if (receipt) // Another game can write the slot as soon as the writer releases the lock.
+            return classify({std::move(receipt->before.primary), std::move(receipt->before.backup)},
+                            {std::move(receipt->after.primary), std::move(receipt->after.backup)}, candidate, true, validate);
+        return classify(before, snapshot(root.requestedRoot, slotName), candidate, false, validate);
     } catch (...) {
         return V5FirstMapSaveOutcome::IndeterminateNeedsPreflight;
     }

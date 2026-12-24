@@ -528,11 +528,11 @@ preflightSaveSlot(const std::filesystem::path &profileRoot,
   return std::nullopt;
 }
 
-void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
-                         std::string_view slotName,
-                         std::span<const std::uint8_t> bytes,
-                         const SlotPolicy &policy, const SaveBytesValidator &validate,
-                         const AtomicSaveFault &fault) {
+SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
+                                     std::string_view slotName,
+                                     std::span<const std::uint8_t> bytes,
+                                     const SlotPolicy &policy, const SaveBytesValidator &validate,
+                                     const AtomicSaveFault &fault) {
 #ifdef _WIN32
   throw std::runtime_error(
       "native atomic saves are unsupported on Windows");
@@ -601,6 +601,16 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     retain(primaryName, *oldPrimary);
   if (retainBackup)
     retain(backupName, *oldBackup);
+  SaveWriteReceipt receipt;
+  if (oldPrimary)
+    receipt.before.primary = oldPrimary->bytes;
+  if (oldBackup)
+    receipt.before.backup = oldBackup->bytes;
+  receipt.after.primary.emplace(bytes.begin(), bytes.end());
+  if (validPrimary)
+    receipt.after.backup = oldPrimary->bytes;
+  else if (oldBackup && oldBackup->valid)
+    receipt.after.backup = oldBackup->bytes;
   const struct stat *expectedPrimary = validPrimary ? &oldPrimary->status : nullptr;
   const struct stat *expectedBackup = oldBackup && !retainBackup ? &oldBackup->status : nullptr;
   if (prior) {
@@ -622,6 +632,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   } catch (...) {
     throw CommitUncertain(uncertainDiagnostic); // Base copy and nested cause capture cannot allocate.
   }
+  return receipt;
 #endif
 }
 

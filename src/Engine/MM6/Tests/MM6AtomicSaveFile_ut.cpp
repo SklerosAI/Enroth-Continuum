@@ -1,15 +1,18 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <system_error>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -314,6 +317,42 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotClassifiesAtomicFaults) {
         }), Outcome::IndeterminateNeedsPreflight);
     EXPECT_EQ(read(slot), uncertain);
     EXPECT_EQ(read(backup), next);
+}
+
+UNIT_TEST(MM6AtomicSaveFile, SaveThatWaitedForAnotherGameIsCommitted) {
+    // A save that waited for another game's save into the same slot was reported as unconfirmed.
+    TestProfile profile;
+    const auto root = std::filesystem::canonical(profile.root());
+    const mm6::V5FirstMapNativeRoot binding{root, root};
+    const auto original = sampleFirstMapV5(140);
+    const auto first = sampleFirstMapV5(141);
+    const auto second = sampleFirstMapV5(142);
+    const auto accept = [](std::span<const std::uint8_t>) {};
+    using Outcome = mm6::V5FirstMapSaveOutcome;
+    ASSERT_EQ(mm6::writeV5FirstMapNativeCandidateForTest(binding, "save001.ec6", original, GameTitle::MM6, accept), Outcome::Committed);
+    std::promise<void> paused, resume;
+    std::future<void> firstPaused = paused.get_future();
+    std::shared_future<void> resumed = resume.get_future().share();
+    std::future<Outcome> firstOutcome = std::async(std::launch::async, [&] {
+        return mm6::writeV5FirstMapNativeCandidateForTest(binding, "save001.ec6", first, GameTitle::MM6, accept,
+            [&](mm6::detail::AtomicSaveStep step) {
+                if (step == mm6::detail::AtomicSaveStep::BeforeTempWrite) {
+                    paused.set_value();
+                    resumed.wait();
+                }
+            });
+    });
+    firstPaused.wait(); // The first game holds the profile's save lock between inspecting the slot and publishing.
+    std::future<Outcome> secondOutcome = std::async(std::launch::async, [&] {
+        return mm6::writeV5FirstMapNativeCandidateForTest(binding, "save001.ec6", second, GameTitle::MM6, accept);
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game reads the slot and waits for the lock.
+    resume.set_value();
+
+    EXPECT_EQ(firstOutcome.get(), Outcome::Committed);
+    EXPECT_EQ(secondOutcome.get(), Outcome::Committed);
+    EXPECT_EQ(read(profile.save()), second);
+    EXPECT_EQ(read(profile.backup()), first);
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {

@@ -27,6 +27,18 @@ struct SaveFileCandidate {
     bool fromBackup = false;
 };
 
+/** Primary and backup bytes of a slot. A file over the size limit holds no bytes. */
+struct SaveSlotFiles {
+    std::optional<std::vector<std::uint8_t>> primary;
+    std::optional<std::vector<std::uint8_t>> backup;
+};
+
+/** Files a committed write found in its slot and the files it left there, both under the profile's save lock. */
+struct SaveWriteReceipt {
+    SaveSlotFiles before;
+    SaveSlotFiles after;
+};
+
 enum class AtomicSaveStep {
     BeforeTempWrite,
     AfterPartialTempWrite,
@@ -101,8 +113,10 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
  * @param policy                        File naming and size limits.
  * @param validate                      Content check for the candidate and existing files.
  * @param fault                         Optional fault injection callback for tests.
+ * @return                              The slot's files before and after the write.
  */
-void writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName, std::span<const std::uint8_t> bytes,
-                         const SlotPolicy &policy, const SaveBytesValidator &validate, const AtomicSaveFault &fault = {});
+SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName,
+                                     std::span<const std::uint8_t> bytes, const SlotPolicy &policy,
+                                     const SaveBytesValidator &validate, const AtomicSaveFault &fault = {});
 
 } // namespace atomic_save

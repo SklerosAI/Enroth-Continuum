@@ -150,7 +150,7 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     const bool external = configuredProfile && *configuredProfile;
     ASSERT_EQ(external, !phase.empty());
     const auto profile = external ? std::filesystem::canonical(configuredProfile) :
-        std::filesystem::temp_directory_path() / fmt::format("mm6-restart-arena-{}", getpid());
+        std::filesystem::canonical(std::filesystem::temp_directory_path()) / fmt::format("mm6-restart-arena-{}", getpid());
     if (!external) {
         ASSERT_TRUE(std::filesystem::create_directory(profile));
         std::filesystem::permissions(profile, std::filesystem::perms::owner_all);

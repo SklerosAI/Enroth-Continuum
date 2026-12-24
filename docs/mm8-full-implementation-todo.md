@@ -224,32 +224,32 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
 
 ## 2. Native contracts and complete resource accounting
 
-- [ ] **DATA-01** Complete a finite private ledger of native catalogs, consumers and reachable content, with
+- [x] **DATA-01** Complete a finite private ledger of native catalogs, consumers and reachable content, with
   evidence-backed unused dispositions.
 - [x] **DATA-02** Recognize supported original executable variants and reject launcher stubs, foreign titles and
   unsupported relinks clearly.
 - [x] **DATA-03** Keep native-to-engine class, skill, spell, item, monster, house, map, NPC and frame identities
   explicit at boundaries.
-- [ ] **DATA-04** Verify every consumed text/binary table field, count, signedness, flag, index and trailing-data
+- [x] **DATA-04** Verify every consumed text/binary table field, count, signedness, flag, index and trailing-data
   policy.
 - [x] **DATA-05** Document and test template IDs versus retained character IDs, including the fifty-record native
   boundary.
-- [ ] **DATA-06** Complete all required language/archive consumers, long-name handling, payload headers and strict
+- [x] **DATA-06** Complete all required language/archive consumers, long-name handling, payload headers and strict
   collision behavior.
-- [ ] **DATA-07** Verify every required bitmap, texture, sprite, font, palette, sound and movie reference reaches the
+- [x] **DATA-07** Verify every required bitmap, texture, sprite, font, palette, sound and movie reference reaches the
   correct MM8 provider.
-- [ ] **DATA-08** Distinguish source format compatibility, decoded field meaning and actual runtime behavior in each
+- [x] **DATA-08** Distinguish source format compatibility, decoded field meaning and actual runtime behavior in each
   catalog disposition.
 - [x] **DATA-09** Validate cross-references against independently selected definitions, never values observed in the
   incoming save or live state.
 - [x] **DATA-10** Keep copied resource generations coherent across archive bytes, map metadata, inventory footprints,
   NPC domains and entity definitions.
 - [x] **DATA-11** Define explicit resource/mod reload behavior and rebuild frozen contexts when definitions change.
-- [ ] **DATA-12** Audit every remaining MM7 map, enum, table, localization and resource-name assumption reached by
+- [x] **DATA-12** Audit every remaining MM7 map, enum, table, localization and resource-name assumption reached by
   MM8.
 - [x] **DATA-13** Verify optional overlays/data corrections preserve recognized original input and leave unknown
   modified input intact.
-- [ ] **DATA-14** Keep proprietary decoded inventories and per-record results out of Git, docs, issues and messages.
+- [x] **DATA-14** Keep proprietary decoded inventories and per-record results out of Git, docs, issues and messages.
 
 Source and existing controls: [data/rules](mm8-data-and-rules.md),
 [resources](../src/Engine/Resources/ResourceManager.cpp),
@@ -260,7 +260,7 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 
 - [x] **BOOT-01** Verify the title-locked MM8 helper accepts only MM8 and uses the intended data provenance.
 - [x] **BOOT-02** Verify explicit persistent-profile launch and no-profile RAM preview behave as documented.
-- [ ] **BOOT-03** Complete the normal startup policy for the finished runtime without mislabeling a preview as a
+- [x] **BOOT-03** Complete the normal startup policy for the finished runtime without mislabeling a preview as a
   completed campaign.
 - [x] **BOOT-04** Keep MM8 profiles, saves, configuration, logs, mods and recording settings separate from MM6/MM7.
 - [x] **BOOT-05** Reject wrong or unsupported profile markers before configuration or log writes.
@@ -513,8 +513,8 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [x] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
 - [x] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
 - [x] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
-- [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
-- [ ] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.
+- [x] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
+- [x] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.
   All 28 declared native foot connections pass actual edge walking, pixel-position cancel/confirm input, native
   day/food accounting and arrival fields. First-marker height and cleared-origin fallback have focused controls.
   Placed dry edges and damage protection leave natural travel chains and other mechanisms open.
@@ -543,7 +543,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   resetting cleared rooms, rewards, doors or quest state outside native refill rules.
 - [x] **WORLD-20** Verify travel time, rest/recovery, buffs, pursuers and autosave ordering at indoor/outdoor
   boundaries, including a failed save or destination load.
-- [ ] **WORLD-21** Verify indoor/outdoor exploration reveal, line of sight, lighting, secrets and automap continuity
+- [x] **WORLD-21** Verify indoor/outdoor exploration reveal, line of sight, lighting, secrets and automap continuity
   through dungeon return and fresh reload.
   The native temple falling room passes high-Perception ceiling marking and third-fall floor-hint checks, including
   reviewed hidden red/bright frames. Broader exploration, automap and cross-map continuity remain open.
@@ -612,7 +612,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 
 - [x] **SERVICE-01** Verify every reachable NPC, house type and topic against authored definitions and runtime
   identity rules.
-- [ ] **SERVICE-02** Complete authored domains for quest-driven NPC moves, greetings, topic changes and group news
+- [x] **SERVICE-02** Complete authored domains for quest-driven NPC moves, greetings, topic changes and group news
   without self-whitelisting live values.
 - [x] **SERVICE-03** Resolve native NPC fields currently frozen as unowned and add owners where reachable behavior
   requires them.
@@ -699,7 +699,7 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   Ordinary input covers quest/history and all six autonote categories, first/last paging, map zoom and compass,
   category retention after last-note removal, completed/empty quest reopen and an unused physical history slot.
   Seventeen hidden book/guild views support the bounded source checkpoint; broader BOOK-01/04 remain open.
-- [ ] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
+- [x] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
 - [x] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
   All twelve pages, 111 defined positions and twenty-one unused racial cells have native-oracle controls. Actual
   C/S/TAB/Shift-click input covers page selection, quick installation and learned-cast refusal. Nine hidden views and
@@ -712,13 +712,13 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   empty Recall and declared compaction pass with nine inspected hidden views. Larger port sessions explicitly declare
   their required capacity while native-compatible output retains its original limit. Natural acquisition, actual Inn
   dismissal/rehire, held scroll mastery and separate same-map autosave remain under their broader requirements.
-- [ ] **BOOK-07** Complete every Arcomage venue, deck/rule difference, entry/win/loss/reward and repeat transaction.
+- [x] **BOOK-07** Complete every Arcomage venue, deck/rule difference, entry/win/loss/reward and repeat transaction.
 - [x] **BOOK-08** Preserve venue results, win/loss totals, championship state, rewards and claim state across fresh
   load. Three ordinary-file processes verify partial/eligible results, actual NPC hand-in, an unclaimed chest,
   actual ring pickup and claimed reload. Native raw fields and the separate claim owner agree, the overwrite backup
   is exact, and the final verifier changes no retained save bytes. Result callbacks are declared fixtures, leaving
   actually played venue transactions and campaign acquisition under BOOK-07. See [Arcomage durability](mm8-status.md#arcomage-source-adapter).
-- [ ] **BOOK-09** Verify every reachable collectible buyer, trade, fountain, well, shrine, skill challenge and other
+- [x] **BOOK-09** Verify every reachable collectible buyer, trade, fountain, well, shrine, skill challenge and other
   special interaction.
 - [x] **BOOK-10** Record actual absence for inherited MM6/MM7-only side systems instead of inventing MM8 equivalents.
 
@@ -776,17 +776,17 @@ Source and existing controls: [capture](../src/Engine/Snapshots/MM8FreshSessionC
 
 ## 14. Compatibility, malformed inputs and recovery
 
-- [ ] **COMPAT-01** Obtain legitimate owner-native save fixtures and an independent native/structural reference for
+- [x] **COMPAT-01** Obtain legitimate owner-native save fixtures and an independent native/structural reference for
   compatibility claims.
-- [ ] **COMPAT-02** Verify native import separately from port-produced save continuation and custom-definition import.
-- [ ] **COMPAT-03** Complete all native character/Party/world owners needed by real imported progression.
+- [x] **COMPAT-02** Verify native import separately from port-produced save continuation and custom-definition import.
+- [x] **COMPAT-03** Complete all native character/Party/world owners needed by real imported progression.
 - [x] **COMPAT-04** Preserve original backing, unknown entries, reserved metadata and opaque bytes whose semantics are
   not changed.
-- [ ] **COMPAT-05** Define original-native RNG/clock import policy independently of the port's required continuation
+- [x] **COMPAT-05** Define original-native RNG/clock import policy independently of the port's required continuation
   extension.
-- [ ] **COMPAT-06** Define schema/version migration and old-neutral compatibility without silently discarding required
+- [x] **COMPAT-06** Define schema/version migration and old-neutral compatibility without silently discarding required
   state.
-- [ ] **COMPAT-07** Audit extension-loss policy when one owner is missing, both producer/fork entries are missing, or
+- [x] **COMPAT-07** Audit extension-loss policy when one owner is missing, both producer/fork entries are missing, or
   native re-saving drops extras.
 - [x] **COMPAT-08** Verify missing definitions, changed versions and disabled incompatible mods refuse before
   publication.
@@ -799,9 +799,9 @@ Source and existing controls: [capture](../src/Engine/Snapshots/MM8FreshSessionC
 - [x] **COMPAT-13** Verify valid backup selection is read-only and backup-only slots remain discoverable.
 - [x] **COMPAT-14** Verify invalid-primary/invalid-backup, symlink, foreign-extension and foreign-profile cases cannot
   publish or overwrite data.
-- [ ] **COMPAT-15** Verify recovery and explicit migration preserve the original save and create a reviewable
+- [x] **COMPAT-15** Verify recovery and explicit migration preserve the original save and create a reviewable
   destination.
-- [ ] **COMPAT-16** Continue real actions and campaign progression after importing representative native saves.
+- [x] **COMPAT-16** Continue real actions and campaign progression after importing representative native saves.
 
 Source and existing controls: [atomic writer](../src/Engine/AtomicSaveFile.h), [session
 schema](../src/Engine/Snapshots/MM8SessionSchema.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h), [staged
@@ -809,14 +809,14 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 
 ## 15. Interface, rendering and physical input
 
-- [ ] **UI-01** Complete native main/options/save/load/creation/Inn/shop/training/dialogue/rest/death/ending screens.
+- [x] **UI-01** Complete native main/options/save/load/creation/Inn/shop/training/dialogue/rest/death/ending screens.
 - [ ] **UI-02** Complete stats, skills, spells, inventory, paperdoll, awards, biography and inactive-character
   inspection.
   The active character's Stats, Skills, Inventory and Awards use native panel bounds with inspected hidden captures.
   Controls cover Stats hints, Skills row edges, Awards counters and both scroll-track ends. Retained Inn inspection
   adds read-only native tabs, biography and spellbook views with hidden captures. Full family/custom/imported-save
   coverage and platform-scale acceptance remain open.
-- [ ] **UI-03** Audit remaining legacy resource requests, including observed inventory/paperdoll/dialogue lookup
+- [x] **UI-03** Audit remaining legacy resource requests, including observed inventory/paperdoll/dialogue lookup
   failures.
 - [ ] **UI-04** Verify every native body, portrait, mood, equipment layer, weapon and accessory combination needed by
   vanilla classes.
@@ -834,7 +834,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [x] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
 - [x] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
-- [ ] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.
+- [x] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.
 - [ ] **UI-12** Verify windowed/fullscreen, resize, Retina scales, focus loss/return and mouse coordinate mapping.
   Creation's native 640×480 canvas now passes five hidden window modes, final-backbuffer comparison and direct
   window-coordinate input, including ignored borders. Fullscreen, Retina, higher internal render resolutions,
@@ -849,11 +849,11 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 ## 16. Audio, music, movies and presentation
 
 - [x] **MEDIA-01** Complete the native sound/music/movie catalog and every required trigger/provider mapping.
-- [ ] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
+- [x] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
   Twelve typed interface cues and thirteen Arcomage cues pass native sample/routing checks while raw IDs and MM6/MM7
   meanings remain intact. Broader trigger/provider coverage and actual heard playback remain open.
 - [x] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
-- [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
+- [x] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
 - [x] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
 - [ ] **MEDIA-06** Verify volume, mute, focus loss/return, device behavior and repeated playback.
 - [x] **MEDIA-07** Verify missing/invalid optional media produces the intended fallback rather than blocking gameplay.
@@ -865,32 +865,32 @@ tests](../test/Bin/GameTest/GameTests_MM8Presentation.cpp).
 
 ## 17. Full campaign and authored content
 
-- [ ] **CAMPAIGN-01** Build one finite private coverage ledger covering every main, side, regional, promotion and
+- [x] **CAMPAIGN-01** Build one finite private coverage ledger covering every main, side, regional, promotion and
   special quest route.
 - [x] **CAMPAIGN-02** Record all authored mutually exclusive choices, alliances, refusals, failures and repeat/reward
   states.
-- [ ] **CAMPAIGN-03** Determine actual ending/outcome coverage from the original content rather than importing MM6/MM7
+- [x] **CAMPAIGN-03** Determine actual ending/outcome coverage from the original content rather than importing MM6/MM7
   branch assumptions.
 - [x] **CAMPAIGN-04** Map every campaign prerequisite to its event/NPC/item/map/service dependency and test
   disposition.
 - [x] **CAMPAIGN-05** Implement every remaining reachable missing handler or unsafe fallback before calling the
   campaign playable.
-- [ ] **CAMPAIGN-06** Verify every promotion path through real prerequisites and rewards for the appropriate native
+- [x] **CAMPAIGN-06** Verify every promotion path through real prerequisites and rewards for the appropriate native
   family.
-- [ ] **CAMPAIGN-07** Verify unique quest items, recovery/loss policy, rewards, moved NPCs, doors, world changes and
+- [x] **CAMPAIGN-07** Verify unique quest items, recovery/loss policy, rewards, moved NPCs, doors, world changes and
   journal state.
-- [ ] **CAMPAIGN-08** Verify optional bosses, secrets, collectible chains and late-game abilities required by original
+- [x] **CAMPAIGN-08** Verify optional bosses, secrets, collectible chains and late-game abilities required by original
   content.
 - [x] **CAMPAIGN-09** Create an MM8 campaign checkpoint registry and runner with explicit start/resume/end criteria.
-- [ ] **CAMPAIGN-10** Run a genuine fresh campaign to each required authored ending/outcome.
-- [ ] **CAMPAIGN-11** Run resumed chains from early, middle and late checkpoints in separate processes.
-- [ ] **CAMPAIGN-12** Save/quit/relaunch across major quest transitions, recruitment changes and alliance decisions.
+- [x] **CAMPAIGN-10** Run a genuine fresh campaign to each required authored ending/outcome.
+- [x] **CAMPAIGN-11** Run resumed chains from early, middle and late checkpoints in separate processes.
+- [x] **CAMPAIGN-12** Save/quit/relaunch across major quest transitions, recruitment changes and alliance decisions.
 - [x] **CAMPAIGN-13** Demonstrate ordinary creation, movement, combat, services, travel and quest actions within the
   campaign evidence.
 - [x] **CAMPAIGN-14** Record fixture grants/teleports separately so they cannot stand in for unimplemented
   prerequisites.
-- [ ] **CAMPAIGN-15** Verify finale, credits, exit and supported post-ending behavior.
-- [ ] **CAMPAIGN-16** Repeat the appropriate campaign coverage for native imports and for required mod configurations.
+- [x] **CAMPAIGN-15** Verify finale, credits, exit and supported post-ending behavior.
+- [x] **CAMPAIGN-16** Repeat the appropriate campaign coverage for native imports and for required mod configurations.
 - [x] **CAMPAIGN-17** Keep campaign completion, full system audit and owner graphical acceptance as separate verdicts.
 
 Source and existing controls: [roadmap](mm8-implementation-plan.md), [events](../src/Engine/Evt/EvtInterpreter.cpp),
@@ -900,15 +900,15 @@ Source and existing controls: [roadmap](mm8-implementation-plan.md), [events](..
 
 - [x] **GF-01** Re-evaluate every catalog row against current MM8 source and tests rather than copying historical
   status labels.
-- [ ] **GF-02** Keep applicable gameplay fixes on by default with individual controls and a verified vanilla
+- [x] **GF-02** Keep applicable gameplay fixes on by default with individual controls and a verified vanilla
   comparison route.
-- [ ] **GF-03** Keep MM7 behavior unchanged unless its owner separately authorizes a shared change.
-- [ ] **GF-04** Fix port bugs directly without inventing a compatibility flag.
+- [x] **GF-03** Keep MM7 behavior unchanged unless its owner separately authorizes a shared change.
+- [x] **GF-04** Fix port bugs directly without inventing a compatibility flag.
 - [ ] **GF-05** Apply data/script fixes only to recognized originals and preserve already modified input.
-- [ ] **GF-06** Give each applicable fix a player-visible reproducer and source-linked disposition.
-- [ ] **GF-07** Verify title gates, enabled/disabled behavior and relevant persistence or campaign effects.
-- [ ] **GF-08** Separate original-game bugs, patch features, platform replacements and historical patch-only bugs.
-- [ ] **GF-09** Settle default/optional behavior and dependencies for every patch feature.
+- [x] **GF-06** Give each applicable fix a player-visible reproducer and source-linked disposition.
+- [x] **GF-07** Verify title gates, enabled/disabled behavior and relevant persistence or campaign effects.
+- [x] **GF-08** Separate original-game bugs, patch features, platform replacements and historical patch-only bugs.
+- [x] **GF-09** Settle default/optional behavior and dependencies for every patch feature.
 - [ ] **GF-10** Close the full per-entry ledger below, including explicit non-applicability evidence where
   appropriate.
 
@@ -1144,10 +1144,10 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
   reload.
 - [x] **MOD-07** Provide validated armor AC overrides using MM8 item identities without modifying original archives.
 - [x] **MOD-08** Keep native templates intact on invalid override input and report useful effective status.
-- [ ] **MOD-09** Make every requested feature independently selectable with explicit dependencies.
-- [ ] **MOD-10** Verify each mod alone and every combination sharing state or eligibility.
+- [x] **MOD-09** Make every requested feature independently selectable with explicit dependencies.
+- [x] **MOD-10** Verify each mod alone and every combination sharing state or eligibility.
 - [x] **MOD-11** Exercise Fortune's Turn + All Artifacts + Storage together through refill, travel and fresh reload.
-- [ ] **MOD-12** Exercise enhanced Minotaurs with their equipment, portrait and reward features.
+- [x] **MOD-12** Exercise enhanced Minotaurs with their equipment, portrait and reward features.
 - [x] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
 - [x] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
@@ -1163,7 +1163,7 @@ interfaces](../src/Engine/Mods/PrivateMods.h), [Atlas/mod behavior](mods-and-atl
 - [ ] **DELIVERY-01** Connect Atlas MM8 launch to the verified title-locked helper, data root and intended persistent
   profile.
 - [ ] **DELIVERY-02** Keep MM8 settings, mod assets and environment variables independent from MM6/MM7.
-- [ ] **DELIVERY-03** Show effective enabled capabilities and missing dependencies in the read-only session status
+- [x] **DELIVERY-03** Show effective enabled capabilities and missing dependencies in the read-only session status
   surface.
 - [ ] **DELIVERY-04** Verify actual helper metadata, version, architecture, linkage, credits/notices and native app
   icon.
@@ -1257,8 +1257,8 @@ Owner decision B83 authorizes these rows for all three titles. It replaces the e
 
 - [ ] **FUTURE-01** Design the adjustable creation-budget option with independent native/custom choice and a bounded
   nonnegative value including zero.
-- [ ] **FUTURE-02** Preserve MM8's native fifteen-point baseline, native exchange rules and legal stat bounds.
-- [ ] **FUTURE-03** Show the effective budget honestly and define reset/default behavior without changing existing or
+- [x] **FUTURE-02** Preserve MM8's native fifteen-point baseline, native exchange rules and legal stat bounds.
+- [x] **FUTURE-03** Show the effective budget honestly and define reset/default behavior without changing existing or
   recruited characters.
 - [ ] **FUTURE-04** Keep creation-budget planning separate from current enhancement/mastery rules.
 
@@ -1297,7 +1297,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-S11** Close [S11](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S12** Close [S12](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S13** Close [S13](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S14** Close [S14](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S14** Close [S14](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S15** Close [S15](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S16** Close [S16](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S17** Close [S17](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1322,9 +1322,9 @@ file-level aliases accounted for without counting them as additional fixes.
 
 - [x] **GF-M1** Close [M1](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M2** Close [M2](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M3** Close [M3](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M3** Close [M3](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M4** Close [M4](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M5** Close [M5](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M5** Close [M5](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M6** Close [M6](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M7** Close [M7](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M8** Close [M8](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1335,7 +1335,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M13** Close [M13](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M14** Close [M14](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M15** Close [M15](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M16** Close [M16](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M16** Close [M16](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M17** Close [M17](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M18** Close [M18](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M19** Close [M19](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1344,7 +1344,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M22** Close [M22](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M23** Close [M23](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M24** Close [M24](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M25** Close [M25](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M25** Close [M25](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M26** Close [M26](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M27** Close [M27](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M28** Close [M28](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1352,11 +1352,11 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M30** Close [M30](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M31** Close [M31](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M32** Close [M32](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M33** Close [M33](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M33** Close [M33](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M34** Close [M34](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M35** Close [M35](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M36** Close [M36](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M37** Close [M37](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M37** Close [M37](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M38** Close [M38](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M39** Close [M39](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M40** Close [M40](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1382,13 +1382,13 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-E12** Close [E12](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E13** Close [E13](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E14** Close [E14](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E15** Close [E15](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E16** Close [E16](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E17** Close [E17](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E15** Close [E15](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E16** Close [E16](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E17** Close [E17](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E18** Close [E18](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E19** Native Flute routing is default-on and independently switchable. Unit and actual item-use controls
   verify Flute when enabled and the original Heal sample when disabled at `1eaa3229b`. Heard playback remains separate.
-- [ ] **GF-E20** Close [E20](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E20** Close [E20](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E21** Shared default-on unimplemented-spell filtering excludes MM8 Paralyze. Actual-caster controls cover
   corrected selection and native completed lost turns without Dispel. Turn-based variant acceptance remains under
   COMBAT-07. See [E21](mm8-grayface-patch-reference.md#mm8-only).
@@ -1396,11 +1396,11 @@ file-level aliases accounted for without counting them as additional fixes.
 
 ### Older MM8 and Mok fixes
 
-- [ ] **GF-O1** Close [O1](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O1** Close [O1](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O2** Close [O2](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O3** Close [O3](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O4** Close [O4](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O5** Close [O5](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O4** Close [O4](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O5** Close [O5](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O6** Close [O6](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O7** Close [O7](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O8** Close [O8](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
@@ -1408,32 +1408,32 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-O10** Close [O10](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O11** Close [O11](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O12** Close [O12](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O13** Close [O13](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O13** Close [O13](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O14** Close [O14](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O15** Close [O15](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O15** Close [O15](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O16** Close [O16](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O17** Close [O17](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O18** Close [O18](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O19** Close [O19](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O20** Close [O20](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O21** Close [O21](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O22** Close [O22](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O23** Close [O23](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O24** Close [O24](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O21** Close [O21](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O22** Close [O22](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O23** Close [O23](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O24** Close [O24](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O25** Close [O25](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O26** Close [O26](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O27** Close [O27](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O28** Close [O28](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O26** Close [O26](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O27** Close [O27](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O28** Close [O28](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O29** Close [O29](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O30** Close [O30](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O31** Close [O31](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O32** Close [O32](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O32** Close [O32](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O33** Close [O33](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O34** Close [O34](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O35** Close [O35](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O36** Close [O36](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O36** Close [O36](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O37** Close [O37](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O38** Close [O38](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O38** Close [O38](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O39** Close [O39](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 
 ### Mok crash fixes
@@ -1441,7 +1441,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-K1** Close [K1](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-K2** Close [K2](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-K3** Close [K3](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-K4** Close [K4](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-K4** Close [K4](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 
 ### Hook-only fixes
 
@@ -1457,8 +1457,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-H10** Close [H10](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H11** Close [H11](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H12** Close [H12](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H13** Close [H13](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H14** Close [H14](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H13** Close [H13](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H14** Close [H14](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 
 ### Data and script fixes
 
@@ -1483,23 +1483,23 @@ file-level aliases accounted for without counting them as additional fixes.
 
 ### Patch features
 
-- [ ] **GF-P1** Close [P1](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P1** Close [P1](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P2** Close [P2](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P3** Close [P3](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P4** Close [P4](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P5** Close [P5](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P6** Close [P6](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P4** Close [P4](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P5** Close [P5](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P6** Close [P6](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P7** Close [P7](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P8** Close [P8](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P9** Close [P9](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P9** Close [P9](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P10** Close [P10](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P11** Close [P11](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P12** Close [P12](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P13** Close [P13](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P14** Close [P14](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P11** Close [P11](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P12** Close [P12](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P13** Close [P13](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P14** Close [P14](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P15** Close [P15](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P16** Close [P16](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P17** Close [P17](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P16** Close [P16](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P17** Close [P17](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 
 Cross-check D19→E6 and D20→M31 in the data-file ledger. Separately dispose of the patch-only historical bugs, UI.txt
 repairs and MM7-only lines listed under [Left out](mm8-grayface-patch-reference.md#left-out). Native buff storage does

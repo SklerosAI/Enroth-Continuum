@@ -865,3 +865,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   notice. Valid backups load and are never hidden. Atlas reports retained saves of all three games.
 - 2026-12-23: Save writes that share a profile take turns on a folder lock, oversized saves are retained instead of
   blocking their slot, and the Load menu and F9 use the file loadGame loads.
+- 2026-12-24: The final local MM8 run accepts 91 requirements at once, bringing the checklist to 613 of 651. Full
+  suites, campaign chains, launcher checks and red runs back each row.

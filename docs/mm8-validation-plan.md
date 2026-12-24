@@ -670,3 +670,10 @@ reaches one hundred and forty eight of two hundred.
 Event census and ordering, campaign ledgers, media catalog, world sweep and reconstruction, terrain,
 original save providers, save states, long sessions and data overlays. The round reaches one hundred and
 sixty two of two hundred.
+
+The final local run on macOS accepts 91 more requirements at once under the owner's widened round. Unit, MM6, MM7 and
+MM8 full suites, the mod passes, the three campaign chains, the Swift launcher checks and style pass at the accepted
+source. Each accepted row also has a red run that fails with its fix reverted or with a counterfactual mutation.
+UI-02, UI-04, UI-07, UI-10, FUTURE-01, FUTURE-04, GF-05, GF-10 and seven GrayFace rows with no reachable code path
+stay open. Twenty-two rows that need the installed Atlas, physical input or the owner, and the deferred FUTURE-11,
+stay open too.

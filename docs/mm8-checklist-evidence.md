@@ -4571,6 +4571,1077 @@ save advances to a new slot, and a further relaunch can still load the retained 
 In MM8, the checked data corrections apply to recognized original assets and leave unfamiliar modified inputs alone. In
 all three games, the Arcomage ring overlay refuses to overwrite an occupied item slot even when it uses the same icon.
 
+### BOOK-04
+
+The Map Book shows the party's region on the world map and lets you zoom and inspect explored areas on the local map.
+You can add, edit or delete map notes and see those changes after loading the save again.
+
+Using the old hit area failed the uncovered-building hint test, and offsetting the minimap hit area failed the
+edge-click test. Removing the world map frame or its fitted layout failed the MM8 island map test. Removing the
+position arrow failed the outdoor and dungeon location tests in MM8 and MM7 and the outdoor test in MM6.
+
+Limits: MM8 covers local exploration and note editing across fresh loads. MM6 and MM7 cover world map markers only.
+The checks use selected locations, representative map notes and disposable profiles. Broader exploration continuity is
+covered under WORLD-21.
+
+### COMPAT-02
+
+The supplied original MM8 saves load through the menu and can be continued in a new port save without changing the
+original. Port saves using custom recruits have a separate load path that uses their external definitions.
+
+Rejecting the duplicate native header, losing later directory entries or skipping original-save preparation failed the
+original-save tests. Dropping saved floor-contact bytes or leaving stale spell references on ground items failed the
+manual-save tests and the corresponding isolated checks.
+
+Limits: MM8 only. The original fixtures are opening-area saves. Their menu round trips run in one process, and the
+custom-definition checks use separate disposable profiles. The recorded reds target native import. Original saves with
+custom definitions and broader fresh-process continuation of imported campaigns are outside this evidence.
+
+### BOOK-09
+
+Collectible buyers, cargo traders, wells, fountains, obelisks and stat challenges apply their own rewards and repeat
+rules in the checked interactions. The Seer can return eligible lost quest items, with the Dagger Wound delivery
+excluded from that recovery.
+
+Offering the Dagger Wound delivery item again failed the Seer exclusion test. Clearing the wrong quest flag failed the
+cargo repeat and price-first tests. Restoring the lower payment failed the earned Wyvern Horn sale and its price
+check.
+
+Limits: MM8 only. The private inventory classifies authored bindings. It does not establish every quest condition,
+changing map state or reachable placement through play. Tests use selected approaches, staged beacon variants and
+representative suppliers and recovery routes. The original dated shrine system is absent.
+
+### WORLD-08
+
+The tested border crossings take the expected rations, and you can walk home by the same border where it leads back or
+by a detour from the long-way Murmurwoods arrivals. The checked dungeons and scheduled services have working returns.
+
+Rejecting valid terrain at the edge of a tile failed the Garrote Gorge seam walk. Charging one ration too few failed
+the direct walk-back and Murmurwoods detour tests.
+
+Limits: MM8 only. The private connection census supplies return paths, with representative door, service and spell
+inputs. Outbound and later detour approaches use declared placements. The first return starts at the actual arrival.
+Full overland hikes between these points remain outside the evidence.
+
+### WORLD-21
+
+Exploring reveals the checked outdoor ground and indoor walls, and the tested secrets and map reveal survive a dungeon
+return and fresh reload. Temple braziers respond to doors and switches, Torch Light brightens the temple, and the
+Arena's optional torches are orange-lit and walk-through.
+
+Skipping brazier dispatch, preserving unfinished puzzle progress or toggling the wrong group failed the brazier tests.
+Expanding the reveal edge failed the outdoor glimpse test. Changing the light default, spell boost or daylight cutoff
+failed the Torch Light test. Restoring solid torches or removing their orange light, art or provider failed the Arena
+torch checks.
+
+Limits: MM8 only. The Arena cases use optional MM7 art. Checks use selected indoor, outdoor and secret sites, declared
+positions and spell or Perception setups, disposable profiles and representative hidden frames. Full visual and
+exploration coverage of every map is outside this evidence.
+
+### CAMPAIGN-06
+
+Native promotion quests reward eligible party members after their authored errands, with distinct requirements for the
+later follow-up promotions. The tested initial routes earn prerequisites from the original people, items and
+encounters.
+
+Making a War Troll promotion leave the character a Troll failed the test that matches promotion topics and class
+changes to the authored routes.
+
+Limits: MM8 only. Initial routes use declared arrival and interaction placements and protected combat. Alternate and
+relocated follow-up sites retain setup-based checks. The red checks the promotion catalog. Fresh-process promotion
+play is outside this evidence.
+
+### GF-P16
+
+The chest artifact refund command is available only in MM6. In the checked MM6 case, an unopened chest's artifact
+becomes available again when the chest respawns.
+
+Letting MM7 and MM8 read the MM6 refund command failed both title rejection checks.
+
+Limits: MM6 only by design. The parser test uses a synthetic event record and checks that MM7 and MM8 reject it. The
+MM6 game control invokes the command directly with prepared artifact generation before reopening the respawned chest.
+Natural script triggering and a separate interpreter-gate red are outside this evidence.
+
+### CAMPAIGN-08
+
+The tested two-map hunts stay open until their indoor and outdoor areas are both clear. The checked secret stashes and
+collectible errands give their own rewards, and late-game spells work in the tested scenes.
+
+Restoring the scripted summons failed the Ogre Fortress and Alvar hunt. Ignoring the other map failed the Dire Wolf
+Den, Dragon Hunters' Camp and Dragon Cave hunts. Ignoring surviving local enemies failed the Dragon Cave and Dire Wolf
+Den hunts. Counting old hidden hatchlings again failed the Dragon Cave legacy hunt test.
+
+Limits: MM8 only. The hunt red covers the paired-map gates. Combat uses declared placement and targeting fixtures, and
+the abilities catalog supplies learning and scene prerequisites. These cases do not prove each optional route or
+late-game ability from start to finish in ordinary campaign play.
+
+### BOOK-07
+
+Arcomage uses each inn's own starting rules and pays only for the first win there. Win at every venue to qualify for
+the championship reward.
+
+Using the first inn's deal at every venue and paying again for repeat wins each failed the all-inn championship test.
+
+Limits: MM8 only. The venue run enters through inn doors and plays the decisive inputs using prepared closing boards.
+The inns share the native master deck. The run covers resignation as a loss and checks repeat wins and reward
+collection. Full unaided matches from the opening deal are outside this evidence.
+
+### MOD-10
+
+All Artifacts can run with Storage off without adding Storage to the menu or altering the party's inventory through
+it. When Storage is on, a withdrawn horseshoe uses the selected reward mode once.
+
+Making All Artifacts turn on Storage failed the disabled Storage menu and inventory test.
+
+Limits: MM8 only. The red isolates All Artifacts with Storage off. The combination witnesses use declared settings and
+packs, and the mixed class case requires both startup flags. The Fortune's Turn, All Artifacts and Storage chain uses
+a disposable profile. Arbitrary packs and class and art permutations remain outside coverage.
+
+### MOD-09
+
+MM8 launch options select their own features and show the active choices in Session Mods. The combined Fortune's Turn
+option enables chest rerolls as part of its declared behavior.
+
+Removing the automatic chest reroll dependency failed the option selection and Session Mods tests.
+
+Limits: MM8 covers the modeled launch choices, declared dependencies and Session Mods rows. The MM6 and MM7 checks
+cover isolation from MM8 launch flags. Controls use prepared options and saved class states. Runtime combinations have
+separate coverage under MOD-10.
+
+### WORLD-09
+
+The checked foot borders, dungeon doors, boats, stables and portals take the party to their intended arrivals,
+including Town Portal and Lloyd's Beacon. Where a foot crossing has no arrival marker, the party lands inside the edge
+facing into the region.
+
+Removing the inward facing at an unmarked arrival failed the native marker and fallback test and the actual unmarked
+border crossing test.
+
+Limits: MM8 only. Checks use placed dry edges, damage protection in the border matrix, prepared fares and spell
+prerequisites. Fresh-profile cases exercise selected door, portal, transport and beacon continuations. They do not
+trace every route in one unaided journey.
+
+### GF-E20
+
+Pressing the quick-cast key with the spellbook open keeps your assigned spell and spends no mana. The spellbook button
+clears the assignment, and the character screen opens normally after you assign the spell again.
+
+Writing an invalid spell value on clear failed the spellbook test's empty-assignment check and quick spell history.
+
+Limits: MM8 only. The check supplies one learned Vampire spell and mana. It verifies the empty assignment, then
+reassigns the spell before opening the character screen. Opening the character screen while the assignment is still
+empty is outside this witness, and the original crash was not reproduced.
+
+### MEDIA-02
+
+The checked menu, melee, spell, monster, party voice and environment actions request their expected audio cues.
+Walking and running on the tested outdoor model floors request different footsteps in MM6, MM7 and MM8.
+
+Restoring the metal clash failed the MM8 break and theft cue tests. Reusing the running cue failed the walking tests.
+Silencing dungeon doors failed the motion and stop cue checks, and removing the groan threshold failed the damage
+voice boundary check.
+
+Limits: MM8 cue checks with shared outdoor footsteps in MM6 and MM7. Headless tests cover selected triggers and sample
+providers, with prepared scenes and voice rolls. Portrait animation and the full trigger and provider matrix remain
+open. Heard playback, output routing and perceived loudness belong to MEDIA-08 on the installed Mac.
+
+### GF-P6
+
+With the fix enabled, using Pure Might again on a character who already benefited leaves the potion in hand and their
+Might unchanged. With the fix off, the repeat consumes the potion without raising Might.
+
+Bypassing the repeated-potion refusal consumed the potion and triggered recovery and drink speech, failing the Pure
+Might test.
+
+Limits: MM8 only. Prior use and potion possession are set up. Pure Might is the only potion exercised by this witness.
+The other pure-stat variants share its guard in source. Rejuvenation, other ineffective black potions and the error
+sound are outside the test.
+
+### GF-P5
+
+When empty wands are kept, the tested wand stays equipped after spending its last charge and breaks on the next
+attack. With destruction enabled, it disappears as soon as the last charge is spent.
+
+Skipping the empty wand's break left it equipped and intact, failing the next-attack test.
+
+Limits: MM8 only for this red and acceptance text. The test sets up an equipped fire wand with one charge and a dummy
+target. Other wand types and repair are outside this check. MM6 has a separate green control.
+
+### MEDIA-04
+
+The victory movie plays before the certificate, and the game stays paused until you dismiss the certificate whether
+you skip the movie or watch it through. The checked house and quest movies return to the expected screen, and
+promotion keeps the room movie.
+
+Omitting the victory movie, allowing game time to run or unlocking the certificate too soon each failed the victory
+presentation test.
+
+Limits: MM8 only. The ending uses prepared story progress. House and quest playback use representative sites. The
+defeat check covers skipping and finishing its movie. Startup coverage checks request order, decoding and fallback.
+Visible playback and input skipping of the complete shipped introduction and installed display and audio remain open.
+
+### GF-O23
+
+MM8 credits scroll at the same pace at the tested frame rates with the fix on by default. Turning it off restores
+frame-dependent scrolling. MM7 keeps its native one pixel per frame, because the owner gated the fix to MM8 (B80).
+
+Forcing frame-dependent scrolling failed the MM8 credits position check. The MM7 witness was replaced by a native-rate
+check under B80.
+
+Limits: The headless menu tests compare the same short interval at two controlled frame rates with the fix on and off,
+then exit with Escape. The full scroll through automatic completion is outside this evidence. MM6 uses a separate
+movie and attribution path.
+
+### GF-P17
+
+GrayFace's Attack Spell and Shooter Mode are not ported by owner decision B75. None of MM6, MM7 or MM8 implements
+either feature, and the port keeps native controls. The supported right-click options and keyboard dialogs remain
+available.
+
+No production fix to remove. The disposition is based on the owner decision and a review of the settings, bindings and
+input dispatch in all three ports.
+
+Limits: Covers the two omitted GrayFace features and records the existing MM8 input coverage for the supported
+controls.
+
+### GF-P11
+
+In MM8, Quick Reference shows the signed reputation number beside its adjective. The Attack tooltip shows melee
+recovery, and Shoot shows bow recovery when a bow is equipped or marks it unavailable without a ranged weapon. MM6 and
+MM7 keep their native reputation display, because the owner gated the numeric reputation to MM8 (B80).
+
+Removing the reputation number failed the MM8 Quick Reference check. The MM6 witness predates the MM8-only gate and is
+no longer a red witness.
+
+Limits: MM8 numeric reputation is checked with staged unfriendly, neutral and friendly values, with the option on and
+off. Attack and Shoot use unarmed melee and a common bow with prepared stats and skill. The red run did not isolate
+either tooltip. MM6 keeps a native reputation text check.
+
+### GF-P12
+
+On the tested MM8 ridge, running uphill loses less ground with ClimbBetter enabled. Standing still on the ridge still
+lets the party slide down, and running at it from below still stops the party at its foot.
+
+Restoring the stronger downhill push failed the MM8 test that compares uphill movement with ClimbBetter on and off.
+
+Limits: MM8 covers uphill input and passive sliding from placed ridge positions. MM7 shares the change and has a
+passive slide control. Its uphill benefit has source and executable evidence without a matching gameplay witness. The
+MM8 test measures relative movement over a short interval. Reaching the summit and general release-era mountain
+traversal are outside this evidence. MM6 does not use ClimbBetter.
+
+### GF-P9
+
+The Dagger Wound shipyard dock opens Rest and lets you wait five minutes. With the fix enabled, Rest opens on safe
+water under Water Walk and stays closed while the party is drowning or burning.
+
+Restoring the old water check blocked Rest under Water Walk and admitted it while drowning or burning, failing the
+safe-water and hazard checks.
+
+Limits: MM8 only. The test places the party on a selected dock and liquid sites, clears nearby actors and supplies
+Water Walk. It checks the dock's short wait and safe-water menu entry. Overnight rest on water, airborne and
+turn-based refusal, and hostile refusal in the dock or water setup are outside this witness.
+
+### GF-O4
+
+Save and Load each reopen with their previously selected file scrolled into view after Cancel. After you overwrite a
+save, Load selects the file you just saved.
+
+Ignoring each menu's remembered file failed the reopen and scrollbar checks. Keeping the old selection after a
+successful overwrite failed the same test's final Load selection check.
+
+Limits: MM8 only. The test duplicates a menu-created save inside a disposable profile to exercise scrolling. It covers
+one process and a successful overwrite. Selection after a completed load, fallback after a remembered file goes
+missing, and persistence across launches are outside this witness.
+
+### COMPAT-06
+
+The tested older port format with neutral optional state upgrades on resave and retains the prior file as a backup. A
+save with a newer required random state shows a Load menu refusal and leaves the older backup untouched.
+
+Treating a newer required random state as ordinary corruption failed the Load menu refusal and backup-selection test.
+
+Limits: MM8 only. The menu test derives old neutral and future random-state fixtures from a port save. The red covers
+future-version refusal. Broader schema versions and required-owner loss combinations are outside this witness.
+
+### GF-P14
+
+On the checked MM8 stable and boat routes, the horseman and boatman leave when their farewells end. Turning off the
+fix restores the fixed waits.
+
+Forcing the old fixed waits failed the departure timing checks for both the stable and the boat.
+
+Limits: MM8 only. The headless test books representative routes through the house menus with prepared placement,
+schedules, and funds. Missing-clip fallback and the cap on long clips have source evidence only. Audible playback,
+other routes, and sibling-title timing are outside this witness.
+
+### GF-O13
+
+Generated autosaves and quicksaves keep stable filenames. Load shows both with the current language labels, and a new
+quicksave stores the label in effect when you save.
+
+Using the fallback quicksave label failed the saved-header check. Using the fallback quicksave row label or leaving
+the old autosave row label each failed the Load panel test.
+
+Limits: MM8 only. The disposable-profile check supplies language labels in memory over the English data. It checks a
+generated autosave and quicksave. A second shipped language, arbitrary imported save names and overlong localized
+quicksave labels are outside this evidence.
+
+### GF-E15
+
+Clicking the left edge of the inventory paper doll equips a held ring. Clicking just outside the doll keeps the ring
+in hand.
+
+Restoring the old left-edge click cutoff failed the held-ring paper doll test.
+
+Limits: MM8 only. The test supplies a held ring and checks selected columns at one height. Other equipment, every
+column and vertical position, and scaled window input are outside this check. The port starts one column left of
+GrayFace's boundary to match the drawn doll.
+
+### GF-E17
+
+The party arrow stays centered in the minimap frame while you move and turn. The minimap still responds at its right
+edge, and the tested building hint lines up with the drawn map.
+
+Restoring the old draw offset failed the centered party-arrow test. Using the old hint origin failed the building-edge
+click test.
+
+Limits: MM8 only. The checks observe draw placement, one right-edge click and representative building clicks. Final
+display pixels, indoor centering and other zoom levels are outside this evidence.
+
+### GF-E16
+
+Monsters, items and spell effects near either edge of the wider outdoor view remain visible when in view. The tested
+objects beyond the view stay out.
+
+Using the narrower culling angle with the wider projection failed the outdoor monster, item and effect test.
+
+Limits: MM8 only. The check uses one outdoor scene, a fixed wide angle and placed monster, item and effect fixtures.
+It observes the render list through movement and turning. Final GPU pixels, other view widths and the original
+executable's exact culling predicate are outside this evidence.
+
+### GF-O1
+
+The single-frame Smacker animation in the Troll promotion room draws when you enter and again when you return.
+
+Ending the clip before its only frame could decode failed the frame check and the room draw and reentry test.
+
+Limits: MM8 only. The headless tests use the same shipped clip, enable video after creating a party, and check frame
+data, room draw submissions, and release on exit. Multi-frame pacing, installed display output, and the original
+DirectDraw glitch and crash paths are outside this evidence.
+
+### SERVICE-02
+
+Quest-driven NPC moves, greetings, changing topics and group news use the authored choices. An NPC with an authored
+silent greeting keeps that state through a normal save and fresh reload.
+
+Excluding authored silent greetings failed the allowed-greeting check and stopped the Guild greeting profile from
+saving.
+
+Limits: MM8 only. The script audit and live-domain checks use the original definitions and recognized repairs. The
+fresh-load witness supplies a required roster member and a floor-safe approach. Fresh persistence is checked for the
+silent greeting case. MM6 and MM7 controls cover their own dialogue.
+
+### GF-O27
+
+Turning at the checked Plane of Air overlook keeps the stationary-light limit without logging a warning for every
+rejected light.
+
+Restoring the overflow warning for every rejected light failed the Plane of Air turning test.
+
+Limits: MM8 only. The test uses a prepared outdoor position with actors disabled. It observes warning suppression and
+the same full light count with the fix on and off. The reported slowdown, frame times, drawn lighting, and overflow
+behavior in MM6 and MM7 are outside this evidence.
+
+### GF-O22
+
+With a bow equipped, attacking a Juggernaut within reach of its near edge uses melee. Backing out of melee reach
+switches the attack to a bow shot.
+
+Measuring reach to the Juggernaut's center produced the bow sound instead of the melee sound in the near attack.
+
+Limits: MM8 only. The test uses an equipped bow, a stationary Juggernaut and staged attack positions. The far case
+checks the targeted arrow and firing sound. Original Direct3D behavior is outside this port test.
+
+### GF-P13
+
+On first opening the tested crowded MM8 chest, the more valuable gem is reachable on the first page and compact
+placement makes room for a tall item. With vertical placement enabled, a held item automatically takes the first
+fitting space down the columns. MM7 keeps its native slot order after quest items, because the owner gated value
+sorting and compact placement to MM8 (B80).
+
+Skipping value order hid the more valuable gem. Skipping compact placement put the gold pile in the wrong spot and
+left the tall item off the first page. Searching across rows first failed the automatic deposit placement check.
+
+Limits: MM8 covers value, compaction and column-first deposits with staged contents in a shipped chest and a
+controlled shuffle for compaction. MM7 has a native slot-order control and MM6 a separate value and packing control.
+The checks do not cover all layouts or arbitrary rerolls.
+
+### COMPAT-05
+
+An original save resumes with its party calendar and elapsed game time and starts the selected random generator at its
+default state. A port continuation restores the generator state recorded when it was saved.
+
+Leaving the stale preview date in place failed the derived original saves at Load. Skipping random-state restoration
+failed the original-save and port-reload checks.
+
+Limits: MM8 only. The tests seed the live generator, compare state before map events and derive a stale preview from
+each supplied original. Original-executable random sequence replay and every generator configuration are outside the
+witnessed scope.
+
+### GF-H13
+
+The MM8 loaders reject out-of-range history rows and ignore invalid or unused spell rows. The original tables retain
+the checked history, spell and random-item entries after their input buffers are released.
+
+Silently skipping an invalid history row failed both history rejection tests. Letting an invalid MM8 spell row
+overwrite a valid spell entry failed both spell bounds tests.
+
+Limits: MM8 only for the original tables and the red. One spell unit also exercises MM6 and MM7 with synthetic rows.
+The random-item ownership clause has a source disposition and original-data checks. Early release during parsing has
+no recorded red. The parser tests cover selected malformed rows and native table entries.
+
+### DELIVERY-03
+
+Session Mods shows the effective options checked for the current session and explains the tested missing recruit class
+or art dependencies. It shows whether the Arena torches are off, on or waiting for MM7 art.
+
+Dropping dependency information for an empty recruit catalog failed the missing-class notice check. Blocking the MM7
+torch provider failed the Arena test's loaded status.
+
+Limits: MM8 session status with MM7 art used as an optional Arena provider. The panel tests use synthetic recruit
+definitions and selected launch options. Other dependency failures and installed panel layout are outside this
+evidence.
+
+### COMPAT-03
+
+The supplied originals restore the party's roster, equipment, quest progress and outdoor exploration. Separate port
+campaign checkpoints retain progress through dungeon returns, later quests and the ending across fresh launches.
+
+Omitting the fully explored map cells failed both original manual-save tests before map events ran.
+
+Limits: MM8 only. B76 accepts the supplied original saves together with port-made campaign checkpoints. The originals
+cover one outdoor map. Original indoor imports, naturally changed parked maps in original files and later original
+campaign states remain unwitnessed. Port checkpoints use declared placements and encounter setup.
+
+### COMPAT-01
+
+The supplied original saves can be opened through Load with their saved party, map, and balances. A separate save
+carries that progress forward.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 and an MM7 control. The original MM8 files cover the opening map. The check uses owner-provided original
+files and an independent structural reading.
+
+### COMPAT-07
+
+Load refuses an incomplete port save with a missing required owner. It can open a compatible older neutral save or a
+native-shaped copy without port extensions.
+
+Red check: 3 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. Edited copies of a disposable port save model extension loss. A file with no surviving migration
+marker can match the older neutral format. A round trip through the original writer remains unverified.
+
+### COMPAT-15
+
+A backup can be loaded and saved under a new name while the damaged save stays available for review. Resaving an
+imported original creates a separate loadable save.
+
+Red check: 3 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. Recovery uses a deliberately truncated copy and a valid backup. Migration uses owner-provided
+originals. The installed Atlas repair flow is outside these checks.
+
+### COMPAT-16
+
+An imported opening save can accept or deliver the letter at the appropriate point in the quest. The next assignment
+and earned reward survive relaunch.
+
+Red check: 3 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The original saves cover early quest states. The route uses declared outdoor placements and existing
+progress from the donor saves. Later original progression and natural travel between placements are outside this
+evidence.
+
+### GF-S14
+
+Turning in the Necromancers' Guild, whose map holds walls without vertices, keeps the room drawn and sends no empty
+wall to the renderer.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The guard is shared with MM6 and MM7, but only the MM8 Guild is driven, from one known floor.
+GrayFace's S14 and M33 hooks guard one read, so empty walls witness S14 and empty floors and ceilings witness M33.
+Other maps with empty faces rely on the same guard without a run.
+
+### GF-M25
+
+A monster that summons on a map already at the monster limit summons nothing and keeps its summon for later. With a
+free or removed slot the minion appears and the summon is spent once.
+
+Red check: 6 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 and MM7. No MM8 monster summons with shipped data, so a Regnan Brigadier carries the summon in the MM8
+test. MM7 uses a shipped Necromancer. The map reaches the limit through disabled stand-in monsters. MM6 shares the
+code but ships no summoner and is not run.
+
+### GF-M33
+
+Turning in the Necromancers' Guild sends no empty floor or ceiling to the renderer, and the room stays drawn.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. Same guard and test as GF-S14. GrayFace's M33 hook sits a few instructions after S14's in one face
+routine, so the split between walls and floors or ceilings is a test choice, not a native difference.
+
+### GF-O15
+
+Immolation granted by the Murmurwoods pedestal damages a nearby guard inside the Temple of the Sun. The party can keep
+playing and the aura spends no caster mana.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The test uses the authored pedestal and door with a passive guard fixture on a verified floor. Other
+encounters and crash causes are outside this check.
+
+### GF-O24
+
+The creation room, portrait and selection ring stay still while the name caret blinks at the same pace across the
+tested frame rates.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The check compares creation draw calls at two frame rates. It does not measure display hardware
+timing.
+
+### GF-O26
+
+Pressing Space with no usable object in reach leaves the world view open without an invalid-object warning. Facing the
+chest and pressing Space opens it.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The near-chest placement and view angles are supplied. Other objects and device input are outside
+this check.
+
+### GF-O32
+
+With mouse look enabled, Town Portal and Lloyd's Beacon wait for a new click after the spellbook closes. Releasing the
+spellbook click does not travel, place a beacon or spend mana.
+
+Red check: 2 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The tests supply trained casters and an unlocked town. They cover a learned cast and Lloyd's Beacon
+Set mode. Recall, other cast sources and device repeat are outside this check.
+
+### GF-P1
+
+Quick Reference uses the selected priority setting to show one condition when the hero is both Weak and severely
+Poisoned. Changing the display order preserves both conditions.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 label evidence with MM6 and MM7 shared-runtime controls. The MM8 test supplies one pair of concurrent
+conditions. Other combinations and condition acquisition are outside this check.
+
+### GF-M5
+
+A script can animate a static dungeon surface during a visit. The dungeon still loads on return, with its original
+texture restored and other saved surface changes intact.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The temple test supplies a mod script and an animation made from shipped textures. It covers a
+same-session indoor return. Outdoor script behavior and fresh-process reloads are outside this evidence.
+
+### GF-M16
+
+The Arcomage board stays responsive through plays, discards, and the opponent's turn. You can resign during an
+animation and reopen the duel with your opening turn intact.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The controls use prepared hands and closing boards. They cover the replacement match loop and
+recorded results. The original Windows blitter and installed rendering are outside this evidence.
+
+### GF-O36
+
+When you cast Prismatic Light in a dungeon, its beam appears and clears on its own after the animation finishes.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The temple caster starts with a prepared spell and skill. The test observes the submitted beam quad.
+Framebuffer pixels and the original allocation fault are outside this evidence.
+
+### GF-P4
+
+Clicking the Dagger Wound delivery topic advances the conversation while the room animation continues from where it
+was playing. The promotion topic also keeps its room movie.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The delivery check observes frames from the live decoder. The promotion check uses prepared quest
+prerequisites. Intentional fullscreen story movies and installed display output are outside this evidence.
+
+### GF-M3
+
+MM8 uses OpenGL for display and returns to the configured gameplay resolution after character creation is completed or
+canceled.
+
+Red check: 2 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The resolution controls set video options as fixtures. Hidden-window creation pixels have separate
+coverage. Visible high-resolution gameplay, Retina backing and fullscreen at launch need an installed Mac check.
+
+### GF-M37
+
+The renderer clears frames to black and the checked hidden creation window draws black borders around its picture.
+
+Red check (Mac): clearing frames to grey instead of black (ENROTH_RED=GF-M37) failed
+MM8CreationScaling.DISABLED_PresentedWindowCapture, with 230400 pixels mismatching its check. It passes at the
+accepted source before and after the red build.
+
+Limits: MM8 only. The pixel check uses a hidden window with scripted sizes. The input check uses a simulated
+fullscreen transition. Visible flicker during fullscreen and focus changes needs an installed Mac check.
+
+### GF-O5
+
+Atlas launches the native MM8 helper with the selected game data. The headless journey creates a character, walks on
+the first map and opens a house.
+
+Red check: 2 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 startup coverage with MM6 and MM7 override isolation controls. Path checks use synthetic fixtures. The
+headless journey uses an explicit data path. Atlas handoff to the bundled helper needs an installed Mac check.
+
+### GF-O21
+
+The port uses OpenGL for the desktop game renderer and logs SDL window and context errors.
+
+Red check (Mac): forcing the null renderer for offscreen capture (ENROTH_CONTROLS_ACCEPTANCE_RED=gfe-null-gl) failed
+MM8KeyBindings.DISABLED_OffscreenCapture. It passes at the accepted source before and after the red build.
+
+Limits: MM8 only. The hidden capture uses a working SDL and OpenGL context. SDL error logging is source evidence. The
+installed Mac run can verify visible launch and any diagnostics from an actual platform failure.
+
+### GF-O38
+
+If a read-only save folder prevents an overwrite, the Save menu reports the failure and keeps the original save and
+your stash. You can retry from the same slot once the folder is writable.
+
+Red check: 1 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The test uses a disposable Storage profile and a save folder with write permission removed. The
+reported external system software failure has no reproduction for this port.
+
+### GF-K4
+
+The macOS port attempts the save directly. A successful overwrite keeps the previous version as a backup, and the game
+reports an error if it cannot confirm the save.
+
+Red check: 2 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 save behavior and MM7 file writer isolation. The old disk-space check has no counterpart. Unit tests
+inject a failure after replacement. The Save menu test uses a permissions fixture. A physically full disk is outside
+this evidence.
+
+### GF-H14
+
+You can inspect an available recruit at the Adventurers’ Inn. If the offer or its resources change, the old view
+refuses its controls and lets you return to the Inn.
+
+Red check: 3 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The tests use a retained recruit and declare changes to offer eligibility and session resources. The
+original crash and other Inn paths are outside this evidence.
+
+### GF-O28
+
+By owner decision B74, this row covers the identified history row bound, texture wrap and facet closing-edge hooks.
+The history parser rejects out-of-range rows before writing. World textures repeat on both axes, billboard picking
+checks pixel bounds, and facet picking includes the edge from the last vertex to the first.
+
+Red check: 3 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: The history test directly exercises invalid indices and the last valid row. Texture wrap and facet closure use
+source evidence, with UV normalization and indoor map admission as supporting controls. This is limited to the hooks
+named in B74.
+
+### DATA-01
+
+A private ledger of an owned MM8 installation lists its archives, the tables the engine reads, the media, map, script
+and executable references they make, and a disposition for every archive entry nothing uses. The game agrees with it:
+sprites, item pictures, sounds, house and script movies and every map's resources resolve, every map but the
+unconnected Shoals is reachable from Dagger Wound Island, and quest bit routes and script values match the campaign
+ledger.
+
+Dropping the sprite frame index failed the sprite census. Pointing Town Portal at the Shoals failed the reachability
+sweep, and leaving a Necromancers' Guild slit face untextured failed the map resource sweep. Misreading a quest bit
+clear and rejecting weekday checks failed the two campaign ledger tests. Missing single-image sprite frames, Arcomage
+ring pictures, sound file extensions and house movies each failed its provider test. All are counterfactual mutations.
+
+Limits: MM8 only. The ledger is decoded game data written outside Git, so the tests prove its agreement with the
+runtime, not the ledger itself. The ledger tool has no recorded red of its own. All checks read one owned English
+installation.
+
+### DATA-04
+
+MM8's text and binary tables load with their native fields, counts, flags and signedness. This covers house hours, map
+music and encounter ranges, faction cells, alchemy cells, spell flags, grandmaster skill text, decoration light
+colours and shared sound ids. Binary tables refuse a byte too many or too few, and a malformed NPC row is refused
+instead of read past its end.
+
+Restoring the old NPC join cell read crashed the truncated-row test. Counterfactual mutations of object trail colours,
+texture frame start bits, shared sound ids, faction row ends, alchemy damage cells, the spell flag alias, map music,
+grandmaster skill text, decoration light colour, trailing-byte refusal and house close times each failed its table or
+census test.
+
+Limits: MM8 only. Census tests read the owned installation, and parser tests use small synthetic rows for malformed
+input. They cover the fields the engine consumes. Fields it never reads are recorded only in the private catalog
+ledger.
+
+### DATA-06
+
+MM8 language archives keep each entry's full name, so long names that share a prefix stay distinct, and strict readers
+refuse duplicate names, including names that differ only in case. Language text, images and fonts are converted
+through their own name headers, short entries are refused, and every character the text tables use has a glyph in
+every font.
+
+Cutting directory names short, accepting exact or case-folded duplicates, skipping or emptying the language header
+conversion, accepting a short entry and dropping the curly quote glyph each failed its archive, LOD or font test.
+Reverting the ledger tool's duplicate-name, short-header and name-length handling failed its census test. All but the
+ledger reverts are counterfactual.
+
+Limits: MM8 only. Collisions and short entries use synthetic archives. The shipped checks read the owned English
+language archive. No other localized release was available.
+
+### DATA-07
+
+Interface art, spellbook pages, sprites and their palettes, map textures, fonts, sounds and movies resolve through the
+MM8 archive that owns them. A new game selects MM8's own exit and NPC scroll art instead of MM7 names, and each
+monster variant draws with its own derived palette.
+
+Dropping the sound name extension, the spellbook picture suffix, the language entry conversion, the movie archives,
+the derived palettes, single-image sprite frames, the Arcomage ring pictures or a slit face texture each failed a
+provider or census test. In the red-2 rerun the startup selection test failed with the interface resource fix off, and
+a corrected sprite octant mutation failed the sprite census. Two screen walks and the map texture census stayed green
+and are recorded as redundant.
+
+Limits: MM8 only. The census reads the owned installation and the screen checks use selected screens. MM8 keeps no
+reachable calendar (B82), so the MM7 interface names are checked at startup selection only.
+
+### DATA-08
+
+Each private catalog disposition records the source format, the decoded meaning and the runtime behavior in separate
+columns. The checked sprite frame index, decoration fields, creation names, single-image sprites, language fonts and
+the optional Arena torch provider behave as their decoded fields say.
+
+Counterfactual mutations of the sprite frame index, decoration light colour, the creation name deck, single-image
+sprite frames and language entry conversion each failed its test. Never admitting the optional MM7 torch provider
+failed the Arena torch test.
+
+Limits: MM8 only. The catalog ledger is private and has no test or red of its own. Some of its rows record a reader
+with no established runtime behavior. The Arena check needs an MM7 installation and skips without one.
+
+### DATA-12
+
+MM8 no longer reads MM7 meanings into its own numbers. Arrows keep their art beside a mace that shares an MM7 bow
+number, winter rocks and placed lights use MM8's own decorations, monster portraits use MM8 offsets, doors play their
+own map's sounds and outdoor fog rolls each MM8 map's chances. House dialogue draws the shop proprietor from MM8's
+archives.
+
+Taking the off path of the bow, decoration season, decoration light and portrait offset fixes, and reverting the door
+sound and fog fixes, each failed its test. Dropping the house proprietor entry failed the house dialogue art test.
+
+Limits: MM8 only. Each check uses a selected item, decoration, monster, door, map or shop. The private comparison
+inventory lists the remaining shared-name candidates, and these tests do not replay each of them in play.
+
+### DATA-14
+
+The private data check refuses game files, archive entries and byte copies of their payloads, named private ledgers,
+renamed per-record tables and clusters of native record names, without echoing those names. Asset ids, interface
+labels and upstream fixtures still pass. Commit messages in a checked range and drafted text are scanned too.
+
+Not reporting byte copies, not recognizing private ledger paths, accepting decoded per-record tables and accepting
+clusters of native names each failed the check's tests.
+
+Limits: Whole tree. The tests use synthetic trees and data. Under B59 the check scans current files, and a
+full-history scan waits for the next release tag. Issues and chat outside Git are not scanned.
+
+### UI-01
+
+MM8's title, creation, shop, training, rest, defeat and ending screens behave natively. Title controls light up before
+creation, shop quotes name the price a click pays, training shows its price and skills, rest shows its clock and
+five-minute wait, defeat plays its movie before the revived party plays on, and the ending plays its movie before the
+certificate. A failed return from the ending goes to the main menu.
+
+Taking the off path of the ending certificate fix failed the ending test. Counterfactual mutations that hid title
+hover art, shop shelf items, training options or the rest clock, dropped the revival message, changed the island
+revival facing, lengthened the five-minute wait, hid the main menu refusal or dropped the creation pressed art each
+failed its screen test.
+
+Limits: MM8 only. Save and load panels, the Inn and option sliders are witnessed under UI-07 and UI-03, and street
+dialogue under UI-03. Screens are reached with prepared heroes, gold and quest states. Full-frame composition belongs
+to UI-10.
+
+### UI-03
+
+MM8 screens no longer ask for MM7 art or sounds that MM8 lacks. The volume sliders play MM8 preview cues, missing NPC
+and party portraits use the placeholder, and the inventory tabs and Controls page draw only MM8 art.
+
+Taking the off path of the volume preview and portrait fallback fixes failed the slider, street dialogue and paperdoll
+tests. Drawing MM7's inventory strip or pressed arrow failed the art walks.
+
+Limits: MM8 only. The art walks cover the character screens, house dialogue, books, rest and the game menu. Resource
+checks owned by earlier rows have no UI-03 red. Lookups on screens outside these walks are not proven.
+
+### UI-11
+
+Localized lettering and spellbook pages come from the language archive, while world HUD and book frames come from
+icons. The widest shipped status line, item names, character names and topic title fit their native fields, and
+Windows-1252 characters in names keep their glyphs.
+
+Taking the off path of the status width fix failed the status line test. In the red-2 rerun the off path of the item
+popup clamp failed the strengthened item name test, which now pins its hover positions. Counterfactual mutations of
+the language size lookup, the Skills header position and topic wrapping each failed its test.
+
+Limits: MM8 only. The checks use the owned English data and a test name with Windows-1252 bytes. No other localized
+release was available, so widths in other languages are not proven.
+
+### CAMPAIGN-01
+
+A private campaign ledger lists every main, side, regional, promotion and special quest route with its setters and
+clearers. The shipped scripts set and clear quest bits only where the ledger says, change class only in its sixteen
+promotion topics and check the rival alliance wherever an alliance is made.
+
+Counterfactual parser mutations that misread a quest bit clear, the War Troll promotion and the Dragon alliance check
+each failed the matching ledger test.
+
+Limits: MM8 only. The decoded ledger stays outside Git, and the tests keep only numeric route identifiers. They
+compare static script sites and do not prove that each route is reachable in play, which belongs to the campaign chain
+rows.
+
+### CAMPAIGN-03
+
+MM8 has one authored ending, the party's arrival in Ravenshore once the four lords are free, with four epilogues that
+depend on the dragon and necromancer alliances. Returning to Ravenshore earlier does not end the game, and a defeated
+party revives at Dagger Wound or Ravenshore according to its progress.
+
+Counterfactual mutations that misread the victory house, skipped the victory step, dropped the farewell topic writes,
+treated the four-lords check as passed or inverted the revival destination each failed the ending, epilogue, early
+return or defeat tests. In the red-2 rerun the victory skip also failed the fresh campaign's ending stage.
+
+Limits: MM8 only. The ledger reads the shipped scripts. The epilogue tests use prepared alliance and lord states, and
+the fresh campaign reaches the ending under CAMPAIGN-10. Defeat tests use prepared dungeons and party states.
+
+### CAMPAIGN-07
+
+The Seer replaces a lost Heart or errand item only when no copy remains, counting dismissed recruits and other maps
+but not unopened chests. Quest items take a chest's first cell, merchants refuse quest weapons, and the lair rescue,
+Masul's move to the council and the Hearts trade change doors, NPCs and journal entries as authored.
+
+Reverting the Seer ownership fixes failed the dismissed recruit, other map and lost Heart tests, and skipping the
+parked-map scan failed the refill test. Reverting quest-first chest placement failed the MM8 chest test and the MM6
+placement unit test. Counterfactual mutations of the sale refusal and the door, NPC move and quest bit steps failed
+the sword, lair, council and Crystal tests.
+
+Limits: MM8, with an MM6 unit control for chest placement. Tests start from prepared quest states and placements. They
+cover the named quest items, NPCs and doors, not every unique item in the campaign.
+
+### CAMPAIGN-10
+
+A new MM8 party can play from creation to the ending along each of the four alliance paths, Necromancers or Sun with
+dragons or hunters. Each stage runs in its own process from the previous stage's save, and each path ends with the
+certificate and a verified epilogue.
+
+In the red-2 rerun, never charging the first boat's fare failed the first stage and skipping the victory step failed
+the ending stage. The pirate invasion kill gate is red through its boss test. The council stage no longer meets the
+invasion, so its record is obsolete.
+
+Limits: MM8 only, vanilla settings. The chain protects the party from damage, places approaches, and softens story
+enemies while strengthening the hero for those fights. The final local run passed all 85 stages of the vanilla chain
+at the accepted source, including all four alliance and ending paths.
+
+### CAMPAIGN-11
+
+Saved progress resumes in a new process from early, middle and late checkpoints. The Dagger Wound regional checkpoint
+keeps its roster and the letter, and the dragon alliance, council and four-lords saves carry their quest progress into
+the next stage.
+
+Dropping quest bits when saving failed the regional checkpoint writer, and in the red-2 rerun the dragon alliance and
+four-lords stages. Dropping quest bits when loading failed the regional resume, and in the red-2 rerun the council and
+ending stages. Both are counterfactual.
+
+Limits: MM8 only. The checkpoints are port saves on disposable profiles written by the green chain, with the fixtures
+listed under CAMPAIGN-10. Resumes from original saves belong to COMPAT-16.
+
+### CAMPAIGN-12
+
+Saving, quitting and relaunching keeps the party's roster after recruitment changes and keeps alliance decisions
+through the council and the ending. The relaunched game sees the same occupied slots and the same allies.
+
+A counterfactual mutation that stopped loading from publishing the saved roster failed the regional resume, and in the
+red-2 rerun the council and ending stages. Dropping alliance bits on load failed the council and ending stages in the
+red-2 rerun.
+
+Limits: MM8 only. Quit and relaunch are separate headless processes on one disposable profile. Recruitment changes
+come from the stages' own Inn and quest recruits. Other quest transitions rely on the save comparison every stage
+makes at its checkpoint.
+
+### CAMPAIGN-15
+
+At the finale the victory movie plays before the certificate, the certificate shows the hero and score, and the
+farewell returns the party to Ravenshore to keep playing. The credits scroll and Escape returns to the main menu
+without touching saves, a pre-finale quicksave still loads, and New Game starts fresh. After a relaunch the epilogue
+does not replay its movie or grant experience again.
+
+Reverting the certificate order fix failed the ending media test. Counterfactual mutations that dropped the win movie,
+the score line, the farewell box, the return to Ravenshore, the credits scroll, the credits Escape, quicksave loading,
+New Game or the quicksave write each failed the ending media, certificate or fresh ending stage tests. The fresh stage
+results come from the red-2 rerun.
+
+Limits: MM8 only. The ending stages run from chain checkpoints with the CAMPAIGN-10 fixtures. Closing the application
+after the credits is not checked.
+
+### CAMPAIGN-16
+
+The campaign can continue through each alliance outcome with the tested mod settings. An imported opening save can
+finish its letter quest and resume the next assignment after relaunch.
+
+Red check: 4 witnesses failed on the red build with the fix reverted, and pass at the accepted source.
+
+Limits: MM8 only. The chain runs in three configurations: vanilla, combined Fortune's Turn and storage, and enhanced
+Minotaurs. Some campaign steps use declared placements or prerequisites. The import fixtures cover the opening quest.
+Original saves from before the alliance decision and finale were not available.
+
+### BOOT-03
+
+MM8 starts only as a RAM-only preview or with an explicit profile and data folder. Without that admission startup is
+refused with a clear message, and test admission rejects native profiles. Atlas launches MM8 with its own explicit
+profile and labels it as the full campaign.
+
+Admitting ordinary MM8 startup failed the options and headless admission tests. Reversing the Atlas label change
+failed the launcher display name and Atlas page tests on the Mac.
+
+Limits: MM8 startup and the Mac launcher. By B65 the Atlas label may switch only after CAMPAIGN-10, 11, 12 and 15 are
+accepted. The engine still reports the runtime as unfinished for direct launches. The installed Atlas handoff is not
+exercised.
+
+### GF-02
+
+Every MM8 GrayFace fix has its own setting and defaults on, except the owner's opt-in choice for monsters blocking
+shots. The flag audit finds an off-route comparison for each flag, a reviewed test or a located test that sets both
+values, apart from two interface resource flags whose off route no MM8 input reaches.
+
+Reverting the audit's default and off-route checks failed its exception and off-route tests. Counterfactual mutations
+that kept the flute, world map frame and Elderaxe fixes active with their flags off failed the representative off
+comparisons.
+
+Limits: MM8 flags. The audit run at this source reports no open finding. Fifty-two off-routes are located
+automatically, not reviewed by hand, and count only once their tests pass in the final run. Three representative off
+comparisons have a recorded red.
+
+### GF-03
+
+Shared fixes reach MM7 only with an owner decision. The flag audit scopes each flag to the titles its read sites
+allow, and an unflagged shared fix needs a decision and a live source anchor. B79 keeps twelve shared bug fixes in
+MM7, and B80 gates six shared features to the titles whose original behaves that way.
+
+Reverting the audit's MM7 authorization and shared-fix checks failed its description and shared-fix tests.
+
+Limits: Source audit across MM6, MM7 and MM8. It checks read sites and recorded decisions, not MM7 gameplay, which the
+MM7 regression controls guard.
+
+### GF-04
+
+A catalogue entry classed as a port bug cannot carry a fix flag, so port bugs are fixed directly. No entry in the
+pinned catalogue is classed as a port bug today.
+
+Reverting the ledger's port-bug check failed its flag and disposition test.
+
+Limits: Ledger check over the pinned catalogue. Synthetic fixtures exercise both outcomes. It reads flag names in the
+entry's own text and evidence only.
+
+### GF-06
+
+Every applicable GrayFace entry names a test and a source link that both resolve in the tree, so each fix has a
+reproducer and a disposition a reader can follow.
+
+Reverting the ledger's test and source resolution checks failed its resolution test.
+
+Limits: Ledger check over the pinned catalogue. It proves the named tests and links exist, not that each test acts
+through player input or passes. Pass results come from the final run.
+
+### GF-07
+
+Each fix flag's read sites match the titles its description names, and a flag with a required title scope cannot be
+moved to another title unnoticed. Persistence and campaign effects, such as the Event Skills profile chain and the
+Perception scripts, have reviewed witnesses. Enabled and disabled comparisons are tracked under GF-02.
+
+Reverting the audit's title-gate and required-scope checks failed its guard and retargeting tests.
+
+Limits: Source audit of MM6, MM7 and MM8 read sites. The audit run at this source reports no open finding. It locates
+the witnesses, and their pass results come from the final run.
+
+### GF-08
+
+All 189 catalogue entries carry one of four dispositions: original-game bug, patch feature, platform replacement or
+historical patch-only bug. The two file aliases mirror their owners.
+
+Reverting the ledger's disposition check failed its port-bug and disposition test.
+
+Limits: Ledger check over the pinned catalogue. It checks that a valid class is present, not that each classification
+is right. Patch-only entries outside the pinned catalogue are not counted.
+
+### GF-09
+
+Every patch feature has a stated default and its dependencies in the catalogue. Trash and secret Perception checks
+depend on Event Skills, so with Event Skills off they keep MM8's native Repair check. Attack Spell and Shooter Mode
+are not built (B75).
+
+Reverting the audit's default and dependency checks failed its catalog and table tests. Counterfactual mutations that
+dropped the Event Skills dependency failed the trash heap and island stash tests.
+
+Limits: MM8 patch features. The audit checks the catalogue and the enforcing source lines. The Perception tests use
+one trash heap and one island stash.
+
+### MOD-12
+
+With the enhanced Minotaur option on, a Minotaur hero keeps the native Minotaur portrait and body, can wear an axe and
+plate armor that the doll draws, and is still refused a helmet. Delivering the letter earns its award, gold and
+experience, and the award shows in the Awards tab.
+
+Counterfactual mutations that stopped the award event, refused an empty armor slot or skipped the body layer each
+failed the enhanced Minotaur test.
+
+Limits: MM8 only, enhanced Minotaur per B84, with no custom recruits or Dragoon. The test needs the startup option,
+grants the weapon and armor skills, places the approach to the letter's recipient and protects the party from damage.
+It follows one path. The option's profile chains run separately.
+
+### FUTURE-02
+
+With the option off, MM8 keeps its fifteen-point pool for every legal family. Each class keeps its exchange rates,
+refund floors and stat caps, so Troll Might still gains two per point, and a custom pool follows the same rules.
+
+Counterfactual mutations that made the native pool fifty or ignored the class exchange rate failed the budget test and
+the native creation point tests.
+
+Limits: MM8 only. Rules come from the recognized original executable. Custom pools are tested with Troll Might and
+selected pool sizes.
+
+### FUTURE-03
+
+Creation shows the effective budget, the native value when the option is off or invalid. Clear or a restart returns to
+that budget, and MM7 custom creation opens with the full pool instead of the preallocated party. A hero with points
+left can start once every stat is capped, and loading or recruiting never changes existing characters.
+
+Reverting the surplus rule blocked a capped MM8 hero from starting. Reverting the MM7 opening pool kept the
+preallocated party. A counterfactual mutation that reset loaded MM7 characters failed the loading test.
+
+Limits: MM6, MM7 and MM8 for display, reset and loading, MM8 for recruiting. The MM8 surplus chain runs alone on a
+disposable profile. The MM6 loading control needs a temporary profile and skips on Windows.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

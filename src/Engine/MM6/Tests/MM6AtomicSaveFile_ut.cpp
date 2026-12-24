@@ -36,6 +36,8 @@
 #include "Engine/MM6/MM6V5SaveFields.h"
 #include "Engine/Objects/Actor.h"
 
+#include "Utility/ScopeGuard.h"
+
 namespace {
 
 class TestProfile {
@@ -224,6 +226,20 @@ void write(const std::filesystem::path &path, const std::vector<std::uint8_t> &b
     file.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
 }
 
+template<class T>
+void waitForWorkerStep(const std::future<void> &step, std::future<T> &worker) {
+    // Rethrows the worker's failure when it stops before the step, so a broken writer can't leave the test waiting.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+    while (step.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready) {
+        if (worker.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            (void) worker.get();
+            throw std::runtime_error("the worker finished before it reached the step");
+        }
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error("the worker didn't reach the step within a minute");
+    }
+}
+
 } // namespace
 
 #ifndef _WIN32
@@ -333,7 +349,9 @@ UNIT_TEST(MM6AtomicSaveFile, SaveThatWaitedForAnotherGameIsCommitted) {
     std::promise<void> paused, resume;
     std::future<void> firstPaused = paused.get_future();
     std::shared_future<void> resumed = resume.get_future().share();
-    std::future<Outcome> firstOutcome = std::async(std::launch::async, [&] {
+    std::future<Outcome> firstOutcome, secondOutcome;
+    MM_AT_SCOPE_EXIT(if (resumed.wait_for(std::chrono::seconds(0)) != std::future_status::ready) resume.set_value()); // Runs before the futures join.
+    firstOutcome = std::async(std::launch::async, [&] {
         return mm6::writeV5FirstMapNativeCandidateForTest(binding, "save001.ec6", first, GameTitle::MM6, accept,
             [&](mm6::detail::AtomicSaveStep step) {
                 if (step == mm6::detail::AtomicSaveStep::BeforeTempWrite) {
@@ -342,8 +360,8 @@ UNIT_TEST(MM6AtomicSaveFile, SaveThatWaitedForAnotherGameIsCommitted) {
                 }
             });
     });
-    firstPaused.wait(); // The first game holds the profile's save lock between inspecting the slot and publishing.
-    std::future<Outcome> secondOutcome = std::async(std::launch::async, [&] {
+    waitForWorkerStep(firstPaused, firstOutcome); // The first game holds the profile's save lock between inspecting the slot and publishing.
+    secondOutcome = std::async(std::launch::async, [&] {
         return mm6::writeV5FirstMapNativeCandidateForTest(binding, "save001.ec6", second, GameTitle::MM6, accept);
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game reads the slot and waits for the lock.

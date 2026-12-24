@@ -20,6 +20,8 @@
 #include "Engine/AtomicSaveFile.h"
 #include "Engine/MM7/MM7AtomicSaveFile.h"
 
+#include "Utility/ScopeGuard.h"
+
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/file.h>
@@ -59,6 +61,20 @@ static std::vector<uint8_t> readAtomicBytes(const std::filesystem::path &path) {
 static std::string readAtomicText(const std::filesystem::path &path) {
     std::ifstream input(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+template<class T>
+static void waitForWorkerStep(const std::future<void> &step, std::future<T> &worker) {
+    // Rethrows the worker's failure when it stops before the step, so a broken writer can't leave the test waiting.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+    while (step.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready) {
+        if (worker.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            (void) worker.get();
+            throw std::runtime_error("the worker finished before it reached the step");
+        }
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error("the worker didn't reach the step within a minute");
+    }
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotRetainsUnreadablePrimaryOnlyOnceTheNewSaveIsDurable) {
@@ -226,7 +242,9 @@ UNIT_TEST(AtomicSaveFile, SecondWriterWaitsUntilTheFirstHasPublished) {
     std::promise<void> paused, resume;
     std::future<void> firstPaused = paused.get_future();
     std::shared_future<void> resumed = resume.get_future().share();
-    std::future<void> first = std::async(std::launch::async, [&] {
+    std::future<void> first, second;
+    MM_AT_SCOPE_EXIT(if (resumed.wait_for(std::chrono::seconds(0)) != std::future_status::ready) resume.set_value()); // Runs before the futures join.
+    first = std::async(std::launch::async, [&] {
         atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(11), policy, validAtomicBytes, [&](auto step) {
             if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
                 paused.set_value();
@@ -234,8 +252,8 @@ UNIT_TEST(AtomicSaveFile, SecondWriterWaitsUntilTheFirstHasPublished) {
             }
         });
     });
-    firstPaused.wait(); // The first game has inspected the slot and not published yet.
-    std::future<void> second = std::async(std::launch::async, [&] {
+    waitForWorkerStep(firstPaused, first); // The first game has inspected the slot and not published yet.
+    second = std::async(std::launch::async, [&] {
         atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(12), policy, validAtomicBytes);
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game starts its write.
@@ -336,7 +354,9 @@ UNIT_TEST(AtomicSaveFile, NewSavesFromTwoGamesGetTheirOwnSlots) {
     std::promise<void> paused, resume;
     std::future<void> firstPaused = paused.get_future();
     std::shared_future<void> resumed = resume.get_future().share();
-    std::future<std::string> first = std::async(std::launch::async, [&] {
+    std::future<std::string> first, second;
+    MM_AT_SCOPE_EXIT(if (resumed.wait_for(std::chrono::seconds(0)) != std::future_status::ready) resume.set_value()); // Runs before the futures join.
+    first = std::async(std::launch::async, [&] {
         return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(1), policy, validAtomicBytes, [&](auto step) {
             if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
                 paused.set_value();
@@ -344,8 +364,8 @@ UNIT_TEST(AtomicSaveFile, NewSavesFromTwoGamesGetTheirOwnSlots) {
             }
         }).slotName;
     });
-    firstPaused.wait(); // The first game has picked its slot and not written it yet.
-    std::future<std::string> second = std::async(std::launch::async, [&] {
+    waitForWorkerStep(firstPaused, first); // The first game has picked its slot and not written it yet.
+    second = std::async(std::launch::async, [&] {
         return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(2), policy, validAtomicBytes).slotName;
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game asks for a slot.

@@ -255,8 +255,8 @@ static void saveAndQuickLoad(EngineController &game) {
     game.goToGame();
 }
 
-static void pickUpGroundItem(EngineController &game, int sprite) {
-    // Steps up to an item on the ground, looks at it and clicks it.
+static void standInViewOfGroundItem(EngineController &game, int sprite) {
+    // Steps up to an item on the ground and points the mouse at it.
     const MapId map = engine->_currentLoadedMapId;
     const Vec3f item = pSpriteObjects[sprite].vPosition;
     for (int distance : {200, 120, 300}) {
@@ -277,12 +277,26 @@ static void pickUpGroundItem(EngineController &game, int sprite) {
             } catch (const Exception &) {
                 continue; // The item is out of view from here, or behind a wall.
             }
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
             return;
         }
     }
     throw Exception("No spot near ground item {} lets the party pick it up", sprite);
+}
+
+static void pickUpGroundItem(EngineController &game, int sprite) {
+    // Steps up to an item on the ground, looks at it and clicks it.
+    standInViewOfGroundItem(game, sprite);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+static void castTelekinesisAtGroundItem(EngineController &game, int sprite) {
+    // Steps up to an item on the ground and casts Telekinesis at it.
+    standInViewOfGroundItem(game, sprite);
+    game.castSpell(0, SPELL_EARTH_TELEKINESIS);
+    game.pointMouseAtSprite(sprite);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
 }
 
 GAME_TEST(MM8FortuneChests, RerollKeepsAuthoredItemsAndTakeClosesEligibility) {
@@ -1116,6 +1130,51 @@ GAME_TEST(MM8FortuneChests, DragonHuntersCampRefillDoesNotPutTheSnakeBackInItsCh
         EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), std::vector{snake}));
         EXPECT_EQ(chestTape, tape<std::optional<std::vector<ItemId>>>(std::vector{snake}, std::vector<ItemId>(), std::nullopt,
                                                                       fixed ? std::vector<ItemId>() : std::vector{snake}));
+    }
+}
+
+GAME_TEST(MM8FortuneChests, FullPackTelekinesisLeavesNoCopyOnTheFloor) {
+    // An artifact pulled off the Dragon Cave floor with Telekinesis and full packs went to the cursor but showed on the
+    // floor again when the party came back, a second copy.
+    const std::array<Vec3f, 3> spots = {Vec3f(-15616, -6016, 2800), Vec3f(-15872, -6528, 2800), Vec3f(-16256, -6784, 2800)};
+    const MapId cave = pMapTable->GetMapInfo("d17.blv");
+    const MapId gorge = pMapTable->GetMapInfo("out05.odm");
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix);
+        engine->config->debug.NoActors.setValue(true); // The cave's dragons would attack the party.
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        Character &hero = pParty->pCharacters[0];
+        // Declared fixture: the knight knows Telekinesis and has the spell points for it.
+        hero.setSkillValue(SKILL_EARTH, CombinedSkillValue(7, MASTERY_MASTER));
+        hero.setSpellKnown(SPELL_EARTH_TELEKINESIS);
+        hero.mana = 100;
+        game.teleportTo(cave, Vec3f(223, -8, 170), 191); // Where the Garrote Gorge door puts the party.
+        while (mm8::addItemById(&hero.inventory, kAmber)) {} // Declared fixture: the packs are full.
+        auto hoardTape = tapes.custom([&] { return hoard(cave, spots); });
+        auto partyTape = tapes.custom([] { return partyArtifacts(); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        const std::vector<std::vector<ItemId>> rolled = *hoardTape.back();
+        ASSERT_EQ(rolled[0].size(), 1);
+        castTelekinesisAtGroundItem(game, groundItemsAt(spots[0]).front());
+        useDungeonFace(game, 501);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, gorge);
+        useDungeonFace(game, 502);
+        game.pressGuiButton("Transition_Yes");
+        finishDungeonTransition(game, cave);
+
+        const std::vector<std::vector<ItemId>> taken = {{}, rolled[1], rolled[2]};
+        EXPECT_EQ(mapTape, tape(cave, gorge, cave));
+        EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, taken, std::nullopt, fix ? taken : rolled));
+        EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), rolled[0]));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, rolled[0][0]));
     }
 }
 

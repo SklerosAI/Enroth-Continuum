@@ -15,6 +15,7 @@
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Interaction.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/MM8/MM8SpellAim.h"
@@ -2763,7 +2764,7 @@ void CastSpellInfoHelpers::castSpell() {
                                 pParty->setHoldingItem(pSpriteObjects[obj_id].containing_item);
                             }
                         }
-                        SpriteObject::Remove(obj_id);
+                        removePickedUpGroundItem(obj_id);
                     }
                     if (spell_targeted_at.type() == OBJECT_Actor) {
                         pActors[obj_id].LootActor();

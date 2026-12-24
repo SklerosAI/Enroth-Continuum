@@ -318,7 +318,7 @@ GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
 }
 
 GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {
-    // A vampire's stats page, the turn-based hand and the alchemist's shelves on their native MM8 positions.
+    // A vampire's stats page, the turn-based hand and the alchemist's and armorer's shelves on their native MM8 positions.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
     CompositionCapture capture(tapes);
     ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
@@ -341,6 +341,14 @@ GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {
     GraphicsImage *ware = shop_ui_items_in_store[0];
     ASSERT_NE(ware, nullptr);
     capture.take(game, SCREEN_HOUSE, "alchemist", {ware->name(), mm8ShopWareRect(HOUSE_TYPE_ALCHEMY_SHOP, 0, ware).topLeft()}, 1);
+    const HouseId armorer = static_cast<HouseId>(15);
+    ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", armorer));
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
+    GraphicsImage *armor = shop_ui_items_in_store[0];
+    ASSERT_NE(armor, nullptr);
+    capture.take(game, SCREEN_HOUSE, "armorer", {armor->name(), mm8ShopWareRect(HOUSE_TYPE_ARMOR_SHOP, 0, armor).topLeft()}, 1);
 }
 
 GAME_TEST(MM8LocalizedLayout, LanguageArtAndWorldArtUseSeparateArchiveRoles) {

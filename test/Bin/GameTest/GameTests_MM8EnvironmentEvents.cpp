@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 #include <set>
 #include <string>
@@ -16,11 +17,13 @@
 #include "MM8FortuneTestHelpers.h"
 #include "MM8NpcScriptTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Graphics/FaceEnums.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -1073,6 +1076,20 @@ GAME_TEST(MM8EnvironmentEvents, FarBuoysGiveFiveSkillPointsOnceToAVeryLuckyChara
     EXPECT_EQ(pointsTape[2] - pointsTape[1], 5);
     EXPECT_EQ(daggerWoundBitTape, tape(false, true));
     EXPECT_EQ(ravenshoreBitTape, tape(false, true));
+}
+
+GAME_TEST(MM8EnvironmentEvents, DISABLED_CaptureFireResistancePedestal) {
+    // The party's Fire Resistance buff after a click on the Dagger Wound Island pedestal, with the pedestal still hovered.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createHero(game);
+    const int pedestal = decorationOfType(static_cast<DecorationId>(210));
+    clickDecoration(game, pedestal);
+    game.tick();
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].Active());
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }
 
 GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {

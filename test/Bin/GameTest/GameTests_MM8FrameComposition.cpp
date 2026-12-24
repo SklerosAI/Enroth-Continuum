@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -38,6 +39,17 @@ static constexpr Recti nativeCanvas(0, 0, 640, 480);
 static constexpr Recti nativeQuestPaper(90, 90, 360, 300);
 static constexpr Recti nativeHouseOptions(484, 138, 144, 230);
 static constexpr Recti nativeStatusField(11, 369, 450, 17);
+
+/**
+ * Control pairs whose hit areas MM8-Rel.exe overlaps too. The 64x64 right buff panel (576,0) sits over the full-width
+ * 3D view. butn3u is 60 pixels wide at 470 and butn4u starts at 525 (0x4C9D3C). The map book buttons in column 483
+ * hit through 483 plus their art width, which reaches the book tabs at 556 (0x4CE92E, 0x4CF3F9, inclusive test 0x4C3980).
+ */
+static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> nativeOverlaps = {{
+    {"Game_CastSpell", "Game_Viewport"}, {"Game_QuickReference", "Game_Options"},
+    {"MM8Book_Maps", "MapBook_ZoomOut"}, {"MM8Book_Quests", "MapBook_ZoomOut"},
+    {"MM8Book_Quests", "MapBook_WorldMap"}, {"MM8Book_History", "MapBook_WorldMap"}
+}};
 
 struct FrameControl {
     std::string id;
@@ -135,7 +147,9 @@ class CompositionCapture {
         for (size_t i = 0; i < controls.size(); ++i) {
             EXPECT_TRUE(nativeCanvas.contains(controls[i].rect)) << controls[i].id;
             for (size_t j = i + 1; j < controls.size(); ++j)
-                EXPECT_FALSE(controls[i].rect.intersects(controls[j].rect)) << controls[i].id << " and " << controls[j].id;
+                if (!std::ranges::contains(nativeOverlaps, std::pair<std::string_view, std::string_view>(controls[i].id, controls[j].id)) &&
+                    !std::ranges::contains(nativeOverlaps, std::pair<std::string_view, std::string_view>(controls[j].id, controls[i].id)))
+                    EXPECT_FALSE(controls[i].rect.intersects(controls[j].rect)) << controls[i].id << " and " << controls[j].id;
         }
     }
 

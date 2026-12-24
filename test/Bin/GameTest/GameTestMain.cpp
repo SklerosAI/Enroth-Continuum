@@ -901,6 +901,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8FrameComposition.DISABLED_CaptureQuestBook" ||
                filter == "MM8FrameComposition.DISABLED_CaptureSaveLoad" ||
                filter == "MM8FrameComposition.DISABLED_CapturePlaytestLayouts" ||
+               filter == "MM8FrameComposition.DISABLED_CaptureGameMenuConfirmations" ||
                filter == "MM8OpusGroupNews.DISABLED_CaptureStreetNews" ||
                filter == "MM8EnvironmentEvents.DISABLED_CaptureFireResistancePedestal" ||
                filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||

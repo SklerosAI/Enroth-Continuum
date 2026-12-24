@@ -17,6 +17,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8PcNames.h"
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/Objects/Actor.h"
@@ -303,6 +304,43 @@ GAME_TEST(MM8FrameComposition, DISABLED_CaptureSaveLoad) {
     }
 }
 
+GAME_TEST(MM8FrameComposition, DISABLED_CaptureGameMenuConfirmations) {
+    // The game menu after one click on New Game and after one click on Quit, each asking to click again.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    CompositionCapture capture(tapes);
+    ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    for (auto [button, suffix] : {std::pair("GameMenu_NewGame", "new-game"), std::pair("GameMenu_Quit", "quit")}) {
+        game.pressGuiButton(button);
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(capture.take(game, SCREEN_MENU, suffix, {"options", {0, 0}}, 6));
+    }
+}
+
+GAME_TEST(MM8FrameComposition, GameMenuConfirmationSitsInTheStripBelowTheButtons) {
+    // The game menu's "click again" confirmations were drawn at the HUD status line, across the Load Game and Return buttons.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    auto text = tapes.textBounds();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    for (auto [button, message] : {std::pair("GameMenu_NewGame", LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_START_A_NEW),
+                                   std::pair("GameMenu_Quit", LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_QUIT)}) {
+        SCOPED_TRACE(button);
+        game.pressGuiButton(button);
+        game.tick(2); // The menu dispatches clicks after presenting the current frame.
+        const std::string wanted(localization->str(message));
+        const auto &frame = text.back();
+        const auto line = std::ranges::find(frame, wanted, &DrawnTextBounds::text);
+        ASSERT_NE(line, frame.end());
+        EXPECT_EQ(line->frame, Recti(0, 0, 640, 480));
+        EXPECT_EQ(line->bounds.y, 444);
+        EXPECT_NEAR(line->bounds.x + line->bounds.w / 2, 320, 1); // Centered across the screen.
+        EXPECT_FALSE(std::ranges::contains(frame, std::string("Session mods"), &DrawnTextBounds::text));
+    }
+}
+
 GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
     // The turn-based hand was drawn at MM7's spot, low in the middle of MM8's wider 3D view.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
@@ -349,6 +387,14 @@ GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {
     GraphicsImage *armor = shop_ui_items_in_store[0];
     ASSERT_NE(armor, nullptr);
     capture.take(game, SCREEN_HOUSE, "armorer", {armor->name(), mm8ShopWareRect(HOUSE_TYPE_ARMOR_SHOP, 0, armor).topLeft()}, 1);
+    const HouseId magicShop = static_cast<HouseId>(29);
+    ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", magicShop));
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
+    GraphicsImage *magic = shop_ui_items_in_store[0];
+    ASSERT_NE(magic, nullptr);
+    capture.take(game, SCREEN_HOUSE, "magic", {magic->name(), mm8ShopWareRect(HOUSE_TYPE_MAGIC_SHOP, 0, magic).topLeft()}, 1);
 }
 
 GAME_TEST(MM8LocalizedLayout, LanguageArtAndWorldArtUseSeparateArchiveRoles) {
@@ -387,14 +433,6 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedNamesAndWindows1252BytesFitTheSkillsH
     const std::string accented = "A\xE9\x80\x92Z"; // Test name with a Windows-1252 accent, euro and right apostrophe.
     const Recti nameField(106, 34, 220, assets->pFontArrus->GetHeight());
     auto drawn = tapes.textBounds();
-    const HouseId magicShop = static_cast<HouseId>(29);
-    ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", magicShop));
-    game.pressGuiButton("HouseDialogue_Option0");
-    game.tick();
-    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
-    GraphicsImage *magic = shop_ui_items_in_store[0];
-    ASSERT_NE(magic, nullptr);
-    capture.take(game, SCREEN_HOUSE, "magic", {magic->name(), mm8ShopWareRect(HOUSE_TYPE_MAGIC_SHOP, 0, magic).topLeft()}, 1);
     test.startTaping();
     game.tick();
     for (const std::string &name : {widestSuggested, widestRecruit->name, accented}) {

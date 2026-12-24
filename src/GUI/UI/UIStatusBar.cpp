@@ -48,6 +48,12 @@ void StatusBar::draw() {
     if (status.empty())
         return;
 
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_MENU) {
+        // MM8-Rel.exe 0x41C011 centers the game menu's status line in the strip below its buttons.
+        GUIWindow::DrawTitleText(assets->pFontLucida.get(), 0, 444, uGameUIFontMain, status, 3, Recti(0, 0, 640, 480));
+        return;
+    }
+
     if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StatusTextWidth.value()) {
         drawMM8StatusText(status, uGameUIFontMain, uGameUIFontShadow);
         return;

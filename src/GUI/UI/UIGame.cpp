@@ -289,7 +289,8 @@ void GUIWindow_GameMenu::Update() {
         render->DrawQuad2D(game_ui_menu_options, {0, 0});
         for (GUIButton *button : vButtons) {
             if (button->id == "GameMenu_SessionMods") {
-                drawMM7SessionModsButton();
+                if (engine->_statusBar->get().empty()) // The status line takes the same strip.
+                    drawMM7SessionModsButton();
                 continue;
             }
             const size_t texture = button->field_2C_is_pushed ? 0 : button->Contains(mouse->position()) ? 2 : 1;

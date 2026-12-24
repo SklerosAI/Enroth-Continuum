@@ -216,6 +216,7 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
         EXPECT_EQ(gold.back(), 10700);
         closeMM6SideQuestDialogue(game);
         leaveArena(game);
+        engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.ec6.
         game.pressAndReleaseKey(PlatformKey::KEY_F5);
         game.tick();
         ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/quicksave0.ec6"));

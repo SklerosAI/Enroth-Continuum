@@ -722,7 +722,8 @@ class GameConfig : public Config {
             "until the party takes it, and the spot never places another. A refill brings back an artifact, relic or "
             "special item that the map places on its floor or in its chests only while that item is still on the map. "
             "In vanilla the spot rolled a new artifact on every refill, and a taken floor or chest item came back as a "
-            "second copy."};
+            "second copy. In MM7 Telepathy and stealing leave a monster's random treasure to be rolled when its corpse is "
+            "opened, as the GrayFace patch does, where in vanilla the corpse skipped the treasure that Telepathy had rolled."};
 
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "

@@ -759,55 +759,75 @@ GAME_TEST(MM6Combat, KillingAMonsterLeavesItsKinAcrossTheMapFriendly) {
         {15360, -16512, 161}, {-31220, 29888, 160}, static_cast<MonsterId>(121));
 }
 
-GAME_TEST(MM7Combat, TreasureSeenWithTelepathyDropsFromTheCorpse) {
-    // Telepathy rolled a monster's treasure early, and looting its corpse gave the gold but never the item.
-    engine->config->debug.NoActors.setValue(true);
-    engine->config->debug.AllMagic.setValue(true);
-    game.startNewGame();
-    engine->config->debug.NoActors.setValue(false);
-    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
-    Actor *hydra = game.spawnMonster(pParty->pos + ahead * 400, MONSTER_HYDRA_A, SPAWN_DUMMY); // Always carries an item.
-    hydra->hp = 1;
-    const int monster = hydra->id;
+GAME_TEST(MM7Combat, TelepathyLeavesTheCorpseItsRandomTreasure) {
+    // Telepathy rolled a monster's treasure early, and looting its corpse gave the gold but never the item. A party that
+    // left the map before looting lost the item too, because the corpse then rolled anew.
+    for (const auto &[fix, leave] : {std::pair(true, false), std::pair(true, true), std::pair(false, false), std::pair(false, true)}) {
+        SCOPED_TRACE(fmt::format("fix={} leave={}", fix, leave));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix);
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->debug.AllMagic.setValue(true);
+        game.startNewGame();
+        engine->config->debug.NoActors.setValue(false);
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *hydra = game.spawnMonster(pParty->pos + ahead * 250, MONSTER_HYDRA_A, SPAWN_DUMMY); // Close enough that its corpse stays in reach.
+        ASSERT_EQ(hydra->monsterInfo.treasureDropChance, 100);
+        hydra->hp = 1;
+        const int monster = hydra->id;
+        const Vec3f stand = pParty->pos;
+        const int yaw = pParty->_viewYaw * 90 / 512; // teleportTo takes degrees.
 
-    auto treasureTape = actorTapes.custom(monster, [](const Actor &actor) { return actor.items[2].itemId; });
-    auto itemsTape = tapes.custom([] {
-        AccessibleVector<ItemId> result;
-        for (const Character &character : pParty->pCharacters)
-            for (InventoryConstEntry entry : character.inventory.entries())
-                result.push_back(entry->itemId);
-        if (pParty->pPickedItem.itemId != ITEM_NULL)
-            result.push_back(pParty->pPickedItem.itemId);
-        std::ranges::sort(result);
-        return result;
-    });
-    auto goldTape = tapes.gold();
-    test.startTaping();
-    game.castSpell(0, SPELL_MIND_TELEPATHY);
-    game.pointMouseAtActor(monster);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    game.pointMouseAtActor(monster);
-    for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
-        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        auto treasureTape = tapes.custom([&] { return engine->_currentLoadedMapId == MAP_EMERALD_ISLAND ? pActors[monster].items[2].itemId : ITEM_NULL; });
+        auto itemsTape = tapes.custom([] {
+            AccessibleVector<ItemId> result;
+            for (const Character &character : pParty->pCharacters)
+                for (InventoryConstEntry entry : character.inventory.entries())
+                    result.push_back(entry->itemId);
+            if (pParty->pPickedItem.itemId != ITEM_NULL)
+                result.push_back(pParty->pPickedItem.itemId);
+            std::ranges::sort(result);
+            return result;
+        });
+        auto goldTape = tapes.gold();
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.castSpell(0, SPELL_MIND_TELEPATHY);
+        game.pointMouseAtActor(monster);
+        game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();
-    }
-    for (int frame = 0; frame < 100 && pActors[monster].aiState != Dead; ++frame)
-        game.tick(); // The hydra falls.
-    game.pointMouseAtActor(monster);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    test.stopTaping();
+        game.pointMouseAtActor(monster);
+        for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        for (int frame = 0; frame < 100 && pActors[monster].aiState != Dead; ++frame)
+            game.tick(); // The hydra falls.
+        if (leave) {
+            game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the map with the corpse.
+            game.tick();
+            game.teleportTo(MAP_HARMONDALE, Vec3f(-17331, 12547, 465), 0);
+            game.teleportTo(MAP_EMERALD_ISLAND, stand, yaw);
+        }
+        game.pointMouseAtActor(monster);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        test.stopTaping();
 
-    ASSERT_EQ(treasureTape.size(), 3);
-    const ItemId treasure = treasureTape[1];
-    EXPECT_NE(treasure, ITEM_NULL);
-    EXPECT_EQ(treasureTape.back(), ITEM_NULL);
-    auto looted = itemsTape.back();
-    auto before = itemsTape.front();
-    EXPECT_EQ(std::ranges::count(looted, treasure), std::ranges::count(before, treasure) + 1);
-    EXPECT_EQ(looted.size(), before.size() + 1);
-    EXPECT_GT(goldTape.delta(), 0);
+        EXPECT_EQ(mapTape, leave ? tape(MAP_EMERALD_ISLAND, MAP_HARMONDALE, MAP_EMERALD_ISLAND) : tape(MAP_EMERALD_ISLAND));
+        const auto looted = itemsTape.back();
+        const auto before = itemsTape.front();
+        EXPECT_GT(goldTape.delta(), 0);
+        if (fix) {
+            EXPECT_EQ(treasureTape, tape(ITEM_NULL)); // Telepathy rolls no treasure, the corpse does.
+            EXPECT_EQ(looted.size(), before.size() + 1);
+        } else {
+            const auto rolled = treasureTape.filter([](ItemId item) { return item != ITEM_NULL; });
+            ASSERT_FALSE(rolled.empty());
+            EXPECT_EQ(std::ranges::count(looted, rolled.front()), std::ranges::count(before, rolled.front()));
+            EXPECT_EQ(looted.size(), before.size() + leave); // Only a corpse that forgot the inspection rolls anew.
+        }
+    }
 }
 
 GAME_TEST(MM7Combat, QuickloadRefusesASaveWithAnUnknownCorpseTreasure) {

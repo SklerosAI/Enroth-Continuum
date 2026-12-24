@@ -1620,8 +1620,9 @@ Default-on `gameplay.fix_mm8_telepathy_loot` applies the patch's two linked insp
 early random-treasure draw, then clear the inspected flag after that gold is extracted at corpse looting. Random
 treasure is generated at the ordinary corpse transaction. Carried item IDs and the two stolen-item slots retain
 separate physical ownership. Off retains the native early treasure that inspection exposes but corpse looting
-skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM6/MM7
-retain their existing behavior. Runtime acceptance for these source contracts belongs to the title status.
+skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM7 applies
+the same GrayFace rule under `gameplay.fix_persistent_artifact_loot`. MM6 has no Telepathy or stealing. Runtime
+acceptance for these source contracts belongs to the title status.
 
 MM8's default-on `gameplay.fix_mm8_temporary_resistance` adds the unsigned saved temporary resistance word once
 to each of its seven proven combat getters: Fire, Air, Water, Earth, Spirit, Mind and Body. The native racial

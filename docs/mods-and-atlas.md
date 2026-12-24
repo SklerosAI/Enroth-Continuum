@@ -668,8 +668,9 @@ adapters. This is an implementation backlog, not a claim that each should receiv
   [firsthand Snergle account](https://enjargames.com/might-magic-vi-snergle-s-caverns) documents gold-vein hazards.
 - **MM7 stealing and pre-generated actor loot:** Ctrl-click theft is a separate transaction with success, amount,
   fines and hostility rules, as described in the [original manual](https://www.mocagh.org/nwc/mm7-manual.pdf#page=43).
-  Telepathy or stealing can generate actor contents before death. Current corpse rerolls conservatively reject
-  stored or carried contents until provenance distinguishes random treasure from fixed or stolen items.
+  Telepathy and stealing cache only gold before death while `gameplay.fix_persistent_artifact_loot` is on, so random
+  treasure is rolled when the corpse is opened. Current corpse rerolls conservatively reject stored or carried contents
+  until provenance distinguishes random treasure from fixed or stolen items.
 
 A disguised object that opens a chest uses the chest adapter when its original random-slot provenance is retained.
 Drawers, ore carts and sarcophagi do not automatically require a separate loot provider. The

@@ -163,6 +163,64 @@ void pickUpGroundItem(EngineController &game, int sprite) {
     throw Exception("No spot near ground item {} lets the party pick it up", sprite);
 }
 
+void prepareCavesDragon() {
+    // Declared fixture: the party already cleared the Dragon Caves' random dragons, and the cave's own red dragon fights
+    // on the ground, in place and one hit from death.
+    for (Actor &actor : pActors | std::views::drop(1))
+        actor.aiState = Removed;
+    Actor &dragon = pActors[0];
+    dragon.hp = 1;
+    dragon.monsterInfo.hp = 1;
+    dragon.monsterInfo.ac = 0;
+    dragon.monsterInfo.flying = false;
+    dragon.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+    dragon.attributes |= ACTOR_HOSTILE;
+    dragon.velocity = {};
+}
+
+std::optional<Pointi> pointAtCavesDragonInView(EngineController &game) {
+    // Points the mouse at the first spot of the viewport that picks the Dragon Caves' red dragon, and returns that spot.
+    auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    if (viewport == pPrimaryWindow->vButtons.end())
+        return std::nullopt;
+    const Recti bounds = (*viewport)->rect;
+    const float reach = engine->config->gameplay.MouseInteractionDepth.value();
+    for (int y = bounds.y; y < bounds.y + bounds.h; y += 10) {
+        for (int x = bounds.x; x < bounds.x + bounds.w; x += 10) {
+            if (engine->PickMouse(reach, x, y, &vis_anything_filter, &vis_face_filter).pid != Pid::actor(0))
+                continue;
+            game.moveMouse(Pointi(x, y));
+            game.tick();
+            if (engine->PickMouseForInteraction().pid == Pid::actor(0))
+                return Pointi(x, y);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<Pointi> pointAtCavesDragon(EngineController &game) {
+    // Stands next to the Dragon Caves' red dragon and points the mouse at it, and returns where the mouse points.
+    const Actor &dragon = pActors[0];
+    for (auto [direction, yaw] : {std::pair(Vec3f(0, -1, 0), 90), std::pair(Vec3f(-1, 0, 0), 0),
+                                 std::pair(Vec3f(0, 1, 0), 270), std::pair(Vec3f(1, 0, 0), 180)}) {
+        for (float distance : {250.0f, 350.0f}) {
+            Vec3f stand = dragon.pos + distance * direction;
+            int sector = 0;
+            int floor = -1;
+            const float floorZ = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floor);
+            if (floor == -1 || floorZ <= -29000)
+                continue;
+            stand.z = floorZ + 1;
+            for (int pitch : {0, -20, 20}) {
+                game.teleportTo(MAP_DRAGON_CAVES, stand, yaw, pitch);
+                if (std::optional<Pointi> point = pointAtCavesDragonInView(game))
+                    return point;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 GAME_TEST(MM7AllArtifactsEngine, DisabledModeLeavesCollectionStateUntouched) {
@@ -947,59 +1005,10 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
         test.startTaping();
         game.tick();
 
-        for (Actor &actor : pActors | std::views::drop(1))
-            actor.aiState = Removed; // Declared fixture: the party already cleared the random dragons.
-        Actor &dragon = pActors[0];
-        // Declared fixture: the original carrier fights on the ground, in place and one hit from death.
-        dragon.hp = 1;
-        dragon.monsterInfo.hp = 1;
-        dragon.monsterInfo.ac = 0;
-        dragon.monsterInfo.flying = false;
-        dragon.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
-        dragon.attributes |= ACTOR_HOSTILE;
-        dragon.velocity = {};
-
-        auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
-        ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
-        const Recti bounds = (*viewport)->rect;
-        const Pid dragonPid = Pid::actor(0);
-        auto pointAtDragonInView = [&] {
-            const float reach = engine->config->gameplay.MouseInteractionDepth.value();
-            for (int y = bounds.y; y < bounds.y + bounds.h; y += 10) {
-                for (int x = bounds.x; x < bounds.x + bounds.w; x += 10) {
-                    if (engine->PickMouse(reach, x, y, &vis_anything_filter, &vis_face_filter).pid != dragonPid)
-                        continue;
-                    game.moveMouse(Pointi(x, y));
-                    game.tick();
-                    if (engine->PickMouseForInteraction().pid == dragonPid)
-                        return true;
-                }
-            }
-            return false;
-        };
-        auto pointAtDragon = [&] {
-            for (auto [direction, yaw] : {std::pair(Vec3f(0, -1, 0), 90), std::pair(Vec3f(-1, 0, 0), 0),
-                                         std::pair(Vec3f(0, 1, 0), 270), std::pair(Vec3f(1, 0, 0), 180)}) {
-                for (float distance : {250.0f, 350.0f}) {
-                    Vec3f stand = dragon.pos + distance * direction;
-                    int sector = 0;
-                    int floor = -1;
-                    const float floorZ = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floor);
-                    if (floor == -1 || floorZ <= -29000)
-                        continue;
-                    stand.z = floorZ + 1;
-                    for (int pitch : {0, -20, 20}) {
-                        game.teleportTo(MAP_DRAGON_CAVES, stand, yaw, pitch);
-                        if (pointAtDragonInView())
-                            return true;
-                    }
-                }
-            }
-            return false;
-        };
-        ASSERT_TRUE(pointAtDragon());
+        prepareCavesDragon();
+        ASSERT_TRUE(pointAtCavesDragon(game));
         ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, 0));
-        ASSERT_TRUE(pointAtDragon());
+        ASSERT_TRUE(pointAtCavesDragon(game));
         game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the cave with the looted corpse.
@@ -1012,6 +1021,50 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
         EXPECT_EQ(sandalsTape, tape<std::optional<bool>>(true, false, std::nullopt, false));
         EXPECT_EQ(takenTape, tape(false, true));
         EXPECT_EQ(generatedTape.size(), 1);
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, TelepathyOnTheSandalsDragonRollsNoTreasureItsCorpseWithholds) {
+    // Telepathy on the Dragon Caves' red dragon rolled its tier-six treasure, which its corpse never hands over because
+    // Hermes' Sandals take its place, so an artifact rolled there was lost.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix);
+        engine->config->debug.NoDamage.setValue(true); // The dragons breathe on the party.
+        engine->config->debug.AllMagic.setValue(true);
+        game.startNewGame();
+        game.teleportTo(MAP_DRAGON_CAVES, Vec3f(), 0);
+        ASSERT_EQ(pActors[0].carriedItemId, ITEM_ARTIFACT_HERMES_SANDALS);
+        ASSERT_EQ(pActors[0].monsterInfo.treasureLevel, ITEM_TREASURE_LEVEL_6);
+        ASSERT_EQ(pActors[0].monsterInfo.treasureDropChance, 100);
+        auto treasureTape = actorTapes.custom(0, [](const Actor &actor) { return actor.items[2].itemId; });
+        auto sandalsTape = tapes.custom([] {
+            return pParty->hasItem(ITEM_ARTIFACT_HERMES_SANDALS) || pParty->pPickedItem.itemId == ITEM_ARTIFACT_HERMES_SANDALS;
+        });
+        test.startTaping();
+        game.tick();
+
+        prepareCavesDragon();
+        const std::optional<Pointi> dragon = pointAtCavesDragon(game);
+        ASSERT_TRUE(dragon);
+        game.castSpell(0, SPELL_MIND_TELEPATHY);
+        game.moveMouse(*dragon);
+        game.tick(); // The targeting cursor comes up.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, 0));
+        ASSERT_TRUE(pointAtCavesDragon(game));
+        game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
+        game.tick();
+
+        EXPECT_EQ(sandalsTape, tape(false, true));
+        if (fix) {
+            EXPECT_EQ(treasureTape, tape(ITEM_NULL));
+        } else {
+            ASSERT_EQ(treasureTape.size(), 2); // The corpse keeps the hidden roll.
+            EXPECT_NE(treasureTape.back(), ITEM_NULL);
+        }
     }
 }
 

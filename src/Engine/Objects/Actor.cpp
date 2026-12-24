@@ -268,7 +268,8 @@ void Actor::SetRandomGoldIfTheresNoItem() {
             }
         }
     }
-    if (!lootRolled && grng->random(100) < monsterInfo.treasureDropChance && monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
+    const bool deferTreasure = engine->gameTitle() == GameTitle::MM7 && engine->config->gameplay.FixPersistentArtifactLoot.value(); // GrayFace jumps over the draw at 0x40872C.
+    if (!lootRolled && !deferTreasure && grng->random(100) < monsterInfo.treasureDropChance && monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
         if (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixPersistentArtifactLoot.value() &&
             monsterInfo.treasureLevel == ITEM_TREASURE_LEVEL_6 && monsterInfo.treasureType == RANDOM_ITEM_ANY)
             items[2] = mm6::generateTitleItem(monsterInfo.treasureLevel, monsterInfo.treasureType);
@@ -4049,9 +4050,10 @@ void Actor::LootActor() {
             }
         }
     }
-    // GrayFace GOG0x42574D clears the inspected flag after paying cached gold, so random treasure is rolled here.
-    // Native carried IDs and stolen physical slots keep their existing independent ownership and transfer branches.
-    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8TelepathyLoot.value())
+    // GrayFace MM8 GOG0x42574D and MM7 0x426A96 clear the inspected flag after paying cached gold, so random treasure is
+    // rolled here. Native carried IDs and stolen physical slots keep their existing independent ownership and transfer branches.
+    if ((engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8TelepathyLoot.value()) ||
+        (engine->gameTitle() == GameTitle::MM7 && engine->config->gameplay.FixPersistentArtifactLoot.value()))
         attributes &= ~ACTOR_HAS_ITEM;
     if (this->carriedItemId != ITEM_NULL) {
         Dst.Reset();
@@ -4104,16 +4106,6 @@ void Actor::LootActor() {
             if (!pParty->addItemToParty(&Dst)) {
                 pParty->setHoldingItem(Dst);
             }
-            itemFound = true;
-        }
-        // Telepathy and stealing roll the treasure into slot 2 before death. MM8 defers that roll, see FixMM8TelepathyLoot.
-        if (engine->gameTitle() != GameTitle::MM8 && this->items[2].itemId != ITEM_NULL) {
-            StatusBarItemFound(foundGold, pItemTable->items[this->items[2].itemId].unidentifiedName);
-            if (!pParty->addItemToParty(&this->items[2])) {
-                pParty->placeHeldItemInInventoryOrDrop();
-                pParty->setHoldingItem(this->items[2]);
-            }
-            this->items[2].Reset();
             itemFound = true;
         }
     } else {

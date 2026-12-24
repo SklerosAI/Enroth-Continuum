@@ -316,7 +316,7 @@ UNIT_TEST(StackTrace, AbortIsTraced) {
 
         StackTraceOnCrash handler;
         stackTraceAbortFunction();
-    }, killedBy(SIGABRT), testing::AllOf(testing::HasSubstr(isWindows ? "abort()" : isMac ? "Abort trap" : "abort"),
+    }, killedBy(SIGABRT), testing::AllOf(testing::HasSubstr(isWindows ? "abort()" : isMac ? "SIGABRT" : "abort"),
                                          testing::HasSubstr("stackTraceAbortFunction")));
 }
 
@@ -333,7 +333,7 @@ UNIT_TEST(StackTrace, AssertIsTraced) {
         StackTraceOnCrash handler;
         stackTraceAssertFunction();
     }, killedBy(SIGABRT), testing::AllOf(testing::HasSubstr("Assertion"),
-                                         testing::HasSubstr(isWindows ? "abort()" : isMac ? "Abort trap" : "abort"),
+                                         testing::HasSubstr(isWindows ? "abort()" : isMac ? "SIGABRT" : "abort"),
                                          testing::HasSubstr("stackTraceAssertFunction")));
 }
 

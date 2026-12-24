@@ -207,6 +207,32 @@ class CheckPrivateDataTest(unittest.TestCase):
         self.assertIn(f'{merge} test/Data/issue_9.mm7: new file in the upstream test/Data fixtures', out)
         self.assertIn(f'{merge} src/notes.cpp: quotes 17 decoded game strings', out) # The side branch had three of them.
 
+    def gitlink(self, path: str, commit: str) -> None:
+        self.git('update-index', '--add', '--cacheinfo', f'160000,{commit},{path}')
+
+    def test_range_passes_over_submodule_commits(self) -> None:
+        # Range mode with data crashed reading a submodule entry, whose commit is in another repository.
+        self.gitlink('thirdparty/lib', '1' * 40)
+        self.git('commit', '-q', '-m', 'Add submodule')
+        self.gitlink('thirdparty/lib', '2' * 40)
+        self.git('commit', '-q', '-m', 'Bump submodule')
+        start = self.git('rev-parse', 'HEAD').strip()
+        self.git('checkout', '-q', '-b', 'side')
+        self.gitlink('thirdparty/lib', '3' * 40)
+        self.git('commit', '-q', '-m', 'Side bump')
+        self.git('checkout', '-q', '-')
+        self.gitlink('thirdparty/lib', '4' * 40)
+        self.git('commit', '-q', '-m', 'Main bump')
+        subprocess.run(['git', 'merge', '-q', '--no-commit', 'side'], cwd=self.repo, capture_output=True)
+        self.gitlink('thirdparty/lib', '5' * 40)
+        self.git('commit', '-q', '-m', 'Merge side')
+        self.assertEqual(self.run_tool('--range', f'{self.base}..HEAD'), (0, ''))
+        self.gitlink('assets/icons.lod', '6' * 40)
+        self.git('commit', '-q', '-m', 'Submodule at a game file path')
+        code, out = self.run_tool('--range', f'{start}..HEAD')
+        self.assertEqual(code, 1)
+        self.assertIn('assets/icons.lod: game container, game file or save format', out)
+
     def test_drafted_text_is_checked(self) -> None:
         draft = self.root / 'pr-body.md'
         draft.write_text('The fix.\n\n' + '\n'.join(LINES))

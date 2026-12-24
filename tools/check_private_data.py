@@ -47,6 +47,7 @@ GAME_SUFFIXES = (
 MIN_STRING_LENGTH = 30 # Decoded game strings shorter than this are names and labels that source may quote.
 DEFAULT_QUOTE_LIMIT = 12 # Source labels a few string ids with their text. A longer list is an inventory.
 MAX_TEXT_SIZE = 8 << 20
+GITLINK_MODE = '160000' # A submodule commit. Its files live in another repository.
 COMMENT_LABEL = re.compile(r'^(?://+|#+|/?\*+)\s*') # A table row's trailing comment can label it with a record name.
 MIN_RECORDS = 12
 NAME_WINDOW = 32
@@ -361,6 +362,29 @@ def check_tree(repo: Path, index: GameIndex | None, quote_limit: int, include_th
     return findings
 
 
+def changed_paths(repo: Path, commit: str, combined: bool) -> list[tuple[str, str, str]]:
+    """
+    List the paths a commit changes, with the mode each one has after it.
+
+    @param repo                         Repository to check.
+    @param commit                       Commit to list.
+    @param combined                     List a merge's paths whose content differs from every parent.
+    @return                             `(status, mode, path)` for each change. A rename or copy gives its new path.
+    """
+    style = ['--cc'] if combined else ['--root']
+    changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--raw', *style, commit, cwd=repo)
+    fields, result = changes.decode().split('\0'), []
+    while len(fields) > 1:
+        header, path = fields.pop(0), fields.pop(0)
+        parents = len(header) - len(header.lstrip(':'))
+        words = header.lstrip(':').split()
+        status = words[-1]
+        if status[0] in 'RC':
+            path = fields.pop(0)
+        result.append((status, words[parents], path))
+    return result
+
+
 def merge_findings(repo: Path, commit: str, parents: int, index: GameIndex | None, quote_limit: int) -> list[Finding]:
     """
     Check what a merge commit itself adds: the paths whose merged content differs from every parent.
@@ -373,12 +397,12 @@ def merge_findings(repo: Path, commit: str, parents: int, index: GameIndex | Non
     @return                             Findings, each labelled with the short commit hash.
     """
     short, findings = commit[:12], []
-    changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--cc', '--name-status', commit, cwd=repo)
-    fields = [f for f in changes.decode().split('\0') if f]
-    for status, path in zip(fields[::2], fields[1::2]):
+    for status, mode, path in changed_paths(repo, commit, combined=True):
         if set(status) == {'D'}:
             continue
         findings += [Finding(f'{short} {f.where}', f.rule) for f in path_findings(path, new='A' in status)]
+        if mode == GITLINK_MODE:
+            continue
         if index:
             findings += copy_findings(f'{short} {path}', git('show', f'{commit}:{path}', cwd=repo), index)
         findings += inventory_findings(f'{short} {path}', merge_added_lines(repo, commit, path, parents), index, quote_limit)
@@ -395,16 +419,12 @@ def check_range(repo: Path, revisions: str, index: GameIndex | None, quote_limit
         if parents > 1:
             findings += merge_findings(repo, commit, parents, index, quote_limit)
             continue
-        changes = git('diff-tree', '--no-commit-id', '-r', '-z', '--name-status', '--root', commit, cwd=repo)
-        fields = [f for f in changes.decode().split('\0') if f]
-        while fields:
-            status = fields.pop(0)
-            path = fields.pop(0)
-            if status[0] in 'RC':
-                path = fields.pop(0)
+        for status, mode, path in changed_paths(repo, commit, combined=False):
             if status[0] == 'D':
                 continue
             findings += [Finding(f'{short} {f.where}', f.rule) for f in path_findings(path, new=status[0] in 'ACR')]
+            if mode == GITLINK_MODE:
+                continue
             if index:
                 findings += copy_findings(f'{short} {path}', git('show', f'{commit}:{path}', cwd=repo), index)
             findings += inventory_findings(f'{short} {path}', added_lines(repo, commit, path), index, quote_limit)

@@ -46,6 +46,29 @@
 #include "Engine/Snapshots/MM8PartyRecord.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 
+static Recti nativeShelfRect(HouseType type, int slot, GraphicsImage *icon) {
+    // MM8-Rel.exe draws armor at 0x4BBADE and magic and alchemy wares at 0x4B664C.
+    const int w = icon->width();
+    const int h = icon->height();
+    if (type == HOUSE_TYPE_ARMOR_SHOP) {
+        constexpr std::array<int, 4> centers = {{114, 206, 296, 377}};
+        return Recti(centers[slot % 4] - w / 2, slot < 4 ? 121 - h : 166, w, h);
+    }
+    const int column = slot % 6;
+    int x = 40 + 75 * column - w / 2;
+    if (column == 0)
+        x = std::max(x, 18);
+    if (column == 5)
+        x = std::min(x, 457 - w);
+    return Recti(x, std::max(0, (slot < 6 ? 206 : 352) - h), w, h);
+}
+
+static Pointi shelfPixel(HouseType type, int slot, GraphicsImage *icon) {
+    if (type == HOUSE_TYPE_WEAPON_SHOP)
+        return {60 + 70 * slot, weaponYPos[slot] + 30 + icon->height() / 2};
+    return nativeShelfRect(type, slot, icon).center();
+}
+
 static void enterShop(EngineController &game, HouseId house) {
     pack_test::enterOutdoorHouse(game, "out01.odm", house);
     if (currentHouseNpc == -1) {
@@ -368,13 +391,7 @@ GAME_TEST(MM8Shops, FourShopFamiliesBuyRefuseInsufficientGoldAndSellBackOnce) {
         GraphicsImage *icon = shop_ui_items_in_store[0];
         ASSERT_NE(icon, nullptr);
         const auto type = houseTable[house].uType;
-        Pointi point;
-        if (type == HOUSE_TYPE_WEAPON_SHOP)
-            point = {60, weaponYPos[0] + 30 + icon->height() / 2};
-        else if (type == HOUSE_TYPE_ARMOR_SHOP)
-            point = {86, std::clamp(98 - icon->height() / 2, 8, 98)};
-        else
-            point = {40, std::clamp(152 - icon->height() / 2, 8, 152)};
+        const Pointi point = shelfPixel(type, 0, icon);
         const int price = std::max(1, static_cast<int>(item.GetValue() * houseTable[house].fPriceMultiplier));
         const auto previous = std::ranges::distance(hero.inventory.entries());
         std::vector<int> occupied;
@@ -593,21 +610,6 @@ static void openShelf(EngineController &game, bool special) {
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
 }
 
-// Centers intersect the drawn icon and native column selector. Lower armor starts at y126;
-// lower magic/alchemy uses y>152 and a bottom edge of308. Keep clicks in the visible shop region.
-static Pointi shelfPixel(HouseType type, int slot, GraphicsImage *icon) {
-    if (type == HOUSE_TYPE_WEAPON_SHOP)
-        return {60 + 70 * slot, weaponYPos[slot] + 30 + icon->height() / 2};
-    if (type == HOUSE_TYPE_ARMOR_SHOP) {
-        if (slot >= 4)
-            return {90 + 105 * (slot - 4), std::clamp(126 + icon->height() / 2, 126, 307)};
-        return {86 + 105 * slot, std::clamp(98 - icon->height() / 2, 8, 98)};
-    }
-    if (slot >= 6)
-        return {40 + 75 * (slot - 6), std::clamp(308 - icon->height() / 2, 153, 307)};
-    return {40 + 75 * slot, std::clamp(152 - icon->height() / 2, 8, 152)};
-}
-
 static void checkPurchase(EngineController &game, HouseId house, bool special, int slot, bool heldCursor = false,
                           const std::function<void()> &captureFull = {}) {
     auto &hero = pParty->pCharacters[0];
@@ -817,6 +819,39 @@ GAME_TEST(MM8ShopCursorConflicts, EveryNativeShopFamilyAndBothBanksKeepTheHeldOw
 GAME_TEST(MM8Shops, StandardArmorLowerRowConservesBothBanksOnRefusalAndPurchaseOnce) {
     createClassProfileHero(game);
     shop_stock_test::checkPurchase(game, static_cast<HouseId>(15), false, 4);
+}
+
+GAME_TEST(MM8Shops, ArmorMagicAndAlchemyWaresStandOnTheNativeShelves) {
+    // Armor, magic and alchemy wares were drawn and clicked at MM7's shelf heights, so the alchemist's top row floated above its shelf.
+    createClassProfileHero(game);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    for (int houseNumber : {15, 29, 42}) {
+        SCOPED_TRACE(houseNumber);
+        const HouseId house = static_cast<HouseId>(houseNumber);
+        enterShop(game, house);
+        shop_stock_test::openShelf(game, false);
+        const auto type = houseTable[house].uType;
+        auto &wares = pParty->standartItemsInShops[house];
+        for (int slot = 0; slot < shop_stock_test::slotCount(type); ++slot) {
+            if (wares[slot].itemId == ITEM_NULL)
+                continue;
+            GraphicsImage *icon = shop_ui_items_in_store[slot];
+            ASSERT_NE(icon, nullptr);
+            const Pointi position = nativeShelfRect(type, slot, icon).topLeft();
+            EXPECT_TRUE(quads.back().contains([&](const DrawnQuad &quad) {
+                return quad.texture == icon->name() && quad.position == position;
+            })) << slot;
+        }
+        const Item item = wares[0];
+        ASSERT_NE(item.itemId, ITEM_NULL);
+        pParty->pCharacters[0].inventory.clear();
+        pParty->SetGold(1000000);
+        clickItem(game, shelfPixel(type, 0, shop_ui_items_in_store[0]));
+        EXPECT_EQ(wares[0].itemId, ITEM_NULL);
+        EXPECT_TRUE(static_cast<bool>(pParty->pCharacters[0].inventory.find(item.itemId)));
+        shop_stock_test::leaveShelf(game);
+    }
 }
 
 struct ShopVenue {
@@ -1073,7 +1108,7 @@ GAME_TEST(MM8Shops, ControlClickOnAShelfAtEveryVenueBuysAtTheFullPriceBecauseNoM
         ASSERT_NE(item.itemId, ITEM_NULL);
         ASSERT_NE(shop_ui_items_in_store[0], nullptr);
         const ItemId id = item.itemId;
-        const Pointi point = shop_stock_test::shelfPixel(venue.type, 0, shop_ui_items_in_store[0]);
+        const Pointi point = shelfPixel(venue.type, 0, shop_ui_items_in_store[0]);
         const int price = PriceCalculator::itemBuyingPriceForPlayer(&hero, item.GetValue(), houseTable[house].fPriceMultiplier);
         pParty->SetGold(price - 1);
         auto goldTape = tapes.gold();
@@ -1143,7 +1178,7 @@ GAME_TEST(MM8Shops, EveryVenueSellsBuysBackIdentifiesAndRepairs) {
         auto packTape = tapes.custom(s::pack);
         auto shelfTape = tapes.custom([house, slot] { return pParty->specialItemsInShops[house][slot].itemId; });
         test.startTaping();
-        clickItem(game, shop_stock_test::shelfPixel(venue.type, slot, shop_ui_items_in_store[slot]));
+        clickItem(game, shelfPixel(venue.type, slot, shop_ui_items_in_store[slot]));
         InventoryEntry purchased;
         for (auto entry : hero.inventory.entries())
             if (entry.index() != own.index())
@@ -1402,7 +1437,7 @@ GAME_TEST(MM8Shops, VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreser
         pParty->SetGold(100000);
         shop_stock_test::openShelf(game, false);
         ASSERT_NE(shop_ui_items_in_store[0], nullptr);
-        const Pointi point = shop_stock_test::shelfPixel(type, 0, shop_ui_items_in_store[0]);
+        const Pointi point = shelfPixel(type, 0, shop_ui_items_in_store[0]);
         clickItem(game, point);
         ASSERT_EQ(standard[0].itemId, ITEM_NULL);
         const auto boughtInventory = shop_stock_test::inventoryBytes(hero);

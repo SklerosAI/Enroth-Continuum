@@ -46,6 +46,7 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -349,7 +350,7 @@ static void buyHighBalanceReagent(EngineController &game) {
     const Item item = pParty->standartItemsInShops[house][6];
     ASSERT_NE(item.itemId, ITEM_NULL);
     const int price = item.GetValue() * 2;
-    game.pressAndReleaseButton(BUTTON_LEFT, 40, 300);
+    game.pressAndReleaseButton(BUTTON_LEFT, 40, 352 - shop_ui_items_in_store[6]->height() / 2); // The bottom shelf's first ware stands on y=352.
     game.tick();
     EXPECT_EQ(pParty->GetGold(), int64_t{0x80000000} - price);
     EXPECT_EQ(pParty->standartItemsInShops[house][6].itemId, ITEM_NULL);

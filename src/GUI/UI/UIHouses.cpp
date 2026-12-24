@@ -1032,7 +1032,8 @@ void GUIWindow_House::reinitDialogueWindow() {
     else
         pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
             localization->str(LSTR_END_CONVERSATION), {ui_exit_cancel_button_background});
-    pDialogueWindow->CreateButton({8, 8}, {450, 320}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0, INPUT_ACTION_INVALID, "");
+    const Sizei screen = engine->gameTitle() == GameTitle::MM8 ? Sizei(459, 343) : Sizei(450, 320); // MM8's house view is 460x344.
+    pDialogueWindow->CreateButton({8, 8}, screen, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0, INPUT_ACTION_INVALID, "");
 }
 
 bool GUIWindow_House::checkIfPlayerCanInteract() {

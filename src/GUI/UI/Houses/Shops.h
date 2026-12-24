@@ -1,6 +1,10 @@
 #pragma once
 
+#include <array>
+#include <optional>
 #include <vector>
+
+#include "Engine/Objects/Item.h"
 
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIHouseEnums.h"
@@ -23,6 +27,14 @@ class GUIWindow_Shop : public GUIWindow_House {
      * @offset 0x4B1447
      */
     void processStealingResult(int stealingResult, int fineToAdd);
+
+ protected:
+    /**
+     * Draws an MM8 armor, magic or alchemy shelf and the merchant's line for the ware under the mouse.
+     *
+     * @param isSpecial                 Whether the special wares are shown.
+     */
+    void mm8ShelfWaresDialogue(bool isSpecial);
 
  private:
     VendorRefreshVisit _vendorRefreshVisit;
@@ -93,3 +105,19 @@ class GUIWindow_AlchemyShop : public GUIWindow_MagicAlchemyShop {
 
 extern std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 extern std::array<int, 6> weaponYPos;
+
+/**
+ * @param type                          Armor, magic or alchemy shop.
+ * @param slot                          Ware slot.
+ * @param icon                          The slot's item icon.
+ * @return                              Where MM8-Rel.exe draws the ware, standing on its shelf.
+ */
+Recti mm8ShopWareRect(HouseType type, int slot, GraphicsImage *icon);
+
+/**
+ * @param type                          Armor, magic or alchemy shop.
+ * @param wares                         The shelf being shown.
+ * @param point                         Screen point.
+ * @return                              Slot of the MM8 ware drawn at `point`, if any.
+ */
+std::optional<int> mm8ShopWareAt(HouseType type, const std::array<Item, 12> &wares, Pointi point);

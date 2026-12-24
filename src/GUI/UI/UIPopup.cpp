@@ -1618,6 +1618,14 @@ void ShowPopupShopItem() {
     int testx;
 
     if (houseType <= HOUSE_TYPE_ALCHEMY_SHOP) {
+        if ((dialogue == DIALOGUE_SHOP_BUY_STANDARD || dialogue == DIALOGUE_SHOP_BUY_SPECIAL) &&
+            engine->gameTitle() == GameTitle::MM8 && houseType != HOUSE_TYPE_WEAPON_SHOP) {
+            HouseId house = window_SpeakInHouse->houseId();
+            std::array<Item, 12> &wares = dialogue == DIALOGUE_SHOP_BUY_STANDARD ? pParty->standartItemsInShops[house] : pParty->specialItemsInShops[house];
+            if (const std::optional<int> slot = mm8ShopWareAt(houseType, wares, pt))
+                GameUI_DrawItemInfo(&wares[*slot]);
+            return;
+        }
         if (dialogue == DIALOGUE_SHOP_BUY_STANDARD || dialogue == DIALOGUE_SHOP_BUY_SPECIAL) {
             switch (houseType) {
                 case HOUSE_TYPE_WEAPON_SHOP: {

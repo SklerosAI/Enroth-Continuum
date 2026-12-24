@@ -24,6 +24,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/Houses/Shops.h"
 
 static void createHero(EngineController &game, Class classType) {
     // Creates a one-member MM8 party of the given starting class and enters Dagger Wound Island.
@@ -132,7 +133,8 @@ GAME_TEST(MM8Houses, Alchemist) {
     const int slot = reagent - shelf.begin();
     const ItemId bought = reagent->itemId;
     const int price = reagent->GetValue() * 2; // Herbal Elixirs sells at twice an item's value.
-    game.pressAndReleaseButton(BUTTON_LEFT, 40 + 75 * (slot - 6), 300); // The bottom shelf, six items 75 pixels apart.
+    // The bottom shelf stands six items 75 pixels apart on y=352.
+    game.pressAndReleaseButton(BUTTON_LEFT, 40 + 75 * (slot - 6), 352 - shop_ui_items_in_store[slot]->height() / 2);
     game.tick();
     std::vector<std::string> stocked;
     stocked.insert(stocked.end(), 6, "bottle");

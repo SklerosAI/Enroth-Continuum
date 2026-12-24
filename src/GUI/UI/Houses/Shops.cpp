@@ -1,7 +1,9 @@
 #include "Shops.h"
 
+#include <cassert>
 #include <cstdlib>
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <array>
 #include <vector>
@@ -210,6 +212,31 @@ static constexpr IndexedArray<ItemTreasureLevel, HOUSE_FIRST_ALCHEMY_SHOP, HOUSE
 std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 std::array<int, 6> weaponYPos;
 
+Recti mm8ShopWareRect(HouseType type, int slot, GraphicsImage *icon) {
+    const int w = icon->width();
+    const int h = icon->height();
+    if (type == HOUSE_TYPE_ARMOR_SHOP) {
+        static constexpr std::array<int, 4> centers = {{114, 206, 296, 377}}; // MM8-Rel.exe 0x4EA9BC.
+        return Recti(centers[slot % 4] - w / 2, slot < 4 ? 121 - h : 166, w, h); // MM8-Rel.exe 0x4BBB31 and 0x4BBB87.
+    }
+    assert(type == HOUSE_TYPE_MAGIC_SHOP || type == HOUSE_TYPE_ALCHEMY_SHOP);
+    const int column = slot % 6;
+    int x = 75 * column - w / 2 + 40;
+    if (column == 0)
+        x = std::max(x, 18);
+    if (column == 5)
+        x = std::min(x, 457 - w);
+    return Recti(x, std::max(0, (slot < 6 ? 206 : 352) - h), w, h); // MM8-Rel.exe 0x4B664C.
+}
+
+std::optional<int> mm8ShopWareAt(HouseType type, const std::array<Item, 12> &wares, Pointi point) {
+    for (int slot = std::ssize(wares) - 1; slot >= 0; --slot) // Later wares are drawn over earlier ones.
+        if (wares[slot].itemId != ITEM_NULL && shop_ui_items_in_store[slot] &&
+            mm8ShopWareRect(type, slot, shop_ui_items_in_store[slot]).contains(point))
+            return slot;
+    return std::nullopt;
+}
+
 bool isStealingModeActive() {
     return keyboardInputHandler->IsStealingToggled() && pParty->activeCharacter().CanSteal();
 }
@@ -369,6 +396,43 @@ void GUIWindow_Shop::repairDialogue() {
     }
 }
 
+void GUIWindow_Shop::mm8ShelfWaresDialogue(bool isSpecial) {
+    Recti dialogwin = this->frameRect;
+    dialogwin.x = SIDE_TEXT_BOX_POS_X;
+    dialogwin.w = SIDE_TEXT_BOX_WIDTH;
+
+    render->DrawQuad2D(_shopBackground, {8, 8});
+    std::array<Item, 12> &wares = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
+    for (int slot = 0; slot < std::ssize(wares); ++slot)
+        if (wares[slot].itemId != ITEM_NULL)
+            render->DrawQuad2D(shop_ui_items_in_store[slot], mm8ShopWareRect(buildingType(), slot, shop_ui_items_in_store[slot]).topLeft());
+
+    if (!checkIfPlayerCanInteract())
+        return;
+
+    engine->_statusBar->drawForced(localization->str(isStealingModeActive() ? LSTR_STEAL_ITEM : LSTR_SELECT_THE_ITEM_TO_BUY), colorTable.White);
+    if (std::ranges::all_of(wares, [](const Item &item) {
+            return item.itemId == ITEM_NULL;
+        })) {
+        DrawShops_next_generation_time_string(pParty->PartyTimes.shopNextRefreshTime[houseId()] - pParty->GetPlayingTime(), dialogwin);
+        return;
+    }
+
+    const std::optional<int> slot = mm8ShopWareAt(buildingType(), wares, EngineIocContainer::ResolveMouse()->position());
+    if (!slot)
+        return;
+    Item *item = &wares[*slot];
+    std::string str;
+    if (!isStealingModeActive()) {
+        MerchantPhrase phrase = pParty->activeCharacter().SelectPhrasesTransaction(item, buildingType(), houseId(), SHOP_SCREEN_BUY);
+        str = BuildDialogueString(pMerchantsBuyPhrases[phrase], pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_BUY);
+    } else {
+        str = BuildDialogueString(localization->str(LSTR_STEAL_24), pParty->activeCharacterIndex(), houseNpcs[currentHouseNpc].npc, item, houseId(), SHOP_SCREEN_BUY);
+    }
+    int vertMargin = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - assets->pFontArrus->CalcTextHeight(str, dialogwin.w, 0)) / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
+    DrawTitleText(assets->pFontArrus.get(), 0, vertMargin, colorTable.White, str, 3, dialogwin);
+}
+
 void GUIWindow_WeaponShop::shopWaresDialogue(bool isSpecial) {
     // TODO(pskelton): extract common code around shop item picking
     Recti dialogwin = this->frameRect;
@@ -437,6 +501,11 @@ void GUIWindow_WeaponShop::shopWaresDialogue(bool isSpecial) {
 }
 
 void GUIWindow_ArmorShop::shopWaresDialogue(bool isSpecial) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8ShelfWaresDialogue(isSpecial);
+        return;
+    }
+
     // TODO(pskelton): extract common code around shop item picking
     Recti dialogwin = this->frameRect;
     dialogwin.x = SIDE_TEXT_BOX_POS_X;
@@ -524,6 +593,11 @@ void GUIWindow_ArmorShop::shopWaresDialogue(bool isSpecial) {
 }
 
 void GUIWindow_MagicAlchemyShop::shopWaresDialogue(bool isSpecial) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8ShelfWaresDialogue(isSpecial);
+        return;
+    }
+
     // TODO(pskelton): extract common code around shop item picking
     Recti dialogwin = this->frameRect;
     dialogwin.x = SIDE_TEXT_BOX_POS_X;
@@ -1122,91 +1196,100 @@ void GUIWindow_Shop::houseScreenClick() {
             int testpos;
             Item *boughtItem = nullptr;
 
-            switch (buildingType()) {
-              case HOUSE_TYPE_WEAPON_SHOP:
-                testx = (pt.x - 30) / 70;
-                if (testx >= 0 && testx < 6) {
-                    if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
-                        boughtItem = &pParty->standartItemsInShops[houseId()][testx];
-                    } else {
-                        boughtItem = &pParty->specialItemsInShops[houseId()][testx];
-                    }
-
-                    if (boughtItem->itemId != ITEM_NULL) {
-                        testpos = ((60 - (shop_ui_items_in_store[testx]->width() / 2)) + testx * 70);
-                        if (pt.x >= testpos && pt.x < (testpos + (shop_ui_items_in_store[testx]->width()))) {
-                            if (pt.y >= weaponYPos[testx] + 30 && pt.y < (weaponYPos[testx] + 30 + (shop_ui_items_in_store[testx]->height()))) {
-                                break;  // good
-                            }
-                        }
-                    }
-                }
-                return;
-
-              case HOUSE_TYPE_ARMOR_SHOP:
-                testx = (pt.x - 40) / 105;
-                if (testx >= 0 && testx < 4) {
-                    if (pt.y >= 126) {
-                        testx += 4;
-                    }
-
-                    if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
-                        boughtItem = &pParty->standartItemsInShops[houseId()][testx];
-                    } else {
-                        boughtItem = &pParty->specialItemsInShops[houseId()][testx];
-                    }
-
-                    if (boughtItem->itemId != ITEM_NULL) {
-                        if (testx >= 4) {
-                            testpos = ((90 - (shop_ui_items_in_store[testx]->width() / 2)) + (testx * 105) - 420);  // low row
+            if (engine->gameTitle() == GameTitle::MM8 && buildingType() != HOUSE_TYPE_WEAPON_SHOP) {
+                std::array<Item, 12> &wares = _currentDialogue == DIALOGUE_SHOP_BUY_STANDARD ?
+                    pParty->standartItemsInShops[houseId()] : pParty->specialItemsInShops[houseId()];
+                const std::optional<int> slot = mm8ShopWareAt(buildingType(), wares, pt);
+                if (!slot)
+                    return;
+                boughtItem = &wares[*slot];
+            } else {
+                switch (buildingType()) {
+                  case HOUSE_TYPE_WEAPON_SHOP:
+                    testx = (pt.x - 30) / 70;
+                    if (testx >= 0 && testx < 6) {
+                        if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
+                            boughtItem = &pParty->standartItemsInShops[houseId()][testx];
                         } else {
-                            testpos = ((86 - (shop_ui_items_in_store[testx]->width() / 2)) + testx * 105);
+                            boughtItem = &pParty->specialItemsInShops[houseId()][testx];
                         }
 
-                        if (pt.x >= testpos && pt.x <= testpos + (shop_ui_items_in_store[testx]->width())) {
-                            if ((pt.y >= 126 && pt.y < (126 + (shop_ui_items_in_store[testx]->height()))) ||
-                                (pt.y <= 98 && pt.y >= (98 - (shop_ui_items_in_store[testx]->height())))) {
-                                break;  // good
+                        if (boughtItem->itemId != ITEM_NULL) {
+                            testpos = ((60 - (shop_ui_items_in_store[testx]->width() / 2)) + testx * 70);
+                            if (pt.x >= testpos && pt.x < (testpos + (shop_ui_items_in_store[testx]->width()))) {
+                                if (pt.y >= weaponYPos[testx] + 30 && pt.y < (weaponYPos[testx] + 30 + (shop_ui_items_in_store[testx]->height()))) {
+                                    break;  // good
+                                }
                             }
                         }
                     }
-                }
-                return;
+                    return;
 
-              case HOUSE_TYPE_ALCHEMY_SHOP:
-              case HOUSE_TYPE_MAGIC_SHOP:
-                testx = (pt.x) / 75;
-                if (testx >= 0 && testx < 6) {
-                    if (pt.y > 152) {
-                        testx += 6;
+                  case HOUSE_TYPE_ARMOR_SHOP:
+                    testx = (pt.x - 40) / 105;
+                    if (testx >= 0 && testx < 4) {
+                        if (pt.y >= 126) {
+                            testx += 4;
+                        }
+
+                        if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
+                            boughtItem = &pParty->standartItemsInShops[houseId()][testx];
+                        } else {
+                            boughtItem = &pParty->specialItemsInShops[houseId()][testx];
+                        }
+
+                        if (boughtItem->itemId != ITEM_NULL) {
+                            if (testx >= 4) {
+                                testpos = ((90 - (shop_ui_items_in_store[testx]->width() / 2)) + (testx * 105) - 420);  // low row
+                            } else {
+                                testpos = ((86 - (shop_ui_items_in_store[testx]->width() / 2)) + testx * 105);
+                            }
+
+                            if (pt.x >= testpos && pt.x <= testpos + (shop_ui_items_in_store[testx]->width())) {
+                                if ((pt.y >= 126 && pt.y < (126 + (shop_ui_items_in_store[testx]->height()))) ||
+                                    (pt.y <= 98 && pt.y >= (98 - (shop_ui_items_in_store[testx]->height())))) {
+                                    break;  // good
+                                }
+                            }
+                        }
                     }
+                    return;
 
-                    if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
-                        boughtItem = &pParty->standartItemsInShops[houseId()][testx];
-                    } else {
-                        boughtItem = &pParty->specialItemsInShops[houseId()][testx];
-                    }
-
-                    if (boughtItem->itemId != ITEM_NULL) {
+                  case HOUSE_TYPE_ALCHEMY_SHOP:
+                  case HOUSE_TYPE_MAGIC_SHOP:
+                    testx = (pt.x) / 75;
+                    if (testx >= 0 && testx < 6) {
                         if (pt.y > 152) {
-                            testpos = 75 * testx - (shop_ui_items_in_store[testx]->width() / 2) + 40 - 450;
-                        } else {
-                            testpos = 75 * testx - (shop_ui_items_in_store[testx]->width() / 2) + 40;
+                            testx += 6;
                         }
 
-                        if (pt.x >= testpos && pt.x <= testpos + (shop_ui_items_in_store[testx]->width())) {
-                            if ((pt.y <= 308 && pt.y >= (308 - (shop_ui_items_in_store[testx]->height()))) ||
-                                (pt.y <= 152 && pt.y >= (152 - (shop_ui_items_in_store[testx]->height())))) {
-                                // y is 152-h to 152 or 308-height to 308
-                                break;  // good
+                        if (_currentDialogue == DIALOGUE_SHOP_BUY_STANDARD) {
+                            boughtItem = &pParty->standartItemsInShops[houseId()][testx];
+                        } else {
+                            boughtItem = &pParty->specialItemsInShops[houseId()][testx];
+                        }
+
+                        if (boughtItem->itemId != ITEM_NULL) {
+                            if (pt.y > 152) {
+                                testpos = 75 * testx - (shop_ui_items_in_store[testx]->width() / 2) + 40 - 450;
+                            } else {
+                                testpos = 75 * testx - (shop_ui_items_in_store[testx]->width() / 2) + 40;
+                            }
+
+                            if (pt.x >= testpos && pt.x <= testpos + (shop_ui_items_in_store[testx]->width())) {
+                                if ((pt.y <= 308 && pt.y >= (308 - (shop_ui_items_in_store[testx]->height()))) ||
+                                    (pt.y <= 152 && pt.y >= (152 - (shop_ui_items_in_store[testx]->height())))) {
+                                    // y is 152-h to 152 or 308-height to 308
+                                    break;  // good
+                                }
                             }
                         }
                     }
-                }
-                return;
+                    return;
 
-              default:
-                return;
+                  default:
+                    return;
+                }
             }
 
             float fPriceMultiplier = houseTable[houseId()].fPriceMultiplier;

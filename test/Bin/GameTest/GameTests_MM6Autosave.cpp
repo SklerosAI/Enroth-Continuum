@@ -2031,6 +2031,7 @@ GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreRetained) {
         std::ofstream(profile / "saves" / name) << "not a save";
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
     startNewGameThroughInput(game);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Quick saves go into quicksave0.ec6.
     const auto summary = [&](std::string_view name) {
         try {
             return slotSummary(profile / "saves" / name);

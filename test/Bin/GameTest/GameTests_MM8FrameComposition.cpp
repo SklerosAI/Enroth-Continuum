@@ -200,6 +200,7 @@ GAME_TEST(MM8FrameComposition, DISABLED_CaptureHouseDialogue) {
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     CompositionCapture capture(tapes);
     ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
+    engine->config->debug.NoVideo.setValue(false); // The house movie fills the view left of the dialogue panel.
     ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out02.odm", static_cast<HouseId>(274), 293));
     capture.take(game, SCREEN_HOUSE, "", {"ib-mb-a", {468, 0}}, 2);
 }
@@ -209,6 +210,7 @@ GAME_TEST(MM8FrameComposition, DISABLED_CaptureShop) {
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     CompositionCapture capture(tapes);
     ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
+    engine->config->debug.NoVideo.setValue(false); // The house movie fills the view left of the dialogue panel.
     ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", static_cast<HouseId>(1)));
     ASSERT_NO_FATAL_FAILURE(capture.take(game, SCREEN_HOUSE, "options", {"ib-mb-a", {468, 0}}, 4));
     game.pressGuiButton("HouseDialogue_Option0");

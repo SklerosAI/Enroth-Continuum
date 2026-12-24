@@ -631,6 +631,7 @@ static void captureLookAndFlightControls(EngineController &game) {
         for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
             game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+        game.tick(100); // The credits scroll up from below the panel.
         capture("credits");
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)

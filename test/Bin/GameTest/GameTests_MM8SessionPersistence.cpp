@@ -58,6 +58,7 @@
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Library/Image/Pcx.h"
+#include "Library/Json/Json.h"
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
@@ -904,13 +905,24 @@ GAME_TEST(MM8SessionPersistence, DISABLED_WriteNativeProfile) {
         return result;
     };
     const auto templeItems = chestItems();
-    const auto priorAuto = Blob::copy(ufs->read("saves/autosave.mm8"));
+    const auto priorBackup = Blob::copy(ufs->read("saves/autosave.mm8.bak"));
     ufs->write("saves/autosave.mm8", Blob::fromString("damaged auto slot"));
+    ASSERT_FALSE(ufs->exists("quarantined-saves"));
     travel(game, 501);
-    EXPECT_EQ(ufs->read("saves/autosave.mm8").str(), "damaged auto slot");
+    const auto rebuilt = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8",
+        engine->_mm8SessionResources->view());
+    ASSERT_TRUE(rebuilt);
+    EXPECT_FALSE(rebuilt->fromBackup);
+    EXPECT_TRUE(ascii::noCaseEquals(rebuilt->session->header().mapName(), "d05.blv"));
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), priorBackup.str());
+    ASSERT_EQ(ufs->ls("quarantined-saves").size(), 1);
+    EXPECT_EQ(ufs->read("quarantined-saves/save-0000/autosave.mm8").str(), "damaged auto slot");
+    const Json notice = Json::parse(ufs->read("quarantined-saves/save-0000/notice.json").str());
+    EXPECT_EQ(notice.at("game").get<std::string>(), "mm8");
+    EXPECT_EQ(notice.at("file").get<std::string>(), "autosave.mm8");
+    ufs->remove("quarantined-saves"); // The reload gate refuses a profile entry its allowlist doesn't name.
     travel(game, 501);
-    EXPECT_EQ(chestItems(), templeItems); // RAM parking survives a refused disk autosave.
-    ufs->write("saves/autosave.mm8", priorAuto);
+    EXPECT_EQ(chestItems(), templeItems);
     travel(game, 501);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     const auto autoSlot = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8",
@@ -1081,13 +1093,20 @@ GAME_TEST(MM8SessionPersistence, DISABLED_ReloadNativeProfile) {
     EXPECT_EQ(afterReceipt.str(), beforeReceipt.str());
     game.pressGuiButton("SaveMenu_Cancel");
     game.tick(4);
+    ASSERT_FALSE(ufs->exists("quarantined-saves"));
     loadNativeSlot(game, "save000.mm8");
     ASSERT_NO_FATAL_FAILURE(expectProfileLiveBeacons(*pParty));
     ASSERT_NO_FATAL_FAILURE(expectProfileRawBackupBeacons());
-    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), "damaged primary"); // Backup loading never repairs the source.
+    EXPECT_FALSE(ufs->exists("saves/save000.mm8")); // The Load menu moves a malformed save out of its list.
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    ASSERT_EQ(ufs->ls("quarantined-saves").size(), 1);
+    EXPECT_EQ(ufs->read("quarantined-saves/save-0000/save000.mm8").str(), "damaged primary");
+    const Json notice = Json::parse(ufs->read("quarantined-saves/save-0000/notice.json").str());
+    EXPECT_EQ(notice.at("game").get<std::string>(), "mm8");
+    EXPECT_EQ(notice.at("file").get<std::string>(), "save000.mm8");
+    ufs->remove("quarantined-saves"); // The verify gate refuses a profile entry its allowlist doesn't name.
     EXPECT_EQ(retainMM8SessionPacket(*pParty)->read("proof.bin").str(),
         "unknown extension survives actual menu reload and recapture");
-    ufs->remove("saves/save000.mm8");
     loadNativeSlot(game, "save000.mm8"); // A backup-only slot remains discoverable through the actual menu.
     ASSERT_NO_FATAL_FAILURE(expectProfileLiveBeacons(*pParty));
     ASSERT_NO_FATAL_FAILURE(expectProfileRawBackupBeacons());

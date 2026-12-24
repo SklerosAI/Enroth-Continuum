@@ -692,10 +692,14 @@ named `mm8-session-profile-*`. Its `.codex-mm8-disposable-profile` marker must c
 starts with an empty save directory. Both readers require primary `save000.mm8`. The allowlist contains that slot,
 `autosave.mm8`, `quicksave0.mm8`, `quicksave1.mm8` and their backups. Test resets preserve the disposable marker and
 production `.enroth-mm8-profile` marker, and the reader retains the save directory. These are private disposable
-profiles, never installed profiles or repository fixtures. The writer checks real door travel and RAM parking
-when corrupt autosave refuses. The second process checks GUI load, loaded-session F5/F9, authored arrival dialogue,
-failed-write menu/receipt preservation and read-only backup recovery. The third process loads the retained resave
-through Main Menu and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
+profiles, never installed profiles or repository fixtures. The writer checks real door travel over a damaged
+autosave. The trip writes a readable autosave, keeps the valid backup and moves the damaged file into
+`quarantined-saves/save-0000` with its notice, and the temple chest survives the round trip. The second process
+checks GUI load, loaded-session F5/F9, authored arrival dialogue and failed-write menu/receipt preservation over a
+damaged `save000.mm8`. Opening the Load menu then moves that file into `quarantined-saves/save-0000` and the slot
+loads from its backup. Both processes remove `quarantined-saves` after checking it, because the next process refuses
+it like any other entry the allowlist doesn't name. The third process loads the retained resave through Main Menu
+and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
 
 `MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave`, `MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu`
 and `MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu` are exact writer filters for the same disposable

@@ -559,7 +559,7 @@ GAME_TEST(MM8SaveRetention, RecruitCheckpointKeepsASaveThatLoadsWithTheDragoonCl
     game.tick(3);
     ASSERT_EQ(saveLoadMenu()->slots()[0].fileName, ""); // The New Save row.
     game.pressGuiButton("SaveMenu_Slot0");
-    game.tick();
+    game.tick(2);
     game.pressGuiButton("SaveMenu_Save");
     game.tick(3);
     game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -600,7 +600,7 @@ GAME_TEST(MM8SaveRetention, RecruitCheckpointKeepsASaveThatLoadsWithTheDragoonCl
     const int row = loadMenuRow("save000.mm8");
     ASSERT_NE(row, -1);
     game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row));
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
     auto primaryIsDragoon = tapes.custom([&] { return profile.read("saves/save000.mm8") == dragoonSave; });
     auto backupIsDragoon = tapes.custom([&] { return profile.read("saves/save000.mm8.bak") == dragoonSave; });

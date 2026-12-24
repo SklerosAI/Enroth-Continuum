@@ -430,7 +430,7 @@
   }
   document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
   document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.action)));
-  document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>{show('settings');safeText('notice',titles[b.dataset.detail]+' engine support is in progress. You can already choose its private game data folder.')}));
+  document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>{show('settings');safeText('notice',titles[b.dataset.detail]+' game data, artwork and mod settings are below. Changes apply on the next launch.')}));
   document.getElementById('play-mm6').addEventListener('click',()=>send('play-mm6'));
   document.getElementById('play-mm7').addEventListener('click',()=>send('play-mm7'));
   document.getElementById('play-mm8').addEventListener('click',()=>send('play-mm8'));

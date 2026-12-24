@@ -82,6 +82,18 @@ static int nativeCreationNameWidth(GUIFont &font, std::string_view text) {
     return font.GetLineWidth(padded) - font.GetLineWidth("  ");
 }
 
+/**
+ * @param hero                          Character being created.
+ * @return                              Class name for the creation screen, which also names an enhanced Minotaur's
+ *                                      magic path.
+ */
+static std::string creationClassName(const Character &hero) {
+    const auto path = mm8::enhancedMinotaurPath(mm8::characterClassIdentity(hero));
+    if (!path)
+        return localization->className(hero);
+    return fmt::format("{} {}", path == mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK ? "Dark" : "Light", localization->className(hero));
+}
+
 static void validateCreationAppearance(const Character &hero) {
     for (auto entry : hero.inventory.equipment())
         if (!hero.CanEquip_RaceAndAlignmentCheck(entry->itemId))
@@ -263,8 +275,11 @@ void GUIWindow_MM8PartyCreation::Update() {
     }
     render->EndTextNew(); // Submit the field's glyphs while its scissor is still active.
     render->ResetUIClipRect();
-    DrawTextInRect(_font.get(), {_classes.empty() ? 70 : 84, 121}, colorTable.White,
-                   localization->className(hero), _classes.empty() ? 120 : 96, 0);
+    const std::string className = creationClassName(hero);
+    const int classWidth = _classes.empty() ? 120 : 96;
+    GUIFont *classFont = _font->GetLineWidth(className) < classWidth ? _font.get() : assets->pFontSmallnum.get(); // No Minotaur path name fits the creation font.
+    DrawTextInRect(classFont, {_classes.empty() ? 70 : 84, 121 + (_font->GetHeight() - classFont->GetHeight()) / 2},
+                   colorTable.White, className, classWidth, 0);
     if (!_classes.empty()) {
         DrawText(_font.get(), {71, 121}, colorTable.White, "<", frameRect);
         DrawText(_font.get(), {184, 121}, colorTable.White, ">", frameRect);
@@ -332,9 +347,8 @@ void GUIWindow_MM8PartyCreation::showHint(Pointi position) {
         }
     };
     if (Recti(67, 117, 128, 27).contains(position)) {
-        const auto &rules = mm8::characterClassForm(hero).rules;
-        title = rules.name;
-        description = rules.description;
+        title = creationClassName(hero);
+        description = mm8::characterClassForm(hero).rules.description;
     }
     for (int order = 0; order < 4; ++order)
         if (Recti(selectedCreationSkillPosition(order), Sizei(100, 28)).contains(position))

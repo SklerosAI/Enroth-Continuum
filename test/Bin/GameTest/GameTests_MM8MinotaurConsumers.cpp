@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <string_view>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8MinotaurConsumerTestHelpers.h"
@@ -143,5 +144,64 @@ GAME_TEST(MM8MinotaurConsumers, SkillHelpMarksEverySchoolGrandmasterAsALordStepU
         }
         test.stopTaping();
         EXPECT_EQ(identityTape, tape(mm8::enhancedMinotaurClass(path, false), mm8::enhancedMinotaurClass(path, true)));
+    }
+}
+
+GAME_TEST(MM8MinotaurConsumers, CreationNamesTheChosenPathAndPlayShowsThePlainClassName) {
+    // The stats page named an enhanced Minotaur "Minotaur (Light)" during play, while creation cut the path off its
+    // class label.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
+    }
+    const Pointi classLabel(130, 128);
+    for (MinotaurPath path : paths) {
+        SCOPED_TRACE(std::to_underlying(path));
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::begin(game, path));
+        auto texts = tapes.drawnTexts();
+        auto titles = tapes.titleLines();
+        auto bounds = tapes.textBounds();
+        const std::string label = path == MinotaurPath::MINOTAUR_PATH_LIGHT ? "Light Minotaur" : "Dark Minotaur";
+        test.startTaping();
+        game.tick();
+        EXPECT_TRUE(std::ranges::any_of(texts.back(), [&](const DrawnText &text) { return text.text == label; }));
+        const auto drawn = std::ranges::find(bounds.back(), label, &DrawnTextBounds::text);
+        EXPECT_NE(drawn, bounds.back().end()); // A label wider than its field is drawn cut short.
+        for (const DrawnTextBounds &arrow : bounds.back())
+            if (arrow.text == ">" && drawn != bounds.back().end())
+                EXPECT_FALSE(arrow.bounds.intersects(drawn->bounds));
+        game.pressButton(BUTTON_RIGHT, classLabel);
+        game.tick();
+        EXPECT_TRUE(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) { return line.text == label; }));
+        game.releaseButton(BUTTON_RIGHT, classLabel);
+        game.tick();
+        test.stopTaping();
+        ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::finish(game));
+        const std::string name = pParty->pCharacters[0].name;
+        const auto header = [&](std::string_view className) {
+            return std::ranges::any_of(texts.back(), [&](const DrawnText &text) {
+                return text.text.contains(NameAndTitle(name, className) + "\f");
+            });
+        };
+        const auto namesPath = [&] {
+            return std::ranges::any_of(texts.back(), [](const DrawnText &text) {
+                return text.text.contains("(Light)") || text.text.contains("(Dark)");
+            });
+        };
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_I);
+        game.tick(2); // The world key queues the inventory message for the next frame.
+        game.pressAndReleaseKey(PlatformKey::KEY_C);
+        game.tick();
+        ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
+        EXPECT_TRUE(header("Minotaur"));
+        EXPECT_FALSE(namesPath());
+        ASSERT_NO_FATAL_FAILURE(promoteFixture(game, path));
+        game.tick();
+        ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(path, true));
+        EXPECT_TRUE(header("Minotaur Lord"));
+        EXPECT_FALSE(namesPath());
+        test.stopTaping();
     }
 }

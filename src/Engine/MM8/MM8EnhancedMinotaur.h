@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -21,7 +22,14 @@ ClassFormIdentity enhancedMinotaurClass(EnhancedMinotaurPath path, bool promoted
 bool isEnhancedMinotaurFormId(std::string_view id) noexcept;
 
 /**
- * Pure copied rule package. Preserves native Minotaur HP, stats and species policy, and uses Cleric SP inputs.
+ * @param identity                      Class identity of a character or form.
+ * @return                              Magic path of an enhanced Minotaur or Minotaur Lord form, or `std::nullopt` for
+ *                                      any other class.
+ */
+std::optional<EnhancedMinotaurPath> enhancedMinotaurPath(const ClassFormIdentity &identity);
+
+/**
+ * Pure copied rule package. Preserves native Minotaur names, HP, stats and species policy, and uses Cleric SP inputs.
  * Starting forms add eligible skill choices rather than granting learned mastery, spells or promotion rewards.
  * Does not adopt native recruits/existing characters or intercept their authored promotion transactions.
  */

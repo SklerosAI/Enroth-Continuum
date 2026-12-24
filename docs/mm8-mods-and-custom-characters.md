@@ -545,6 +545,9 @@ bind or a fresh launch without a refusal clears it. An enabled option with no st
 
 The forms preserve native Minotaur HP, attributes and species traits, use Cleric/Priest SP growth and Personality,
 and retain independent chosen-school promotion edges. The ordinary creation picker exposes the two base forms.
+The forms keep the native Minotaur and Minotaur Lord class names, so the stats page and other in-game text name no
+path. The creation screen's class field and class help title name it, as Light Minotaur or Dark Minotaur. Neither fits
+between the class arrows in the creation font, so a class label wider than that field uses the smaller help font.
 Only optional skill choices are added. No learned mastery, spell, book or promotion reward is granted by the package.
 Saves retain exact form/version identities through the existing class-state owner. A disabled or missing required
 provider refuses the selected enhanced save before publication, including when an older native-only backup is valid.

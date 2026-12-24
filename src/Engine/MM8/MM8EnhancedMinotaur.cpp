@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,15 @@ bool isEnhancedMinotaurFormId(std::string_view id) noexcept {
     return std::ranges::find(formIds, id) != formIds.end();
 }
 
+std::optional<EnhancedMinotaurPath> enhancedMinotaurPath(const ClassFormIdentity &identity) {
+    if (!identity.form)
+        return std::nullopt;
+    const auto found = std::ranges::find(formIds, identity.form->id);
+    if (found == formIds.end())
+        return std::nullopt;
+    return found - formIds.begin() < 2 ? EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT : EnhancedMinotaurPath::MINOTAUR_PATH_DARK;
+}
+
 std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeContext &native) {
     const ClassFormCatalog baseline(GameTitle::MM8, native, {});
     std::array<ClassFormDefinition, 4> result;
@@ -42,7 +52,6 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
             form.identity = enhancedMinotaurClass(path, promoted);
             form.rules = baseline.resolve(promoted ? 9 : 8).rules;
             const auto &cleric = baseline.resolve(promoted ? 3 : 2).rules;
-            form.rules.name += dark ? " (Dark)" : " (Light)";
             form.rules.description = "Enhanced Minotaur: Body, Mind and Spirit with a chosen Light or Dark path.";
             form.rules.spBase = cleric.spBase;
             form.rules.spPerLevel = cleric.spPerLevel;

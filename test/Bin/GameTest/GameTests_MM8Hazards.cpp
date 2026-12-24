@@ -1,11 +1,15 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ArrivalTestHelpers.h"
@@ -278,6 +282,83 @@ GAME_TEST(MM8Hazards, IronsandLavaBurnsAndOtherLiquidsDrown) {
         EXPECT_TRUE(frames.contains([&](const auto &frame) {
             return std::get<4>(frame) == (burning ? "You are burning!" : "You are drowning!");
         }));
+    }
+}
+
+GAME_TEST(MM8Hazards, WaterAndLavaKeepTheirCadencePastTheLowWord) {
+    // Past 2^31 ticks of playing time the stored water or lava deadline read as long gone, and the party took damage on
+    // every frame. Each liquid crosses both a sign flip and a wrap to zero of the deadline's low word.
+    struct Case {
+        std::string_view map;
+        mm8::TerrainLiquid liquid;
+        bool burning;
+        int interval;
+        int64_t boundary;
+    };
+    const std::array cases = {Case{"out01.odm", mm8::TERRAIN_LIQUID_WATER, false, 64, int64_t(1) << 31},
+                              Case{"out04.odm", mm8::TERRAIN_LIQUID_LAVA, true, 128, int64_t(1) << 32},
+                              Case{"out04.odm", mm8::TERRAIN_LIQUID_LAVA, true, 128, int64_t(3) << 31},
+                              Case{"out01.odm", mm8::TERRAIN_LIQUID_WATER, false, 64, int64_t(1) << 33}};
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none()); // Regeneration would heal between the hits.
+    ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 0); // A resistance roll would halve some hits.
+    ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_WATER), 0);
+    const int fullHealth = hero.GetMaxHealth();
+    int caseIndex = -1;
+    auto frames = tapes.custom([&] {
+        const uint32_t deadline = static_cast<uint32_t>(pParty->_6FC_water_lava_timer.ticks());
+        const int32_t ahead = std::bit_cast<int32_t>(deadline - static_cast<uint32_t>(pParty->GetPlayingTime().ticks())); // Native keeps only the low word.
+        return std::tuple(caseIndex, pParty->GetPlayingTime().ticks(), hero.health, ahead);
+    });
+    test.startTaping();
+    game.tick();
+
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        caseIndex = -1;
+        if (index == 0 || cases[index].map != cases[index - 1].map) {
+            arriveAtMapCenter(game, cases[index].map);
+            Vec3f liquid = liquidPatch(cases[index].liquid, cases[index].burning);
+            if (engine->config->gameplay.FixMM8OutdoorLiquidFloor.value())
+                liquid.z -= 60; // This fixture starts standing in the liquid rather than falling to its native floor.
+            game.teleportTo(engine->_currentLoadedMapId, liquid, 0);
+            for (int frame = 0; frame < 10 && !(pParty->uFlags & (PARTY_FLAG_BURNING | PARTY_FLAG_WATER_DAMAGE)); ++frame)
+                game.tick();
+            ASSERT_TRUE(static_cast<bool>(pParty->uFlags & (cases[index].burning ? PARTY_FLAG_BURNING : PARTY_FLAG_WATER_DAMAGE)));
+        }
+        hero.health = fullHealth;
+        pParty->GetPlayingTime() = Time::fromTicks(cases[index].boundary - 64); // Declared fixture: the party has played this long.
+        caseIndex = index;
+        game.tick(30); // Three lava burns, the low word turns over after five frames.
+    }
+
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        SCOPED_TRACE(index);
+        const int interval = cases[index].interval;
+        const auto run = frames.filter([index](const auto &frame) { return std::get<0>(frame) == index; });
+        ASSERT_EQ(run.size(), 30);
+        EXPECT_GT(std::get<1>(run.back()), cases[index].boundary);
+        // The first frame is due, as the old deadline is stale, and then each frame past the deadline the last hit set.
+        std::vector<int64_t> hits;
+        std::vector<int64_t> due;
+        int health = fullHealth;
+        int64_t next = std::numeric_limits<int64_t>::min();
+        for (const auto &frame : run) {
+            const int64_t now = std::get<1>(frame);
+            if (std::get<2>(frame) < health) {
+                hits.push_back(now);
+                EXPECT_EQ(std::get<3>(frame), interval);
+            }
+            if (now > next) {
+                due.push_back(now);
+                next = now + interval;
+            }
+            health = std::get<2>(frame);
+        }
+        EXPECT_EQ(hits, due);
+        EXPECT_GE(hits.size(), 3);
     }
 }
 

@@ -46,8 +46,13 @@ void ItemInteraction(int item_id) {
             pParty->setHoldingItem(pSpriteObjects[item_id].containing_item);
         }
     }
-    pSpriteObjects[item_id].containing_item.Reset(); // MM8 keeps removed sprite records, and a map load shows their items again.
-    SpriteObject::Remove(item_id);
+    removePickedUpGroundItem(item_id);
+}
+
+void removePickedUpGroundItem(int spriteId) {
+    if (engine->config->gameplay.FixPersistentArtifactLoot.value())
+        pSpriteObjects[spriteId].containing_item.Reset(); // MM8 keeps removed sprite records, and a map load shows their items again.
+    SpriteObject::Remove(spriteId);
 }
 
 bool CanInteractWithActor(int id) {

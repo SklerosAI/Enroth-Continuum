@@ -1024,9 +1024,10 @@ GAME_TEST(MM8FortuneChests, FullPackPickupLeavesNoCopyOnTheFloor) {
     const std::array<Vec3f, 3> spots = {Vec3f(-15616, -6016, 2800), Vec3f(-15872, -6528, 2800), Vec3f(-16256, -6784, 2800)};
     const MapId cave = pMapTable->GetMapInfo("d17.blv");
     const MapId gorge = pMapTable->GetMapInfo("out05.odm");
-    for (bool full : {false, true}) {
-        SCOPED_TRACE(full);
+    for (const auto &[fix, full] : {std::pair(true, false), std::pair(true, true), std::pair(false, true)}) {
+        SCOPED_TRACE(fmt::format("fix={} full={}", fix, full));
         test.prepareForNextTest();
+        engine->config->gameplay.FixPersistentArtifactLoot.setValue(fix);
         engine->config->debug.NoActors.setValue(true); // The cave's dragons would attack the party.
         createClassProfileHero(game);
         ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
@@ -1052,7 +1053,7 @@ GAME_TEST(MM8FortuneChests, FullPackPickupLeavesNoCopyOnTheFloor) {
 
         const std::vector<std::vector<ItemId>> taken = {{}, rolled[1], rolled[2]};
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
-        EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, taken, std::nullopt, taken));
+        EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, taken, std::nullopt, fix ? taken : rolled));
         EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), rolled[0]));
         EXPECT_EQ(heldTape, full ? tape(ITEM_NULL, rolled[0][0]) : tape(ITEM_NULL));
     }

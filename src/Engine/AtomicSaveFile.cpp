@@ -164,6 +164,9 @@ class TempSaveFile {
     if (::fsync(_fd) < 0)
       throw std::system_error(errno, std::generic_category(),
                               "sync save temp");
+    if (::fstat(_fd, &_status) < 0)
+      throw std::system_error(errno, std::generic_category(),
+                              "inspect save temp");
     if (::close(_fd) < 0) {
       _fd = -1;
       throw std::system_error(errno, std::generic_category(),
@@ -182,9 +185,18 @@ class TempSaveFile {
     _path.clear();
   }
 
+  /** Leaves the file on disk when this object goes away. */
+  void keep() { _path.clear(); }
+
+  std::string fileName() const { return _path.filename().string(); }
+
+  /** Status of the written file, valid after `write`. It still describes the file once `replace` has moved it. */
+  const struct stat &status() const { return _status; }
+
  private:
   std::filesystem::path _path;
   int _fd = -1;
+  struct stat _status = {};
 };
 
 /**
@@ -284,23 +296,22 @@ static bool isPrivateDirectory(const std::filesystem::path &path) {
 }
 
 /**
- * Throws unless a slot file is still the one the writer inspected under the save lock, so a file another program
- * wrote meanwhile is never replaced.
- *
  * @param path                          Primary or backup of the slot.
- * @param inspected                     Status the writer saw. Null when the file was absent or has been moved aside.
+ * @param expected                      Status of the file the writer inspected or published under the save lock.
+ *                                      Null when the slot should have no such file.
+ * @return                              Whether the slot file is still that file, unmodified.
  */
-static void requireInspectedFile(const std::filesystem::path &path, const struct stat *inspected) {
+static bool isExpectedFile(const std::filesystem::path &path, const struct stat *expected) {
   struct stat current = {};
-  if (::lstat(path.c_str(), &current) != 0) {
-    if (errno == ENOENT && !inspected)
-      return;
-    if (errno != ENOENT)
-      throw std::system_error(errno, std::generic_category(), "inspect save file before replacing it");
-  } else if (inspected && sameUnmodifiedFile(current, *inspected)) {
-    return;
-  }
-  throw std::runtime_error("another program changed this save slot while the game was saving");
+  if (::lstat(path.c_str(), &current) != 0)
+    return errno == ENOENT && !expected;
+  return expected && sameUnmodifiedFile(current, *expected);
+}
+
+/** `isExpectedFile` that throws when another program changed the file, so its file is never replaced. */
+static void requireExpectedFile(const std::filesystem::path &path, const struct stat *expected) {
+  if (!isExpectedFile(path, expected))
+    throw std::runtime_error("another program changed this save slot while the game was saving");
 }
 
 /** Exclusive lock on a profile's save folder, held by every game process for the length of a write or retention. */
@@ -369,11 +380,12 @@ bool isFixedSaveSlot(std::string_view slotName) {
 /**
  * `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`.
  *
+ * @param retainedName                  Name of the file in the transaction folder and its notice.
  * @param oversized                     Status of a file over the size limit that may move unread while it is still
  *                                      that file, unmodified. Null refuses files over the limit.
  */
 static std::optional<std::filesystem::path> retainLockedSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName,
-                                                                 const SlotPolicy &policy, std::string_view reason,
+                                                                 std::string_view retainedName, const SlotPolicy &policy, std::string_view reason,
                                                                  const RetainedFileCheck &check, const RetentionFault &fault,
                                                                  const struct stat *oversized) {
   const std::filesystem::path saves = profileRoot / "saves";
@@ -431,9 +443,9 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
   std::filesystem::permissions(transaction, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
   if (fault)
     fault(RetentionStep::AfterTransactionCreated);
-  const std::filesystem::path destination = transaction / std::string(fileName);
+  const std::filesystem::path destination = transaction / std::string(retainedName);
   const std::filesystem::path notice = transaction / "notice.json";
-  const Json metadata = {{"formatVersion", 1}, {"game", policy.game}, {"file", fileName},
+  const Json metadata = {{"formatVersion", 1}, {"game", policy.game}, {"file", retainedName},
                          {"byteCount", byteCount}, {"reason", reason}};
   std::ofstream output(notice, std::ios::binary | std::ios::trunc);
   output << metadata.dump(2) << '\n';
@@ -492,7 +504,7 @@ std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path 
   if (!savesDirectoryExists(saves))
     return std::nullopt;
   const SavesLock lock(saves);
-  return retainLockedSaveFile(profileRoot, fileName, policy, reason, check, fault, nullptr);
+  return retainLockedSaveFile(profileRoot, fileName, fileName, policy, reason, check, fault, nullptr);
 #endif
 }
 
@@ -594,13 +606,15 @@ static SaveWriteReceipt writeLockedSaveSlot(const std::filesystem::path &profile
   if (fault)
     fault(AtomicSaveStep::BeforeTempWrite);
   next.write(bytes, validate, policy, fault);
-  std::optional<TempSaveFile> prior;
+  std::optional<TempSaveFile> prior, held; // Held keeps the previous save until the slot is verified.
   if (validPrimary) {
     prior.emplace(directory, slotName);
     prior->write(oldPrimary->bytes, validate, policy);
+    held.emplace(directory, slotName);
+    held->write(oldPrimary->bytes, validate, policy);
   }
   const auto retain = [&](const std::string &fileName, const ExistingFile &file) {
-    const auto retained = retainLockedSaveFile(profileRoot, fileName, policy,
+    const auto retained = retainLockedSaveFile(profileRoot, fileName, fileName, policy,
                                          "The game could not read this save when it wrote a new save into its slot.",
                                          [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); }, {},
                                          file.oversized ? &file.status : nullptr);
@@ -627,20 +641,36 @@ static SaveWriteReceipt writeLockedSaveSlot(const std::filesystem::path &profile
   if (prior) {
     if (fault)
       fault(AtomicSaveStep::BeforeBackupReplace);
-    requireInspectedFile(primary, expectedPrimary);
-    requireInspectedFile(backup, expectedBackup);
+    requireExpectedFile(primary, expectedPrimary);
+    requireExpectedFile(backup, expectedBackup);
     prior->replace(backup);
+    expectedBackup = &prior->status();
     syncDirectory(directory);
   }
   if (fault)
     fault(AtomicSaveStep::BeforePrimaryReplace);
-  requireInspectedFile(primary, expectedPrimary);
+  requireExpectedFile(primary, expectedPrimary);
+  requireExpectedFile(backup, expectedBackup);
   next.replace(primary);
   try {
     if (fault)
       fault(AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync);
     syncDirectory(directory);
+    requireExpectedFile(primary, &next.status());
+    requireExpectedFile(backup, expectedBackup);
   } catch (...) {
+    try {
+      if (held && !isExpectedFile(backup, expectedBackup)) {
+        const std::string heldName = held->fileName();
+        held->keep();
+        (void) retainLockedSaveFile(profileRoot, heldName, backupName, policy,
+                                    "Another program changed this save's backup while the game was saving over it.",
+                                    [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, oldPrimary->bytes); },
+                                    {}, nullptr);
+      }
+    } catch (...) {
+      // The previous save stays in its hidden temporary file when it can't be moved aside.
+    }
     throw CommitUncertain(uncertainDiagnostic); // Base copy and nested cause capture cannot allocate.
   }
   return receipt;

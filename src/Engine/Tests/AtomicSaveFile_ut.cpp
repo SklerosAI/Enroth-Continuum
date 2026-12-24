@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <span>
@@ -271,6 +272,60 @@ UNIT_TEST(AtomicSaveFile, WriterKeepsASaveAnotherProgramPutIntoTheSlot) {
                                                       otherProgramSaves), std::runtime_error);
         EXPECT_EQ(readAtomicBytes(primary), atomicBytes(2));
         EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save001.mm8.bak"));
+    }
+}
+
+UNIT_TEST(AtomicSaveFile, WriterKeepsThePreviousSaveWhenAnotherProgramChangesItsBackup) {
+    // Another program removing or replacing the backup during a write lost the previous save, and the write reported it
+    // as the backup.
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    for (auto step : {atomic_save::AtomicSaveStep::BeforePrimaryReplace, atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync}) {
+        for (bool replace : {false, true}) {
+            AtomicTestProfile profile;
+            const auto saves = profile.root() / "saves";
+            const auto primary = saves / "save001.mm8";
+            const auto backup = saves / "save001.mm8.bak";
+            atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(1), policy, validAtomicBytes);
+            const auto otherProgramChangesBackup = [&](atomic_save::AtomicSaveStep current) {
+                if (current != step)
+                    return;
+                if (!replace) {
+                    std::filesystem::remove(backup);
+                    return;
+                }
+                const auto staged = profile.root() / "other.tmp";
+                {
+                    const auto bytes = atomicBytes(2);
+                    std::ofstream output(staged, std::ios::binary);
+                    output.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+                }
+                std::filesystem::rename(staged, backup);
+            };
+            bool uncertain = false;
+            EXPECT_THROW({
+                try {
+                    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(3), policy, validAtomicBytes,
+                                                     otherProgramChangesBackup);
+                } catch (const atomic_save::CommitUncertain &) {
+                    uncertain = true;
+                    throw;
+                }
+            }, std::runtime_error);
+            const bool published = step == atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync;
+            EXPECT_EQ(uncertain, published);
+            EXPECT_EQ(readAtomicBytes(primary), atomicBytes(published ? 3 : 1));
+            if (replace)
+                EXPECT_EQ(readAtomicBytes(backup), atomicBytes(2));
+            else
+                EXPECT_FALSE(std::filesystem::exists(backup));
+            EXPECT_EQ(std::distance(std::filesystem::directory_iterator(saves), {}), replace ? 2 : 1);
+            const auto transaction = profile.root() / "quarantined-saves/save-0000";
+            EXPECT_EQ(std::filesystem::exists(transaction), published);
+            if (published) {
+                EXPECT_EQ(readAtomicBytes(transaction / "save001.mm8.bak"), atomicBytes(1));
+                EXPECT_TRUE(readAtomicText(transaction / "notice.json").contains("\"file\": \"save001.mm8.bak\""));
+            }
+        }
     }
 }
 

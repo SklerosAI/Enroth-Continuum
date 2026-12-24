@@ -107,7 +107,8 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
  * move an unreadable backup there when the primary is valid and refuse other overwrites of unreadable files.
  * A failure after the primary rename throws `CommitUncertain` with the original error nested. A write waits a few
  * seconds for another game process writing the same profile, then refuses. It also refuses when the save folder
- * can't be locked, and when another program changes the slot's files while the write is under way.
+ * can't be locked, and when another program changes the slot's files while the write is under way. When another
+ * program changes the backup after the primary rename, the previous save moves to `quarantined-saves`.
  *
  * @param profileRoot                   Native profile directory that holds `saves`.
  * @param slotName                      Primary file name in `saves`.

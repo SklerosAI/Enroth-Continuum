@@ -34,6 +34,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
@@ -1026,8 +1027,14 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsItsFloorHoardUntilThePartyTakes
             const std::vector<std::vector<ItemId>> taken = {{}, rolled[1], rolled[2]};
             EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, std::nullopt, rolled, taken, std::nullopt, taken));
         } else {
-            for (const std::vector<ItemId> &spot : hoardTape.back().value())
-                EXPECT_EQ(spot.size(), 1); // Every refill rolls each spot again, the emptied one too.
+            // Every refill rolls each spot again, the emptied one too.
+            using Hoard = std::vector<std::vector<ItemId>>;
+            const auto item = [](int id) { return static_cast<ItemId>(id); };
+            const Hoard first = {{item(532)}, {item(513)}, {item(534)}};
+            EXPECT_EQ(hoardTape, tape<std::optional<Hoard>>(Hoard{{item(514)}, {item(528)}, {item(512)}}, std::nullopt, first,
+                                                            Hoard{{}, first[1], first[2]}, std::nullopt,
+                                                            Hoard{{item(510)}, {item(537)}, {item(536)}}));
+            EXPECT_EQ(grng->peek(1000000), 275286);
         }
     }
 }

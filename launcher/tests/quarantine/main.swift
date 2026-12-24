@@ -58,6 +58,24 @@ let mm7 = SaveQuarantine.pending(in: profile, game: "mm7")
 precondition(mm7.map(\.originalName) == ["crashsave.mm7.bak"] && mm7[0].reason.isEmpty)
 precondition(SaveQuarantine.pending(in: profile).isEmpty)
 precondition(SaveQuarantine.pending(in: profile, game: "mm9").isEmpty)
+// A save over 64 MiB that a game moved aside without reading it was left out of the review.
+let oversized = root.appendingPathComponent("save-0090", isDirectory: true)
+try manager.createDirectory(at: oversized, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+let oversizedBytes: UInt64 = 64 * 1024 * 1024 + 1
+let oversizedNotice = try JSONSerialization.data(withJSONObject: ["formatVersion": 1, "game": "mm7", "file": "quicksave1.mm7",
+                                                                  "byteCount": oversizedBytes, "reason": "The save is too large to read."])
+try oversizedNotice.write(to: oversized.appendingPathComponent("notice.json"), options: .withoutOverwriting)
+try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: oversized.appendingPathComponent("notice.json").path)
+let oversizedFile = oversized.appendingPathComponent("quicksave1.mm7")
+precondition(manager.createFile(atPath: oversizedFile.path, contents: nil, attributes: [.posixPermissions: 0o600]))
+precondition(truncate(oversizedFile.path, off_t(oversizedBytes)) == 0) // Sparse, so the fixture takes no space.
+try manager.setAttributes([.posixPermissions: 0o200], ofItemAtPath: oversizedFile.path) // Listing must not need to read it.
+let large = SaveQuarantine.pending(in: profile, game: "mm7").filter { $0.transaction.lastPathComponent == "save-0090" }
+precondition(large.map(\.originalName) == ["quicksave1.mm7"] && large[0].byteCount == oversizedBytes)
+precondition(large[0].reason == "The save is too large to read.")
+try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: oversizedFile.path)
+try manager.removeItem(at: oversized)
+
 // Returning from MM7 kept showing an older MM6 notice, while the save MM7 had just retained waited behind it.
 func listed(_ game: String, _ name: String, _ seconds: TimeInterval) -> SaveQuarantineNotice {
     SaveQuarantineNotice(transaction: root, file: root.appendingPathComponent(name), originalName: name, byteCount: 3, game: game,

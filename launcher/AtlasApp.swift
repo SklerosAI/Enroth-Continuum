@@ -789,16 +789,19 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             guard selection.runModal() == .alertFirstButtonReturn else { return }
             (build, notice) = notices[picker.indexOfSelectedItem]
         }
+        let repairable = notice.byteCount <= UInt64(SaveRepair.maximumSaveBytes)
         let alert = NSAlert()
         alert.messageText = "An unreadable \(build.displayName) save was moved aside"
-        alert.informativeText = "\(notice.originalName) was removed from the Load list. Its original bytes are retained locally. Your other saves were kept."
-        alert.addButton(withTitle: "Fix with Claude…")
+        alert.informativeText = "\(notice.originalName) was removed from the Load list. Its original bytes are retained locally. Your other saves were kept." +
+            (repairable ? "" : "\nAt \(notice.byteCount) bytes it is too large to send for repair and stays local.")
+        if repairable { alert.addButton(withTitle: "Fix with Claude…") }
         alert.addButton(withTitle: "Show File")
         alert.addButton(withTitle: "Keep for Later")
         let result = alert.runModal()
-        if result == .alertFirstButtonReturn {
+        let showFile: NSApplication.ModalResponse = repairable ? .alertSecondButtonReturn : .alertFirstButtonReturn
+        if repairable && result == .alertFirstButtonReturn {
             reviewSaveRepair(notice, build: build)
-        } else if result == .alertSecondButtonReturn {
+        } else if result == showFile {
             NSWorkspace.shared.activateFileViewerSelecting([notice.file])
             try? notice.acknowledge()
         }

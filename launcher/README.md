@@ -239,7 +239,9 @@ fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstr
 MM6, MM7 and MM8 retain unreadable saves in their profile's `quarantined-saves` folder with the same notice. Atlas
 scans all three profiles when it starts and after MM6, MM7 or MM8 exits, and names the game in its alert. When more
 than one notice is waiting it first lists them all. The game that just exited comes first, then the others, newest first.
-The retained-save alert offers **Fix with Claude…**. The native File menu's **Review Retained Saves…** also lists
+The retained-save alert offers **Fix with Claude…** for a save within the repair limit below. A larger save, one over
+64 MiB that the game moved aside unread included, is listed with its size and offers only Show File and Keep for Later.
+Atlas reads only its notice and file metadata. The native File menu's **Review Retained Saves…** also lists
 acknowledged files. Choosing that option prepares a local review. It does not send a file. The review names the
 game, the selected filename, byte count, SHA-256, failure reason, the game's source commit, declared Anthropic / Claude Opus 5.5
 destination, configured model identifier, pinned CLI and API budget. Only **Send this save** authorizes one attempt.

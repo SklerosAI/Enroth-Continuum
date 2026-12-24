@@ -57,11 +57,11 @@ enum SaveQuarantine {
                   original.hasSuffix(suffix) || original.hasSuffix(suffix + ".bak"),
                   !original.contains("/"), !original.contains("\\"), !original.contains("\0"),
                   let count = value["byteCount"] as? NSNumber,
-                  count.doubleValue >= 0, count.doubleValue <= 64 * 1024 * 1024,
+                  count.doubleValue >= 0, count.doubleValue <= Double(1 << 53),
                   count.doubleValue == Double(count.uint64Value) else { return nil }
             let file = transaction.appendingPathComponent(original)
             guard let retained = metadata(file, directory: false), retained.st_size >= 0,
-                  UInt64(retained.st_size) == count.uint64Value else { return nil }
+                  UInt64(retained.st_size) == count.uint64Value else { return nil } // Listing reads only metadata, so a file of any size can be listed.
             let reason = (value["reason"] as? String).flatMap { $0.utf8.count <= 512 ? $0 : nil } ?? ""
             let written = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9)
             return SaveQuarantineNotice(transaction: transaction, file: file, originalName: original, byteCount: count.uint64Value,

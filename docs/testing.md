@@ -755,7 +755,8 @@ The actual Load menu first leaves those files in place with the fix off, then mo
 retaining their exact bytes and the healthy primary. The logical backup slot remains visible and is actually loaded.
 This does not establish semantic corruption classification or a repair service. The Foundation-only Atlas fixture
 in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal, symlink refusal,
-that each game's scan returns only its own notices and the order notices are reviewed in after a game exits, using
+that each game's scan returns only its own notices, that a notice for an unreadable save over 64 MiB is listed, and
+the order notices are reviewed in after a game exits, using
 caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
 
 `MM7SaveRetention.*` and `MM8SaveRetention.*` in `GameTests_SaveRetention.cpp` are regular tests.

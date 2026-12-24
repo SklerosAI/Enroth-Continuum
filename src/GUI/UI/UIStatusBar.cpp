@@ -41,6 +41,8 @@ void StatusBar::draw() {
     if (current_screen_type == SCREEN_MONSTER_LOOT ||
         (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_BOOKS))
         return;
+    if (engine->gameTitle() == GameTitle::MM8 && (current_screen_type == SCREEN_SAVEGAME || current_screen_type == SCREEN_LOADGAME) && !showsEvent())
+        return; // MM8-Rel.exe draws no status line on its save and load panel (0x4CFFE4).
 
     const std::string &status = get();
     if (status.empty())

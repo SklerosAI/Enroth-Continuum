@@ -43,6 +43,7 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Io/KeyboardActionMapping.h"
 #include "Io/KeyboardInputHandler.h"
@@ -601,6 +602,36 @@ GAME_TEST(MM8Round52UI, SaveNameEntryStopsAtNineteenCharacters) {
     EXPECT_EQ(focus, tape(false, true, false));
     EXPECT_EQ(names.filter([](const std::string &name) { return name != "closed"; }).unique(), tape(std::string()));
     game.goToGame();
+}
+
+GAME_TEST(MM8Round52UI, SaveAndLoadPanelsDrawNoHoveredMenuLabel) {
+    // The pause menu's hovered Load Game label was drawn over the eighth row of the load panel.
+    createHeroOfClass(game, CLASS_MM8_KNIGHT);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    auto status = tapes.custom([] { return engine->_statusBar->get(); });
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    for (bool saving : {true, false}) {
+        const std::string label = localization->str(saving ? LSTR_SAVE_GAME : LSTR_LOAD_GAME);
+        game.hoverGuiButton(saving ? "GameMenu_SaveGame" : "GameMenu_LoadGame");
+        game.tick();
+        game.runGameRoutine([saving] {
+            // MM8 opens these panels only from an admitted on-disk profile.
+            current_screen_type = saving ? SCREEN_SAVEGAME : SCREEN_LOADGAME;
+            if (saving)
+                pGUIWindow_CurrentMenu = std::make_unique<Round52SaveWindow<GUIWindow_Save>>();
+            else
+                pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Load>(true);
+        });
+        game.tick();
+        EXPECT_EQ(status.back(), label);
+        EXPECT_FALSE(std::ranges::any_of(text.back(), [&](const DrawnText &line) { return line.text == label; }));
+        game.pressGuiButton(saving ? "SaveMenu_Cancel" : "LoadMenu_Cancel");
+        game.tick(3); // The pressed-state control queues Escape on its next draw.
+        ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    }
 }
 
 GAME_TEST(MM8Round52UI, SavePanelDrawsNativeButtonStatesAndScrollsTenRows) {

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <new>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -122,7 +123,8 @@ UNIT_TEST(AtomicSaveFile, FailedRetentionLeavesTheSaveAsItWas) {
         const auto root = profile.root() / "quarantined-saves";
         return std::filesystem::exists(root) ? std::distance(std::filesystem::directory_iterator(root), {}) : 0;
     };
-    for (auto phase : {atomic_save::RetentionStep::AfterTransactionCreated, atomic_save::RetentionStep::AfterNoticeWritten}) {
+    for (auto phase : {atomic_save::RetentionStep::AfterMadePrivate, atomic_save::RetentionStep::AfterTransactionCreated,
+                       atomic_save::RetentionStep::AfterNoticeWritten}) {
         EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "autosave.mm8", policy, "test", [](auto) { return true; },
             [phase](auto step) {
                 if (step == phase)
@@ -141,6 +143,31 @@ UNIT_TEST(AtomicSaveFile, FailedRetentionLeavesTheSaveAsItWas) {
     EXPECT_EQ(readAtomicText(primary), "bad!");
     EXPECT_EQ(std::filesystem::status(primary).permissions() & std::filesystem::perms::all, readable);
     EXPECT_EQ(transactions(), 0);
+}
+
+UNIT_TEST(AtomicSaveFile, SaveMovedAsideKeepsItsNoticeWhenRetentionFailsLater) {
+    // A failure after a save was moved aside removed its notice, so Atlas could no longer find the moved save.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    const auto primary = profile.root() / "saves/autosave.mm8";
+    const auto transaction = profile.root() / "quarantined-saves/save-0000";
+    std::filesystem::create_directory(profile.root() / "saves");
+    {
+        std::ofstream output(primary, std::ios::binary);
+        output << "bad";
+    }
+    std::filesystem::permissions(primary, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+                                          std::filesystem::perms::group_read | std::filesystem::perms::others_read);
+    EXPECT_THROW((void) atomic_save::retainSaveFile(profile.root(), "autosave.mm8", policy, "test", [](auto) { return true; },
+        [](auto step) {
+            if (step == atomic_save::RetentionStep::AfterMove)
+                throw std::bad_alloc();
+        }), std::bad_alloc);
+    EXPECT_FALSE(std::filesystem::exists(primary));
+    EXPECT_EQ(readAtomicText(transaction / "autosave.mm8"), "bad");
+    EXPECT_TRUE(readAtomicText(transaction / "notice.json").contains("\"file\": \"autosave.mm8\""));
+    EXPECT_EQ(std::filesystem::status(transaction / "autosave.mm8").permissions() & std::filesystem::perms::all,
+              std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
 }
 
 UNIT_TEST(AtomicSaveFile, PlayerSlotRefusesUnreadablePrimaryAndKeepsAValidLoneBackup) {

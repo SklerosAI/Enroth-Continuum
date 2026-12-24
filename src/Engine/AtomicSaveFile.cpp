@@ -243,13 +243,27 @@ static bool sameUnmodifiedFile(const struct stat &a, const struct stat &b) {
          aTime.tv_nsec == bTime.tv_nsec;
 }
 
+/** Closes a file descriptor on scope exit. */
+class ScopedDescriptor {
+ public:
+  explicit ScopedDescriptor(int fd) : _fd(fd) {}
+  ~ScopedDescriptor() {
+    if (_fd >= 0)
+      ::close(_fd);
+  }
+  ScopedDescriptor(const ScopedDescriptor &) = delete;
+  ScopedDescriptor &operator=(const ScopedDescriptor &) = delete;
+  int get() const { return _fd; }
+
+ private:
+  int _fd = -1;
+};
+
 static std::optional<std::vector<std::uint8_t>> readOwnedFile(const std::filesystem::path &path, std::uintmax_t maximumBytes) {
-  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-  if (fd < 0)
+  const ScopedDescriptor fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+  if (fd.get() < 0)
     return std::nullopt;
-  std::optional<std::vector<std::uint8_t>> bytes = readPinnedFile(fd, path, maximumBytes);
-  ::close(fd);
-  return bytes;
+  return readPinnedFile(fd.get(), path, maximumBytes);
 }
 
 static void syncPath(const std::filesystem::path &path, bool directory) {
@@ -301,16 +315,19 @@ class SavesLock {
   int _fd = -1;
 };
 
+static void removeTransaction(const std::filesystem::path &folder) {
+  std::error_code error;
+  std::filesystem::remove(folder / "notice.json", error);
+  std::filesystem::remove(folder, error);
+}
+
 /** Removes an uncommitted retention notice and its directory on scope exit. */
 class PendingTransaction {
  public:
   explicit PendingTransaction(std::filesystem::path folder) : _folder(std::move(folder)) {}
   ~PendingTransaction() {
-    if (_folder.empty())
-      return;
-    std::error_code error;
-    std::filesystem::remove(_folder / "notice.json", error);
-    std::filesystem::remove(_folder, error);
+    if (!_folder.empty())
+      removeTransaction(_folder);
   }
   PendingTransaction(const PendingTransaction &) = delete;
   PendingTransaction &operator=(const PendingTransaction &) = delete;
@@ -340,13 +357,10 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
                                                                  const struct stat *oversized) {
   const std::filesystem::path saves = profileRoot / "saves";
   const std::filesystem::path source = saves / std::string(fileName);
-  const int pinned = ::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  const ScopedDescriptor descriptor(::open(source.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+  const int pinned = descriptor.get();
   if (pinned < 0)
     return std::nullopt;
-  struct Closer {
-    int fd;
-    ~Closer() { ::close(fd); }
-  } closer{pinned};
   struct stat original = {};
   if (::fstat(pinned, &original) != 0)
     return std::nullopt;
@@ -368,7 +382,8 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     std::filesystem::permissions(root, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
   if (!isPrivateDirectory(root))
     return std::nullopt;
-  if (::fchmod(pinned, S_IRUSR | S_IWUSR) != 0 || ::fsync(pinned) != 0)
+  const mode_t originalMode = original.st_mode & 07777;
+  if (::fchmod(pinned, S_IRUSR | S_IWUSR) != 0)
     throw std::system_error(errno, std::generic_category(), "make retained save private before moving");
   struct ModeRestore {
     int fd;
@@ -377,7 +392,11 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
       if (fd >= 0)
         (void) ::fchmod(fd, mode);
     }
-  } modeRestore{pinned, static_cast<mode_t>(original.st_mode & 07777)};
+  } modeRestore{pinned, originalMode};
+  if (fault)
+    fault(RetentionStep::AfterMadePrivate);
+  if (::fsync(pinned) != 0)
+    throw std::system_error(errno, std::generic_category(), "make retained save private before moving");
 
   std::filesystem::path transaction;
   for (int index = 0; index < 10000 && transaction.empty(); ++index) {
@@ -410,17 +429,21 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
     fault(RetentionStep::AfterNoticeWritten);
   if (::rename(source.c_str(), destination.c_str()) < 0)
     throw std::system_error(errno, std::generic_category(), "retain save file");
+  pending.commit(); // From here the moved file keeps its notice and private mode unless it moves back.
+  modeRestore.fd = -1;
+  if (fault)
+    fault(RetentionStep::AfterMove);
   struct stat moved = {};
   if (unread ? ::lstat(destination.c_str(), &moved) != 0 || !sameUnmodifiedFile(moved, original)
              : readOwnedFile(destination, policy.maximumBytes) != bytes) {
-    if (std::filesystem::exists(std::filesystem::symlink_status(source)) || ::rename(destination.c_str(), source.c_str()) != 0) {
-      pending.commit(); // The moved file stays retained with its notice.
-      modeRestore.fd = -1;
+    std::error_code error;
+    if (!std::filesystem::exists(std::filesystem::symlink_status(source, error)) && !error &&
+        ::rename(destination.c_str(), source.c_str()) == 0) {
+      (void) ::fchmod(pinned, originalMode);
+      removeTransaction(transaction);
     }
     throw std::runtime_error("Save changed while being moved aside. Every file was retained.");
   }
-  pending.commit();
-  modeRestore.fd = -1;
   syncPath(destination, false);
   syncPath(transaction, true);
   syncPath(saves, true);

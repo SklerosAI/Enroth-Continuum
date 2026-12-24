@@ -40,8 +40,10 @@ using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
 using RetainedFileCheck = std::function<bool(std::span<const std::uint8_t>)>;
 
 enum class RetentionStep {
+    AfterMadePrivate,
     AfterTransactionCreated,
     AfterNoticeWritten,
+    AfterMove,
 };
 using RetentionFault = std::function<void(RetentionStep)>;
 

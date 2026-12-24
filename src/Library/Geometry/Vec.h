@@ -11,12 +11,12 @@
 
 namespace detail {
 /**
- * @param components                    Integer vector components, 32 bits wide at most.
+ * @param components                    Signed integer vector components, 32 bits wide at most.
  * @return                              Sum of the squares of `components`, clamped to `INT64_MAX`.
  */
 template <class... Ts>
 constexpr int64_t integralLengthSqr(Ts... components) {
-    static_assert(((std::is_integral_v<Ts> && sizeof(Ts) <= sizeof(int32_t)) && ...));
+    static_assert(((std::is_integral_v<Ts> && std::is_signed_v<Ts> && sizeof(Ts) <= sizeof(int32_t)) && ...));
     uint64_t sum = 0; // Three squares of INT32_MIN still fit.
     ((sum += static_cast<uint64_t>(static_cast<int64_t>(components) * components)), ...);
     return static_cast<int64_t>(std::min<uint64_t>(sum, std::numeric_limits<int64_t>::max()));

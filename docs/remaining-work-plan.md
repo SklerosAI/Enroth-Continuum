@@ -4,25 +4,12 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
+`ECv0.3.0` consolidated MM6, MM7 and MM8 on one source line. `master` is the single base branch and new work for
+every title branches from it.
+
 The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
 scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
-Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
-
-The installed MM8 helper retains `821b393ee`. The separately verified installed MM6/MM7 helpers use `747a70b70`.
-Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`
-tag is unchanged. Planning creates no new execution evidence and closes no checklist rows.
-**DEVELOPMENT_PAUSE = ARMED.** The owner authorizes online research and planning only on 2026-12-07.
-This revision authorizes no implementation, test execution, builds, installations or game launches.
-**DEVELOPMENT_PAUSE = ARMED.** On 2026-12-11 the owner pauses development for longer playtesting.
-This backlog update authorizes no implementation, test execution, builds, installations or agent jobs.
-All execution below is conditional on a later owner instruction to resume the relevant work.
-**MM8_DEVELOPMENT = AUTHORIZED_AFTER_DOC_CLEANUP.** The December 12 owner instruction authorizes finishing
-documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
-builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
-experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.
-**MM8_DEVELOPMENT = AWAITING_RESTART.** The current owner request covers documentation cleanup and SSD
-readiness only. MM8 implementation awaits a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
-work retain their separate scopes. The continuing MM8 status owns the restart boundary.
+Mac delivery remain separate.
 
 The owner separately authorizes the bounded [nine-image local GPU comparison](mm6-local-image-tools.md) on
 December 11, including SSD tool installation and memory use without artificial caps. Its nine samples are complete.
@@ -30,12 +17,12 @@ The owner then authorizes the token-free reference-edit pass over all MM6, MM7 a
 rendered on the Notre Dame CRC cluster. Those artwork permissions remain separate from the December 12 MM8 restart.
 
 The title status pages and [releases](releases.md) own installed identities and acceptance results.
-The published `ECv0.2.0` tag is unchanged. Planning creates no execution evidence and closes no checklist rows.
+Planning creates no execution evidence and closes no checklist rows.
 
 MM7 remains the stable playable title. MM6 is an alpha with broader ordinary campaign acceptance open.
 MM8 supports an opening-area playtest and durable port-produced saves, with complete campaign, compatibility and
-required-mod delivery still open. On `codex/mm8`, `mm8-validation-plan.md` owns the detailed SYS/requirement order.
-Older foundation milestones are historical prerequisites, not a queue to repeat.
+required-mod delivery still open. The [MM8 validation plan](mm8-validation-plan.md) owns the detailed SYS/requirement
+order. Older foundation milestones are historical prerequisites, not a queue to repeat.
 
 ## Deferred MM6 and MM7 iPad apps
 
@@ -87,8 +74,6 @@ the next ordinary session. Native precision questions without a symptom receive 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
 and MM8 feature work in its existing dependency order. The completed 100-outcome source milestone is recorded
 on the status page. Remaining campaign and delivery work keeps the order below.
-and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-This documentation pass prepares the MM8 restart. It starts no implementation or gameplay tests.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -96,8 +81,8 @@ Classify the gap as missing behavior, missing native evidence, missing fixture, 
 acceptance. A missing oracle does not justify changing production rules to match the port's current output.
 
 Keep one integration coordinator and bounded file ownership. Parallelize independent research and title-owned work
-when authorized. Land a small shared seam before dependent UI, save and content lanes build on it. Preserve the
-continuing MM6/MM7/MM8 branches and retire temporary lanes under the existing workflow.
+when authorized. Land a small shared seam before dependent UI, save and content lanes build on it. Branch each
+lane from `master` and retire it once merged, under the [agent workflow](agent-workflow.md).
 
 ## MM6 remaining order
 
@@ -150,7 +135,7 @@ until independent evidence supports a change. Historical issue numbers without a
 
 ## MM8 remaining order
 
-The milestone sequence below is a planning map. The continuing `codex/mm8` status records accepted slices,
+The milestone sequence below is a planning map. [MM8 status](mm8-status.md) records accepted slices,
 unfinished batches and the first restart checks. Do not repeat an accepted provider route solely because
 its broader milestone remains open.
 
@@ -286,8 +271,6 @@ The enhancement remains unimplemented and belongs to the resumed MM8 backlog. MM
 
 **Backlog only, requested 2026-12-11.** Design future MM8 tests to minimize redundant execution from the outset.
 Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
-Measure elapsed time, CPU time and setup counts when this work resumes. This item starts no design or test work
-during the owner's longer-playtesting pause.
 Choose the cheapest decisive test for each distinct behavior and reuse existing coverage rather than adding
 overlapping cases for every line or helper. Preserve independent isolation, persistence and failure boundaries.
 Measure elapsed time, CPU time and setup counts when this work resumes. Apply this requirement to the resumed MM8 development rounds without weakening independent failure boundaries.
@@ -323,7 +306,6 @@ Record a deferred check with its trigger and stop when the selected milestone is
 installations proceed within a resumed task's authorized scope without repeated confirmation. New feature scope or
 release publication follows the owner's instruction. The named 100-outcome source milestone and its final
 regression are complete. Further campaign and installed-delivery milestones keep their separate acceptance gates.
-release publication follows the owner's instruction. This planning task ends here and leaves development paused.
 
 ## Source
 

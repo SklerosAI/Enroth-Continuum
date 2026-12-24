@@ -14,15 +14,11 @@ alpha and MM8 supports an opening-area playtest. Full MM6/MM8 campaign acceptanc
 character transfer remain open. See [the title overview](docs/project-overview.md) and
 [launcher instructions](launcher/README.md).
 
-Current MM8 development lives on `codex/mm8`. This checkout's source and the installed app can differ.
-Read [checkout scope](docs/README.md#checkout-scope) before resuming work or interpreting old status notes.
-Might & Magic VI, VII and VIII. The local **Atlas** app opens each title through
-this fork's bundled engine, manages local save backups and offers optional
-session mods. See [launcher/README.md](launcher/README.md) for the current scope
-and build instructions. MM7 is the stable playable title. MM6 is a published
-alpha, see [MM6 campaign status](docs/mm6-campaign-status.md). MM8 supports an
-opening-area playtest, see [MM8 status](docs/mm8-status.md). Character transfer
-between the titles is planned, not yet playable.
+All three titles build from one source line on `master`, consolidated by the `ECv0.3.0` release. New work branches
+from `master`. The installed app can differ from the source. Read [checkout scope](docs/README.md#checkout-scope)
+before resuming work or interpreting old status notes. Each title's status lives on its status page,
+[MM6 campaign status](docs/mm6-campaign-status.md), [MM7 status](docs/mm7-status.md) and
+[MM8 status](docs/mm8-status.md).
 
 For a new Apple Silicon MM7 build, use the repository-owned
 [`tools/build_mm7_macos.py`](tools/build_mm7_macos.py) command. Its

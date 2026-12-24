@@ -11,12 +11,11 @@ when updating it. Treat current source and tests as authority over docs pages. U
 same change that alters it, and add a line to `docs/log.md` for a dated milestone. Routine fixes need no docs entry.
 Reasoning about a change goes in its commit message, not in a docs page or a handoff file.
 
-For parallel work, read `docs/agent-workflow.md` and run `git worktree list` before editing. `master` is neutral
-integration. `codex/mm7` is the single continuing MM7 branch and `ECv0.1.0` and `ECv0.1.1` are the fixed MM7 release
-tags. MM6 lanes integrate into `claude/mm6`. Use temporary branches and worktrees for concurrent changes, then
-consolidate verified work into the title's branch and remove the temporary checkouts and refs at round end.
-`mm8-isolated-runtime` is reserved, not an implemented MM8 runtime. Coordinate file ownership through lane branch names
-and the local `agent_comms/live/` mailbox, and leave active Claude MM6 worktrees alone.
+`master` is the single base branch. The `ECv0.3.0` release consolidated MM6, MM7 and MM8 on one source line, and new
+work for every title branches from `master`. `ECv0.1.0` and `ECv0.1.1` are the fixed MM7 release tags. The former
+per-title branches `claude/mm6`, `codex/mm7` and `codex/mm8` are retired, and their history stays reachable through
+`master`. Read `docs/agent-workflow.md` before parallel work. It describes who orchestrates, writes code, reviews and
+runs cluster jobs. `mm8-isolated-runtime` is reserved, not an implemented MM8 runtime.
 
 For a resumed task, start with the title's status page, `docs/mm7-status.md`, `docs/mm6-campaign-status.md` or
 `docs/mm8-status.md`, and
@@ -24,13 +23,11 @@ For a resumed task, start with the title's status page, `docs/mm7-status.md`, `d
 references, not a required full reread. Follow the required regression cadence and guard in `docs/testing.md`. Full
 chains belong to affected transaction/campaign milestones.
 
-On the attached SSD, worktree, cache, capture and development-artifact counts are uncapped. The mounted development image's
-size is the only space limit. Use resources that accelerate development and reconcile temporary work at round end. Codex leads MM8 planning
-and assigns Claude and subagent lanes. Maintain at least 10 GB free disk space. At round end, keep one branch and one
-worktree per title. Preserve uncommitted changes, local-only commits and ignored private files before retiring temporary
-checkouts. Keep branch refs until their work is merged or judged equivalent, then retire temporary refs. Never merge an
-experimental branch merely to free space. Prefer Codex's worktree archive action for managed worktrees when it is
-available.
+On the owner's Mac there is one checkout on the development SSD, on `master`. Cache, capture and development-artifact
+counts on the SSD are uncapped and the mounted development image's size is the only space limit there. Keep at least
+10 GiB free on the Mac system disk. Preserve uncommitted changes, local-only commits and ignored private files before
+retiring a temporary branch. Keep a branch ref until its work is merged or judged equivalent. Never merge an
+experimental branch merely to free space.
 
 ## Testing policy
 

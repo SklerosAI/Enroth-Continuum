@@ -7,8 +7,9 @@ Proposed shared-engine boundaries for a complete MM8 campaign with minimal dupli
 The foundation design below records baseline `4d1e9c714`, with the local checks in [MM8 assets](mm8-assets.md).
 Its opening foundation sections describe missing readers, roster ownership and saves at that historical baseline.
 Later named runtime/rule sections carry their own newer evidence. The historical gaps are not the current backlog. Names such as `TitleSpec` describe responsibilities, not required new interfaces.
-Current implementation lives on `codex/mm8`. Read [MM8 status](mm8-status.md) and that branch's validation plan
-before changing an owner. The [implementation plan](mm8-implementation-plan.md) retains the original design scope.
+Current implementation lives on `master`. Read [MM8 status](mm8-status.md) and the
+[validation plan](mm8-validation-plan.md) before changing an owner. The
+[implementation plan](mm8-implementation-plan.md) retains the original design scope.
 
 The inspected planning baseline establishes a two-title engine. Initial implementation adds explicit MM8 startup
 identity while refusing its unavailable runtime. MM6 extends common services through title-specific helpers and
@@ -1172,7 +1173,7 @@ Each shared extraction first proves unchanged MM6/MM7 behavior, then gains an MM
 change. Start with small data/resource/startup seams, then the active-party traversal and identity contract.
 Do not migrate every subsystem before the first MM8 vertical slice.
 
-Keep one continuing title branch and consolidate temporary lanes. Split concurrent work by files and stable
+Branch work from `master` and consolidate temporary lanes. Split concurrent work by files and stable
 interfaces, not by assigning two people to `Character.cpp`. Reuse the single canonical data installation and existing
 dependency builds. The [implementation plan](mm8-implementation-plan.md) defines checkpoint gates and test cadence.
 

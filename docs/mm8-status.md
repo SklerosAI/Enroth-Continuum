@@ -686,11 +686,11 @@ ceiling markings and third-fall floor hint. The Perception check declares its sp
 from the natural journey. Source, private runners, disposable saves, captures and plans remain on the development
 SSD. Complete campaign, original-game imports, broader rendering and ordinary owner acceptance remain separate.
 
-`codex/mm8` is the continuing development branch, registered at the physical SSD `checkouts/mm8` path.
-The original `mm8-recruitment` path remains a compatibility link. It contains the
-MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and
-opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling
-work but does not contain all of these MM8 owners. Do not restart from an old renderer or artwork experiment.
+MM8 development continues on `master`, the single base branch since `ECv0.3.0`. It contains the MM8 runtime,
+recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and
+opening/regional input journeys, together with the shared renderer, test-policy and tooling work. The original
+`mm8-recruitment` path remains a compatibility link to the single checkout. Do not restart from an old renderer or
+artwork experiment.
 
 The December 12–13 MM8 100-outcome source milestone is complete. Its accepted scope and final regression appear
 below. Complete campaign, original-save compatibility, required-mod combinations and physical
@@ -725,21 +725,18 @@ now exercise their actual input boundaries. Hidden review finds and repairs loca
 The corrected editor shows Update, Delete and Dismiss without placeholders. Broader source-family, presentation,
 original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
-`codex/mm8` is the single continuing MM8 branch and checkout. The hundred-outcome round retires four temporary
-MM8 checkouts and 169 integrated or equivalent temporary refs. The owner's later archive cleanup retires four
-superseded shared-lane refs and two already-merged artwork/renderer snapshots. The continuing MM6/MM7 checkouts
-and the HD-artwork checkout with uncommitted work remain.
+The hundred-outcome round retires four temporary MM8 checkouts and 169 integrated or equivalent temporary refs.
+The owner's later archive cleanup retires four superseded shared-lane refs and two already-merged artwork/renderer
+snapshots. The per-title branches `claude/mm6`, `codex/mm7` and `codex/mm8` are retired since `ECv0.3.0`, and their
+history stays reachable through `master`.
 
 Supplemental history bundles and duplicate verification repositories are removed at the owner's request. Original
 game assets, unique artwork, owner saves, installed helpers and small acceptance records remain. Exact duplicate raw
 art exports have a private reconstruction manifest pointing to retained originals.
 
-All four active source checkouts and their shared Git database now reside on the mounted SSD development image.
-The continuing MM8 source is `/Volumes/EnrothDev/Enroth-Continuum/checkouts/mm8/Enroth-Continuum`.
-Original checkout paths remain compatibility links. Copy verification preserves private files, local branches and
-the HD checkout's uncommitted changes. Shared and nested Git integrity checks pass. Installed app, ordinary title
-data, profiles and backups remain local and unchanged. The MM8 headless test target has been rebuilt for the
-current dungeon journey. Use `git worktree list` for the live inventory and
+The single source checkout, on `master`, and its Git database reside on the mounted SSD development image. The
+separate MM8 checkout is removed and original checkout paths remain compatibility links. Installed app, ordinary
+title data, profiles and backups remain local and unchanged. See
 [external storage](build-and-dev-setup.md#external-development-storage) for mounting before development.
 
 ## New 100-outcome task

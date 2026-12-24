@@ -2,6 +2,21 @@
 
 This document describes the development process we're following. It's required reading for anyone intending to contribute.
 
+## Enroth Continuum workflow
+
+This fork runs MM6, MM7 and MM8 from one source line on `master`. Tag `ECv0.3.0` is where the three games first
+shared it.
+
+* Branch new work from `master`, one task per branch, named `claude/<topic>` or `codex/<topic>`.
+* A branch that falls behind rebases onto `master`. `master` is never merged into a branch.
+* Commits are never amended and pushed history is never rewritten unless the owner asks. Fixes go on top.
+* A fix to code that several games run applies to every game that runs it, unless the owner gates it to one title.
+* Regression checks follow [the required cadence](docs/testing.md#required-regression-cadence) through
+  `tools/test_policy.py`, see [Testing](#testing).
+* Who writes, who reviews and what runs on the Notre Dame CRC cluster is in [the agent workflow](docs/agent-workflow.md).
+* Releases and the checks before installing the Atlas are in [the releases page](docs/releases.md).
+* `docs/` is the project wiki. Start at [its index](docs/index.md).
+
 
 ## Dependencies
 

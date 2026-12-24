@@ -99,8 +99,8 @@ physical-input, native save/quit/relaunch, heard-media or long-campaign acceptan
 ## Graphics and artwork
 
 The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08 and later released the
-shared renderer integration. The continuing `codex/mm7` source contains the renderer and default-off MM6 artwork
-selector through history-preserving merge `3d73e9d5e`. The original experiment checkouts remain retained.
+shared renderer integration. `master` contains the renderer and default-off MM6 artwork selector through
+history-preserving merge `3d73e9d5e`.
 Artwork remains a separate private pack and makes no native-archive, profile or save changes.
 The December 14 local plain-upscale installation is recorded above and preserves the campaign acceptance boundary.
 

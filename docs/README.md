@@ -9,25 +9,15 @@ and title boundaries. Complete campaign and audit acceptance remain distinct fro
 
 ## Checkout scope
 
-This checkout carries `codex/mm8`. Current title behavior follows the source on its continuing branch.
-This checkout carries `codex/mm7`. Current title behavior follows the source on its continuing branch.
-Use `codex/mm7` for MM7, `claude/mm6` for MM6 and `codex/mm8` for MM8. Locate them with
-`git worktree list`. The installed app has separate per-helper build records and can differ from this checkout.
-For MM8's current status and execution order, read these files on `codex/mm8`:
-
-```sh
-git show codex/mm8:docs/mm8-status.md
-git show codex/mm8:docs/mm8-validation-plan.md
-```
+`master` is the single base branch. The `ECv0.3.0` release consolidated MM6, MM7 and MM8 on this one source line, and
+new work for any title branches from `master`. The former per-title branches are retired and their history stays
+reachable through `master`. Each title's status page is on `master`. The installed app has separate per-helper build
+records and can differ from the source.
 
 The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
 scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
-Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
-The December 12 owner instruction authorizes documentation cleanup followed by MM8 development in ten-item
-rounds. Resume in the continuing MM8 checkout after cleanup, with the affected build and tests after each round.
-The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
-a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
-work retain their separate scopes. The continuing MM8 status owns the restart boundary.
+Mac delivery remain separate. The [agent workflow](agent-workflow.md) describes how work is planned, written,
+reviewed and integrated.
 
 ## Reading order
 
@@ -38,7 +28,6 @@ For anyone new, human or agent:
 4. [Source and privacy](source-and-privacy.md), before touching game data.
 5. The status page for your title, [MM6 campaign status](mm6-campaign-status.md), [MM7 status](mm7-status.md) or
    [MM8 status](mm8-status.md).
-   Use the [remaining-work plan](remaining-work-plan.md) for proposed priorities and acceptance boundaries.
    Use the [remaining-work plan](remaining-work-plan.md) for the current proposed order and acceptance boundaries.
 6. For MM6 work, [MM6 port architecture](mm6-port-architecture.md) and then the topic page for your area.
 7. For agents, [agent workflow](agent-workflow.md).

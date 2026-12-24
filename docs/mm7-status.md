@@ -11,7 +11,8 @@ branch. Each title keeps its own data and profile. The complete signed app repla
 
 The final MM7 Release passes 1,318 unit cases, 824 regular MM7 cases and eight enabled mod controls, with explicit
 conditional/reference skips and shared sibling coverage. Twelve primary/backup copied-owner loads pass.
-The newer MM8 candidate has its own full source-bound regression and continuation evidence on `codex/mm8`.
+The newer MM8 candidate has its own full source-bound regression and continuation evidence in
+[MM8 status](mm8-status.md).
 Staged and installed headless native initialization, a private MM7 native trace fixture and MM8 native/upscaled
 startup pass. A hidden WebKit audit sends all three delivered Play-button messages through the production native
 handler with game spawning replaced by a spy. Resolved helpers, title arguments, data, profiles, artwork and

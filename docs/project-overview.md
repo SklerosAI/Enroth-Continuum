@@ -27,7 +27,8 @@ shared code. Original game data never enters the repository (see [Source and pri
   per-title choices. The owner requests the MM6/MM7 horseshoe option enabled by default, with immediate native
   2-point use when disabled. MM6 `gameplay.fix_*` flags retain their documented defaults.
 - **Durable saves.** Save, quit, relaunch and load must work in the real app, not only in tests.
-- **One source tree.** The end state is one worktree with MM6 and MM7 as separate engine code sections in one build.
+- **One source tree.** Reached with `ECv0.3.0`. MM6, MM7 and MM8 are separate engine code sections in one build on
+  `master`.
 - **Later party transfer.** The owner wants an Atlas interpreter for opt-in party conversion along
   MM6 → MM7 → MM8, after the source and destination games work. Support case-by-case mappings and procedural rules.
   Preserve source saves and write a new destination slot. See the [deferred interpreter plan](mm8-implementation-plan.md#deferred-atlas-party-interpreter).
@@ -41,18 +42,12 @@ shared code. Original game data never enters the repository (see [Source and pri
 | MM7 | Playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Working gate closed 2026-11-11, full audit planned. | `MM7` app, `--game mm7`, `EC_MM7_ONLY` |
 | MM6 | Published `ECv0.2.0` alpha. Headless campaign and bounded native save/relaunch pass. Ordinary campaign acceptance is open. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
 | MM8 | [Opening-area playtest](mm8-status.md) with recruitment and durable port-produced saves. Full campaign/import acceptance is open. | `MM8` app, `--game mm8`, `EC_MM8_ONLY` |
-| MM6 | `ECv0.2.0` alpha published 2026-12-06. Automated fresh/resumed C0–C9 gates and bounded offline native save/relaunch pass; ordinary full-campaign owner acceptance remains open. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
-| MM8 | [Unsaved session preview](mm8-status.md) in Atlas. Native saves, dialogue recruitment and full campaign acceptance remain open. Planned release `ECv0.3.0`. | `MM8` app, `--game mm8`, `EC_MM8_ONLY`; RAM-only user data |
 
 MM7's working gate closed with the Light campaign chain to its ending. The Dark chain followed in the audit. MM6 New
 Game, New Sorpigal, its dungeons, services, travel, combat and save and load work in tests and owner playtests. MM8
-source on `codex/mm8` completes the December 12–13 100-outcome milestone and final regression. This adds bounded
-source contracts while complete campaign and final installed acceptance remain open. Other title backlog work is
-unchanged by that milestone. See [MM8 status](mm8-status.md) for its exact scope.
-
-work proceeds in its own title branch when authorized. Development is currently paused.
-work continues on `codex/mm8` after the December 12 documentation cleanup. The owner requests fifty items in
-ten-item rounds with parallel bounded lanes and affected builds/tests. Other title backlog work remains paused.
+source completes the December 12–13 100-outcome milestone and final regression. This adds bounded source contracts
+while complete campaign and final installed acceptance remain open. See [MM8 status](mm8-status.md) for its exact
+scope.
 
 The current installed Atlas offers three title buttons. The former upstream comparison button is removed.
 
@@ -68,7 +63,7 @@ Rules for claims about a title:
 
 The owner defines four major phases on 2026-12-10. Phase numbering describes the long-term scope. The
 [priority order](#priority-order) and [remaining-work plan](remaining-work-plan.md) retain the actual development
-sequence, including the existing MM7-first work and current pause.
+sequence, including the existing MM7-first work.
 
 | Phase | Scope | Acceptance boundary |
 |---|---|---|
@@ -93,16 +88,13 @@ The original title milestones set by the owner on 2026-11-10 remain:
 
 1. **MM7 working.** Done 2026-11-11.
 2. **MM6 working**, while keeping MM7 working. Broader ordinary acceptance remains open.
-3. **Full MM7 audit.** In progress in parallel under the MM7 owner.
+3. **Full MM7 audit.** In progress in parallel.
 4. **Full MM6 audit.**
 
 The December 6 MM6 repair round and MM6/MM7 horseshoe delivery have bounded installed acceptance.
 The December 7 planning boundary is superseded by the completed December 12–13 MM8 source milestone.
 The [remaining-work plan](remaining-work-plan.md) proposes feedback-first MM6 acceptance, MM7 maintenance and the
-remaining MM8 reward/regional/campaign work under the December 12 MM8 resume instruction. It preserves completed foundations.
-On December 7 the owner authorizes research and plan refinement only. **Development remains paused.**
-remaining MM8 reward/regional/campaign work after a later resume instruction. It preserves completed foundations.
-On December 7 the owner authorizes research and plan refinement only. **MM8 resumes after the December 12 documentation cleanup.**
+remaining MM8 reward/regional/campaign work. It preserves completed foundations.
 No next title, implementation batch or installation is automatically started by this ordering.
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
@@ -114,17 +106,14 @@ Mac polish, packaging and public release work do not block the title work.
 
 ## Ownership
 
-Since 2026-11-12 title authority is strict:
+Claude Code (Opus) orchestrates, plans and integrates the work for all three titles. Code is written by Opus
+subagents or by Sol, OpenAI's gpt-6.2-sol model driven through the Codex CLI. Astra, OpenAI's gpt-6.3-astra model,
+does read-only reviews only. The Notre Dame CRC cluster runs diagnostic sweeps, large builds and `check_tidy`. A
+change to shared engine code runs the other titles' regression controls before it merges.
 
-- **Codex** leads the project and is the sole owner of MM7: its working gate, audit, defects, lane assignment and
-  integration.
-- **Claude** owns all MM6 work on the same terms.
-- Neither owner changes or accepts the other title's work without an explicit owner instruction. A change to shared
-  engine code runs the other title's regression controls before it merges.
-
-`master` is the neutral integration branch. Since 2026-11-18 finished MM6 lanes merge into the long-lived
-`claude/mm6` branch until the MM6 release tag. Branches use `codex/` and `claude/` prefixes. Worktree budgets, claims,
-the live mailbox and the merge procedure are in [Agent workflow](agent-workflow.md).
+`master` is the single base branch. The per-title branches `claude/mm6`, `codex/mm7` and `codex/mm8` are retired,
+and their history stays reachable through `master`. [Agent workflow](agent-workflow.md) has the details of the work
+model and the merge procedure.
 
 ## Repository layout
 

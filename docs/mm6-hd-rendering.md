@@ -50,9 +50,9 @@ The sections below retain the earlier experiment's authorization and findings in
 ## Authorization and location
 
 On 2026-12-08 the owner authorized MM6 rendering implementation on a branch from the main checkout.
-The branch is `codex/mm6-hd-rendering`, based on `880caf765` on `codex/mm7`.
-The registered worktree is `~/.codex/worktrees/mm6-hd-rendering/Enroth-Continuum`.
-Use that checkout for implementation. Do not edit the continuing MM6 or MM7 worktree for this experiment.
+The experiment was the branch `codex/mm6-hd-rendering`, based on `880caf765` on the retired `codex/mm7`. Its
+checkout was removed on 2026-12-24 and the branch survives only in the private SSD archive, at `bd9b52849`.
+`master` does not contain it.
 The branch must remain unmerged until the sprite-generation work is finished and the owner authorizes integration.
 Keep its branch and checkout through the pause. This is an explicit exception to routine round-end consolidation.
 
@@ -174,7 +174,7 @@ No installation, merge or MM7/MM8 work is authorized by this plan.
 
 Extend the existing exact-filter MM6 hidden capture harness with an explicitly requested motion mode.
 Reuse the generated 4x ceiling data at `~/Desktop/Projects/mm6-ceiling-pilot/build/generated-512` and the existing
-ceiling sampler profiles. Keep all code on `codex/mm6-hd-rendering` in its registered checkout.
+ceiling sampler profiles. Keep the experiment's code on its own branch, apart from `master`, until the owner accepts it.
 Do not change the installed game or owner's profiles. Do not generate more artwork for this comparison.
 
 Run every GL operation and camera-fixture update through `game.runGameRoutine`, on the graphics thread.
@@ -269,8 +269,9 @@ Record image calls, retries, accepted frames and any measured text-token figures
 
 When authorized to resume:
 
-1. Read this page, MM6 status, open questions and the branch's source and private receipts. Check `git worktree list`
-   and the worktree's local changes before editing. Keep the installed mod and saves intact.
+1. Read this page, MM6 status, open questions and the archived branch's source and private receipts. Restore the
+   branch from the SSD archive, rebase it onto `master` in a temporary worktree, and keep the installed mod and saves
+   intact.
 2. Confirm the SSD, shared development budget and memory floors. Use `tools/dev-on-ssd.py` and the existing locks.
 3. Establish a fresh usage baseline and inventory the dungeon's actually referenced assets, including animated
    textures, decorations and all actor states and views. Keep the inventory local.
@@ -285,7 +286,7 @@ When authorized to resume:
 
 ## Source
 
-The following paths refer to `codex/mm6-hd-rendering`, not an already integrated feature:
+The following paths refer to the archived `codex/mm6-hd-rendering`, not an already integrated feature:
 
 - `src/Application/GameConfig.h`, the three default-off graphics options.
 - `src/Engine/AssetsManager.cpp`, the MM6-only compact sprite selection.

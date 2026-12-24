@@ -270,7 +270,7 @@ mandatory headless acceptance gates.
   combat and durable port-produced saves with bounded native acceptance. It is not the former RAM-only preview.
   Full campaign, authored alternatives and ordinary long-play acceptance remain open. See [MM8 status](mm8-status.md).
 - **Remaining native contracts.** Held travel-spell behavior, map-note writeback, guild/deadline branches and
-  exact Hour of Power behavior retain their named evidence boundaries on the continuing MM8 branch.
+  exact Hour of Power behavior retain their named evidence boundaries.
   Native periodic timer ownership already exists. S24 setup-rounding precision is a narrower open oracle question.
 - **Required mods and compatibility.** Remaining Fortune provider/paid-service continuation is the next bounded
   mod slice. Full artifact/storage, vendor, class/override and horseshoe delivery remain in the MM8 plan.
@@ -279,7 +279,8 @@ mandatory headless acceptance gates.
   Extend the distinct-surface review and authored regional journeys, rather than rebuilding recruitment, notes,
   language readers or save foundations solely because an older page calls them missing.
 - **Implementation sequence.** [MM8-R1 through R6](remaining-work-plan.md#mm8-remaining-order) summarizes the order.
-  The detailed validation plan and fixed requirement IDs on `codex/mm8` retain their own acceptance predicates.
+  The detailed [validation plan](mm8-validation-plan.md) and fixed requirement IDs retain their own acceptance
+  predicates.
 
 
 - **Diagnostics versus replay.** The passive rolling recorder is installed for all three titles with video disabled.

@@ -382,10 +382,11 @@ profile phases, retained captures, hidden GL captures and campaign chains remain
 runners and locks. Their mutable files and ordered transactions are outside regular parallel admission.
 
 The Mac scheduler admits a first game worker at 35 percent free memory and a second at 50 percent, with normal
-memory pressure. It retains an 11 GiB free-disk reserve and aborts proactively below 30 percent free memory or on
-critical pressure. These margins do not lower the owner's hard 25 percent free-memory floor or any stronger
-wrapper/SSD reserve. A resource refusal stops new launches, terminates and reaps active children, and preserves
-failed or cancelled evidence. The requested job count is a ceiling, not a reason to ignore resource admission.
+memory pressure. It aborts proactively below the owner's 10 GiB free-disk floor, below 30 percent free memory or on
+critical pressure. The 10 GiB floor is itself the safety stop, with no extra reserve above it. These margins do not
+lower the owner's hard 25 percent free-memory floor or any stronger wrapper/SSD reserve. A resource refusal stops
+new launches, terminates and reaps active children, and preserves failed or cancelled evidence. The requested job
+count is a ceiling, not a reason to ignore resource admission.
 
 Parallel receipts retain format 2 and add scheduling metadata for process launches, finishes, return codes,
 dependencies and resource samples. Atomic checkpoints may have `status: running` while work is active. Only a

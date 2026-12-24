@@ -48,12 +48,10 @@ colliding names require an explicit transfer choice with both originals preserve
 
 ## External development storage
 
-On the owner's Mac, all active source checkouts, their shared Git database, development tools, build outputs and private evidence live on
+On the owner's Mac, the source checkout, its Git database, development tools, build outputs and private evidence live on
 `/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
 `/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
 The installed Atlas bundle and live title profiles remain local. Larger runtime payloads use the SSD layout below.
-The main title source checkouts and installed game data, profiles and save backups remain local.
-On the owner's Mac, active title checkouts, their shared Git database, tools, builds and private evidence live on
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
 
 The owner-selected runtime payload lives under `runtime-support/Application Support/Enroth Continuum` on the SSD.
@@ -64,21 +62,17 @@ Generated-art exports are retained on the SSD, with compatibility links where th
 The canonical installed `/Applications/Enroth Continuum.app` contains one MM6, MM7 and MM8 helper. Development
 `.app` outputs on the SSD are build artifacts, not additional installed copies.
 
-Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees are registered at their physical SSD paths under `checkouts/`, with `mm7`, `mm8`, `mm6` and
-`mm6-hd-rendering` directories. The original checkout paths remain compatibility links for existing build caches and commands.
-Local branches, ignored files and uncommitted changes are preserved. Nested submodule Git paths are repaired too.
+There is one checkout, on `master`, at `checkouts/mm7/Enroth-Continuum` on the SSD. The folder name is historical.
+The former checkout paths remain compatibility links to it, and compatibility symlinks preserve the existing
+toolchain, build and private-evidence paths. The separate MM8 checkout is removed.
 
-After connecting TB, mount the image before opening a linked checkout. The mount command works without source access:
-Compatibility links preserve the original toolchain, build and evidence paths. Active title worktrees are registered
-at their physical SSD locations under `checkouts/`. Existing logical source paths remain compatibility links.
-
-From the continuing MM8 checkout, mount the image and run development commands with external temporary storage:
+After connecting TB, mount the image before opening the checkout. The mount command works without source access:
 
 ```sh
 hdiutil attach -nobrowse /Volumes/TB/EnrothDevelopment.sparseimage
 ```
 
-From the SSD MM8 checkout or its original-path link, run development commands with external temporary storage:
+From the checkout or one of its compatibility links, run development commands with external temporary storage:
 
 ```sh
 python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py -- python3 /path/to/private-runner.py
@@ -99,10 +93,11 @@ independent count cap on caches, worktrees, captures or other development artifa
 transient work at round end. Preserve uncommitted changes, private files and useful evidence before retiring work.
 The launcher requires 10 GiB free in both the development image and backing SSD, plus a 4 GB reserve before
 starting work. It does not resize the image. Compiler-cache allocations share that space. Prefer evicting
-reproducible cache entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation
-steps before routine test rounds.
+reproducible cache entries when space is needed. Keep at least 10 GiB free on the Mac system disk as well. That floor
+is itself the safety stop, with no extra reserve above it. The [test cadence](testing.md#targets) batches 3–4
+implementation steps before routine test rounds.
 
-Keep the drive connected during development. After a restart, mount the image before opening a checkout
+Keep the drive connected during development. After a restart, mount the image before opening the checkout
 or sourcing the linked toolchain environment. Then use the wrapper for development commands. Quit development processes before unmounting the image or ejecting TB.
 
 ## Shared compiler cache and allocation
@@ -148,43 +143,19 @@ Apple documents [APFS support for external SSD storage](https://support.apple.co
 and [external-storage access permissions](https://support.apple.com/en-sg/guide/mac-help/mchl6f613f75/mac), checked
 2026-12-01. These establish storage and access requirements, not game performance or unexpected-disconnection safety.
 
-## MM8 checkout and SSD preparation
+## Shared development build
 
-The owner resumes MM8 on 2026-12-16 for the dungeon, return and progression journey. Execution stays headless
-with hidden progress captures and durable SSD checkpoints. The required regression cadence applies.
+The checkout's `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`, the shared development
+build. Its CMake source path is `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum`, a compatibility link to the
+same checkout. Keep the tree associated with that path. Build products, compiler caches,
+captures and disposable profiles use the SSD. The installed app and ordinary title profiles remain local. The current
+data and artwork roots need the mounted SSD. MM8 execution stays headless with hidden progress captures and durable
+SSD checkpoints.
 
-The continuing MM8 source is registered at `/Volumes/EnrothDev/Enroth-Continuum/checkouts/mm8/Enroth-Continuum`
-on `codex/mm8`. Its former `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` path remains a compatibility link.
-
-For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
-Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
-The earlier December 12 MM8 implementation task used ten-item rounds. That task is paused during this
-documentation pass. A restart instruction must select the next work and its applicable regression cadence.
-
-The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
-Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
-its registered source checkout. Build products, compiler caches, captures and disposable profiles use the SSD.
-The installed app and ordinary title profiles remain local. The current data and artwork roots need the mounted SSD.
-
-Before a new implementation batch, reconcile relevant shared renderer, test-policy and tooling changes from the
-continuing MM7 branch. Do not merge an entire sibling title or repeat completed MM8 foundations just to align docs.
-The current MM8 SSD wrapper now uses the mounted image's size instead of the retired 128 GB ceiling.
-Older experiment checkouts can retain that obsolete tool limit. Use the current MM8 or main-checkout wrapper,
-retaining the intended working directory. The wrapper preserves the caller's working directory.
-
-This documentation pass verifies the SSD setup without starting an implementation batch. On restart, read the
-status and validation plan on `codex/mm8` before selecting contracts or affected checks. Installed app replacement
-and owner-profile changes need their own authorized task.
-The older MM8 and experiment copies of `tools/dev-on-ssd.py` still enforce the retired 128 GB ceiling.
-Until that tool change is deliberately integrated, invoke the current main-checkout wrapper by its absolute path
-while retaining the MM8 working directory. The wrapper preserves the caller's working directory.
-The current MM8 and main-checkout SSD wrappers use the mounted image's size instead of the retired 128 GB ceiling.
-Older experiment copies may retain that obsolete tool limit. Use a current wrapper while retaining the intended
-working directory. The wrapper preserves the caller's working directory.
-
-This documentation pass verifies the SSD setup without starting an implementation batch. On restart, read the
-status and validation plan on `codex/mm8` before selecting contracts or affected checks. Installed app replacement
-and owner-profile changes need their own authorized task.
+The SSD wrapper uses the mounted image's size instead of the retired 128 GB ceiling and preserves the caller's
+working directory. Before selecting contracts or affected checks, read the title's status page, and for MM8 the
+[validation plan](mm8-validation-plan.md). Installed app replacement and owner-profile changes need their own
+authorized task.
 
 ## Configured development checkout
 

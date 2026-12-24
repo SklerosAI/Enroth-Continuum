@@ -276,7 +276,23 @@ their records with the prior Atlas. It captures a digest of the complete signed 
 receipt and private launch evidence together. Verify the embedded revision, startup, title refusal and saved-game
 continuation through the staged executable checks below.
 
+### All three helpers
+
+`verify_mm8_delivery.py` checks an MM8-only stage and refuses changed MM6 or MM7 helpers by design. When a release
+rebuilds all three, build them in the same configuration (`MM6`, `MM7`, `MM8` and `OpenEnroth_GameTest`), keep the
+MM8-only stage above as the verified receipt, and assemble a second stage that also passes `--mm6-app`,
+`--mm7-app` and `--mm6-icon-source`. Pass `--campaign-artwork-dir` with the installed campaign art, because a reuse
+does not carry it. Check the second stage separately: its MM8 helper's tree digest equals the verified stage's, the
+deep strict Atlas signature passes, each helper is strictly signed, thin arm64 and links only Apple system libraries,
+and each helper's build record names the built commit. The second stage is the one installed. After installing,
+compare its tree digest with the installed Atlas.
+
 ### Staged executable and native profile
+
+`tools/check_staged_atlas.sh <atlas app> <release build dir> <output dir>` runs the refusal, headless startup and
+native-profile checks below for every helper in one go, against a stage or the installed Atlas. It reads the expected
+commit from the build's `BUILD-INFO.txt` and passes only when every check does. The visible main menu and the Atlas
+Play buttons still need a person at the Mac.
 
 - Run the staged `Contents/Helpers/MM8.app/Contents/MacOS/MM8` with `--game mm6 --headless` and
   `--game mm7 --headless` separately. Require nonzero exit and the exact MM8 title refusal in each case within

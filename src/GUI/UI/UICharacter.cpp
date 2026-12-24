@@ -2455,10 +2455,16 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {leftX, pY}, colorTable.White, str13, 226, 0);
 
     // Right column
+    auto isImmune = [isMM8, player] (Attribute resistance) {
+        if (isMM8)
+            return player->GetBaseResistance(resistance) == 65000; // MM8-Rel.exe 0x418EDC shows "Immune" for this getter sentinel.
+        return player->classType == CLASS_LICH && (resistance == ATTRIBUTE_RESIST_MIND || resistance == ATTRIBUTE_RESIST_BODY) &&
+               player->GetBaseResistance(resistance) == 200;
+    };
     auto formatRightCol = [isMM8] (LstrId lstr, int current, int max, bool immune = false) {
         Color color16 = UI_GetHealthManaAndOtherQualitiesStringColor(current, max);
         if (immune) {
-            return fmt::format("{}{::}\r{:03}{}\n", localization->str(lstr), color16.tag(), isMM8 ? 190 : 180, localization->str(LSTR_IMMUNE));
+            return fmt::format("{}{::}\r180{}\n", localization->str(lstr), color16.tag(), localization->str(LSTR_IMMUNE));
         } else {
             if (current < 100 && max < 100) {
                 return fmt::format("{}{::}\t{:03}{}\f00000 / {}\n", localization->str(lstr), color16.tag(), isMM8 ? 100 : 110, current, max);
@@ -2501,34 +2507,32 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     pY += 2 * assets->pFontArrus->GetHeight() - 4;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_FIRE, player->GetActualResistance(ATTRIBUTE_RESIST_FIRE),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_FIRE)), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_FIRE), isImmune(ATTRIBUTE_RESIST_FIRE)), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_AIR, player->GetActualResistance(ATTRIBUTE_RESIST_AIR),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_AIR)), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_AIR), isImmune(ATTRIBUTE_RESIST_AIR)), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_WATER, player->GetActualResistance(ATTRIBUTE_RESIST_WATER),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_WATER)), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_WATER), isImmune(ATTRIBUTE_RESIST_WATER)), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_EARTH, player->GetActualResistance(ATTRIBUTE_RESIST_EARTH),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_EARTH)), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_EARTH), isImmune(ATTRIBUTE_RESIST_EARTH)), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
-    bool immuneToMind = player->classType == CLASS_LICH && player->GetBaseResistance(ATTRIBUTE_RESIST_MIND) == 200;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_MIND, player->GetActualResistance(ATTRIBUTE_RESIST_MIND),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_MIND), immuneToMind), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_MIND), isImmune(ATTRIBUTE_RESIST_MIND)), pGUIWindow_CurrentMenu->frameRect);
 
     pY += assets->pFontArrus->GetHeight() - 2;
-    bool immuneToBody = player->classType == CLASS_LICH && player->GetBaseResistance(ATTRIBUTE_RESIST_BODY) == 200;
     GUIWindow::DrawText(assets->pFontArrus.get(), {rightX, pY}, colorTable.White,
                                      formatRightCol(LSTR_BODY, player->GetActualResistance(ATTRIBUTE_RESIST_BODY),
-                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_BODY), immuneToBody), pGUIWindow_CurrentMenu->frameRect);
+                                                    player->GetBaseResistance(ATTRIBUTE_RESIST_BODY), isImmune(ATTRIBUTE_RESIST_BODY)), pGUIWindow_CurrentMenu->frameRect);
 }
 
 void GUIWindow_CharacterRecord::fillAwardsData() {

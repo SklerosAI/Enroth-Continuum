@@ -8,6 +8,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -431,6 +432,30 @@ GAME_TEST(MM8CharacterUI, RecordTabKeysSwitchTabsAndEscapeReturnsToTheWorld) {
     EXPECT_EQ(tab, tape(WINDOW_NULL, WINDOW_CHARACTER_INVENTORY, WINDOW_CHARACTER_STATS, WINDOW_CHARACTER_SKILLS,
                         WINDOW_CHARACTER_AWARDS, WINDOW_CHARACTER_INVENTORY, WINDOW_NULL));
     EXPECT_EQ(paused, tape(false, true, false));
+}
+
+GAME_TEST(MM8CharacterUI, VampireStatsShowMindResistanceAsImmune) {
+    // A vampire's stats page showed Mind resistance as 65000 / 65000 instead of Immune.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
+    auto textTape = tapes.drawnTexts();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The world key queues the inventory message for the next frame.
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
+    const auto line = [&](LstrId name) {
+        const auto found = std::ranges::find_if(textTape.back(), [&](const DrawnText &text) {
+            return text.text.starts_with(localization->str(name));
+        });
+        return found == textTape.back().end() ? std::string() : found->text;
+    };
+    const std::string immune = fmt::format("\r180{}\n", localization->str(LSTR_IMMUNE));
+    EXPECT_TRUE(line(LSTR_MIND).ends_with(immune)) << line(LSTR_MIND);
+    for (LstrId other : {LSTR_FIRE, LSTR_AIR, LSTR_WATER, LSTR_EARTH, LSTR_BODY}) {
+        EXPECT_FALSE(line(other).empty()) << std::to_underlying(other);
+        EXPECT_FALSE(line(other).contains(localization->str(LSTR_IMMUNE))) << line(other);
+    }
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_QuickReferenceCapture) {

@@ -27,10 +27,12 @@
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIDialogue.h"
 
 #include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
 
 struct GroupNewsActor {
     int id = -1;
@@ -241,4 +243,37 @@ GAME_TEST(MM8OpusGroupNews, ClosingStreetNewsDoesNotSayNothingHere) {
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BRANCHLESS_NPC_DIALOG, SCREEN_GAME));
     EXPECT_EQ(shown, tape(std::string(), pNPCStats->pCatchPhrases[pNPCStats->pGroups[pActors[found->id].group]], std::string()));
     EXPECT_MISSES(status, "Nothing here");
+}
+
+GAME_TEST(MM8OpusGroupNews, StreetNewsPanelSpansTheViewAndSitsOnTheBaseBar) {
+    // A street actor's news panel stopped two thirds across the view and 15 pixels above the base bar, with descenders on its edge.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const std::optional<GroupNewsActor> found = reachableAuthoredGroupNewsActor(game);
+    ASSERT_TRUE(found);
+    auto quads = tapes.hudQuads();
+    auto textBounds = tapes.textBounds();
+    test.startTaping();
+    approachGroupNewsActor(game, *found);
+    game.pointMouseAtActor(found->id);
+    ASSERT_TRUE(mousePicksActorInRange(found->id));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    const auto leather = std::ranges::find_if(quads.back(), [](const DrawnQuad &quad) { return ascii::noCaseEquals(quad.texture, "leather"); });
+    ASSERT_NE(leather, quads.back().end());
+    const int top = leather->position.y;
+    EXPECT_EQ(leather->position.x, 8);
+    EXPECT_TRUE(quads.back().contains([&](const DrawnQuad &quad) {
+        return ascii::noCaseEquals(quad.texture, "endcap") && quad.position == Pointi(8, top - 5);
+    }));
+    const int bottom = mm8HudViewport.y + mm8HudViewport.h;
+    const auto news = std::ranges::find(textBounds.back(), Recti(0, 0, 632, bottom), &DrawnTextBounds::frame);
+    ASSERT_NE(news, textBounds.back().end());
+    EXPECT_EQ(withoutWhitespace(news->text), withoutWhitespace(branchless_dialogue_str));
+    EXPECT_GE(news->bounds.x, 12);
+    EXPECT_LE(news->bounds.x + news->bounds.w, 632);
+    EXPECT_GE(news->bounds.y, top);
+    EXPECT_EQ(news->bounds.y + news->bounds.h, bottom - 2);
 }

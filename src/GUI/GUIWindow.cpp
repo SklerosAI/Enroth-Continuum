@@ -358,27 +358,28 @@ void GUIWindow::DrawTitleText(GUIFont *pFont, int horizontalMargin, int vertical
     }
 }
 
-void GUIWindow::DrawDialoguePanel(std::string_view text) {
+void GUIWindow::DrawDialoguePanel(std::string_view text, DialoguePanelSpan span) {
     if (text.empty())
         return;
 
     int leatherWidth = ui_leather_mm7->width();
     if (engine->gameTitle() == GameTitle::MM8) {
-        // The world viewport is 640 pixels wide in MM8; conversations retain
-        // the native 460-pixel left surface beside Ib-Mb-A at x=468.
-        const int width = std::min(460, leatherWidth);
+        // MM8-Rel.exe 0x4436B4 stacks the panel on the base bar. A house movie ends 15 pixels higher.
+        const int bottom = window_SpeakInHouse ? 352 : mm8HudViewport.y + mm8HudViewport.h;
+        const int width = span == DIALOGUE_PANEL_FULL_VIEW ? mm8HudViewport.w - 16 : 460; // 460 is MM8-Rel.exe 0x443693.
         GUIFont *font = assets->pFontArrus.get();
-        int height = font->CalcTextHeight(text, width, 12) + 7;
-        if (height > 344) {
+        int height = font->CalcTextHeight(text, width, 12) + 10; // Leaves the last line's descenders 2 pixels above the panel's bottom edge.
+        if (bottom - height < 8) {
             font = assets->pFontCreate.get();
-            height = font->CalcTextHeight(text, width, 12) + 7;
+            height = font->CalcTextHeight(text, width, 12) + 10;
         }
-        height = std::min(height, 344);
-        const int top = 352 - height;
-        render->SetUIClipRect({8, 3, width, 352});
-        render->DrawQuad2D(ui_leather_mm7, Recti(0, 0, width, height), Recti(8, top, width, height));
-        render->DrawQuad2D(_591428_endcap, {8, top - 5});
-        DrawText(font, {12, top + 2}, colorTable.White, font->WrapText(text, width, 12), {0, 0, width + 8, 355}, 355);
+        height = std::min(height, ui_leather_mm7->height());
+        const int top = bottom - height;
+        render->SetUIClipRect({8, 0, width, bottom});
+        render->DrawQuad2D(ui_leather_mm7, Recti(0, 0, leatherWidth, height), Recti(8, top, width, height));
+        render->DrawQuad2D(_591428_endcap, Recti(0, 0, _591428_endcap->width(), _591428_endcap->height()),
+                           Recti(8, top - 5, width, _591428_endcap->height()));
+        DrawText(font, {12, top + 2}, colorTable.White, font->WrapText(text, width, 12), {0, 0, width + 8, bottom}, bottom);
         render->ResetUIClipRect();
         return;
     }

@@ -55,6 +55,15 @@ enum class ButtonType {
 };
 using enum ButtonType;
 
+/**
+ * How far an MM8 dialogue panel reaches across the 3D view.
+ */
+enum class DialoguePanelSpan {
+    DIALOGUE_PANEL_BESIDE_SIDEBAR, // Stops at the conversation sidebar at x=468.
+    DIALOGUE_PANEL_FULL_VIEW,
+};
+using enum DialoguePanelSpan;
+
 class GUIWindow {
  public:
     GUIWindow(WindowType windowType, Pointi position, Sizei dimensions, std::string_view hint = {});
@@ -91,8 +100,9 @@ class GUIWindow {
      * to smaller font if text is too tall.
      *
      * @param text                  Text to display in the panel. If empty, nothing is drawn.
+     * @param span                  How far the MM8 panel reaches. MM6 and MM7 ignore it.
      */
-    void DrawDialoguePanel(std::string_view text);
+    void DrawDialoguePanel(std::string_view text, DialoguePanelSpan span = DIALOGUE_PANEL_BESIDE_SIDEBAR);
 
     GUIButton *GetControl(unsigned int uID);
 

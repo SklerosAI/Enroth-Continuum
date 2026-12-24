@@ -215,7 +215,8 @@ void GUIWindow_BranchlessDialogue::Update() {
     if (current_npc_text.length() > 0 && branchless_dialogue_str.empty())
         branchless_dialogue_str = current_npc_text;
 
-    pGUIWindow_BranchlessDialogue->DrawDialoguePanel(branchless_dialogue_str);
+    const bool besideSidebar = window_SpeakInHouse || pDialogueWindow;
+    pGUIWindow_BranchlessDialogue->DrawDialoguePanel(branchless_dialogue_str, besideSidebar ? DIALOGUE_PANEL_BESIDE_SIDEBAR : DIALOGUE_PANEL_FULL_VIEW);
     if (game_ui_statusbar)
         render->DrawQuad2D(game_ui_statusbar, {0, 352});
 

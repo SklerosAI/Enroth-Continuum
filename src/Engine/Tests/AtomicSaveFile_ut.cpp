@@ -217,6 +217,35 @@ UNIT_TEST(AtomicSaveFile, WriterWaitsForAnotherGameWritingTheProfile) {
     EXPECT_EQ(readAtomicBytes(backup), atomicBytes(10));
 }
 
+UNIT_TEST(AtomicSaveFile, SecondWriterWaitsUntilTheFirstHasPublished) {
+    // Two games saving into one slot at once could both keep the old save as the backup and lose one new save.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(10), policy, validAtomicBytes);
+    std::promise<void> paused, resume;
+    std::future<void> firstPaused = paused.get_future();
+    std::shared_future<void> resumed = resume.get_future().share();
+    std::future<void> first = std::async(std::launch::async, [&] {
+        atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(11), policy, validAtomicBytes, [&](auto step) {
+            if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
+                paused.set_value();
+                resumed.wait();
+            }
+        });
+    });
+    firstPaused.wait(); // The first game has inspected the slot and not published yet.
+    std::future<void> second = std::async(std::launch::async, [&] {
+        atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(12), policy, validAtomicBytes);
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game starts its write.
+    resume.set_value();
+
+    EXPECT_NO_THROW(first.get());
+    EXPECT_NO_THROW(second.get());
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), atomicBytes(12));
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), atomicBytes(11));
+}
+
 UNIT_TEST(AtomicSaveFile, WriterKeepsASaveAnotherProgramPutIntoTheSlot) {
     // A save another program put into the slot during a write was replaced without becoming the backup.
     const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};

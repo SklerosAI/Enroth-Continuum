@@ -532,8 +532,9 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   Castle of Fire, War Camp, Escaton's Palace and Old Loeb's Cave have the shipped ones. The artifact it rolled stays
   where it lay through every refill until the party takes it, and the spot never rolls another. One the party picks
   up and drops again follows the rule for dropped items above. A refill also takes away the map's own copy of an
-  artifact, relic or special item on its floor when the map no longer holds it, so the party's Zokarr's Axe from
-  MM7's Nighon Tunnels never comes back as a second one.
+  artifact, relic or special item on its floor or in its chests when the map no longer holds it. The party's
+  Zokarr's Axe from MM7's Nighon Tunnels, Clanker's Amulet from the School of Sorcery, Mordred from MM6's Dragoons'
+  Keep and the Snake from MM8's Dragon Hunter's Camp never come back as second ones.
 - With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
   it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). The Dragon
   Caves' red dragon comes back without Hermes' Sandals once the party looted them. On a first visit a monster loses one

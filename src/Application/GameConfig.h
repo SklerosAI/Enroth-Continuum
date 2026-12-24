@@ -720,8 +720,9 @@ class GameConfig : public Config {
             "still rolled or rerolled when the party opens it. Also keep corpses carrying artifacts and exclude preplaced "
             "artifacts from random drops. An artifact that a map's treasure spot placed on the floor stays through refills "
             "until the party takes it, and the spot never places another. A refill brings back an artifact, relic or "
-            "special item that the map places on its floor only while that item is still on the map. In vanilla the "
-            "spot rolled a new artifact on every refill, and a taken floor item came back as a second copy."};
+            "special item that the map places on its floor or in its chests only while that item is still on the map. "
+            "In vanilla the spot rolled a new artifact on every refill, and a taken floor or chest item came back as a "
+            "second copy."};
 
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "

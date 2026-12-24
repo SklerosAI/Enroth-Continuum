@@ -314,6 +314,53 @@ GAME_TEST(MM6AllArtifacts, RefillKeepsAnArtifactLeftInAChest) {
     }
 }
 
+GAME_TEST(MM6AllArtifacts, DragoonsKeepRefillDoesNotPutMordredBackInItsChest) {
+    // Mordred, which Dragoons' Keep keeps in a chest, was back in the chest after the party had taken it and the keep
+    // refilled, a second Mordred.
+    constexpr ItemId mordred = static_cast<ItemId>(400);
+    constexpr int mordredChest = 10;
+    constexpr int mordredChestEvent = 29;
+    auto &fix = engine->config->gameplay.FixPersistentArtifactLoot;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (const auto &[fixed, modOn] : {std::pair(true, false), std::pair(true, true), std::pair(false, false)}) {
+        SCOPED_TRACE(fmt::format("fixed={} modOn={}", fixed, modOn));
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ScopedAllArtifacts mod(modOn);
+        startNewGameThroughInput(game);
+        engine->config->debug.NoActors.setValue(true); // The keep's monsters would get in the way.
+        engine->config->debug.NoDamage.setValue(true); // The chest's trap would hurt the party.
+        const MapId keep = pMapTable->GetMapInfo("d10.blv");
+        const MapId sorpigal = pMapTable->GetMapInfo("oute3.odm");
+        game.teleportTo(keep, Vec3f(), 0);
+        ScopedRollback refill(&pMapTable->pInfos[keep].respawnIntervalDays, 0u); // The keep refills on every visit.
+        auto chestTape = tapes.custom([=] {
+            return engine->_currentLoadedMapId == keep ? std::optional(chestArtifacts(mordredChest)) : std::nullopt;
+        });
+        auto carriedTape = tapes.totalItemCount(mordred);
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        const auto openChest = [&] {
+            clickMM6CampaignChainIndoorEventFace(game, mordredChestEvent); // The trap goes off, and the chest stays shut.
+            clickMM6CampaignChainIndoorEventFace(game, mordredChestEvent);
+            ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+        };
+        openChest();
+        takeMM6CampaignChainChestItem(game, mordredChest, mordred);
+        game.teleportTo(sorpigal, Vec3f(), 0);
+        game.teleportTo(keep, Vec3f(), 0);
+        openChest();
+
+        EXPECT_EQ(mapTape, tape(keep, sorpigal, keep));
+        EXPECT_EQ(carriedTape, tape(0, 1));
+        EXPECT_EQ(chestTape, tape<std::optional<std::vector<int>>>(std::vector{400}, std::vector<int>(), std::nullopt,
+                                                                   fixed ? std::vector<int>() : std::vector{400}));
+    }
+}
+
 GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmCorpse) {
     // A refill used to discard the corpse holding an artifact. The corpse keeps it in either mode, and All
     // Artifacts keeps the separate ground relic.

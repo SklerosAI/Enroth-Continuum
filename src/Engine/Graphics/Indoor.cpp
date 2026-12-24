@@ -402,8 +402,10 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                                                        &mm6::chestTitleState().generatedArtifactFlags);
                 }
                 keptArtifacts.emplace();
+                const std::span<const std::uint8_t> chestsBefore(static_cast<const std::uint8_t *>(chests.data()), chests.size());
                 if (parked) {
                     collectRefillArtifacts(parked->actors, parked->sprites, artifactSpawns, &*keptArtifacts);
+                    collectMM6RefillUniqueItems(parked->actors, parked->sprites, chestsBefore, &*keptArtifacts);
                 } else {
                     std::vector<Actor> actors(delta.actors.size());
                     for (size_t i = 0; i < actors.size(); ++i)
@@ -412,6 +414,15 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                     std::vector<SpriteObject> sprites;
                     reconstructMM6GroundItems(std::span(static_cast<const std::uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &sprites);
                     collectRefillArtifacts(actors, sprites, artifactSpawns, &*keptArtifacts);
+                    collectMM6RefillUniqueItems(actors, sprites, chestsBefore, &*keptArtifacts);
+                }
+                if (keptArtifacts->uniqueItemsBefore) {
+                    const Blob &refilledChests = fresh.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                    std::string refilled(static_cast<const char *>(refilledChests.data()), refilledChests.size());
+                    if (!dropTakenMM6ChestItems(*keptArtifacts, {reinterpret_cast<std::uint8_t *>(refilled.data()), refilled.size()}))
+                        throw Exception("The refilled MM6 map '{}' has a malformed chest part", dlv_filename);
+                    fresh.wire.replaceSection(MM6IndoorSectionKind::Chests, Blob::fromString(std::move(refilled)));
+                    fresh = decodeMM6IndoorRuntimeDelta(serializeMM6Indoor(fresh.wire), base);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;

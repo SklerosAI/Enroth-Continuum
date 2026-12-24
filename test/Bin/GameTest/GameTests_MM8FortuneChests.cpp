@@ -1058,6 +1058,66 @@ GAME_TEST(MM8FortuneChests, FullPackPickupLeavesNoCopyOnTheFloor) {
     }
 }
 
+GAME_TEST(MM8FortuneChests, DragonHuntersCampRefillDoesNotPutTheSnakeBackInItsChest) {
+    // The Snake, the artifact the Dragon Hunter's Camp keeps in a chest, was back in the chest after the party had
+    // taken it and the camp refilled, a second Snake.
+    constexpr ItemId snake = static_cast<ItemId>(523);
+    constexpr int snakeChest = 7;
+    constexpr int snakeChestEvent = 88;
+    const MapId camp = pMapTable->GetMapInfo("d16.blv");
+    const MapId gorge = pMapTable->GetMapInfo("out05.odm");
+    auto &fix = engine->config->gameplay.FixPersistentArtifactLoot;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (const auto &[fixed, allArtifacts] : {std::pair(true, false), std::pair(true, true), std::pair(false, false)}) {
+        SCOPED_TRACE(fmt::format("fixed={} allArtifacts={}", fixed, allArtifacts));
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        MM8AllArtifactsFlag mod(allArtifacts);
+        engine->config->debug.NoActors.setValue(true); // The camp's monsters would get in the way.
+        engine->config->debug.NoDamage.setValue(true); // A trapped chest that hurts the party stays shut.
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+        game.teleportTo(gorge, Vec3f(), 0);
+        const auto enterCamp = [&] {
+            useDungeonFace(game, 501);
+            game.pressGuiButton("Transition_Yes");
+            finishDungeonTransition(game, camp);
+        };
+        const auto leaveCamp = [&] {
+            useDungeonFace(game, 501);
+            game.pressGuiButton("Transition_Yes");
+            finishDungeonTransition(game, gorge);
+        };
+        const auto openChest = [&] { useEventFace(game, snakeChestEvent, [] { return chestWindow() == snakeChest; }); };
+        enterCamp();
+        ScopedRollback refill(&pMapTable->pInfos[camp].respawnIntervalDays, 0u); // The camp refills on every visit.
+        auto chestTape = tapes.custom([&] {
+            return engine->_currentLoadedMapId == camp ? std::optional(chestArtifacts(snakeChest)) : std::nullopt;
+        });
+        auto partyTape = tapes.custom([] { return partyArtifacts(); });
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        openChest();
+        const InventoryEntry entry = vChests[snakeChest].inventory.find(snake);
+        ASSERT_TRUE(entry);
+        clickChestCell(game, snakeChest, entry.geometry().topLeft());
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // Into the hero's pack.
+        game.tick();
+        game.goToGame();
+        leaveCamp();
+        enterCamp();
+        openChest();
+
+        EXPECT_EQ(mapTape, tape(camp, gorge, camp));
+        EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), std::vector{snake}));
+        EXPECT_EQ(chestTape, tape<std::optional<std::vector<ItemId>>>(std::vector{snake}, std::vector<ItemId>(), std::nullopt,
+                                                                      fixed ? std::vector<ItemId>() : std::vector{snake}));
+    }
+}
+
 GAME_TEST(MM8FortuneChests, EscatonsPalaceHoardSurvivesTwoRefillsAndAReload) {
     // An Escaton's Palace refill rolled a new artifact on each of its seven floor spots, the emptied ones too. With
     // three taken, two refills and a save and reload in between should leave the other four where they lay and the

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <set>
 #include <span>
@@ -97,9 +98,31 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
                                        std::span<const Chest_MM7> chests, std::span<const Vec3f> artifactSpawns);
 
 /**
+ * Notes the artifacts, relics and special items an MM6 map held before a timed refill, while
+ * `gameplay.fix_persistent_artifact_loot` is on.
+ *
+ * @param actors                        The map's monsters before the refill.
+ * @param sprites                       The map's sprite objects before the refill.
+ * @param chestSection                  Chest part of the map's delta before the refill.
+ * @param[in,out] kept                  Artifacts the refill keeps.
+ */
+void collectMM6RefillUniqueItems(std::span<const Actor> actors, std::span<const SpriteObject> sprites,
+                                 std::span<const std::uint8_t> chestSection, RefillArtifacts *kept);
+
+/**
+ * Empties the records of an MM6 map's refilled chests that hold an artifact, relic or special item the map didn't hold
+ * before the refill.
+ *
+ * @param kept                          Artifacts that `collectMM6RefillUniqueItems` collected.
+ * @param[in,out] respawnedSection      Chest part of the refilled map's delta.
+ * @return                              Whether the part was well formed.
+ */
+bool dropTakenMM6ChestItems(const RefillArtifacts &kept, std::span<std::uint8_t> respawnedSection);
+
+/**
  * Restores corpses and their saved loot to the refilled map. All Artifacts loot returns to its chest or the ground,
- * and so do spawned artifacts. An artifact, relic or special item that the refilled map places on its ground goes
- * when the map didn't hold it before the refill, because the party took it.
+ * and so do spawned artifacts. An artifact, relic or special item that the refilled map places on its ground or in its
+ * chests goes when the map didn't hold it before the refill, because the party took it.
  *
  * @param kept                          Artifacts that `collectRefillArtifacts` collected.
  */

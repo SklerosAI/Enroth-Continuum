@@ -9,6 +9,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -208,6 +209,38 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
     return result;
 }
 
+void collectMM6RefillUniqueItems(std::span<const Actor> actors, std::span<const SpriteObject> sprites,
+                                 std::span<const std::uint8_t> chestSection, RefillArtifacts *kept) {
+    if (!engine->config->gameplay.FixPersistentArtifactLoot.value())
+        return;
+    const std::optional<std::vector<int>> chestItems = mm6::chestSectionItemIds(chestSection);
+    if (!chestItems)
+        throw Exception("The MM6 map's chest part is malformed");
+    std::set<ItemId> &unique = kept->uniqueItemsBefore.emplace();
+    auto note = [&](ItemId itemId) {
+        if (isUniqueItem(itemId))
+            unique.insert(itemId);
+    };
+    for (int id : *chestItems)
+        note(static_cast<ItemId>(id));
+    for (const SpriteObject &sprite : sprites)
+        if (isGroundItem(sprite))
+            note(sprite.containing_item.itemId);
+    for (const Actor &actor : actors) {
+        note(actor.carriedItemId);
+        for (const Item &item : actor.items)
+            note(item.itemId);
+    }
+}
+
+bool dropTakenMM6ChestItems(const RefillArtifacts &kept, std::span<std::uint8_t> respawnedSection) {
+    if (!kept.uniqueItemsBefore)
+        return true;
+    return mm6::dropRespawnedChestItems(respawnedSection, [&](int id) {
+        return isUniqueItem(static_cast<ItemId>(id)) && !kept.uniqueItemsBefore->contains(static_cast<ItemId>(id));
+    });
+}
+
 /**
  * @return                              The artifacts and relics in the loaded map's chests, on its ground and held by
  *                                      its monsters and corpses.
@@ -241,6 +274,13 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
                 sprite.containing_item.Reset(); // MM8 keeps the record when the map is left, and its next load shows the item again.
                 SpriteObject::Remove(i);
             }
+        }
+        const auto taken = [&](InventoryConstEntry entry) {
+            return isUniqueItem(entry->itemId) && !kept.uniqueItemsBefore->contains(entry->itemId);
+        };
+        for (Chest &chest : vChests) {
+            for (auto entries = chest.inventory.entries(); std::ranges::any_of(entries, taken); entries = chest.inventory.entries())
+                chest.inventory.take(*std::ranges::find_if(entries, taken));
         }
     }
 

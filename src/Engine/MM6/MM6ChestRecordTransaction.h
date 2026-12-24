@@ -195,6 +195,59 @@ inline bool keepRespawnedChestItems(std::span<const std::uint8_t> chestSection, 
     return true;
 }
 
+/**
+ * @param chestSection                  Chest part of a map's delta, a 32-bit count, then the records.
+ * @return                              Numbers of the items in the chests, `std::nullopt` for a malformed part.
+ */
+inline std::optional<std::vector<int>> chestSectionItemIds(std::span<const std::uint8_t> chestSection) {
+    if (chestSection.size() < 4)
+        return std::nullopt;
+    const auto count = static_cast<std::uint32_t>(readChest32(chestSection, 0));
+    if ((chestSection.size() - 4) / CHEST_WIRE_SIZE != count || (chestSection.size() - 4) % CHEST_WIRE_SIZE != 0)
+        return std::nullopt;
+    std::vector<int> result;
+    for (std::size_t index = 0; index < count; ++index) {
+        for (int slot = 0; slot < 140; ++slot) {
+            const int id = readChest32(chestSection, 4 + index * CHEST_WIRE_SIZE + 4 + slot * 28);
+            if (id > 0)
+                result.push_back(id);
+        }
+    }
+    return result;
+}
+
+/**
+ * Empties the item records of a respawned map's chests that hold an item with a dropped number. A laid-out chest
+ * that loses one is laid out again when it is next opened.
+ *
+ * @param[in,out] respawnedSection      Chest part of the respawned map's delta.
+ * @param dropped                       Whether the respawn drops an item with the given number.
+ * @return                              Whether the part was well formed.
+ */
+inline bool dropRespawnedChestItems(std::span<std::uint8_t> respawnedSection, const std::function<bool(int)> &dropped) {
+    if (!chestSectionItemIds(respawnedSection))
+        return false;
+    const auto count = static_cast<std::uint32_t>(readChest32(respawnedSection, 0));
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto record = respawnedSection.subspan(4 + index * CHEST_WIRE_SIZE, CHEST_WIRE_SIZE);
+        bool changed = false;
+        for (int slot = 0; slot < 140; ++slot) {
+            const auto item = record.subspan(4 + slot * 28, 28);
+            const int id = readChest32(item, 0);
+            if (id <= 0 || !dropped(id))
+                continue;
+            std::ranges::fill(item, 0);
+            changed = true;
+        }
+        if (changed && (readChest16(record, 2) & 2u)) {
+            writeChest16(record, 2, static_cast<std::uint16_t>(readChest16(record, 2) & ~2u));
+            const auto cleared = encodeChestGridWire(GameTitle::MM6, record, {});
+            std::ranges::copy(*cleared, record.begin());
+        }
+    }
+    return true;
+}
+
 // Stages all twenty original-size chest records, preserving fixed-item bytes
 // and every opaque byte. A generated target must be a blank or marker slot;
 // this is true of all retained baselines, but changed-save semantics remain

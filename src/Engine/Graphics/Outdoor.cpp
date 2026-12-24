@@ -592,8 +592,10 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                     mm6::refundRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), &mm6::chestTitleState().generatedArtifactFlags);
                 }
                 keptArtifacts.emplace();
+                const std::span<const std::uint8_t> chestsBefore = delta.wire.part(mm6::OutdoorDeltaPart::Chests);
                 if (parked) {
                     collectRefillArtifacts(parked->actors, parked->sprites, artifactSpawns, &*keptArtifacts);
+                    collectMM6RefillUniqueItems(parked->actors, parked->sprites, chestsBefore, &*keptArtifacts);
                 } else {
                     std::vector<Actor> actors(delta.actors.size());
                     for (size_t i = 0; i < actors.size(); ++i)
@@ -601,6 +603,13 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                     std::vector<SpriteObject> sprites;
                     reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &sprites);
                     collectRefillArtifacts(actors, sprites, artifactSpawns, &*keptArtifacts);
+                    collectMM6RefillUniqueItems(actors, sprites, chestsBefore, &*keptArtifacts);
+                }
+                if (keptArtifacts->uniqueItemsBefore) {
+                    if (!dropTakenMM6ChestItems(*keptArtifacts, fresh.wire.part(mm6::OutdoorDeltaPart::Chests)))
+                        throw Exception("The refilled MM6 map '{}' has a malformed chest part", ddm_filename);
+                    const std::vector<std::uint8_t> dropped = mm6::encodeOutdoorDelta(fresh.wire);
+                    fresh = decodeMM6OutdoorDelta(Blob::copy(dropped.data(), dropped.size()));
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;

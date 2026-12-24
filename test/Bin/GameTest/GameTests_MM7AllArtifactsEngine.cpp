@@ -15,6 +15,7 @@
 
 #include "ArtifactCorpseTestHelpers.h"
 #include "ArtifactMinimapTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -49,6 +50,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
 
 namespace {
@@ -1042,6 +1044,61 @@ GAME_TEST(MM7AllArtifactsEngine, NighonTunnelsRefillBringsZokarrsAxeBackOnlyWhil
         EXPECT_EQ(mapTape, tape(MAP_NIGHON_TUNNELS, MAP_EMERALD_ISLAND, MAP_NIGHON_TUNNELS));
         EXPECT_EQ(axeTape, taken ? tape(1, 0) : tape(1, 0, 1));
         EXPECT_EQ(heldTape, taken ? tape(0, 1) : tape(0));
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, SchoolOfSorceryRefillDoesNotPutClankersAmuletBackInItsChest) {
+    // Clanker's Amulet, which the School of Sorcery keeps in a chest, was back in the chest after the party had taken
+    // it and the school refilled, a second amulet.
+    constexpr int amuletChest = 1;
+    constexpr int amuletChestEvent = 176;
+    auto &fix = engine->config->gameplay.FixPersistentArtifactLoot;
+    const bool initial = fix.value();
+    ScopeGuard restore([&] { fix.setValue(initial); });
+    for (const auto &[fixed, allArtifacts] : {std::pair(true, false), std::pair(true, true), std::pair(false, false)}) {
+        SCOPED_TRACE(fmt::format("fixed={} allArtifacts={}", fixed, allArtifacts));
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        engine->config->debug.NoActors.setValue(true); // The school's monsters would get in the way.
+        engine->config->debug.NoDamage.setValue(true); // A trapped chest that hurts the party stays shut.
+        game.startNewGame();
+        game.teleportTo(MAP_SCHOOL_OF_SORCERY, Vec3f(), 0);
+        ScopedRollback refill(&pMapTable->pInfos[MAP_SCHOOL_OF_SORCERY].respawnIntervalDays, 0u); // The school refills on every visit.
+        auto chestTape = tapes.custom([] { // Amulets in the chest while the party is in the school.
+            if (engine->_currentLoadedMapId != MAP_SCHOOL_OF_SORCERY)
+                return std::optional<int>();
+            return std::optional<int>(std::ranges::count_if(std::as_const(vChests[amuletChest].inventory).entries(),
+                                                            [](InventoryConstEntry entry) { return entry->itemId == ITEM_SPECIAL_CLANKERS_AMULET; }));
+        });
+        auto amuletTape = tapes.totalItemCount(ITEM_SPECIAL_CLANKERS_AMULET);
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        const auto openChest = [&] {
+            useEventFace(game, amuletChestEvent, [] {
+                return current_screen_type == SCREEN_CHEST && pGUIWindow_CurrentChest && pGUIWindow_CurrentChest->chestId() == amuletChest;
+            });
+        };
+        openChest();
+        const InventoryEntry entry = vChests[amuletChest].inventory.find(ITEM_SPECIAL_CLANKERS_AMULET);
+        ASSERT_TRUE(entry);
+        game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[amuletChest].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("Game_Character1"); // Into the first character's backpack.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the school as the party leaves it.
+        game.tick();
+        game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+        game.teleportTo(MAP_SCHOOL_OF_SORCERY, Vec3f(), 0);
+        openChest();
+
+        EXPECT_EQ(mapTape, tape(MAP_SCHOOL_OF_SORCERY, MAP_EMERALD_ISLAND, MAP_SCHOOL_OF_SORCERY));
+        EXPECT_EQ(amuletTape, tape(0, 1));
+        EXPECT_EQ(chestTape, tape<std::optional<int>>(1, 0, std::nullopt, fixed ? 0 : 1));
     }
 }
 

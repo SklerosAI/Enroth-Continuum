@@ -91,6 +91,7 @@ static bool nativePeasant(const Actor &actor) {
 
 static void resetActorsAfterPartyDeath() {
     // Native40928C. Dead actors remain dead. This path has neither MM7 alignment maps nor its peasant numbering.
+    Actor::fitAITargetsToActors();
     std::ranges::fill(ai_near_actors_targets_pid, Pid());
     for (size_t index = 0; index < pActors.size(); ++index) {
         Actor &actor = pActors[index];

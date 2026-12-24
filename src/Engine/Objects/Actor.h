@@ -208,6 +208,12 @@ class Actor {
     static void InitializeActors();
 
     /**
+     * Grows `ai_near_actors_targets_pid` to hold an entry for every actor in `pActors`. Retained corpses and saves
+     * made with a higher actor limit can put more actors on a map than `MaxActors`.
+     */
+    static void fitAITargetsToActors();
+
+    /**
      * @param policy                    What `param` identifies.
      * @param param                     Group id, monster id or actor id, depending on `policy`.
      * @param count                     Number of dead actors required, or 0 if all must be dead.

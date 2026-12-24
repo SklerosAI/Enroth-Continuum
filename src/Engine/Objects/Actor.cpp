@@ -2855,6 +2855,8 @@ void Actor::UpdateActorAI() {
     Pid target_pid;   // [sp+ACh] [bp-4h]@83
     unsigned v38;
 
+    fitAITargetsToActors();
+
     // Build AI array
     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
         Actor::MakeActorAIList_ODM();
@@ -3328,6 +3330,11 @@ int Actor::searchDeadActors(int *pTotalActors) {
     return result;
 }
 
+void Actor::fitAITargetsToActors() {
+    if (ai_near_actors_targets_pid.size() < pActors.size())
+        ai_near_actors_targets_pid.resize(pActors.size(), Pid());
+}
+
 //----- (00408768) --------------------------------------------------------
 void Actor::InitializeActors() {
     bool bCelestia = false;
@@ -3346,6 +3353,7 @@ void Actor::InitializeActors() {
     if (pParty->isPartyEvil())
         evil = true;
 
+    fitAITargetsToActors();
     std::ranges::fill(ai_near_actors_targets_pid, Pid());
 
     for (unsigned i = 0; i < pActors.size(); ++i) {

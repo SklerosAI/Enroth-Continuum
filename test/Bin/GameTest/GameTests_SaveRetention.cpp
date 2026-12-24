@@ -447,10 +447,12 @@ GAME_TEST(MM8SaveRetention, LoadMenuListsASaveFromANewerGameWithAnUnterminatedTi
     game.pressGuiButton("GameMenu_LoadGame");
     game.tick(3);
 
-    EXPECT_EQ(screen.back(), SCREEN_LOADGAME);
+    ASSERT_EQ(screen.back(), SCREEN_LOADGAME);
     EXPECT_EQ(names, tape(std::set<std::string>{"save000.mm8"}));
-    EXPECT_EQ(loadMenuRefusal("save000.mm8"), std::string("MM8 save needs a newer gameplay RNG reader"));
-    EXPECT_EQ(saveLoadMenu()->slots()[loadMenuRow("save000.mm8")].header.name, "save000"); // The file name stands in for the title.
+    const int row = loadMenuRow("save000.mm8");
+    ASSERT_NE(row, -1);
+    EXPECT_EQ(saveLoadMenu()->slots()[row].refusal, "MM8 save needs a newer gameplay RNG reader");
+    EXPECT_EQ(saveLoadMenu()->slots()[row].header.name, "save000"); // The file name stands in for the title.
 }
 
 GAME_TEST(MM8SaveRetention, LoadMenuRetainsASaveWithAnUnterminatedTitle) {

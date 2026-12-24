@@ -1068,6 +1068,61 @@ GAME_TEST(MM7AllArtifactsEngine, TelepathyOnTheSandalsDragonRollsNoTreasureItsCo
     }
 }
 
+GAME_TEST(MM7AllArtifactsEngine, SandalsDragonInAnOlderSaveHandsOverItsTelepathyTreasure) {
+    // A save made with fix_persistent_artifact_loot off held the tier-six treasure Telepathy had rolled on the Dragon
+    // Caves' red dragon, and with the flag on its corpse paid Hermes' Sandals and never that treasure.
+    engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
+    engine->config->debug.NoDamage.setValue(true); // The dragons breathe on the party.
+    engine->config->debug.AllMagic.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_DRAGON_CAVES, Vec3f(), 0);
+    ASSERT_EQ(pActors[0].carriedItemId, ITEM_ARTIFACT_HERMES_SANDALS);
+    ASSERT_EQ(pActors[0].monsterInfo.treasureDropChance, 100);
+    auto treasureTape = tapes.custom([] { return pActors.empty() ? ITEM_NULL : pActors[0].items[2].itemId; });
+    auto itemsTape = tapes.custom([] {
+        std::vector<ItemId> result;
+        for (const Character &character : pParty->pCharacters)
+            for (InventoryConstEntry entry : character.inventory.entries())
+                result.push_back(entry->itemId);
+        if (pParty->pPickedItem.itemId != ITEM_NULL)
+            result.push_back(pParty->pPickedItem.itemId);
+        std::ranges::sort(result);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+
+    prepareCavesDragon();
+    const std::optional<Pointi> dragon = pointAtCavesDragon(game);
+    ASSERT_TRUE(dragon);
+    game.castSpell(0, SPELL_MIND_TELEPATHY);
+    game.moveMouse(*dragon);
+    game.tick(); // The targeting cursor comes up.
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(artifact_corpse_test::killMonster(game, 0));
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    engine->config->gameplay.FixPersistentArtifactLoot.setValue(true);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    ASSERT_TRUE(pointAtCavesDragon(game));
+    game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
+    game.tick();
+
+    const auto rolled = treasureTape.filter([](ItemId item) { return item != ITEM_NULL; }).unique();
+    ASSERT_EQ(rolled.size(), 1);
+    EXPECT_EQ(treasureTape.front(), ITEM_NULL);
+    EXPECT_EQ(treasureTape.back(), ITEM_NULL);
+    std::vector<ItemId> looted = itemsTape.front();
+    looted.push_back(ITEM_ARTIFACT_HERMES_SANDALS);
+    looted.push_back(rolled.front());
+    std::ranges::sort(looted);
+    EXPECT_EQ(itemsTape.back(), looted);
+}
+
 GAME_TEST(MM7AllArtifactsEngine, NighonTunnelsRefillBringsZokarrsAxeBackOnlyWhileItLiesThere) {
     // A Nighon Tunnels refill put Zokarr's Axe back on the tunnel floor after the party had taken it, a second axe. An
     // axe the party left there should still be there after the refill, and a taken one should not come back.

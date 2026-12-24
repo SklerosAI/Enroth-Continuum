@@ -4063,6 +4063,15 @@ void Actor::LootActor() {
     if ((engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8TelepathyLoot.value()) ||
         (engine->gameTitle() == GameTitle::MM7 && engine->config->gameplay.FixPersistentArtifactLoot.value()))
         attributes &= ~ACTOR_HAS_ITEM;
+    // A save made before fix_persistent_artifact_loot, or with it off, can hold treasure Telepathy already rolled into slot 2.
+    if (engine->gameTitle() == GameTitle::MM7 && engine->config->gameplay.FixPersistentArtifactLoot.value() &&
+        !(attributes & ACTOR_CORPSE_LOOT_ROLLED) && items[2].itemId != ITEM_NULL) {
+        StatusBarItemFound(foundGold, pItemTable->items[items[2].itemId].unidentifiedName);
+        if (!pParty->addItemToParty(&items[2]))
+            pParty->setHoldingItem(items[2]);
+        items[2].Reset();
+        itemFound = true;
+    }
     if (this->carriedItemId != ITEM_NULL) {
         Dst.Reset();
         if (engine->gameTitle() == GameTitle::MM6)
@@ -4116,7 +4125,7 @@ void Actor::LootActor() {
             }
             itemFound = true;
         }
-    } else {
+    } else if (!itemFound) {
         if (grng->random(100) < this->monsterInfo.treasureDropChance && this->monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
             if (engine->gameTitle() == GameTitle::MM6) {
                 Dst = mm6::generateTitleItem(this->monsterInfo.treasureLevel, this->monsterInfo.treasureType); // MM6.exe 0x4218E0.

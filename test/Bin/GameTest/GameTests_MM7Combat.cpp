@@ -830,6 +830,65 @@ GAME_TEST(MM7Combat, TelepathyLeavesTheCorpseItsRandomTreasure) {
     }
 }
 
+GAME_TEST(MM7Combat, TelepathyTreasureInAnOlderSaveDropsFromTheCorpse) {
+    // A save made with fix_persistent_artifact_loot off held the treasure Telepathy had rolled, and with the flag on
+    // the corpse rolled a new item in its place, so the rolled one was lost.
+    engine->config->gameplay.FixPersistentArtifactLoot.setValue(false);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.AllMagic.setValue(true);
+    game.startNewGame();
+    engine->config->debug.NoActors.setValue(false);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *hydra = game.spawnMonster(pParty->pos + ahead * 250, MONSTER_HYDRA_A, SPAWN_DUMMY);
+    ASSERT_EQ(hydra->monsterInfo.treasureDropChance, 100);
+    hydra->hp = 1;
+    const int monster = hydra->id;
+
+    auto treasureTape = tapes.custom([&] { return monster < std::ssize(pActors) ? pActors[monster].items[2].itemId : ITEM_NULL; });
+    auto itemsTape = tapes.custom([] {
+        AccessibleVector<ItemId> result;
+        for (const Character &character : pParty->pCharacters)
+            for (InventoryConstEntry entry : character.inventory.entries())
+                result.push_back(entry->itemId);
+        if (pParty->pPickedItem.itemId != ITEM_NULL)
+            result.push_back(pParty->pPickedItem.itemId);
+        std::ranges::sort(result);
+        return result;
+    });
+    test.startTaping();
+    game.castSpell(0, SPELL_MIND_TELEPATHY);
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    game.pointMouseAtActor(monster);
+    for (int frame = 0; frame < 300 && !pActors[monster].IsNotAlive(); ++frame) { // Blows can miss.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    for (int frame = 0; frame < 100 && pActors[monster].aiState != Dead; ++frame)
+        game.tick(); // The hydra falls.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string save = getCurrentQuickSave();
+    engine->config->gameplay.FixPersistentArtifactLoot.setValue(true);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, save);
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    test.stopTaping();
+
+    const auto rolled = treasureTape.filter([](ItemId item) { return item != ITEM_NULL; }).unique();
+    ASSERT_EQ(rolled.size(), 1);
+    EXPECT_EQ(treasureTape.front(), ITEM_NULL);
+    EXPECT_EQ(treasureTape.back(), ITEM_NULL);
+    AccessibleVector<ItemId> looted = itemsTape.front();
+    looted.push_back(rolled.front());
+    std::ranges::sort(looted);
+    EXPECT_EQ(itemsTape.back(), looted); // The rolled item and nothing else.
+}
+
 GAME_TEST(MM7Combat, QuickloadRefusesASaveWithAnUnknownCorpseTreasure) {
     // A save whose monster held an item number past the end of the item table in its treasure slot loaded, and
     // looting that corpse read past the item table.

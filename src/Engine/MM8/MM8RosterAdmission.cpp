@@ -234,7 +234,7 @@ void MM8RosterAdmissionPlan::validate(const MM8FreshSessionSource &current, cons
 
 std::optional<std::string> MM8RosterAdmissionPlan::writeAndPublish(Party &party, const MM8FreshSessionSource &current,
     const MM8SessionResources &resources, const std::filesystem::path &profile, std::string_view slot,
-    const atomic_save::AtomicSaveFault &fault) {
+    const atomic_save::AtomicSaveFault &fault, const mm8::StandbySessionResources &standby) {
     if (&party != &current.party)
         throw Exception("MM8 admission publication target differs from its source");
     validate(current, resources); // All allocations and whole-packet/source preflight happen before IO.
@@ -242,7 +242,8 @@ std::optional<std::string> MM8RosterAdmissionPlan::writeAndPublish(Party &party,
     std::string written;
     try {
         written = mm8::writeSessionFile(GameTitle::MM8, profile, slot,
-            std::span(reinterpret_cast<const uint8_t *>(_state->proposed.data()), _state->proposed.size()), resources, fault);
+            std::span(reinterpret_cast<const uint8_t *>(_state->proposed.data()), _state->proposed.size()), resources, fault,
+            standby);
     } catch (const atomic_save::CommitUncertain &) {
         _state->consumed = true;
         clearMM8SessionBacking();

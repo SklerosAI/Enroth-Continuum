@@ -9,6 +9,8 @@
 
 #include "Engine/AtomicSaveFile.h"
 
+#include "MM8SessionFile.h"
+
 class Blob;
 class Time;
 class MM8StagedSession;
@@ -36,13 +38,15 @@ class MM8RosterAdmissionPlan {
      * All staging/allocation precedes IO. After a confirmed write, publication is noexcept. Nothing means bytes
      * committed but publication could not be confirmed; authority is cleared and the caller MUST quarantine.
      * CommitUncertain likewise clears authority and propagates. Pre-primary failures preserve live state.
-     * An empty `slot` writes into the first free numbered slot, as `mm8::writeSessionFile` does.
+     * An empty `slot` writes into the first free numbered slot. `slot` and `standby` mean what they mean to
+     * `mm8::writeSessionFile`.
      *
      * @return                              Name of the slot the checkpoint went into, nothing when publication
      *                                      could not be confirmed.
      */
     std::optional<std::string> writeAndPublish(Party &party, const MM8FreshSessionSource &current, const MM8SessionResources &resources,
-        const std::filesystem::path &profile, std::string_view slot, const atomic_save::AtomicSaveFault &fault = {});
+        const std::filesystem::path &profile, std::string_view slot, const atomic_save::AtomicSaveFault &fault = {},
+        const mm8::StandbySessionResources &standby = {});
 
  private:
     MM8RosterAdmissionPlan();

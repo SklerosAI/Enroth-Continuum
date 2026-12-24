@@ -13,6 +13,7 @@
 #include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8SessionPack.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
@@ -23,7 +24,9 @@
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8SessionRng.h"
 
+#include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Library/Json/Json.h"
@@ -32,6 +35,7 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8DragoonTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "NativeSaveProfileForTest.h"
@@ -527,6 +531,95 @@ GAME_TEST(MM8SaveRetention, QuickSaveKeepsAQuickSaveThatLoadsWithTheDragoonClass
     EXPECT_EQ(kept, tape(false, true));
     EXPECT_EQ(retained, tape(static_cast<size_t>(0)));
     EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+}
+
+GAME_TEST(MM8SaveRetention, RecruitCheckpointKeepsASaveThatLoadsWithTheDragoonClass) {
+    // With the Dragoon option off, adding recruits refused to save over a numbered save that loads with the Dragoon class.
+    auto live = std::exchange(engine->_mm8SessionResources, engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_INCLUDED));
+    auto standby = std::move(engine->_mm8StandbySessionResources);
+    mm8::mods::setDragoonClassAdopted(true); // The game runs with the Dragoon option on.
+    const auto restore = [&] {
+        if (live)
+            engine->_mm8SessionResources = std::move(live);
+        engine->_mm8StandbySessionResources = std::move(standby);
+        mm8::mods::setDragoonClassAdopted(false);
+    };
+    MM_AT_SCOPE_EXIT(restore());
+    NativeSaveProfileForTest profile;
+    dragoon_test::begin(game);
+    dragoon_test::finish(game);
+    saveClassProfile(game, true);
+    const std::string dragoonSave = profile.read("saves/save000.mm8");
+    restore(); // The game starts again with the option off.
+    game.goToMainMenu();
+    createClassProfileHero(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(3);
+    ASSERT_EQ(saveLoadMenu()->slots()[0].fileName, ""); // The New Save row.
+    game.pressGuiButton("SaveMenu_Slot0");
+    game.tick();
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(8);
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, "save001.mm8");
+
+    // The player adds a recruit to recruits.json and starts the game again.
+    const auto &portraits = engine->_mm8SessionResources->view().portraits.nativeClasses;
+    const auto knightFace = std::ranges::find_if(portraits, [](int native) { return native / 2 == 2; });
+    ASSERT_NE(knightFace, portraits.end());
+    const int face = static_cast<int>(knightFace - portraits.begin());
+    std::filesystem::create_directories(profile.root() / "mods/mm8");
+    profile.write(std::string(mm8::customRecruitManifestPath), fmt::format(R"({{"version":1,"game":"mm8","definitions":[
+        {{"id":"test.checkpoint:knight","version":1,"name":"Checkpoint Knight","nativeClass":4,"portrait":{},"voice":{},
+          "equipment":"none","level":3}}],
+        "instances":[{{"id":"test.checkpoint:recruit","definition":"test.checkpoint:knight","version":1}}]}})", face, face));
+    game.goToMainMenu();
+    auto previous = std::exchange(engine->_mm8SessionResources, engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_FROM_OPTION));
+    MM_AT_SCOPE_EXIT({
+        game.goToMainMenu();
+        engine->_mm8SessionResources = std::move(previous);
+    });
+    loadClassProfile(game, "save001.mm8");
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    game.pressGuiButton("MM8Inn_ConfiguredRecruits");
+    game.tick();
+    const auto offer = std::ranges::find_if(window_SpeakInHouse->vButtons, [](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_ConfiguredOffer") && button->label.contains("test.checkpoint:recruit");
+    });
+    ASSERT_NE(offer, window_SpeakInHouse->vButtons.end());
+    game.pressGuiButton((*offer)->id);
+    game.tick();
+    game.pressGuiButton("MM8Inn_AddToCampaign");
+    game.tick(3); // The Inn queues the Save menu, retires itself and the menu opens.
+    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
+    const int row = loadMenuRow("save000.mm8");
+    ASSERT_NE(row, -1);
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row));
+    game.tick();
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
+    auto primaryIsDragoon = tapes.custom([&] { return profile.read("saves/save000.mm8") == dragoonSave; });
+    auto backupIsDragoon = tapes.custom([&] { return profile.read("saves/save000.mm8.bak") == dragoonSave; });
+    auto recruited = tapes.custom([] { return pParty->pCharacters.mm8RosterForInstance("test.checkpoint:recruit").has_value(); });
+    auto retained = tapes.custom([&] { return profile.retained().size(); });
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(8);
+
+    EXPECT_EQ(primaryIsDragoon, tape(true, false));
+    EXPECT_EQ(backupIsDragoon, tape(false, true));
+    EXPECT_EQ(recruited, tape(false, true));
+    EXPECT_EQ(retained, tape(static_cast<size_t>(0)));
+    EXPECT_EQ(screen.back(), SCREEN_GAME);
+    EXPECT_MISSES(status, std::string("Recruits were not added; the checkpoint could not be saved."));
 }
 
 GAME_TEST(MM8SaveRetention, QuickSaveReplacesAnUnreadableQuickSave) {

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -256,11 +257,12 @@ static void saveAndQuickLoad(EngineController &game) {
     game.goToGame();
 }
 
-static void standInViewOfGroundItem(EngineController &game, int sprite) {
-    // Steps up to an item on the ground and points the mouse at it.
+static void standInViewOfGroundItem(EngineController &game, int sprite, std::initializer_list<int> distances, int minDepth) {
+    // Steps up to an item on the ground from one of the distances and points the mouse at it, from where the mouse
+    // picks it at least minDepth away.
     const MapId map = engine->_currentLoadedMapId;
     const Vec3f item = pSpriteObjects[sprite].vPosition;
-    for (int distance : {200, 120, 300}) {
+    for (int distance : distances) {
         for (int heading = 0; heading < 360; heading += 45) {
             Vec3f stand = item + Vec3f::fromPolar(distance, heading * 512 / 90, 0);
             int sector = 0;
@@ -278,6 +280,9 @@ static void standInViewOfGroundItem(EngineController &game, int sprite) {
             } catch (const Exception &) {
                 continue; // The item is out of view from here, or behind a wall.
             }
+            const Vis_PIDAndDepth picked = engine->PickMouseForTargeting();
+            if (picked.pid != Pid::sprite(sprite) || picked.depth < minDepth)
+                continue;
             return;
         }
     }
@@ -286,14 +291,14 @@ static void standInViewOfGroundItem(EngineController &game, int sprite) {
 
 static void pickUpGroundItem(EngineController &game, int sprite) {
     // Steps up to an item on the ground, looks at it and clicks it.
-    standInViewOfGroundItem(game, sprite);
+    standInViewOfGroundItem(game, sprite, {200, 120, 300}, 0);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
 }
 
 static void castTelekinesisAtGroundItem(EngineController &game, int sprite) {
-    // Steps up to an item on the ground and casts Telekinesis at it.
-    standInViewOfGroundItem(game, sprite);
+    // Stands too far from an item on the ground to pick it up by hand and casts Telekinesis at it.
+    standInViewOfGroundItem(game, sprite, {800, 1000, 1200, 1500}, engine->config->gameplay.MouseInteractionDepth.value());
     game.castSpell(0, SPELL_EARTH_TELEKINESIS);
     game.pointMouseAtSprite(sprite);
     game.pressAndReleaseButton(BUTTON_LEFT);
@@ -1163,6 +1168,7 @@ GAME_TEST(MM8FortuneChests, FullPackTelekinesisLeavesNoCopyOnTheFloor) {
         auto hoardTape = tapes.custom([&] { return hoard(cave, spots); });
         auto partyTape = tapes.custom([] { return partyArtifacts(); });
         auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto manaTape = charTapes.mp(0);
         auto mapTape = tapes.map();
         test.startTaping();
         game.tick();
@@ -1182,6 +1188,8 @@ GAME_TEST(MM8FortuneChests, FullPackTelekinesisLeavesNoCopyOnTheFloor) {
         EXPECT_EQ(hoardTape, tape<std::optional<std::vector<std::vector<ItemId>>>>(rolled, taken, std::nullopt, fix ? taken : rolled));
         EXPECT_EQ(partyTape, tape(std::vector<ItemId>(), rolled[0]));
         EXPECT_EQ(heldTape, tape(ITEM_NULL, rolled[0][0]));
+        ASSERT_EQ(manaTape.size(), 2); // The spell takes its spell points.
+        EXPECT_LT(manaTape.back(), manaTape.front());
     }
 }
 

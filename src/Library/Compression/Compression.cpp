@@ -25,10 +25,9 @@ static Blob shrinkToBlob(std::unique_ptr<void, FreeDeleter> buffer, size_t size,
     if (size == 0)
         return Blob();
     if (size < allocatedSize) {
-        if (void *shrunk = realloc(buffer.get(), size)) {
-            (void) buffer.release(); // realloc has freed or moved it.
-            buffer.reset(shrunk);
-        }
+        void *original = buffer.release();
+        void *shrunk = realloc(original, size);
+        buffer.reset(shrunk ? shrunk : original); // A failed realloc leaves the original buffer allocated.
     }
     return Blob::fromMalloc(std::move(buffer), size);
 }

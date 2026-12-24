@@ -14,6 +14,25 @@
 
 namespace zlib {
 
+/**
+ * @param buffer                        Buffer from `malloc`.
+ * @param size                          Bytes of the buffer that hold data.
+ * @param allocatedSize                 Size of the buffer.
+ * @return                              Blob of the first `size` bytes, in a shrunk buffer when the system can shrink
+ *                                      it, otherwise in the original one.
+ */
+static Blob shrinkToBlob(std::unique_ptr<void, FreeDeleter> buffer, size_t size, size_t allocatedSize) {
+    if (size == 0)
+        return Blob();
+    if (size < allocatedSize) {
+        if (void *shrunk = realloc(buffer.get(), size)) {
+            (void) buffer.release(); // realloc has freed or moved it.
+            buffer.reset(shrunk);
+        }
+    }
+    return Blob::fromMalloc(std::move(buffer), size);
+}
+
 Blob compress(const Blob &source) {
     size_t allocatedSize = source.size();
     uLongf destLen;
@@ -32,9 +51,7 @@ Blob compress(const Blob &source) {
     }
     assert(res == Z_OK);
 
-    if (destLen < allocatedSize)
-        dest.reset(realloc(dest.release(), destLen));
-    return Blob::fromMalloc(std::move(dest), destLen);
+    return shrinkToBlob(std::move(dest), destLen, allocatedSize);
 }
 
 Blob uncompress(const Blob &source, size_t sizeHint) {
@@ -59,9 +76,7 @@ Blob uncompress(const Blob &source, size_t sizeHint) {
     if (res != Z_OK)
         throw Exception("Decompression error for '{}': {}", source.displayPath(), zError(res));
 
-    if (destLen < allocatedSize)
-        dest.reset(realloc(dest.release(), destLen));
-    return Blob::fromMalloc(std::move(dest), destLen);
+    return shrinkToBlob(std::move(dest), destLen, allocatedSize);
 }
 
 Blob uncompressBestEffort(const Blob &source, size_t sizeHint) {
@@ -102,9 +117,7 @@ Blob uncompressBestEffort(const Blob &source, size_t sizeHint) {
     if (outputSize == 0)
         return Blob();
 
-    if (outputSize < allocatedSize)
-        dest.reset(realloc(dest.release(), outputSize));
-    return Blob::fromMalloc(std::move(dest), outputSize).withDisplayPath(source.displayPath());
+    return shrinkToBlob(std::move(dest), outputSize, allocatedSize).withDisplayPath(source.displayPath());
 }
 
 };  // namespace zlib

@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <limits>
 
 #include "Testing/Unit/UnitTest.h"
 
@@ -14,4 +15,16 @@ UNIT_TEST(Vec, IntegerLengthOfMapSizedOffsets) {
     EXPECT_EQ(Vec3s(-32768, -32768, -32768).lengthSqr(), int64_t(3) * 32768 * 32768);
     EXPECT_EQ(Vec3i(3, 4, 0).length(), 5);
     EXPECT_EQ(Vec2i(-3, 4).lengthSqr(), 25);
+}
+
+UNIT_TEST(Vec, IntegerLengthOfExtremeComponents) {
+    // Squared lengths of vectors with INT32_MIN components overflowed int64_t, and lengths past the component type's
+    // range didn't fit back into it.
+    constexpr int32_t min = std::numeric_limits<int32_t>::min();
+    EXPECT_EQ(Vec2i(min, min).lengthSqr(), std::numeric_limits<int64_t>::max());
+    EXPECT_EQ(Vec3i(min, min, min).lengthSqr(), std::numeric_limits<int64_t>::max());
+    EXPECT_EQ(Vec2i(min, 0).lengthSqr(), int64_t(1) << 62);
+    EXPECT_EQ(Vec2i(min, min).length(), std::numeric_limits<int32_t>::max());
+    EXPECT_EQ(Vec3s(-32768, -32768, -32768).length(), std::numeric_limits<int16_t>::max());
+    EXPECT_EQ(Vec3s(-20000, 0, 0).length(), 20000);
 }

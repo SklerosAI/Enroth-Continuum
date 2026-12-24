@@ -3,10 +3,38 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
 #include "Utility/Math/TrigLut.h"
+
+namespace detail {
+/**
+ * @param components                    Integer vector components, 32 bits wide at most.
+ * @return                              Sum of the squares of `components`, clamped to `INT64_MAX`.
+ */
+template <class... Ts>
+constexpr int64_t integralLengthSqr(Ts... components) {
+    static_assert(((std::is_integral_v<Ts> && sizeof(Ts) <= sizeof(int32_t)) && ...));
+    uint64_t sum = 0; // Three squares of INT32_MIN still fit.
+    ((sum += static_cast<uint64_t>(static_cast<int64_t>(components) * components)), ...);
+    return static_cast<int64_t>(std::min<uint64_t>(sum, std::numeric_limits<int64_t>::max()));
+}
+
+/**
+ * @param length                        Non-negative vector length.
+ * @return                              `length` truncated to `T`, clamped to the largest `T`.
+ */
+template <class T>
+constexpr T clampedLength(double length) {
+    if constexpr (std::is_integral_v<T>) {
+        return static_cast<T>(std::min<double>(length, std::numeric_limits<T>::max()));
+    } else {
+        return static_cast<T>(length);
+    }
+}
+} // namespace detail
 
 template <class T>
 struct Vec2 {
@@ -26,14 +54,14 @@ struct Vec2 {
 
     [[nodiscard]] auto lengthSqr() const {
         if constexpr (std::is_integral_v<T>) {
-            return static_cast<int64_t>(x) * x + static_cast<int64_t>(y) * y; // Squares of map coordinates overflow int.
+            return detail::integralLengthSqr(x, y); // Squares of map coordinates overflow int.
         } else {
             return x * x + y * y;
         }
     }
 
     [[nodiscard]] T length() const {
-        return std::sqrt(lengthSqr());
+        return detail::clampedLength<T>(std::sqrt(lengthSqr()));
     }
 
     friend bool operator==(const Vec2 &, const Vec2 &) = default;
@@ -134,14 +162,14 @@ struct Vec3 {
 
     [[nodiscard]] auto lengthSqr() const {
         if constexpr (std::is_integral_v<T>) {
-            return static_cast<int64_t>(x) * x + static_cast<int64_t>(y) * y + static_cast<int64_t>(z) * z; // Squares of map coordinates overflow int.
+            return detail::integralLengthSqr(x, y, z); // Squares of map coordinates overflow int.
         } else {
             return x * x + y * y + z * z;
         }
     }
 
     [[nodiscard]] T length() const {
-        return std::sqrt(lengthSqr());
+        return detail::clampedLength<T>(std::sqrt(lengthSqr()));
     }
 
     [[nodiscard]] T chebyshevLength() const { // L-inf norm.

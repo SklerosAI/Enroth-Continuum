@@ -101,9 +101,7 @@ bool safeActorReferences(const std::vector<Actor_MM7> &actors) {
                actor.monsterId <= std::to_underlying(MONSTER_LAST) &&
                safeActorNpcId(actor.npcId) &&
                validItemId(actor.carriedItemId) &&
-               validItemId(actor.items[0].itemId) &&
-               validItemId(actor.items[1].itemId) &&
-               validItemId(actor.items[3].itemId) &&
+               std::ranges::all_of(actor.items, [](const Item_MM7 &item) { return validItemId(item.itemId); }) &&
                actor.uniqueNameIndex >= 0 && actor.uniqueNameIndex <= 30 &&
                (hostilityGroup <= std::to_underlying(MONSTER_TYPE_LAST) ||
                 hostilityGroup == 9999);

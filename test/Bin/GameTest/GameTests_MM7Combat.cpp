@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -20,6 +22,10 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/LOD.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -39,8 +45,13 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Config/AnyConfigEntry.h"
 #include "Library/Geometry/Rect.h"
+#include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
+#include "Library/Snapshots/SnapshotSerialization.h"
 #include "Media/Audio/AudioPlayer.h"
 #include "Utility/ScopeGuard.h"
+
+#include "NativeSaveProfileForTest.h"
 
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
@@ -797,4 +808,37 @@ GAME_TEST(MM7Combat, TreasureSeenWithTelepathyDropsFromTheCorpse) {
     EXPECT_EQ(std::ranges::count(looted, treasure), std::ranges::count(before, treasure) + 1);
     EXPECT_EQ(looted.size(), before.size() + 1);
     EXPECT_GT(goldTape.delta(), 0);
+}
+
+GAME_TEST(MM7Combat, QuickloadRefusesASaveWithAnUnknownCorpseTreasure) {
+    // A save whose monster held an item number past the end of the item table in its treasure slot loaded, and
+    // looting that corpse read past the item table.
+    game.startNewGame();
+    NativeSaveProfileForTest profile;
+    std::filesystem::create_directory(profile.root() / "saves");
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    const std::string path = "saves/" + getCurrentQuickSave();
+    auto save = std::make_unique<SaveGame_MM7>();
+    deserialize(Blob::fromString(profile.read(path)), save.get());
+    auto base = std::make_unique<OutdoorLocation_MM7>();
+    deserialize(lod::decodeMaybeCompressed(pGames_LOD->read("out01.odm")), base.get());
+    auto delta = std::make_unique<OutdoorDelta_MM7>();
+    deserialize(lod::decodeMaybeCompressed(save->mapDeltas.at("out01.ddm")), delta.get(), tags::context(*base));
+    delta->actors.at(0).items[2].itemId = std::to_underlying(ITEM_LAST_VALID) + 1;
+    Blob deltaBytes;
+    serialize(*delta, &deltaBytes);
+    save->mapDeltas["out01.ddm"] = lod::encodeCompressed(deltaBytes);
+    Blob saveBytes;
+    serialize(*save, &saveBytes);
+    profile.write(path, std::string(saveBytes.str()));
+    auto loadedTape = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick();
+
+    EXPECT_EQ(loadedTape.size(), 1);
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_ERROR));
 }

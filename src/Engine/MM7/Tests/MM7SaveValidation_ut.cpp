@@ -396,6 +396,7 @@ UNIT_TEST(MM7SaveValidation, RejectsInvalidActorLootItems) {
     actor.carriedItemId = 799;
     actor.items[0].itemId = 1;
     actor.items[1].itemId = 1;
+    actor.items[2].itemId = 799;
     actor.items[3].itemId = 799;
     delta.actors.push_back(actor);
     EXPECT_TRUE(mm7::detail::hasSafeOutdoorDeltaReferences(delta));
@@ -409,6 +410,9 @@ UNIT_TEST(MM7SaveValidation, RejectsInvalidActorLootItems) {
     delta.actors[0].items[1].itemId = 800;
     EXPECT_FALSE(mm7::detail::hasSafeOutdoorDeltaReferences(delta));
     delta.actors[0].items[1].itemId = 0;
+    delta.actors[0].items[2].itemId = 800;
+    EXPECT_FALSE(mm7::detail::hasSafeOutdoorDeltaReferences(delta));
+    delta.actors[0].items[2].itemId = 0;
     delta.actors[0].items[3].itemId = 800;
     EXPECT_FALSE(mm7::detail::hasSafeOutdoorDeltaReferences(delta));
 }

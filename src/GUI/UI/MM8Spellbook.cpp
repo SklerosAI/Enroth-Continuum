@@ -22,6 +22,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UISpellbook.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
@@ -182,6 +183,7 @@ static void drawMM8SpellbookForCharacter(const Character &character, bool inspec
 
 void drawMM8Spellbook() {
     drawMM8SpellbookForCharacter(pParty->activeCharacter(), false);
+    engine->_statusBar->draw(); // MM8-Rel.exe 0x4CCD26 draws the status line over the book.
 }
 
 void createMM8SpellbookInspectionButtons(GUIWindow *window, const Character &character, uint32_t controlBase) {

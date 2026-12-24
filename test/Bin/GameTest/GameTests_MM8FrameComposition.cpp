@@ -22,6 +22,7 @@
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/QuestTable.h"
@@ -339,6 +340,22 @@ GAME_TEST(MM8FrameComposition, GameMenuConfirmationSitsInTheStripBelowTheButtons
         EXPECT_NEAR(line->bounds.x + line->bounds.w / 2, 320, 1); // Centered across the screen.
         EXPECT_FALSE(std::ranges::contains(frame, std::string("Session mods"), &DrawnTextBounds::text));
     }
+}
+
+GAME_TEST(MM8FrameComposition, SpellbookHoverTextSitsAtTheTopLeftOfTheBook) {
+    // Hovering a spell picture in the open spellbook drew no status text anywhere, the book covered the HUD status line.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_CLERIC));
+    auto texts = tapes.drawnTexts();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.hoverGuiButton("SpellBook_Spell0");
+    game.tick();
+    const std::string wanted = localization->format(LSTR_SELECT_S, pSpellStats->pInfos[SPELL_BODY_CURE_WEAKNESS].name);
+    EXPECT_EQ(status, tape(std::string(), wanted));
+    EXPECT_CONTAINS(texts.back(), (DrawnText{wanted, Color::fromC16(1), {52, 13}}));
 }
 
 GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {

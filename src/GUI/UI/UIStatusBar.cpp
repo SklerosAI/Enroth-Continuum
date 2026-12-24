@@ -54,6 +54,12 @@ void StatusBar::draw() {
         return;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_SPELL_BOOK) {
+        // MM8-Rel.exe 0x41BFB6 writes the spellbook's status line dark on a white shadow at the top left of the book.
+        GUIWindow::DrawText(assets->pFontLucida.get(), {52, 13}, Color::fromC16(1), status, Recti(0, 0, 640, 480), 0, colorTable.White);
+        return;
+    }
+
     if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StatusTextWidth.value()) {
         drawMM8StatusText(status, uGameUIFontMain, uGameUIFontShadow);
         return;

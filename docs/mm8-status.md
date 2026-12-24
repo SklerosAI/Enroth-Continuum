@@ -15,10 +15,8 @@ stopped-round records below remain historical evidence and do not constrain the 
 
 FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.
 
-
 GF-S12, GF-S28, GF-S31, GF-M4, GF-M44, GF-O16 and GF-K3 close as not applicable on the owner's December 24
 sign-off, and GF-10 closes with them.
-
 
 The finishing run on macOS accepts UI-10. Its hidden captures pass with only the control overlaps MM8 itself has, and the
 save and load panels no longer draw the pause menu's hovered label.
@@ -26,9 +24,24 @@ save and load panels no longer draw the pause menu's hovered label.
 The final local run on macOS accepts 91 more requirements at once under the owner's widened round. Unit, MM6, MM7 and
 MM8 full suites, the mod passes, the three campaign chains, the Swift launcher checks and style pass at the accepted
 source. Each accepted row also has a red run that fails with its fix reverted or with a counterfactual mutation.
-UI-02, UI-04, UI-07, UI-10, FUTURE-01, FUTURE-04, GF-05, GF-10 and seven GrayFace rows with no reachable code path
-stay open. Twenty-two rows that need the installed Atlas, physical input or the owner, and the deferred FUTURE-11,
-stay open too.
+
+### Owner play testing
+
+On December 24 the owner chose to cover the rows that need a person at the Mac with their own play testing of the
+installed Atlas. These rows stay open until that play testing accepts them:
+
+- Screens and controls: UI-02, UI-04 and UI-07, the complete character screens, every paperdoll combination and every
+  native control state.
+- Mac window and input: UI-12 and UI-13, window modes, Retina, focus and physical keyboard and mouse input.
+- Sound and movies: MEDIA-06 and MEDIA-08, volume, mute, devices and heard and seen playback.
+- Installed behaviour: DELIVERY-11 to DELIVERY-14, quitting and crash reports, recording permissions, long-session
+  memory and pacing, and an ordinary save, quit, relaunch and load.
+- Final acceptance: VERIFY-10 to VERIFY-13 and VERIFY-16, fresh and resumed campaigns on the installed build, the mod
+  combinations, the full-frame review, visible and heard acceptance, and closing the goal.
+
+The automated suites, campaign chains and hidden captures behind these rows passed in the final local run. They do not
+replace hands, eyes and ears on the installed app. GF-05 and FUTURE-04 stay open as their own work, and FUTURE-11
+stays deferred.
 
 Event census and ordering, campaign ledgers, media catalog, world sweep and reconstruction, terrain,
 original save providers, save states, long sessions and data overlays. The round reaches one hundred and

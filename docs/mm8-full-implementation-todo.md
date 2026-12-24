@@ -9,6 +9,9 @@ Dated checkpoint paragraphs below are historical. Current installed scope belong
 The 2026-12-07 planning revision authorizes no execution. The December 12 owner-directed development rounds
 supersede that pause and close only requirements with their named evidence, without changing fixed IDs.
 
+Rows that need a person at the Mac are covered by the owner's play testing of the installed Atlas, as the
+[status page](mm8-status.md#owner-play-testing) lists.
+
 Historical accounting checkpoint: December 4, 2026. Current scope and remaining gates live on the MM8 status page. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 

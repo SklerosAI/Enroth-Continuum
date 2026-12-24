@@ -867,3 +867,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   blocking their slot, and the Load menu and F9 use the file loadGame loads.
 - 2026-12-24: The final local MM8 run accepts 91 requirements at once, bringing the checklist to 613 of 651. Full
   suites, campaign chains, launcher checks and red runs back each row.
+- 2026-12-24: Round 4 review fixes land on the MM8 tree. Saves keep their previous copy when another program changes
+  the backup mid-write, a decompressed buffer survives a failed shrink, and an older MM7 save hands over Telepathy
+  treasure it already rolled.
+- 2026-12-24: The history scan for game data skips submodule entries. MM8's save and load panels no longer draw the
+  pause menu's hovered label, and composition captures allow only the control overlaps MM8 itself has.
+- 2026-12-24: The finishing local MM8 run accepts UI-10, bringing the checklist to 614 of 651.

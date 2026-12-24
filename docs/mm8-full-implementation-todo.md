@@ -833,7 +833,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   the MM8 panel, with repeated native-pixel interior checks. Long-heading overlap and broader surfaces remain open.
 - [x] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
 - [x] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
-- [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
+- [x] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
 - [x] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.
 - [ ] **UI-12** Verify windowed/fullscreen, resize, Retina scales, focus loss/return and mouse coordinate mapping.
   Creation's native 640×480 canvas now passes five hidden window modes, final-backbuffer comparison and direct

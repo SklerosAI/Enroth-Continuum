@@ -677,3 +677,6 @@ source. Each accepted row also has a red run that fails with its fix reverted or
 UI-02, UI-04, UI-07, UI-10, FUTURE-01, FUTURE-04, GF-05, GF-10 and seven GrayFace rows with no reachable code path
 stay open. Twenty-two rows that need the installed Atlas, physical input or the owner, and the deferred FUTURE-11,
 stay open too.
+
+The finishing run on macOS accepts UI-10. Its hidden captures pass with only the control overlaps MM8 itself has, and the
+save and load panels no longer draw the pause menu's hovered label.

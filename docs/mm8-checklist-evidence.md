@@ -5642,6 +5642,20 @@ preallocated party. A counterfactual mutation that reset loaded MM7 characters f
 Limits: MM6, MM7 and MM8 for display, reset and loading, MM8 for recruiting. The MM8 surplus chain runs alone on a
 disposable profile. The MM6 loading control needs a temporary profile and skips on Windows.
 
+### UI-10
+
+MM8's hidden captures of the HUD, character screens, house dialogue, shop, spellbook, map, quest book and save and load
+panels draw their native anchor art, keep text inside its native fields and keep every control on the frame. Controls
+overlap only where MM8-Rel.exe's own hit areas overlap: the right buff panel over the view, Quick Reference and
+Options, and the map book buttons that reach the book tabs. The save and load panels no longer draw the pause menu's
+hovered label, and the house captures show the house movie.
+
+Each capture failed on the Mac red build with its UI-10 switch, which drops the screen's anchor art. Reverting the
+status line fix failed the save and load panel test for both panels.
+
+Limits: MM8 only, at 640x480 in the offscreen GL renderer, one state per screen. Legibility is judged from the
+frames. Other screens, states and scales are not captured.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

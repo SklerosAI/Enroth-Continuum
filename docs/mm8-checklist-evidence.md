@@ -1934,12 +1934,6 @@ Attack Spell and Shooter Mode under B75. Trash and secret Perception depend on E
 [Feature dispositions](mm8-grayface-patch-reference.md#patch-features) and
 [dependency reads](../src/Engine/Resources/ResourceManager.cpp).
 
-### GF-10
-
-The [ledger](../tools/mm8_gf_ledger.py) joins the pinned catalogue and checklist with the round's batch red receipt,
-red plan and evidence bodies. It prints a state and blockers for every unique entry. Draft bodies and red receipts
-carry their own status until the checklist accepts the entry. E16, E17, O4 and P4 remain unchecked in the reference.
-
 ## 19. Additional custom characters and class registration
 
 ### CUSTOM-01
@@ -5655,6 +5649,77 @@ status line fix failed the save and load panel test for both panels.
 
 Limits: MM8 only, at 640x480 in the offscreen GL renderer, one state per screen. Legibility is judged from the
 frames. Other screens, states and scales are not captured.
+
+### GF-S12
+
+The original failed when started from another working folder. Not applicable on the owner's December 24 sign-off.
+GrayFace patched code that the port replaced outright, so there is no faulty path to switch back on and no red run is
+possible. Startup resolves the chosen data root from any working folder through
+[PathResolver](../src/Application/Startup/PathResolver.cpp).
+
+Limits: no MM8-specific test starts the helper from an unrelated folder. The Atlas launches it from its own bundle.
+
+### GF-S28
+
+The original crashed on sprites drawn at a tiny scale. Not applicable on the owner's December 24 sign-off. GrayFace
+patched code that the port replaced outright, so there is no faulty path to switch back on and no red run is possible.
+Float OpenGL billboards replace the fixed-point rasterizer at hook 0x4AB02A, and
+`MM8CodexGeometry.TinyActorBillboardSurvivesHoverAndWalking` hovers and walks past a tiny actor.
+
+Limits: the test covers one tiny actor, not every sprite scale.
+
+### GF-S31
+
+The original crashed on exit when Windows closed a handle twice at hook 0x4AA19B. Not applicable on the owner's
+December 24 sign-off. GrayFace patched code that the port replaced outright, so there is no faulty path to switch back
+on and no red run is possible. SDL owns window and device teardown.
+
+Limits: normal quit on the installed app is part of the owner's play testing under DELIVERY-11.
+
+### GF-M4
+
+GrayFace added Windows 10 startup compatibility at hook 0x49AFCD. Not applicable on the owner's December 24 sign-off.
+GrayFace patched code that the port replaced outright, so there is no faulty path to switch back on and no red run is
+possible. SDL and OpenGL replace the Windows startup path on macOS.
+
+Limits: macOS only. No Windows build is delivered.
+
+### GF-M44
+
+The original leaked memory while generating mipmaps through DirectDraw. Not applicable on the owner's December 24
+sign-off. GrayFace patched code that the port replaced outright, so there is no faulty path to switch back on and no
+red run is possible. OpenGL generates mipmaps in place and the map's texture arrays are released with the map.
+
+Limits: long-session memory on the installed app is part of the owner's play testing under DELIVERY-13.
+
+### GF-O16
+
+Mok's patch added a delay before videos, a bug in the patch itself. Not applicable on the owner's December 24
+sign-off. GrayFace patched code that the port replaced outright, so there is no faulty path to switch back on and no
+red run is possible. FFmpeg playback has no such delay, and
+`MM8Media.LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning` plays a movie and returns to the game.
+
+Limits: visible and heard playback on the installed app is part of the owner's play testing under MEDIA-08.
+
+### GF-K3
+
+The original rarely crashed after an Arcomage duel in the Miles sound code. Not applicable on the owner's December 24
+sign-off. GrayFace patched code that the port replaced outright, so there is no faulty path to switch back on and no
+red run is possible. OpenAL playback replaces Miles, and
+`MM8Arcomage.NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign` plays a duel through to an ordinary resign.
+
+Limits: one duel per test, not a long run of duels.
+
+### GF-10
+
+Every per-entry GrayFace row in the ledger is now checked. The seven platform-replacement and patch-only entries close
+as not applicable on the owner's December 24 sign-off, with their replacement code named in each entry above. The
+[reference](mm8-grayface-patch-reference.md) keeps each entry's class and disposition.
+
+The [ledger tool](../tools/mm8_gf_ledger.py) joins the pinned catalogue and checklist with a round's red receipts and
+evidence bodies, and prints a state and blockers for every entry.
+
+Limits: GF-05, the rule for data and script fixes on modified input, stays open as its own row.
 
 ## Source
 

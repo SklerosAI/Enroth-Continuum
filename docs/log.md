@@ -873,3 +873,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-24: The history scan for game data skips submodule entries. MM8's save and load panels no longer draw the
   pause menu's hovered label, and composition captures allow only the control overlaps MM8 itself has.
 - 2026-12-24: The finishing local MM8 run accepts UI-10, bringing the checklist to 614 of 651.
+- 2026-12-24: Accept seven GrayFace platform-replacement and patch-only rows as not applicable on the owner's sign-off, closing the GrayFace ledger (GF-10).

@@ -259,7 +259,7 @@ static void checkShopVisitSpeech(EngineController &game, TestController &test, C
                 ASSERT_NE(item.itemId, ITEM_NULL);
                 const auto icon = shop_ui_items_in_store[slot];
                 ASSERT_NE(icon, nullptr);
-                const Pointi point = alchemy ? Pointi(40, 300) : Pointi(40, std::clamp(152 - icon->height() / 2, 8, 152));
+                const Pointi point = mm8ShopWareRect(room.uBuildingType, slot, icon).center();
                 auto owners = tapes.custom(inspectionOwners);
                 auto stock = tapes.custom([house] { return inspectedStock(house); });
                 auto gold = tapes.gold();

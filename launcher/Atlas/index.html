@@ -79,7 +79,7 @@
       <div class="cards">
         <article class="card"><img class="campaign-art" onerror="this.hidden=true" src="mm6.png" alt="Might and Magic VI original title artwork"><span class="roman">VI</span><small>MM6 alpha · New Sorpigal awaits</small><h3>Mandate of Heaven</h3><div class="meta">Data <strong id="mm6-data">Checking…</strong><br>Engine <strong id="mm6-engine">Checking…</strong></div><p class="minor campaign-note" id="mm6-note">Checking for the MM6 helper…</p><div class="actions"><button class="play" id="play-mm6" disabled>Play MM6</button></div></article>
         <article class="card primary"><img class="campaign-art" onerror="this.hidden=true" src="mm7.png" alt="Might and Magic VII original title artwork"><span class="roman">VII</span><small>The first open gate</small><h3>For Blood and Honor</h3><div class="meta">Data <strong id="mm7-data">Checking…</strong><br>Latest save <strong id="latest-save">Checking…</strong></div><p class="minor campaign-note">Uses your MM7 profile and local data.</p><div class="actions"><button class="play" id="play-mm7">Play MM7</button></div></article>
-        <article class="card"><img class="campaign-art" onerror="this.hidden=true" src="mm8.png" alt="Might and Magic VIII original title artwork"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
+        <article class="card"><img class="campaign-art" onerror="this.hidden=true" src="mm8.png" alt="Might and Magic VIII original title artwork"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor campaign-note" id="mm8-note">Checking for the MM8 helper…</p><div class="actions"><button class="play" id="play-mm8" disabled>Play MM8</button></div></article>
       </div>
       <div class="panel"><h3>Gameplay diagnostics</h3><p>Keep a private rolling record for MM6, MM7 and MM8. Game inputs, actions, engine-state summaries, output events, logs and process health help investigate problems. Video recording is off.</p>
         <div class="row"><div><strong>Record diagnostics</strong><p>Records the bundled engines from startup. No screen or microphone access is needed.</p></div><button class="secondary" id="record-diagnostics-toggle">Turn on</button></div>
@@ -299,7 +299,7 @@
       toggle.textContent=budget.enabled?'Turn off':'Turn on';
       showCreationBudget(game,Number(slider.value),budget.partySize);
     }
-    for (const game of Object.keys(titles)) safeText(game+'-data',state.data[game]?(game==='mm8'?'Core files extracted':'Ready'):'Not configured');
+    for (const game of Object.keys(titles)) safeText(game+'-data',state.data[game]?'Ready':'Not configured');
     safeText('latest-save',state.saves[0]?.name||'None yet');
     const busy=!!state.running||!!state.recordingFinalizing;
     const mm6=document.getElementById('play-mm6');mm6.disabled=busy||!state.mm6Available||!state.data.mm6;
@@ -308,9 +308,9 @@
     safeText('mm6-note',state.mm6Available?'Alpha build · uses its own MM6 profile and local data.':'Unavailable: this Atlas build has no MM6 helper.');
     const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 is running':state.runningBuild==='mm6'?'MM6 is running':'Game is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
     const mm8=document.getElementById('play-mm8');mm8.disabled=busy||!state.mm8Available||!state.data.mm8;
-    mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 is running':'Play MM8';
-    safeText('mm8-engine',state.mm8Available?'Full campaign':'In progress');
-    safeText('mm8-note',state.mm8Available?'Saves use a separate MM8 profile.':'Unavailable: this Atlas build has no MM8 helper.');
+    mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 is running':state.data.mm8?'Play MM8':'Choose MM8 data';
+    safeText('mm8-engine',state.mm8Available?'0.3':'Unavailable');
+    safeText('mm8-note',state.mm8Available?'Uses its own MM8 profile and local data.':'Unavailable: this Atlas build has no MM8 helper.');
     safeText('record-diagnostics-toggle',state.recordDiagnostics?'Turn off':'Turn on');
     document.getElementById('record-diagnostics-toggle').disabled=busy;
     document.getElementById('record-folder').disabled=!!state.running||!!state.recordingFinalizing;
@@ -430,7 +430,6 @@
   }
   document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
   document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.action)));
-  document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>{show('settings');safeText('notice',titles[b.dataset.detail]+' game data, artwork and mod settings are below. Changes apply on the next launch.')}));
   document.getElementById('play-mm6').addEventListener('click',()=>send('play-mm6'));
   document.getElementById('play-mm7').addEventListener('click',()=>send('play-mm7'));
   document.getElementById('play-mm8').addEventListener('click',()=>send('play-mm8'));

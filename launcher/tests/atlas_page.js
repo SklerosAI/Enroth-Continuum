@@ -236,21 +236,34 @@ console.log('Atlas page checks passed');
 // MM8 requires its own helper and data.
 assert(html.includes('id="play-mm8"'), 'MM8 has a distinct campaign button');
 assert(html.includes('id="mm8-note"'), 'MM8 has a visible separate profile note');
+// The MM8 card showed two grey buttons, Play MM8 and Explore campaign, instead of one blue Play button.
+const cards = [...html.matchAll(/<article class="card[^"]*">([\s\S]*?)<\/article>/g)].map(match => match[1]);
+assert.strictEqual(cards.length, 3);
+for (const [index, title] of ['mm6', 'mm7', 'mm8'].entries()) {
+  const buttons = [...cards[index].matchAll(/<button[^>]*>/g)].map(match => match[0]);
+  assert.strictEqual(buttons.length, 1, `${title} card has one button`);
+  assert.match(buttons[0], new RegExp(`class="play" id="play-${title}"`), `${title} card button is the primary Play button`);
+  assert.match(cards[index], new RegExp(`<p class="minor campaign-note"[^>]*>[^<]*</p><div class="actions"><button class="play" id="play-${title}"`),
+    `${title} card places its Play button after the note`);
+}
+assert.doesNotMatch(html, /Explore campaign|data-detail/);
 const mm8 = document.getElementById('play-mm8');
 const mm8Note = document.getElementById('mm8-note');
 for (const [available, dataReady] of [[false, false], [false, true], [true, false]]) {
   window.Atlas.receive(state({mm8Available: available, data: {...titles, mm8: dataReady}}));
   assert.strictEqual(mm8.disabled, true);
   assert.strictEqual(mm8.hidden, false);
+  assert.strictEqual(mm8.textContent, dataReady ? 'Play MM8' : 'Choose MM8 data');
 }
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}}));
 assert.strictEqual(mm8.disabled, false);
 assert.strictEqual(mm8.hidden, false);
 assert.strictEqual(mm8Note.hidden, false);
 assert.strictEqual(mm8.textContent, 'Play MM8');
-assert.strictEqual(document.getElementById('mm8-engine').textContent, 'Full campaign');
+assert.strictEqual(document.getElementById('mm8-engine').textContent, '0.3');
+assert.strictEqual(document.getElementById('mm8-data').textContent, 'Ready'); // It said Core files extracted where MM6 and MM7 say Ready.
 assert.doesNotMatch(html, /Saving and loading are unavailable|no saving or loading|session-only until MM8 supports saving/);
-assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
+assert.strictEqual(mm8Note.textContent, 'Uses its own MM8 profile and local data.');
 mm8.click();
 assert.strictEqual(sent.at(-1), 'play-mm8');
 
@@ -265,14 +278,14 @@ for (const runningBuild of ['mm6', 'mm7', 'mm8', 'openenroth']) {
   if (runningBuild === 'mm8') {
     assert.strictEqual(mm8.textContent, 'MM8 is running');
     assert.strictEqual(document.getElementById('play-mm7').textContent, 'MM8 is running');
-    assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
+    assert.strictEqual(mm8Note.textContent, 'Uses its own MM8 profile and local data.');
   }
 }
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}, recordingFinalizing: true}));
 assert.strictEqual(mm8.disabled, true);
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}, recordVideo: true, recordDiagnostics: true}));
 assert.strictEqual(mm8.disabled, false);
-assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
+assert.strictEqual(mm8Note.textContent, 'Uses its own MM8 profile and local data.');
 console.log('MM8 campaign availability, persistent-profile notice and busy-state checks passed');
 
 // MM8 mod choices have independent controls. Horseshoes default on when no choice was saved.

@@ -459,10 +459,13 @@ GAME_TEST(MM8GFPresentation, FoodBasketHasNoPaleFringe) {
 GAME_TEST(MM8GFPresentation, WereratRatFormsWearTheirOwnColours) {
     // The three rat forms of the wererat drew with one palette, so a Bestial Lycanthrope looked like a Bestial Animalist.
     auto &config = engine->config->gameplay;
+    const SpriteFrameTable startupFrames = *pSpriteFrameTable; // Startup also appends frames, such as the Arena torch.
     MM_AT_SCOPE_EXIT({
         test.prepareForNextTest(); // Leave the map before its sprite frames are replaced.
         config.FixMM8MonsterPalettes.setValue(true);
-        reopenSpriteFrames();
+        MM7_LoadLods();
+        *pSpriteFrameTable = startupFrames;
+        pSpriteFrameTable->resetLoadedSprites();
     });
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);

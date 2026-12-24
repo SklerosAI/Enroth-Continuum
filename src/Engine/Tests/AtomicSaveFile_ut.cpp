@@ -214,6 +214,34 @@ UNIT_TEST(AtomicSaveFile, WriterWaitsForAnotherGameWritingTheProfile) {
     EXPECT_EQ(readAtomicBytes(backup), atomicBytes(10));
 }
 
+UNIT_TEST(AtomicSaveFile, WriterKeepsASaveAnotherProgramPutIntoTheSlot) {
+    // A save another program put into the slot during a write was replaced without becoming the backup.
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    for (auto step : {atomic_save::AtomicSaveStep::BeforeBackupReplace, atomic_save::AtomicSaveStep::BeforePrimaryReplace}) {
+        AtomicTestProfile profile;
+        const auto primary = profile.root() / "saves/save001.mm8";
+        if (step == atomic_save::AtomicSaveStep::BeforeBackupReplace)
+            atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(1), policy, validAtomicBytes);
+        else
+            std::filesystem::create_directory(profile.root() / "saves");
+        const auto otherProgramSaves = [&](atomic_save::AtomicSaveStep current) {
+            if (current != step)
+                return;
+            const auto staged = profile.root() / "other.tmp";
+            {
+                const auto bytes = atomicBytes(2);
+                std::ofstream output(staged, std::ios::binary);
+                output.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            }
+            std::filesystem::rename(staged, primary);
+        };
+        EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(3), policy, validAtomicBytes,
+                                                      otherProgramSaves), std::runtime_error);
+        EXPECT_EQ(readAtomicBytes(primary), atomicBytes(2));
+        EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save001.mm8.bak"));
+    }
+}
+
 UNIT_TEST(AtomicSaveFile, FixedSlotNamesAreTheSameInEveryTitle) {
     // Automatic saves use fixed slot names in all three titles.
     for (std::string_view name : {"autosave.mm7", "autosave.ec6", "AUTOSAVE.mm8", "quicksave0.mm7", "quicksave4.ec6",

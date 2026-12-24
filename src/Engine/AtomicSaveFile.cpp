@@ -283,6 +283,26 @@ static bool isPrivateDirectory(const std::filesystem::path &path) {
          (status.st_mode & (S_IRWXG | S_IRWXO)) == 0;
 }
 
+/**
+ * Throws unless a slot file is still the one the writer inspected under the save lock, so a file another program
+ * wrote meanwhile is never replaced.
+ *
+ * @param path                          Primary or backup of the slot.
+ * @param inspected                     Status the writer saw. Null when the file was absent or has been moved aside.
+ */
+static void requireInspectedFile(const std::filesystem::path &path, const struct stat *inspected) {
+  struct stat current = {};
+  if (::lstat(path.c_str(), &current) != 0) {
+    if (errno == ENOENT && !inspected)
+      return;
+    if (errno != ENOENT)
+      throw std::system_error(errno, std::generic_category(), "inspect save file before replacing it");
+  } else if (inspected && sameUnmodifiedFile(current, *inspected)) {
+    return;
+  }
+  throw std::runtime_error("another program changed this save slot while the game was saving");
+}
+
 /** Exclusive lock on a profile's save folder, held by every game process for the length of a write or retention. */
 class SavesLock {
  public:
@@ -290,16 +310,17 @@ class SavesLock {
     _fd = ::open(directory.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
     if (_fd < 0)
       throw std::system_error(errno, std::generic_category(), "open save directory for locking");
-    for (int attempt = 0; ::flock(_fd, LOCK_EX | LOCK_NB) != 0; ++attempt) {
-      if (errno == EINTR)
-        continue;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (::flock(_fd, LOCK_EX | LOCK_NB) != 0) {
       const int error = errno;
-      if (error != EWOULDBLOCK || attempt == 250) {
+      if (error == EINTR)
+        continue;
+      if (error != EWOULDBLOCK || std::chrono::steady_clock::now() >= deadline) {
         ::close(_fd);
         _fd = -1;
         if (error == EWOULDBLOCK)
           throw std::runtime_error("another game is still writing into this profile's saves");
-        return; // A filesystem without flock support keeps saving unlocked.
+        throw std::system_error(error, std::generic_category(), "lock save directory");
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
@@ -535,17 +556,19 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   struct ExistingFile {
     std::vector<std::uint8_t> bytes;
     bool valid = false;
-    std::optional<struct stat> oversized;
+    struct stat status = {};
+    bool oversized = false;
   };
   const auto inspect = [&](const std::filesystem::path &path) -> std::optional<ExistingFile> {
     if (!regularFileExists(path))
       return std::nullopt;
-    struct stat status = {};
-    if (::lstat(path.c_str(), &status) != 0)
+    ExistingFile file;
+    if (::lstat(path.c_str(), &file.status) != 0)
       throw std::system_error(errno, std::generic_category(), "inspect save file");
-    if (static_cast<std::uintmax_t>(status.st_size) > policy.maximumBytes)
-      return ExistingFile{{}, false, status};
-    ExistingFile file{readBoundedFile(path, policy)};
+    file.oversized = static_cast<std::uintmax_t>(file.status.st_size) > policy.maximumBytes;
+    if (file.oversized)
+      return file;
+    file.bytes = readBoundedFile(path, policy);
     file.valid = !file.bytes.empty() && validate(file.bytes);
     return file;
   };
@@ -570,7 +593,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     const auto retained = retainLockedSaveFile(profileRoot, fileName, policy,
                                          "The game could not read this save when it wrote a new save into its slot.",
                                          [&](std::span<const std::uint8_t> pinned) { return std::ranges::equal(pinned, file.bytes); }, {},
-                                         file.oversized ? &*file.oversized : nullptr);
+                                         file.oversized ? &file.status : nullptr);
     if (!retained)
       throw std::runtime_error("unreadable save file could not be retained");
   };
@@ -578,14 +601,19 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     retain(primaryName, *oldPrimary);
   if (retainBackup)
     retain(backupName, *oldBackup);
+  const struct stat *expectedPrimary = validPrimary ? &oldPrimary->status : nullptr;
+  const struct stat *expectedBackup = oldBackup && !retainBackup ? &oldBackup->status : nullptr;
   if (prior) {
     if (fault)
       fault(AtomicSaveStep::BeforeBackupReplace);
+    requireInspectedFile(primary, expectedPrimary);
+    requireInspectedFile(backup, expectedBackup);
     prior->replace(backup);
     syncDirectory(directory);
   }
   if (fault)
     fault(AtomicSaveStep::BeforePrimaryReplace);
+  requireInspectedFile(primary, expectedPrimary);
   next.replace(primary);
   try {
     if (fault)

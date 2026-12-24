@@ -2,6 +2,8 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8MinotaurConsumerTestHelpers.h"
@@ -203,5 +205,72 @@ GAME_TEST(MM8MinotaurConsumers, CreationNamesTheChosenPathAndPlayShowsThePlainCl
         EXPECT_TRUE(header("Minotaur Lord"));
         EXPECT_FALSE(namesPath());
         test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8MinotaurConsumers, SkillHelpShowsTheClericCeilingsForAuxiliarySkills) {
+    // Skill help capped an enhanced Minotaur's Merchant at Expert, and its Repair Item, Alchemy and Learning below the
+    // Cleric's.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
+    }
+    const std::array<Skill, 4> skills = {SKILL_MERCHANT, SKILL_REPAIR, SKILL_ALCHEMY, SKILL_LEARNING};
+    // The highest rank drawn as learnable now and the highest drawn as learnable after promotion, per skill.
+    using Ceilings = std::array<std::pair<Mastery, Mastery>, 4>;
+    for (MinotaurPath path : paths) {
+        SCOPED_TRACE(std::to_underlying(path));
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(create(game, path));
+        auto texts = tapes.drawnTexts();
+        const auto ceiling = [&](Color color) {
+            Mastery result = MASTERY_NONE;
+            for (Mastery mastery : allSkillMasteries()) {
+                const std::string line = fmt::format("{::}{}", color.tag(), localization->masteryName(mastery));
+                const auto drawsLine = [&](const DrawnText &text) { return text.text.contains(line); };
+                if (std::ranges::any_of(texts.back(), drawsLine))
+                    result = mastery;
+            }
+            return result;
+        };
+        for (Skill skill : skills)
+            pParty->pCharacters[0].setSkillValue(skill, CombinedSkillValue::novice());
+        std::vector<Ceilings> shown;
+        std::vector<std::string> shieldLabels;
+        std::vector<std::string> shieldRefusals;
+        test.startTaping();
+        for (bool promoted : {false, true}) {
+            SCOPED_TRACE(promoted);
+            if (promoted)
+                ASSERT_NO_FATAL_FAILURE(promoteFixture(game, path));
+            game.goToInventory(0);
+            game.pressGuiButton("CharacterWindow_Skills");
+            game.tick();
+            Ceilings ceilings;
+            for (size_t i = 0; i < skills.size(); ++i) {
+                SCOPED_TRACE(std::to_underlying(skills[i]));
+                const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons,
+                    fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skills[i])), &GUIButton::id);
+                ASSERT_NE(button, pGUIWindow_CurrentMenu->vButtons.end());
+                const auto point = (*button)->rect.center();
+                game.pressButton(BUTTON_RIGHT, point);
+                game.tick();
+                ceilings[i] = {ceiling(ui_character_skillinfo_can_learn), ceiling(ui_character_skillinfo_can_learn_gm)};
+                game.releaseButton(BUTTON_RIGHT, point);
+                game.tick();
+            }
+            shown.push_back(ceilings);
+            game.goToGame();
+            ASSERT_NO_FATAL_FAILURE(askTeacher(game, SKILL_SHIELD));
+            shieldLabels.push_back(learnLabel());
+            shieldRefusals.push_back(localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY,
+                localization->className(pParty->pCharacters[0])));
+            game.goToGame();
+        }
+        test.stopTaping();
+        EXPECT_EQ(shown, (std::vector<Ceilings>{
+            {{{MASTERY_MASTER, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}}},
+            {{{MASTERY_MASTER, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}, {MASTERY_EXPERT, MASTERY_NONE}}}}));
+        EXPECT_EQ(shieldLabels, shieldRefusals);
     }
 }

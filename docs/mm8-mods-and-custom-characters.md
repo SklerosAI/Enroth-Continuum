@@ -548,6 +548,11 @@ and retain independent chosen-school promotion edges. The ordinary creation pick
 The forms keep the native Minotaur and Minotaur Lord class names, so the stats page and other in-game text name no
 path. The creation screen's class field and class help title name it, as Light Minotaur or Dark Minotaur. Neither fits
 between the class arrows in the creation font, so a class label wider than that field uses the smaller help font.
+Every non-combat skill ceiling is the higher of the Minotaur's and the Cleric's, and on the Lord the higher of the
+Minotaur Lord's and the Priest of the Sun's. Weapon and armor ceilings, Dodging and Unarmed included, stay the
+Minotaur's. Self magic, the chosen school, Meditation, Plate, Chain, Armsmaster, Shield and the Lord's Axe then take
+the ceilings described above. With the MM8 class tables this gives both forms of both paths Master Merchant and Expert
+Repair Item, Alchemy and Learning.
 Only optional skill choices are added. No learned mastery, spell, book or promotion reward is granted by the package.
 Saves retain exact form/version identities through the existing class-state owner. A disabled or missing required
 provider refuses the selected enhanced save before publication, including when an older native-only backup is valid.

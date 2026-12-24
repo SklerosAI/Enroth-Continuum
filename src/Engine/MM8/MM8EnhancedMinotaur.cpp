@@ -8,6 +8,7 @@
 
 #include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Utility/Exception.h"
 
 namespace mm8 {
@@ -15,6 +16,10 @@ namespace mm8 {
 static constexpr std::array<std::string_view, 4> formIds = {
     "enroth:minotaur-light", "enroth:minotaur-lord-light", "enroth:minotaur-dark", "enroth:minotaur-lord-dark"
 };
+
+static bool isWeaponOrArmorSkill(Skill skill) {
+    return std::ranges::contains(allWeaponSkills(), skill) || std::ranges::contains(allArmorSkills(), skill);
+}
 
 ClassFormIdentity enhancedMinotaurClass(EnhancedMinotaurPath path, bool promoted) {
     size_t index;
@@ -56,6 +61,9 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
             form.rules.spBase = cleric.spBase;
             form.rules.spPerLevel = cleric.spPerLevel;
             form.rules.manaAttribute = cleric.manaAttribute;
+            for (int native = 0; native < kSkillCount; ++native)
+                if (!isWeaponOrArmorSkill(*engineSkill(native)))
+                    form.rules.masteryCaps[native] = std::max(form.rules.masteryCaps[native], cleric.masteryCaps[native]);
             const int schoolCeiling = promoted ? 4 : 3;
             for (Skill skill : {SKILL_BODY, SKILL_MIND, SKILL_SPIRIT, dark ? SKILL_DARK : SKILL_LIGHT}) {
                 const int nativeSkillIndex = *nativeSkill(skill);

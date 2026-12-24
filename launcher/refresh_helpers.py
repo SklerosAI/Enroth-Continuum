@@ -15,6 +15,7 @@ import struct
 import tempfile
 
 from assemble import run, sha256, verify_helper
+from game_icons import bundled_icon, custom_icon, install_staged_icon
 from mm6_native_icon import install_staged_mm6_icon, read_native_icon
 from mm8_native_icon import install_staged_mm8_icon, read_native_icon as read_mm8_native_icon
 
@@ -22,6 +23,8 @@ from mm8_native_icon import install_staged_mm8_icon, read_native_icon as read_mm
 TITLES = {"MM6", "MM7", "MM8"}
 ATLAS_BUNDLE_ID = "org.sklerosai.EnrothContinuum"
 ATLAS_BINARY = "Contents/MacOS/EnrothContinuum"
+ATLAS_ICON = "Contents/Resources/AtlasIcon.icns"
+ATLAS_ICON_RECORD = "Contents/Resources/AtlasIcon-SOURCE.json"
 
 
 def ordinary_path(path: Path, *, exists: bool = True) -> Path:
@@ -87,8 +90,9 @@ def signature_payload(binary: bytes) -> tuple[bytes, int, int]:
     return binary[:start], start, size
 
 
-def validate_delta(before: dict, after: dict, titles: set[str], icon_titles: set[str], old_binary: bytes, new_binary: bytes) -> list[str]:
-    if not titles or not titles <= TITLES or not icon_titles <= titles & {"MM6", "MM8"}:
+def validate_delta(before: dict, after: dict, titles: set[str], icon_titles: set[str], old_binary: bytes, new_binary: bytes,
+                   atlas_icon: bool = False) -> list[str]:
+    if not (titles or atlas_icon) or not titles <= TITLES or not icon_titles <= titles:
         raise ValueError("Unknown or empty helper replacement selection")
     changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
     for name in changed:
@@ -96,7 +100,8 @@ def validate_delta(before: dict, after: dict, titles: set[str], icon_titles: set
         selected_record = name in {f"Contents/Resources/Helpers/{title}-BUILD-INFO.txt" for title in titles}
         selected_icon = name in {f"Contents/Resources/Helpers/{title}-ICON-SOURCE.json" for title in icon_titles}
         parent_signature = name == "Contents/_CodeSignature" or name.startswith("Contents/_CodeSignature/")
-        if not (selected_helper or selected_record or selected_icon or parent_signature or name == ATLAS_BINARY):
+        selected_atlas_icon = atlas_icon and name in {ATLAS_ICON, ATLAS_ICON_RECORD}
+        if not (selected_helper or selected_record or selected_icon or selected_atlas_icon or parent_signature or name == ATLAS_BINARY):
             raise ValueError(f"Unexpected Atlas or sibling-helper mutation: {name}")
     if before.get(ATLAS_BINARY, {}).get("mode") != after.get(ATLAS_BINARY, {}).get("mode"):
         raise ValueError("Atlas executable permissions changed")
@@ -113,10 +118,21 @@ def build_info(path: Path, title: str) -> None:
 
 
 def refresh(source: Path, output: Path, helpers: dict[str, Path], build_infos: dict[str, Path],
-            icon_sources: dict[str, Path], receipt: Path) -> dict:
-    titles = set(helpers)
-    if not titles or not titles <= TITLES or set(build_infos) != titles or not set(icon_sources) <= titles & {"MM6", "MM8"}:
-        raise ValueError("Select MM6/MM7/MM8 helpers with one explicit BUILD-INFO each and optional matching native icon sources")
+            icon_sources: dict[str, Path], receipt: Path, custom_icons: dict[str, Path] | None = None,
+            restyled: set[str] | None = None, atlas_icon: bool = False, retain_icons: bool = False) -> dict:
+    """Stage replaced helpers, and helpers restyled in place, with the tracked artwork icon unless told otherwise.
+
+    A native source (MM6 or MM8) or a custom .icns wins over the tracked icon. `retain_icons` keeps a replaced helper's
+    recorded icon, or leaves the new helper's own icon when the Atlas has no record. `atlas_icon` also installs the
+    tracked Atlas icon.
+    """
+    custom_icons = custom_icons or {}
+    restyled = set(restyled or ())
+    titles = set(helpers) | restyled
+    if (not titles and not atlas_icon) or not titles <= TITLES or set(build_infos) != set(helpers) or restyled & set(helpers):
+        raise ValueError("Select MM6/MM7/MM8 helpers with one explicit BUILD-INFO each, or helpers to restyle in place")
+    if not set(icon_sources) <= titles & {"MM6", "MM8"} or not set(custom_icons) <= titles or set(icon_sources) & set(custom_icons):
+        raise ValueError("Each icon override must name one selected helper, either a native source or a custom .icns")
     source = ordinary_path(source)
     output = ordinary_path(output, exists=False)
     receipt = ordinary_path(receipt, exists=False)
@@ -125,9 +141,12 @@ def refresh(source: Path, output: Path, helpers: dict[str, Path], build_infos: d
     if any(within(path, base) for path in (output, receipt) for base in (Path("/Applications"), Path.home() / "Applications")):
         raise ValueError("Refresh writes only a staging bundle, never an installed app")
     helpers = {title: ordinary_path(path) for title, path in helpers.items()}
+    helpers.update({title: source / "Contents/Helpers" / f"{title}.app" for title in restyled})
     build_infos = {title: ordinary_path(path) for title, path in build_infos.items()}
     icon_sources = {title: ordinary_path(path) for title, path in icon_sources.items()}
-    inputs = [source, *helpers.values(), *build_infos.values(), *icon_sources.values()]
+    custom_icons = {title: ordinary_path(path) for title, path in custom_icons.items()}
+    inputs = [source, *(helpers[title] for title in titles - restyled), *build_infos.values(), *icon_sources.values(),
+              *custom_icons.values()]
     inputs = [ordinary_path(path) for path in inputs]
     if any(within(output, path) or within(path, output) for path in inputs):
         raise ValueError("Staging output overlaps an input")
@@ -136,18 +155,32 @@ def refresh(source: Path, output: Path, helpers: dict[str, Path], build_infos: d
     info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
     if info.get("CFBundleIdentifier") != ATLAS_BUNDLE_ID or info.get("CFBundleExecutable") != "EnrothContinuum":
         raise ValueError("Source is not the canonical Atlas bundle")
+    if atlas_icon and info.get("CFBundleIconFile") not in ("AtlasIcon", "AtlasIcon.icns"):
+        raise ValueError("Source Atlas does not select AtlasIcon.icns")
     if {p.name for p in (source / "Contents/Helpers").iterdir()} != {f"{t}.app" for t in TITLES}:
         raise ValueError("Source Atlas must contain exactly the three title helpers")
     before = manifest(source)
     run("codesign", "--verify", "--strict", "--deep", source)
     snapshots = {str(path): manifest(path) if path.is_dir() else sha256(path) for path in inputs}
     for title in sorted(titles):
-        build_info(build_infos[title], title)
+        if title in build_infos:
+            build_info(build_infos[title], title)
         manifest(helpers[title])
         verify_helper(helpers[title], title)
-    native_icons = {}
-    for title, path in icon_sources.items():
-        native_icons[title] = read_native_icon(path) if title == "MM6" else read_mm8_native_icon(path)
+    icons, retained = {}, set()
+    for title in sorted(titles):
+        record = source / f"Contents/Resources/Helpers/{title}-ICON-SOURCE.json"
+        if title in icon_sources:
+            icons[title] = (read_native_icon if title == "MM6" else read_mm8_native_icon)(icon_sources[title])
+        elif title in custom_icons:
+            icons[title] = custom_icon(custom_icons[title])
+        elif retain_icons and title not in restyled:
+            if record.exists():
+                icon = source / f"Contents/Helpers/{title}.app/Contents/Resources/{title}.icns"
+                icons[title] = icon.read_bytes(), json.loads(record.read_text())
+                retained.add(title)
+        else:
+            icons[title] = bundled_icon(title)
     output.parent.mkdir(parents=True, exist_ok=True)
     receipt.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".atlas-helper-refresh-", dir=output.parent) as temporary:
@@ -157,30 +190,34 @@ def refresh(source: Path, output: Path, helpers: dict[str, Path], build_infos: d
             target = stage / "Contents/Helpers" / f"{title}.app"
             shutil.rmtree(target)
             shutil.copytree(helpers[title], target)
-            shutil.copyfile(build_infos[title], stage / f"Contents/Resources/Helpers/{title}-BUILD-INFO.txt")
-            if title in native_icons:
-                icon, provenance = native_icons[title]
-                installer = install_staged_mm6_icon if title == "MM6" else install_staged_mm8_icon
-                installer(target, icon, provenance)
-                (stage / f"Contents/Resources/Helpers/{title}-ICON-SOURCE.json").write_text(json.dumps(provenance, indent=2) + "\n")
-            else:
-                inherited = source / f"Contents/Resources/Helpers/{title}-ICON-SOURCE.json"
-                if inherited.exists():
-                    icon = source / f"Contents/Helpers/{title}.app/Contents/Resources/{title}.icns"
-                    provenance = json.loads(inherited.read_text())
-                    installer = install_staged_mm6_icon if title == "MM6" else install_staged_mm8_icon
-                    installer(target, icon.read_bytes(), provenance)
+            if title in build_infos:
+                shutil.copyfile(build_infos[title], stage / f"Contents/Resources/Helpers/{title}-BUILD-INFO.txt")
+            if title in icons:
+                icon, provenance = icons[title]
+                if title in icon_sources:
+                    (install_staged_mm6_icon if title == "MM6" else install_staged_mm8_icon)(target, icon, provenance)
+                else:
+                    install_staged_icon(target, title, icon, provenance)
+                if title not in retained:
+                    (stage / f"Contents/Resources/Helpers/{title}-ICON-SOURCE.json").write_text(json.dumps(provenance, indent=2) + "\n")
             run("codesign", "--force", "--sign", "-", target)
             run("codesign", "--verify", "--strict", target)
+        if atlas_icon:
+            icon, provenance = bundled_icon("Atlas")
+            (stage / ATLAS_ICON).write_bytes(icon)
+            (stage / ATLAS_ICON_RECORD).write_text(json.dumps(provenance, indent=2) + "\n")
         run("codesign", "--force", "--sign", "-", stage)
         run("codesign", "--verify", "--strict", "--deep", stage)
         after = manifest(stage)
-        changed = validate_delta(before, after, titles, set(icon_sources), (source / ATLAS_BINARY).read_bytes(), (stage / ATLAS_BINARY).read_bytes())
+        changed = validate_delta(before, after, titles, set(icons), (source / ATLAS_BINARY).read_bytes(),
+                                 (stage / ATLAS_BINARY).read_bytes(), atlas_icon)
         for path in inputs:
             current = manifest(path) if path.is_dir() else sha256(path)
             if current != snapshots[str(path)]:
                 raise ValueError(f"Input changed during staging: {path}")
         result = {"verified": True, "source": str(source), "output": str(output), "titles": sorted(titles),
+                  "restyled": sorted(restyled), "atlas_icon": atlas_icon,
+                  "icon_sha256": {title: record.get("icns_sha256") for title, (_, record) in icons.items()},
                   "before": before, "after": after, "changed": changed,
                   "atlas_code_outside_signature_unchanged": True, "inputs_unchanged": True,
                   "build_info_sha256": {title: sha256(path) for title, path in build_infos.items()}}
@@ -210,13 +247,21 @@ def main() -> None:
     for title in sorted(TITLES):
         parser.add_argument(f"--{title.lower()}-app", type=Path)
         parser.add_argument(f"--{title.lower()}-build-info", type=Path)
-    parser.add_argument("--mm6-icon-source", type=Path)
-    parser.add_argument("--mm8-icon-source", type=Path)
+    parser.add_argument("--mm6-icon-source", type=Path, help="Owner's MM6 GOG ICO in place of the tracked artwork icon")
+    parser.add_argument("--mm8-icon-source", type=Path, help="Owner's MM8-Rel.exe in place of the tracked artwork icon")
+    for title in sorted(TITLES):
+        parser.add_argument(f"--{title.lower()}-icon", type=Path, help=f"Local .icns in place of the tracked {title} icon")
+    parser.add_argument("--restyle-icons", nargs="+", choices=sorted(TITLES), default=[],
+                        help="Helpers kept from --from-atlas that only receive their icon")
+    parser.add_argument("--atlas-icon", action="store_true", help="Install the tracked Atlas icon")
+    parser.add_argument("--retain-icons", action="store_true", help="Keep the current icons of replaced helpers")
     options = parser.parse_args()
     helpers = {t: getattr(options, t.lower() + "_app") for t in TITLES if getattr(options, t.lower() + "_app")}
     records = {t: getattr(options, t.lower() + "_build_info") for t in TITLES if getattr(options, t.lower() + "_build_info")}
     icons = {t: getattr(options, t.lower() + "_icon_source") for t in ("MM6", "MM8") if getattr(options, t.lower() + "_icon_source")}
-    refresh(options.from_atlas, options.output, helpers, records, icons, options.receipt)
+    custom = {t: getattr(options, t.lower() + "_icon") for t in TITLES if getattr(options, t.lower() + "_icon")}
+    refresh(options.from_atlas, options.output, helpers, records, icons, options.receipt, custom,
+            set(options.restyle_icons), options.atlas_icon, options.retain_icons)
     print(options.output)
 
 

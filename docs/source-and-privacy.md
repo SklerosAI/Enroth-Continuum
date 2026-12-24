@@ -44,6 +44,10 @@ Describe formats and behaviour in your own words. These are fine in source, test
 A full table of every record, a decoded string list, or a per-map asset catalogue is an inventory, even when it's
 written as Markdown. Keep it under `local-game-data/`.
 
+The one exception is `launcher/Icons/`. The owner chose to track the Atlas and MM6, MM7 and MM8 helper icons there.
+Each is a resized crop of one or three pieces of title, loading-screen or paper-doll art, recorded in
+`ICON-SOURCES.json`. Nothing else cut from the game art goes into Git.
+
 ## local-game-data/
 
 `local-game-data/` is the private vault in each checkout. Git ignores everything in it except its

@@ -27,7 +27,7 @@ data path and user path. It does not package original Might & Magic data.
   Atlas creates `Profiles/MM8-Atlas` and passes it explicitly with `--user-path`. The helper initializes
   its native title marker and keeps configuration, logs and `.mm8` saves there. It opens the normal menu:
   start New Game or continue your own saved game. Atlas supplies no starting save or custom quest route.
-  Atlas labels the MM8 helper “Full campaign”. The Vault lists MM7 saves only.
+  Atlas labels the MM8 helper engine “0.3”. The Vault lists MM7 saves only.
 - The Vault lists MM7 saves and creates local backup copies.
 - The Atelier provides private portrait moods for four party positions,
   one MM7 armor template AC override, an optional fresh-vendor-stock-on-entry
@@ -156,18 +156,17 @@ signed app at `build/Atlas/Enroth Continuum.app`. Its helper is
 the upstream license, CREDITS and upstream notes in
 `Contents/Resources/Notices`. A wrong-title helper or failed build leaves the
 previous staged Atlas intact. It locates the installed Apple SDK and Swift
-compiler through `xcrun`, and packages the tracked `AtlasIcon.icns`, generated
-from the editable `AtlasIcon.svg`. Packaging does not require Homebrew or SVG
-conversion tools. If the icon art changes, regenerate and review the tracked
-ICNS before committing the artwork.
+compiler through `xcrun`, and packages the tracked `Icons/Atlas.icns`, checked
+against its digest in `Icons/ICON-SOURCES.json`. Packaging does not require
+Homebrew or image conversion tools. The older compass `AtlasIcon.svg` and
+`AtlasIcon.icns` remain only for the MM7 CMake target's own bundle.
 
-For an owner-local MM8 helper, `--mm8-icon-source /path/to/MM8-Rel.exe` packages the original executable's dragon-head
-icon. It defaults to `OPENENROTH_MM8_PATH/MM8-Rel.exe` when that data directory is supplied. The native 64x64 pixels
-and transparency mask are preserved in a 64px ICNS entry, without resizing or external image dependencies. The GOG
-cover-art ICO is a different image and is not selected. Only the staged `MM8.app` icon changes, before its existing
-signing step. Atlas, MM7 and the MM6 icon path retain their own artwork. Without an owned source, public builders keep
-the helper's existing icon. Generated artwork and the private `MM8-ICON-SOURCE.json` provenance stay in the staged
-bundle, outside Git. Tests use synthetic resources: `python3 -m unittest discover -s launcher/tests -p 'test_*native_icon.py'`.
+Replaced MM6, MM7 and MM8 helpers get the tracked artwork icons in `Icons/`, and Atlas uses `Icons/Atlas.icns`.
+The owner approved these crops of each game's own art. `Icons/ICON-SOURCES.json` records each source image, crop and
+digest, and each staged icon writes its `{title}-ICON-SOURCE.json` beside it. `--mm6-icon`, `--mm7-icon` and
+`--mm8-icon` take another local ICNS. `--mm8-icon-source /path/to/MM8-Rel.exe` and `--mm6-icon-source` package the
+original executable icon instead, preserving its 64x64 pixels and transparency mask without resizing. The data path
+no longer selects the original icon on its own. Tests use synthetic resources: `python3 -m unittest discover -s launcher/tests -p 'test_*native_icon.py'`.
 
 When staging an MM7 helper linked to the repository-owned media libraries,
 pass `--mm7-deps-build-root` with the output directory from
@@ -210,8 +209,9 @@ python3 launcher/refresh_helpers.py \
 ```
 
 Add `--mm7-app`/`--mm7-build-info` or `--mm8-app`/`--mm8-build-info` for other replacements. Every requested helper
-needs its exact, explicit title-matched build record with a full source commit. Native MM6/MM8 icon bytes and their
-provenance are retained from the current bundle unless a matching `--mm6-icon-source` or `--mm8-icon-source` is supplied.
+needs its exact, explicit title-matched build record with a full source commit. A replaced helper gets its tracked artwork
+icon unless `--retain-icons`, a custom `--mmN-icon` or a native `--mm6-icon-source`/`--mm8-icon-source` is supplied.
+`--restyle-icons MM6 MM7 MM8` changes only the icons of kept helpers, and `--atlas-icon` installs the tracked Atlas icon.
 The helper verifier checks title identity, arm64 and wrong-title rejection. Existing dependency notices are retained.
 Use the full assembler when launcher resources, dependency notices or the packaging contract change.
 

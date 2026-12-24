@@ -243,8 +243,9 @@ For a final MM8 candidate, configure from a clean checkout at the frozen commit 
 the full revision on the helper's startup build-info line with `git rev-parse --verify HEAD` and the helper's build
 record. Check the copy inside the staged Atlas and repeat the check after installation.
 
-Owner-local MM8 assembly accepts `--mm8-icon-source /path/to/MM8-Rel.exe` or uses `OPENENROTH_MM8_PATH` when set.
-It extracts the original executable icon into the staged MM8 helper before signing, without committing game artwork.
+A staged MM8 helper gets the tracked `launcher/Icons/MM8.icns` by default. Owner-local MM8 assembly accepts
+`--mm8-icon-source /path/to/MM8-Rel.exe` to extract the original executable icon into the staged helper before
+signing instead.
 For final acceptance, confirm the staged helper's `CFBundleIconFile` names `MM8.icns` and that file's digest
 matches the `icns_sha256` in Atlas's `MM8-ICON-SOURCE.json`. Verify the helper with `codesign --verify --strict`
 and Atlas with `codesign --verify --deep --strict`.

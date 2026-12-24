@@ -17,6 +17,8 @@ LAUNCHER = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("mm8_native_icon", LAUNCHER / "mm8_native_icon.py")
 icon = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(icon)
+with mock.patch.object(sys, "path", [str(LAUNCHER)] + sys.path):
+    from game_icons import bundled_icon
 
 
 def dib(size=64):
@@ -252,7 +254,7 @@ class AssemblerMM8Icon(unittest.TestCase):
             output = root / "staged/Enroth Continuum.app"
             with mock.patch.object(assemble, "run", side_effect=run), mock.patch.object(assemble, "verify_helper"), \
                     mock.patch.object(Path, "home", return_value=root), mock.patch.dict(os.environ, {}, clear=True), \
-                    mock.patch.object(assemble, "default_icon_source") as mm6_icon_source:
+                    mock.patch.object(assemble, "read_native_icon") as mm6_icon_source:
                 assemble.assemble(output, helpers, reuse_from=baseline)
             mm6_icon_source.assert_not_called()
             self.assertEqual(signatures, ["MM8.app", "Enroth Continuum.app"])
@@ -272,7 +274,6 @@ class AssemblerMM8Icon(unittest.TestCase):
             swiftc.touch()
             signed = []
             verified = []
-            native_requested = True
 
             def run(*args):
                 args = list(map(str, args))
@@ -287,8 +288,8 @@ class AssemblerMM8Icon(unittest.TestCase):
                     helper = Path(args[-1])
                     if helper.name == "MM8.app":
                         info = plistlib.loads((helper / "Contents/Info.plist").read_bytes())
-                        self.assertEqual(info["CFBundleIconFile"], "MM8.icns" if native_requested else "AtlasIcon")
-                        self.assertEqual((helper / "Contents/Resources/MM8.icns").is_file(), native_requested)
+                        self.assertEqual(info["CFBundleIconFile"], "MM8.icns")
+                        self.assertTrue((helper / "Contents/Resources/MM8.icns").is_file())
                     signed.append(helper.name)
                 elif args[:2] == ["codesign", "--verify"]:
                     bundle = Path(args[-1]).name
@@ -305,20 +306,22 @@ class AssemblerMM8Icon(unittest.TestCase):
             metadata = json.loads((contents / "Resources/Helpers/MM8-ICON-SOURCE.json").read_text())
             icns = (contents / "Helpers/MM8.app/Contents/Resources/MM8.icns").read_bytes()
             self.assertEqual(metadata["icns_sha256"], hashlib.sha256(icns).hexdigest())
-            self.assertEqual((contents / "Helpers/MM7.app/Contents/Resources/AtlasIcon.icns").read_bytes(), b"AtlasIcon.icns")
+            self.assertEqual((contents / "Helpers/MM7.app/Contents/Resources/MM7.icns").read_bytes(), bundled_icon("MM7")[0])
+            self.assertFalse((contents / "Helpers/MM7.app/Contents/Resources/AtlasIcon.icns").exists())
             self.assertEqual((contents / "Resources/AtlasIcon.icns").read_bytes(), assemble.ATLAS_ICON.read_bytes())
+            self.assertEqual(json.loads((contents / "Resources/AtlasIcon-SOURCE.json").read_text()), bundled_icon("Atlas")[1])
             self.assertEqual(signed, ["MM7.app", "MM8.app", "Enroth Continuum.app"])
             self.assertEqual(verified, signed)
             with self.assertRaises(ValueError):
                 assemble.assemble(output, {"MM7": helpers["MM7"]}, mm8_icon_source=native_source)
-            native_requested = False
-            public_output = root / "public/Enroth Continuum.app"
+            artwork_output = root / "artwork/Enroth Continuum.app"
             with mock.patch.object(assemble, "run", side_effect=run), mock.patch.object(assemble, "verify_helper"), \
                     mock.patch.object(Path, "home", return_value=root), mock.patch.dict(os.environ, {}, clear=True):
-                assemble.assemble(public_output, helpers)
-            self.assertFalse((public_output / "Contents/Helpers/MM8.app/Contents/Resources/MM8.icns").exists())
-            self.assertFalse((public_output / "Contents/Resources/Helpers/MM8-ICON-SOURCE.json").exists())
-            self.assertEqual((public_output / "Contents/Helpers/MM8.app/Contents/Resources/AtlasIcon.icns").read_bytes(), b"AtlasIcon.icns")
+                assemble.assemble(artwork_output, helpers)
+            artwork_icon, artwork_record = bundled_icon("MM8")
+            self.assertEqual((artwork_output / "Contents/Helpers/MM8.app/Contents/Resources/MM8.icns").read_bytes(), artwork_icon)
+            self.assertEqual(json.loads((artwork_output / "Contents/Resources/Helpers/MM8-ICON-SOURCE.json").read_text()), artwork_record)
+            self.assertFalse((artwork_output / "Contents/Helpers/MM8.app/Contents/Resources/AtlasIcon.icns").exists())
             before_failure = {str(path): path.read_bytes() for path in output.rglob("*") if path.is_file()}
             native_source.write_bytes(b"invalid executable")
             with self.assertRaises(ValueError):

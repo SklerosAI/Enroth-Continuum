@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 from assemble import IDENTITIES, ROOT, run, sha256, verify_mm7_dependency_notices
+from game_icons import verify_recorded_icon
 from mm8_native_icon import read_native_icon
 
 
@@ -105,7 +106,8 @@ def frozen_build(build: Path, dependencies: Path) -> dict:
     }
 
 
-def verify_mm8(app: Path, expected: dict, icon_source: Path) -> dict:
+def verify_mm8(app: Path, expected: dict, icon_source: Path | None) -> dict:
+    """Check the staged MM8 helper. Without `icon_source` its icon must match its artwork or custom icon record."""
     helper = app / HELPERS / "MM8.app"
     info = plist(helper / "Contents/Info.plist")
     bundle_id, executable, _ = IDENTITIES["MM8"]
@@ -124,7 +126,7 @@ def verify_mm8(app: Path, expected: dict, icon_source: Path) -> dict:
         if info.get(key) != value:
             raise ValueError(f"Incorrect MM8 helper metadata: {key}")
     if "CFBundleIconName" in info or (helper / "Contents/Resources/Assets.car").exists():
-        raise ValueError("A native MM8 icon must have no competing asset catalogue")
+        raise ValueError("The MM8 icon must have no competing asset catalogue")
     binary = helper / "Contents/MacOS" / executable
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("MM8 helper executable is missing")
@@ -140,11 +142,16 @@ def verify_mm8(app: Path, expected: dict, icon_source: Path) -> dict:
     for key, value in expected.items():
         if provenance.get(key) != value:
             raise ValueError(f"MM8 build record disagrees with the frozen build: {key}")
-    icon, icon_record = read_native_icon(icon_source)
-    if (helper / "Contents/Resources/MM8.icns").read_bytes() != icon:
-        raise ValueError("MM8 icon differs from the original executable's icon")
-    if json.loads((app / RECORDS / "MM8-ICON-SOURCE.json").read_text()) != icon_record:
-        raise ValueError("MM8 icon provenance differs from the original executable")
+    installed_icon = (helper / "Contents/Resources/MM8.icns").read_bytes()
+    installed_record = json.loads((app / RECORDS / "MM8-ICON-SOURCE.json").read_text())
+    if icon_source is None:
+        verify_recorded_icon("MM8", installed_icon, installed_record)
+    else:
+        icon, icon_record = read_native_icon(icon_source)
+        if installed_icon != icon:
+            raise ValueError("MM8 icon differs from the original executable's icon")
+        if installed_record != icon_record:
+            raise ValueError("MM8 icon provenance differs from the original executable")
     return {"metadata": fields, "links": links, "executable_sha256": sha256(binary)}
 
 
@@ -164,7 +171,8 @@ def main() -> None:
     candidate = commands.add_parser("candidate", help="write a static verification receipt to stdout")
     candidate.add_argument("app", type=Path)
     candidate.add_argument("--siblings-from", type=Path, required=True)
-    candidate.add_argument("--icon-source", type=Path, required=True)
+    candidate.add_argument("--icon-source", type=Path,
+                           help="Owner's MM8-Rel.exe when the candidate carries its native icon")
     candidate.add_argument("--build", type=Path, required=True)
     candidate.add_argument("--dependencies", type=Path, required=True)
     installed = commands.add_parser("installed", help="compare every bundled entry with the verified staged app")

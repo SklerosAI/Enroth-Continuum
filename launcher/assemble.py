@@ -15,12 +15,13 @@ import subprocess
 import sys
 import tempfile
 
-from mm6_native_icon import default_icon_source, install_staged_mm6_icon, read_native_icon
-from mm8_native_icon import default_icon_source as default_mm8_icon_source, install_staged_mm8_icon, read_native_icon as read_mm8_native_icon
+from game_icons import bundled_icon, custom_icon, install_staged_icon
+from mm6_native_icon import install_staged_mm6_icon, read_native_icon
+from mm8_native_icon import install_staged_mm8_icon, read_native_icon as read_mm8_native_icon
 
 
 ROOT = Path(__file__).resolve().parent.parent
-ATLAS_ICON = ROOT / "launcher/AtlasIcon.icns"
+ATLAS_ICON = ROOT / "launcher/Icons/Atlas.icns"
 SOURCE_MANIFEST = ROOT / "thirdparty/repo-source/SOURCES.json"
 IDENTITIES = {
     "MM6": ("org.sklerosai.enrothcontinuum.mm6", "MM6", "mm7"),
@@ -116,10 +117,25 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_atlas_icon() -> None:
-    image = ATLAS_ICON.read_bytes()
-    if len(image) < 8 or image[:4] != b"icns" or int.from_bytes(image[4:8], "big") != len(image):
-        raise ValueError(f"The tracked Atlas icon is invalid: {ATLAS_ICON}")
+def verify_atlas_icon() -> tuple[bytes, dict]:
+    try:
+        return bundled_icon("Atlas")
+    except (OSError, ValueError) as error:
+        raise ValueError(f"The tracked Atlas icon is invalid: {ATLAS_ICON}") from error
+
+
+def helper_icons(replacements: set[str], native_sources: dict[str, Path], custom_sources: dict[str, Path]) -> dict:
+    """Pick each replaced helper's icon: the owner's native source, then a local .icns, then the tracked artwork."""
+    icons = {}
+    for title in sorted(replacements & {"MM6", "MM7", "MM8"}):
+        if title in native_sources:
+            reader = read_native_icon if title == "MM6" else read_mm8_native_icon
+            icons[title] = (*reader(native_sources[title].expanduser().resolve(strict=True)), True)
+        elif title in custom_sources:
+            icons[title] = (*custom_icon(custom_sources[title].expanduser().resolve(strict=True)), False)
+        else:
+            icons[title] = (*bundled_icon(title), False)
+    return icons
 
 
 def verify_mm7_dependency_notices(build_root: Path) -> Path:
@@ -199,7 +215,7 @@ def campaign_artwork_sources(directory: Path | None) -> dict[str, Path]:
 def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path | None = None,
              build_infos: dict[str, Path] | None = None, reuse_from: Path | None = None,
              mm6_icon_source: Path | None = None, mm8_icon_source: Path | None = None,
-             campaign_artwork_dir: Path | None = None) -> None:
+             campaign_artwork_dir: Path | None = None, custom_icons: dict[str, Path] | None = None) -> None:
     artwork = campaign_artwork_sources(campaign_artwork_dir)
     inherited = {
         title for title, path in helpers.items()
@@ -210,16 +226,11 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         raise ValueError("--mm6-icon-source requires a replacement MM6 helper")
     if mm8_icon_source is not None and "MM8" not in replacements:
         raise ValueError("--mm8-icon-source requires a replacement MM8 helper")
-    native_mm6_icon = None
-    if "MM6" in replacements:
-        icon_source = mm6_icon_source if mm6_icon_source is not None else default_icon_source()
-        if icon_source is not None:
-            native_mm6_icon = read_native_icon(icon_source.expanduser().resolve(strict=True))
-    native_mm8_icon = None
-    if "MM8" in replacements:
-        icon_source = mm8_icon_source if mm8_icon_source is not None else default_mm8_icon_source()
-        if icon_source is not None:
-            native_mm8_icon = read_mm8_native_icon(icon_source.expanduser().resolve(strict=True))
+    custom_icons = custom_icons or {}
+    native_sources = {title: path for title, path in (("MM6", mm6_icon_source), ("MM8", mm8_icon_source)) if path is not None}
+    if not set(custom_icons) <= replacements or set(custom_icons) & set(native_sources):
+        raise ValueError("A custom helper icon requires a replacement helper and no native icon source")
+    icons = helper_icons(set(replacements), native_sources, custom_icons)
     sdk = Path(run("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path").stdout.strip())
     swiftc = Path(run("/usr/bin/xcrun", "--find", "swiftc").stdout.strip())
     if not sdk.is_dir() or not swiftc.is_file():
@@ -229,7 +240,7 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
     for title, path in helpers.items():
         verify_helper(path, title)
     scale_capabilities = artwork_capabilities(helpers)
-    verify_atlas_icon()
+    atlas_icon, atlas_icon_provenance = verify_atlas_icon()
     notice_source = verify_mm7_dependency_notices(mm7_deps_build_root) if mm7_deps_build_root else None
     if notice_source is None and reuse_from is not None:
         inherited_notices = reuse_from / "Contents/Resources/Notices/MM7-Media"
@@ -267,7 +278,8 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
             shutil.copy2(source, contents / "Resources/Notices" / name)
         if notice_source:
             shutil.copytree(notice_source, contents / "Resources/Notices/MM7-Media")
-        shutil.copy2(ATLAS_ICON, contents / "Resources/AtlasIcon.icns")
+        (contents / "Resources/AtlasIcon.icns").write_bytes(atlas_icon)
+        (contents / "Resources/AtlasIcon-SOURCE.json").write_text(json.dumps(atlas_icon_provenance, indent=2) + "\n")
 
         for title, source in (build_infos or {}).items():
             shutil.copy2(source, contents / "Resources/Helpers" / f"{title}-BUILD-INFO.txt")
@@ -280,15 +292,13 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
                 if icon_record.is_file():
                     shutil.copy2(icon_record, contents / "Resources/Helpers" / icon_record.name)
                 continue
-            if title == "MM6" and native_mm6_icon is not None:
-                icon_bytes, icon_provenance = native_mm6_icon
-                install_staged_mm6_icon(destination, icon_bytes, icon_provenance)
-                (contents / "Resources/Helpers/MM6-ICON-SOURCE.json").write_text(
-                    json.dumps(icon_provenance, indent=2) + "\n")
-            if title == "MM8" and native_mm8_icon is not None:
-                icon_bytes, icon_provenance = native_mm8_icon
-                install_staged_mm8_icon(destination, icon_bytes, icon_provenance)
-                (contents / "Resources/Helpers/MM8-ICON-SOURCE.json").write_text(
+            if title in icons:
+                icon_bytes, icon_provenance, native = icons[title]
+                if native:
+                    (install_staged_mm6_icon if title == "MM6" else install_staged_mm8_icon)(destination, icon_bytes, icon_provenance)
+                else:
+                    install_staged_icon(destination, title, icon_bytes, icon_provenance)
+                (contents / "Resources/Helpers" / f"{title}-ICON-SOURCE.json").write_text(
                     json.dumps(icon_provenance, indent=2) + "\n")
             run("codesign", "--force", "--sign", "-", destination)
             run("codesign", "--verify", "--strict", destination)
@@ -314,10 +324,12 @@ def main() -> None:
     parser.add_argument("--mm7-app", type=Path, help="Verified, title-locked MM7.app")
     parser.add_argument("--mm6-app", type=Path, help="Verified MM6.app, only after its play gate")
     parser.add_argument("--mm6-icon-source", type=Path,
-                        help="Owner's MM6 GOG ICO; defaults to OPENENROTH_MM6_PATH/goggame-1207661253.ico when available")
+                        help="Owner's MM6 GOG ICO in place of the tracked launcher/Icons artwork icon")
     parser.add_argument("--mm8-app", type=Path, help="Verified MM8.app, only after its play gate")
     parser.add_argument("--mm8-icon-source", type=Path,
-                        help="Owner's MM8-Rel.exe original icon; defaults to OPENENROTH_MM8_PATH/MM8-Rel.exe when available")
+                        help="Owner's MM8-Rel.exe original icon in place of the tracked launcher/Icons artwork icon")
+    for title in ("MM6", "MM7", "MM8"):
+        parser.add_argument(f"--{title.lower()}-icon", type=Path, help=f"Local .icns in place of the tracked {title} icon")
     parser.add_argument("--openenroth-app", type=Path,
                         help="Optional upstream OpenEnroth.app for playtesting; its sibling BUILD-INFO.txt is kept")
     parser.add_argument("--mm7-deps-build-root", type=Path,
@@ -348,7 +360,8 @@ def main() -> None:
         raise ValueError("A title-locked MM7.app is required; pass --mm7-app or --reuse-from")
     assemble(options.output.resolve(), helpers,
              options.mm7_deps_build_root.expanduser().resolve() if options.mm7_deps_build_root else None,
-             build_infos, options.reuse_from, options.mm6_icon_source, options.mm8_icon_source, options.campaign_artwork_dir)
+             build_infos, options.reuse_from, options.mm6_icon_source, options.mm8_icon_source, options.campaign_artwork_dir,
+             {title: getattr(options, title.lower() + "_icon") for title in ("MM6", "MM7", "MM8") if getattr(options, title.lower() + "_icon")})
 
 
 if __name__ == "__main__":

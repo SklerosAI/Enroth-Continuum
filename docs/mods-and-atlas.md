@@ -95,7 +95,8 @@ macOS user defaults and manages local files. The Atlas never packages or writes 
 | `launcher/GameBuild.swift` | `GameBuild` enum (`mm6`, `fork` = MM7, `upstream`): helper path, profile, arguments, child environment |
 | `launcher/MM7ProfilePath.swift` | MM7 profile resolver, with a guarded disposable-profile override for visible gates |
 | `launcher/Atlas/index.html` | The page itself (Play cards, recording toggles, The Vault, The Atelier) |
-| `launcher/Info.plist`, `AtlasIcon.svg`, `AtlasIcon.icns`, `make_icon.py` | Bundle metadata and icon. `make_icon.py` packs rendered PNG sizes into the tracked ICNS |
+| `launcher/Info.plist`, `AtlasIcon.svg`, `AtlasIcon.icns`, `make_icon.py` | Bundle metadata and the compass icon that the MM7 CMake target packages. `make_icon.py` packs rendered PNG sizes into the tracked ICNS |
+| `launcher/Icons/`, `launcher/game_icons.py` | Artwork icons for the Atlas and the MM6, MM7 and MM8 helpers, their 1024px masters and `ICON-SOURCES.json` provenance, and the code that installs them in a staged bundle |
 | `launcher/assemble.py`, `launcher/build.sh` | Stage a signed Atlas bundle from verified helper apps |
 | `launcher/tests/` | Swift checks for `GameBuild` and `MM7ProfilePath`, Node checks for the page controls |
 
@@ -235,11 +236,10 @@ Each title keeps its own profile so saves and configs never mix. An MM7 Atlas pr
 
 ### MM6
 
-- Local packaging can use the owner's native MM6 dragon icon with `launcher/assemble.py --mm6-icon-source`.
-  An owned MM6 root in `OPENENROTH_MM6_PATH` also supplies it automatically. The native 256-pixel PNG is wrapped
-  unchanged as an ICNS resource; the staged MM6 helper's upstream icon catalog is removed so it cannot override
-  the dragon. MM7 and Atlas branding are unchanged. Game artwork is never added to the repository, and builders
-  without the owned icon retain the upstream fallback.
+- A staged MM6 helper gets the tracked `launcher/Icons/MM6.icns`. Local packaging can use the owner's native MM6
+  dragon icon instead with `launcher/assemble.py --mm6-icon-source`, or any local ICNS with `--mm6-icon`. The native
+  256-pixel PNG is wrapped unchanged as an ICNS resource. The staged MM6 helper's upstream icon catalog is removed so
+  it cannot override the chosen icon.
 - Default data folder: `Game Data/MM6/app` under the Atlas support folder, or the `data.mm6` preference.
 - The readiness check looks for `anims/anims1.vid`, `data/games.lod`, `data/icons.lod` and `sounds/audio.snd`.
 - On launch the Atlas copies `openenroth.ini` from the integration profile `Profiles/MM6` into `Profiles/MM6-Atlas`
@@ -362,7 +362,8 @@ What the assembler checks and does:
    `MM6`, `MM7` and `MM8` the title lock. It runs the helper with the other title's `--game` and `--headless` and
    expects the exact rejection text. A GUI bundle can stay resident after its `main` returns, so on a timeout it
    falls back to finding the rejection string in the binary. Upstream has no title lock to probe.
-3. Validates the tracked `AtlasIcon.icns` header. Packaging needs no Homebrew or SVG tools.
+3. Checks the tracked `launcher/Icons/Atlas.icns` against its `ICON-SOURCES.json` digest and packages it as
+   `AtlasIcon.icns`, with its provenance in `AtlasIcon-SOURCE.json`. Packaging needs no Homebrew or SVG tools.
 4. With `--mm7-deps-build-root`, reads `build-report.json` and requires arm64, source commits equal to
    `thirdparty/repo-source/SOURCES.json`, exactly nine static archives with matching SHA-256 and no dylibs, and a
    matching notice set that includes each source's primary license. The notices land in

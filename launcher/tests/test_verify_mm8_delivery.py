@@ -10,6 +10,7 @@ from unittest import mock
 
 
 with mock.patch.object(sys, "path", [str(Path(__file__).resolve().parents[1])] + sys.path):
+    import game_icons
     import verify_mm8_delivery as delivery
 
 
@@ -107,6 +108,20 @@ class VerifyMM8Delivery(unittest.TestCase):
                 icon.write_bytes(b"Atlas icon")
                 with self.assertRaisesRegex(ValueError, "differs from the original executable"):
                     delivery.verify_mm8(app, expected, Path("unused"))
+
+            # Without the original executable the tracked artwork icon must match its record
+            artwork, record = game_icons.bundled_icon("MM8")
+            icon.write_bytes(artwork)
+            (app / delivery.RECORDS / "MM8-ICON-SOURCE.json").write_text(json.dumps(record))
+            with mock.patch.object(delivery, "run", side_effect=lambda command, *_: mock.Mock(stdout="arm64") if command.endswith("lipo") else links):
+                self.assertEqual(delivery.verify_mm8(app, expected, None)["metadata"], metadata)
+                icon.write_bytes(artwork + b"tampered")
+                with self.assertRaisesRegex(ValueError, "Invalid ICNS|tracked artwork"):
+                    delivery.verify_mm8(app, expected, None)
+                icon.write_bytes(b"original icon")
+                (app / delivery.RECORDS / "MM8-ICON-SOURCE.json").write_text(json.dumps({"original": True}))
+                with self.assertRaisesRegex(ValueError, "no artwork or custom provenance"):
+                    delivery.verify_mm8(app, expected, None)
 
 
 if __name__ == "__main__":

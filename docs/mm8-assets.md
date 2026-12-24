@@ -48,10 +48,10 @@ installer or validate archive payloads. The [runtime status](mm8-status.md) reco
 
 ## Owner-local app icon
 
-Atlas assembly can read the original dragon-head icon directly from the owner's `MM8-Rel.exe`. The native 64-pixel
+The staged MM8 helper carries the tracked artwork icon in `launcher/Icons/MM8.icns` by default. Atlas assembly can
+instead read the original dragon-head icon directly from the owner's `MM8-Rel.exe`. The native 64-pixel
 image and transparency mask are converted without resizing and packaged only into the staged MM8 helper before
-signing. The GOG shortcut's cover artwork is a different image. Public sources contain the converter and synthetic
-tests, with no original artwork or executable. See [launcher packaging](../launcher/README.md).
+signing. The GOG shortcut's cover artwork is a different image. See [launcher packaging](../launcher/README.md).
 
 ## Source
 

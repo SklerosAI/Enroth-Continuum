@@ -249,7 +249,8 @@ any file that differs. Signing changes the bundle, so keep the final signed iden
 
 The following commands assume `build` and `dependencies` are the absolute build and dependency recipe roots,
 `stage` is a new external Atlas app path, `installed` is the current Atlas app path, `icon_source` is the
-owner's MM8-Rel.exe and `receipt` is an external JSON path outside both bundles.
+owner's MM8-Rel.exe and `receipt` is an external JSON path outside both bundles. Without both `--mm8-icon-source` and
+`--icon-source` the helper carries the tracked artwork icon, and the candidate check compares it with its record.
 
 ```sh
 (
@@ -271,7 +272,7 @@ owner's MM8-Rel.exe and `receipt` is an external JSON path outside both bundles.
 ```
 
 The receipt checks strict signatures, plist version and identity, thin arm64 and Apple system linkage, upstream and
-dependency notices, the original dragon icon and its provenance. It compares the carried MM6 and MM7 helpers and
+dependency notices, the helper icon and its provenance. It compares the carried MM6 and MM7 helpers and
 their records with the prior Atlas. It captures a digest of the complete signed stage. Keep the build record,
 receipt and private launch evidence together. Verify the embedded revision, startup, title refusal and saved-game
 continuation through the staged executable checks below.

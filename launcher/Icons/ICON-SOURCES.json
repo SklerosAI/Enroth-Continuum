@@ -1,0 +1,110 @@
+{
+  "MM6": {
+    "artwork": [
+      {
+        "game": "MM6",
+        "archive": "data/icons.lod",
+        "entry": "loading.pcx",
+        "subject": "Kreegan demon",
+        "crop": [
+          405,
+          62,
+          190,
+          190
+        ]
+      }
+    ],
+    "composition": "Crop resized to an 824px rounded plate with a gold rim, edge vignette and shadow on a 1024px canvas",
+    "crop_format": "x, y, width, height in source pixels",
+    "master_png": "launcher/Icons/MM6.png",
+    "master_png_sha256": "bc9fae3cdc9fc765f242ee801252222cc498f12fd38070f1f6bf82d908765601",
+    "icns_sha256": "d05bfb442f9ad3e63e3a20591626deb31e3d3891e3a317178b2bdf9029ef0237"
+  },
+  "MM7": {
+    "artwork": [
+      {
+        "game": "MM7",
+        "archive": "DATA/ICONS.LOD",
+        "entry": "title.pcx",
+        "subject": "title screen dragon",
+        "crop": [
+          115,
+          120,
+          180,
+          180
+        ]
+      }
+    ],
+    "composition": "Crop resized to an 824px rounded plate with a gold rim, edge vignette and shadow on a 1024px canvas",
+    "crop_format": "x, y, width, height in source pixels",
+    "master_png": "launcher/Icons/MM7.png",
+    "master_png_sha256": "13f31e578d3df475c4ab2a8eb1387711a5b0eed11abdcdb159b32792e716a724",
+    "icns_sha256": "f5caa6a84bd748df4a97b4323f306499832176aa6f09892834e48c16970719c7"
+  },
+  "MM8": {
+    "artwork": [
+      {
+        "game": "MM8",
+        "archive": "Data/icons.lod",
+        "entry": "pc25bod",
+        "subject": "dragon character paper doll",
+        "crop": [
+          0,
+          140,
+          135,
+          135
+        ]
+      }
+    ],
+    "composition": "Crop resized to an 824px rounded plate with a gold rim, edge vignette and shadow on a 1024px canvas",
+    "crop_format": "x, y, width, height in source pixels",
+    "master_png": "launcher/Icons/MM8.png",
+    "master_png_sha256": "6f490fa7fc8bc6289c7401c351abfc310921098cdf133d38f9cf3794ade98dc0",
+    "icns_sha256": "3fc0bc3cecdaf674e911bd1a9ae1c1d3723c476f15eb217d0a21eb7ff45ef715"
+  },
+  "Atlas": {
+    "artwork": [
+      {
+        "game": "MM6",
+        "archive": "data/icons.lod",
+        "entry": "mm6title.pcx",
+        "subject": "title screen red dragon",
+        "crop": [
+          212,
+          112,
+          80,
+          220
+        ]
+      },
+      {
+        "game": "MM7",
+        "archive": "DATA/ICONS.LOD",
+        "entry": "title.pcx",
+        "subject": "title screen dragon",
+        "crop": [
+          140,
+          126,
+          130,
+          311
+        ]
+      },
+      {
+        "game": "MM8",
+        "archive": "Data/icons.lod",
+        "entry": "pc25bod",
+        "subject": "dragon character paper doll",
+        "crop": [
+          0,
+          120,
+          94,
+          258
+        ]
+      }
+    ],
+    "composition": "Three crops in slanted panels split by gold dividers. Crop resized to an 824px rounded plate with a gold rim, edge vignette and shadow on a 1024px canvas",
+    "crop_format": "x, y, width, height in source pixels",
+    "master_png": "launcher/Icons/Atlas.png",
+    "master_png_sha256": "7c2ee5f0040a0688d0a90f78c3c4076d6277160064201102369e76dab5c81560",
+    "icns_sha256": "30361c82dd601404a3257ec74db6b01e3a1b216386038816ec57c17705068575"
+  }
+}

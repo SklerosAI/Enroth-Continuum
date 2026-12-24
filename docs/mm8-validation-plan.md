@@ -683,3 +683,5 @@ save and load panels no longer draw the pause menu's hovered label.
 
 GF-S12, GF-S28, GF-S31, GF-M4, GF-M44, GF-O16 and GF-K3 close as not applicable on the owner's December 24
 sign-off, and GF-10 closes with them.
+
+FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.

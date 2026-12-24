@@ -5721,6 +5721,20 @@ evidence bodies, and prints a state and blockers for every entry.
 
 Limits: GF-05, the rule for data and script fixes on modified input, stays open as its own row.
 
+### FUTURE-01
+
+The Atlas offers each title a creation budget that is off by default, which keeps the native pool, or on with a chosen
+value. The value is bounded at 10 to 200 points per created character, so 40 to 800 for MM6 and MM7's four and 10 to
+200 for MM8's one, and turning it on starts at the native pool. [GameBuild](../launcher/GameBuild.swift) refuses to
+save a value outside that range and passes only an in-range value to the helper. The engine applies the same bound in
+`customCreationPointBudget()` and falls back to the native pool otherwise. The [launcher
+checks](../launcher/tests/main.swift) pin the range, the native defaults and refusal one point past either end. They
+fail when the lower bound is widened to zero. `MM6CreationPointBudget`, `MM7CreationPointBudget` and
+`MM8CreationPointBudget` create parties at the native, 10 and 200 point pools and with an unreadable value.
+
+Limits: the game tests passed in the final local run at the same engine source. No engine-side red was rerun for this
+row.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

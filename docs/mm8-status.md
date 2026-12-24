@@ -7,11 +7,14 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and 300
 open**. The new target is **560 checked and 100 open**. The owner later widened the round to every open row and moved
 character transfer and the remaining custom recruits off the list, leaving 651 rows.
-The round has 262 of 291 requirements accepted. 29 remain.
+The round has 263 of 291 requirements accepted. 28 remain.
 Prioritize remaining systems, keep development headless and on SSD, and show one current capture representing each
 work area. One final full local run accepts the remaining rows together, with focused coherent batches and
 file-boundary gates before it. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier
 stopped-round records below remain historical evidence and do not constrain the newly authorized scope.
+
+FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.
+
 
 GF-S12, GF-S28, GF-S31, GF-M4, GF-M44, GF-O16 and GF-K3 close as not applicable on the owner's December 24
 sign-off, and GF-10 closes with them.
@@ -894,10 +897,10 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Foundations | 15 | 15 | 15 | 15 |
 | Main delivery | 78 | 162 | 416 | 442 |
 | GrayFace entries | 61 | 67 | 189 | 189 |
-| Deferred future | 0 | 0 | 2 | 5 |
-| Total | 154 | 244 | 622 | 651 |
+| Deferred future | 0 | 0 | 3 | 5 |
+| Total | 154 | 244 | 623 | 651 |
 
-The current census is **622 of 651**, or 95.5%, with **29 open**. Excluding foundations and separately deferred
+The current census is **623 of 651**, or 95.7%, with **28 open**. Excluding foundations and separately deferred
 work gives **605 of 631 active delivery/GrayFace requirements**, or 95.9%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.

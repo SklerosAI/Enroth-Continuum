@@ -1255,7 +1255,7 @@ See [storage policy](build-and-dev-setup.md#external-development-storage).
 Owner decision B83 authorizes these rows for all three titles. It replaces the earlier zero-point proposal with
 10 to 200 points per created character. See [Character-creation bonus-point mod](mods-and-atlas.md#character-creation-bonus-point-mod).
 
-- [ ] **FUTURE-01** Design the adjustable creation-budget option with independent native/custom choice and a bounded
+- [x] **FUTURE-01** Design the adjustable creation-budget option with independent native/custom choice and a bounded
   value from 10 to 200 points.
 - [x] **FUTURE-02** Preserve MM8's native fifteen-point baseline, native exchange rules and legal stat bounds.
 - [x] **FUTURE-03** Show the effective budget honestly and define reset/default behavior without changing existing or

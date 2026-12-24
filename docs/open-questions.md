@@ -38,7 +38,7 @@ are enabled by default, with the original immediate 2-point behavior when disabl
   checkpoints and the ending.
 - **Guild purchase audit crash.** `MM6SkillAudit.GuildPurchaseCatalogRespectsEveryClassAndChargesOnlyGold` in
   `test/Bin/GameTest/GameTests_MM6SkillAudit.cpp` stopped with a segmentation fault about one second in during one
-  December 23 CRC sweep. 25 reruns of it passed. The cause is unknown and nothing has reproduced it since.
+  December 23 CRC sweep. Every rerun since has passed and the cause is unknown.
 
 The bounded save-path review found no uncaught ordinary-save crash. V5 representation refusals retry v7, and final
 failures return a menu refusal. Source `ddba49b22` repairs missing v7 generated NPC and gameplay RNG owners. A real

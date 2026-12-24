@@ -317,34 +317,29 @@ static void requireExpectedFile(const std::filesystem::path &path, const struct 
 /** Exclusive lock on a profile's save folder, held by every game process for the length of a write or retention. */
 class SavesLock {
  public:
-  explicit SavesLock(const std::filesystem::path &directory) {
-    _fd = ::open(directory.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
-    if (_fd < 0)
+  SavesLock(const std::filesystem::path &directory, const AtomicSaveFault &fault)
+      : _descriptor(::open(directory.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW)) {
+    if (_descriptor.get() < 0)
       throw std::system_error(errno, std::generic_category(), "open save directory for locking");
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (::flock(_fd, LOCK_EX | LOCK_NB) != 0) {
+    bool waited = false;
+    while (::flock(_descriptor.get(), LOCK_EX | LOCK_NB) != 0) {
       const int error = errno;
       if (error == EINTR)
         continue;
-      if (error != EWOULDBLOCK || std::chrono::steady_clock::now() >= deadline) {
-        ::close(_fd);
-        _fd = -1;
-        if (error == EWOULDBLOCK)
-          throw std::runtime_error("another game is still writing into this profile's saves");
+      if (error == EWOULDBLOCK && std::chrono::steady_clock::now() >= deadline)
+        throw std::runtime_error("another game is still writing into this profile's saves");
+      if (error != EWOULDBLOCK)
         throw std::system_error(error, std::generic_category(), "lock save directory");
-      }
+      if (fault && !waited)
+        fault(AtomicSaveStep::WaitingForLock);
+      waited = true;
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
   }
-  ~SavesLock() {
-    if (_fd >= 0)
-      ::close(_fd);
-  }
-  SavesLock(const SavesLock &) = delete;
-  SavesLock &operator=(const SavesLock &) = delete;
 
  private:
-  int _fd = -1;
+  ScopedDescriptor _descriptor;
 };
 
 static void removeTransaction(const std::filesystem::path &folder) {
@@ -503,7 +498,7 @@ std::optional<std::filesystem::path> retainSaveFile(const std::filesystem::path 
   const std::filesystem::path saves = savesDirectory(profileRoot, slotName, policy);
   if (!savesDirectoryExists(saves))
     return std::nullopt;
-  const SavesLock lock(saves);
+  const SavesLock lock(saves, {});
   return retainLockedSaveFile(profileRoot, fileName, fileName, policy, reason, check, fault, nullptr);
 #endif
 }
@@ -687,7 +682,7 @@ SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
       "native atomic saves are unsupported on Windows");
 #else
   const std::filesystem::path directory = prepareSavesDirectory(profileRoot, slotName, bytes, policy, validate);
-  const SavesLock lock(directory);
+  const SavesLock lock(directory, fault);
   return writeLockedSaveSlot(profileRoot, directory, slotName, bytes, policy, validate, fault);
 #endif
 }
@@ -701,7 +696,7 @@ SaveWriteReceipt writeNewAtomicSaveSlot(const std::filesystem::path &profileRoot
 #else
   const auto slotName = [&](int index) { return fmt::format("save{:03}{}", index, policy.suffix); };
   const std::filesystem::path directory = prepareSavesDirectory(profileRoot, slotName(0), bytes, policy, validate);
-  const SavesLock lock(directory);
+  const SavesLock lock(directory, fault);
   for (int index = 0; index < 1000; index++) {
     const std::string name = slotName(index);
     if (!std::filesystem::exists(std::filesystem::symlink_status(directory / name)) &&

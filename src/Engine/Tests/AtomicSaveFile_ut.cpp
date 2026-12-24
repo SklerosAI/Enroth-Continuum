@@ -1,4 +1,5 @@
 #include <array>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -12,7 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
+#include <system_error>
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
@@ -75,6 +76,16 @@ static void waitForWorkerStep(const std::future<void> &step, std::future<T> &wor
         if (std::chrono::steady_clock::now() >= deadline)
             throw std::runtime_error("the worker didn't reach the step within a minute");
     }
+}
+
+static bool saveLockIsHeld(const std::filesystem::path &saves) {
+    // Probes the profile's save lock through a descriptor of its own, the way another game process would.
+    const int fd = ::open(saves.c_str(), O_RDONLY | O_DIRECTORY);
+    if (fd < 0)
+        throw std::system_error(errno, std::generic_category(), "open save directory");
+    const bool held = ::flock(fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK;
+    ::close(fd);
+    return held;
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotRetainsUnreadablePrimaryOnlyOnceTheNewSaveIsDurable) {
@@ -239,9 +250,10 @@ UNIT_TEST(AtomicSaveFile, SecondWriterWaitsUntilTheFirstHasPublished) {
     AtomicTestProfile profile;
     const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
     atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(10), policy, validAtomicBytes);
-    std::promise<void> paused, resume;
-    std::future<void> firstPaused = paused.get_future();
+    std::promise<void> paused, resume, waiting;
+    std::future<void> firstPaused = paused.get_future(), secondWaiting = waiting.get_future();
     std::shared_future<void> resumed = resume.get_future().share();
+    std::vector<atomic_save::AtomicSaveStep> lockedSteps;
     std::future<void> first, second;
     MM_AT_SCOPE_EXIT(if (resumed.wait_for(std::chrono::seconds(0)) != std::future_status::ready) resume.set_value()); // Runs before the futures join.
     first = std::async(std::launch::async, [&] {
@@ -249,18 +261,25 @@ UNIT_TEST(AtomicSaveFile, SecondWriterWaitsUntilTheFirstHasPublished) {
             if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
                 paused.set_value();
                 resumed.wait();
+            } else if (saveLockIsHeld(profile.root() / "saves")) {
+                lockedSteps.push_back(step);
             }
         });
     });
     waitForWorkerStep(firstPaused, first); // The first game has inspected the slot and not published yet.
     second = std::async(std::launch::async, [&] {
-        atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(12), policy, validAtomicBytes);
+        atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(12), policy, validAtomicBytes, [&](auto step) {
+            if (step == atomic_save::AtomicSaveStep::WaitingForLock)
+                waiting.set_value();
+        });
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game starts its write.
+    waitForWorkerStep(secondWaiting, second);
     resume.set_value();
 
     EXPECT_NO_THROW(first.get());
     EXPECT_NO_THROW(second.get());
+    EXPECT_EQ(lockedSteps, std::vector({atomic_save::AtomicSaveStep::AfterPartialTempWrite, atomic_save::AtomicSaveStep::BeforeBackupReplace,
+                                        atomic_save::AtomicSaveStep::BeforePrimaryReplace, atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync}));
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), atomicBytes(12));
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), atomicBytes(11));
 }
@@ -351,9 +370,10 @@ UNIT_TEST(AtomicSaveFile, NewSavesFromTwoGamesGetTheirOwnSlots) {
     // Two games saving a new save at once picked the same numbered slot, and one new save became the other's backup.
     AtomicTestProfile profile;
     const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
-    std::promise<void> paused, resume;
-    std::future<void> firstPaused = paused.get_future();
+    std::promise<void> paused, resume, waiting;
+    std::future<void> firstPaused = paused.get_future(), secondWaiting = waiting.get_future();
     std::shared_future<void> resumed = resume.get_future().share();
+    std::vector<atomic_save::AtomicSaveStep> lockedSteps;
     std::future<std::string> first, second;
     MM_AT_SCOPE_EXIT(if (resumed.wait_for(std::chrono::seconds(0)) != std::future_status::ready) resume.set_value()); // Runs before the futures join.
     first = std::async(std::launch::async, [&] {
@@ -361,18 +381,25 @@ UNIT_TEST(AtomicSaveFile, NewSavesFromTwoGamesGetTheirOwnSlots) {
             if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
                 paused.set_value();
                 resumed.wait();
+            } else if (saveLockIsHeld(profile.root() / "saves")) {
+                lockedSteps.push_back(step);
             }
         }).slotName;
     });
     waitForWorkerStep(firstPaused, first); // The first game has picked its slot and not written it yet.
     second = std::async(std::launch::async, [&] {
-        return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(2), policy, validAtomicBytes).slotName;
+        return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(2), policy, validAtomicBytes, [&](auto step) {
+            if (step == atomic_save::AtomicSaveStep::WaitingForLock)
+                waiting.set_value();
+        }).slotName;
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game asks for a slot.
+    waitForWorkerStep(secondWaiting, second);
     resume.set_value();
 
     EXPECT_EQ(first.get(), "save000.mm8");
     EXPECT_EQ(second.get(), "save001.mm8");
+    EXPECT_EQ(lockedSteps, std::vector({atomic_save::AtomicSaveStep::AfterPartialTempWrite, atomic_save::AtomicSaveStep::BeforePrimaryReplace,
+                                        atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync}));
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save000.mm8"), atomicBytes(1));
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), atomicBytes(2));
     EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save000.mm8.bak"));

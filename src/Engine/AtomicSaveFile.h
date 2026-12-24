@@ -42,6 +42,7 @@ struct SaveWriteReceipt {
 };
 
 enum class AtomicSaveStep {
+    WaitingForLock, // Another game holds the profile's save lock. Reported once per write.
     BeforeTempWrite,
     AfterPartialTempWrite,
     BeforeBackupReplace,

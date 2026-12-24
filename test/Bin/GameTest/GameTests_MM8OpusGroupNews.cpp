@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdlib>
 #include <cstdint>
 #include <exception>
 #include <limits>
@@ -13,10 +14,12 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Interaction.h"
 #include "Engine/Objects/Actor.h"
@@ -276,4 +279,23 @@ GAME_TEST(MM8OpusGroupNews, StreetNewsPanelSpansTheViewAndSitsOnTheBaseBar) {
     EXPECT_LE(news->bounds.x + news->bounds.w, 632);
     EXPECT_GE(news->bounds.y, top);
     EXPECT_EQ(news->bounds.y + news->bounds.h, bottom - 2);
+}
+
+GAME_TEST(MM8OpusGroupNews, DISABLED_CaptureStreetNews) {
+    // A street actor's news panel over the 3D view.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const std::optional<GroupNewsActor> found = reachableAuthoredGroupNewsActor(game);
+    ASSERT_TRUE(found);
+    approachGroupNewsActor(game, *found);
+    game.pointMouseAtActor(found->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }

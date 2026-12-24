@@ -29,6 +29,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Utility/String/Ascii.h"
@@ -314,6 +315,32 @@ GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
     EXPECT_EQ(turnBased, tape(false, true));
     EXPECT_TRUE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(574, 298); }));
     EXPECT_FALSE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(394, 288); }));
+}
+
+GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {
+    // A vampire's stats page, the turn-based hand and the alchemist's shelves on their native MM8 positions.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
+    CompositionCapture capture(tapes);
+    ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
+    game.goToInventory(0);
+    game.pressGuiButton("CharacterWindow_Stats");
+    ASSERT_NO_FATAL_FAILURE(capture.take(game, SCREEN_CHARACTERS, "vampire-stats", {"fr_stats", {0, 23}}, 5));
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    ASSERT_NO_FATAL_FAILURE(capture.take(game, SCREEN_GAME, "turn-based", {"basebar", {0, 367}}, 8));
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    engine->config->debug.NoVideo.setValue(false); // The house movie fills the view left of the dialogue panel.
+    const HouseId alchemist = static_cast<HouseId>(42);
+    ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", alchemist));
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
+    GraphicsImage *ware = shop_ui_items_in_store[0];
+    ASSERT_NE(ware, nullptr);
+    capture.take(game, SCREEN_HOUSE, "alchemist", {ware->name(), mm8ShopWareRect(HOUSE_TYPE_ALCHEMY_SHOP, 0, ware).topLeft()}, 1);
 }
 
 GAME_TEST(MM8LocalizedLayout, LanguageArtAndWorldArtUseSeparateArchiveRoles) {

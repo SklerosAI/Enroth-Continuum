@@ -18,9 +18,6 @@
 #ifndef _WIN32
 #include <cerrno>
 #include <cstdlib>
-#include <fcntl.h>
-#include <sys/file.h>
-#include <unistd.h>
 #endif
 
 #include "Testing/Unit/UnitTest.h"
@@ -40,6 +37,12 @@
 #include "Engine/Objects/Actor.h"
 
 #include "Utility/ScopeGuard.h"
+
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 namespace {
 

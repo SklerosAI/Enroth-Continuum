@@ -910,6 +910,11 @@ class GameConfig : public Config {
             "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
             "GrayFace patch does. Live payment and action order stay unchanged; off saves their native paid values."};
 
+        Bool FixMM8ShieldSpell = {this, "fix_mm8_shield_spell", true,
+            "MM8 only. The Shield spell halves damage from incoming missiles, as its description says. It is the same "
+            "layer as the Shield potion, so both together still halve. In vanilla only the potion's personal buff "
+            "halved missiles and the spell did nothing."};
+
         Bool FixMM8TelepathyLoot = {this, "fix_mm8_telepathy_loot", true,
             "MM8 only. Inspecting a monster defers random treasure until its corpse is looted, as the GrayFace patch does. "
             "Cached gold is still paid once. In vanilla inspection generated treasure that corpse looting then skipped."};

@@ -1522,8 +1522,9 @@ immunity from a miss and retain the existing MM6/MM7 damage policies.
 
 MM8 incoming missiles apply independent native halves for personal Shield, functional Shielding and Storm
 enchantments, and each functional hand shield with Grandmaster Shield. The original `0x438B7E..0x438BEF` path
-has no party-wide Shield test or MM7 artifact-ID cases. The corrected MM8 consumer leaves those sibling rules
-unchanged. Its actual-arrow fixtures supply legal skill, equipment and personal-buff prerequisites.
+has no party-wide Shield test or MM7 artifact-ID cases, so the Shield spell's party buff does nothing there.
+Default-on `gameplay.fix_mm8_shield_spell` lets the party buff halve missiles as the same layer as personal Shield.
+The corrected MM8 consumer leaves the sibling rules unchanged. Its actual-arrow fixtures supply legal skill, equipment and personal-buff prerequisites.
 
 Two independent default-on data options apply only to recognized original MM8 files with exact hash and
 structural guards. `gameplay.fix_mm8_juggernaut_radius` changes the three audited monster-description radii from

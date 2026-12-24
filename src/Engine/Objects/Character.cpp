@@ -4917,7 +4917,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (engine->gameTitle() == GameTitle::MM8) {
                     // MM8-Rel.exe 0x438B7E..0x438BEF applies these independently, truncating at each step. The Shield
                     // spell sets the party buff, which the native check at 0x438B7E never read.
-                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active() || pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active())
+                    const bool partyShield = engine->config->gameplay.FixMM8ShieldSpell.value() && pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active();
+                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active() || partyShield)
                         dmgToReceive >>= 1;
                     if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
                         dmgToReceive >>= 1;

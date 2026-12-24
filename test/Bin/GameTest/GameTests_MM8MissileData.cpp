@@ -34,16 +34,21 @@ GAME_TEST(MM8MissileMitigation, NativeLayersStackAndOnlyFunctionalEquippedSource
 
 GAME_TEST(MM8MissileMitigation, ShieldSpellHalvesArrowDamage) {
     // The Shield spell showed its icon but arrows still did full damage, only the Shield potion halved them.
-    ASSERT_NO_FATAL_FAILURE(md::begin(game));
-    ASSERT_NO_FATAL_FAILURE(md::mitigationGear(false, false, false, false));
-    engine->config->debug.AllMagic.setValue(true);
-    auto shieldTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active(); });
-    test.startTaping();
-    game.castSpell(0, SPELL_AIR_SHIELD);
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(md::arrow(game, 127));
-    test.stopTaping();
-    EXPECT_EQ(shieldTape, tape(false, true));
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixMM8ShieldSpell.setValue(fix);
+        ASSERT_NO_FATAL_FAILURE(md::begin(game));
+        ASSERT_NO_FATAL_FAILURE(md::mitigationGear(false, false, false, false));
+        engine->config->debug.AllMagic.setValue(true);
+        auto shieldTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active(); });
+        test.startTaping();
+        game.castSpell(0, SPELL_AIR_SHIELD);
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(md::arrow(game, fix ? 127 : 255));
+        test.stopTaping();
+        EXPECT_EQ(shieldTape, tape(false, true));
+    }
 }
 
 GAME_TEST(MM8JuggernautRadius, NativeDruidCirclePortalAdmitsTheCorrectedActorAndBlocksTheOriginalRadius) {

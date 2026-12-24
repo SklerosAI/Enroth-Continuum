@@ -50,7 +50,9 @@ The MM8 sprite-only pack declares `worldTextureScale: 1` and `spriteScale: 4`. I
 Legacy MM6/MM7 manifests without `spriteScale` infer their existing combined world/sprite multiple. Atlas omits
 `--sprite-scale` for these legacy launches. Independent scales require verified helper support for both options.
 
-Each artwork preference is off by default and takes effect only after choosing a verified pack. Keep an active pack
+A title's artwork switch is on by default when the Atlas support folder holds a pack in `Mods/MM6/Upscale`,
+`Mods/MM7/Upscale` or `Mods/MM8/Upscale`. That folder is also the selected pack until another is chosen. A switch the
+player turned off stays off, and a title without a pack there launches with original artwork. Keep an active pack
 and all its referenced original files on local storage for offline play. The owner's three plain packs live under the
 Atlas support folder's `Mods/MM6/Upscale`, `Mods/MM7/Upscale` and `Mods/MM8/Upscale`, independently of the development
 SSD. The replacement preserves pack bytes, native data, profiles, recordings, preferences and artwork selections. See

@@ -224,3 +224,16 @@ for title in ["mm6", "mm7", "mm8"] {
     print("\(title) UI contract, helper refusal, legacy separation and launch/profile checks passed")
 }
 precondition(!GameBuild.upstream.arguments(dataPath: native, profilePath: profile, renderScale: 2).contains("--render-scale"))
+
+let support = temp.appendingPathComponent("support")
+let mm8Default = support.appendingPathComponent("Mods/MM8/Upscale", isDirectory: true)
+try fm.createDirectory(at: mm8Default, withIntermediateDirectories: true)
+precondition(GeneratedArtworkPack.defaultRoot(support: support, game: "mm8") == nil)
+try Data("{}".utf8).write(to: mm8Default.appendingPathComponent("generated-art.json"))
+precondition(GeneratedArtworkPack.defaultRoot(support: support, game: "mm8")?.path == mm8Default.path)
+precondition(GeneratedArtworkPack.defaultRoot(support: support, game: "mm7") == nil)
+precondition(GeneratedArtworkPack.isEnabled(stored: nil, defaultPackPresent: true))
+precondition(!GeneratedArtworkPack.isEnabled(stored: nil, defaultPackPresent: false))
+precondition(!GeneratedArtworkPack.isEnabled(stored: false, defaultPackPresent: true))
+precondition(GeneratedArtworkPack.isEnabled(stored: true, defaultPackPresent: false))
+print("Default Upscale pack lookup and switch checks passed")

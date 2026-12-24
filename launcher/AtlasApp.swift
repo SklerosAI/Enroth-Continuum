@@ -554,13 +554,13 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "modSupport": true,
             "modsEnabled": preferences.bool(forKey: "mods.mm7.enabled"),
             "creationBudgets": creationBudgetState(),
-            "mm6GeneratedArtEnabled": preferences.bool(forKey: "mods.mm6.generatedArtwork.enabled"),
+            "mm6GeneratedArtEnabled": artworkEnabled("mm6"),
             "mm6GeneratedArtReady": generatedArtwork != nil,
             "mm6GeneratedArtSummary": generatedArtwork?.summary ?? "Choose a verified artwork pack when it is ready.",
-            "mm7GeneratedArtEnabled": preferences.bool(forKey: "mods.mm7.generatedArtwork.enabled"),
+            "mm7GeneratedArtEnabled": artworkEnabled("mm7"),
             "mm7GeneratedArtReady": mm7Artwork != nil,
             "mm7GeneratedArtSummary": mm7Artwork?.summary ?? "Choose a verified artwork pack when it is ready.",
-            "mm8GeneratedArtEnabled": preferences.bool(forKey: "mods.mm8.generatedArtwork.enabled"),
+            "mm8GeneratedArtEnabled": artworkEnabled("mm8"),
             "mm8GeneratedArtReady": mm8Artwork != nil,
             "mm8GeneratedArtSummary": artworkHelperReady("mm8") ? (mm8Artwork?.summary ?? "Choose a verified artwork pack when it is ready.") : "An updated MM8 helper is required for upscaled artwork. Original artwork remains available.",
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
@@ -940,7 +940,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             var artworkWarning = ""
             let title = build.dataTitle
             let wantsArtwork = build != .upstream && artworkTitles.contains(title) &&
-                preferences.bool(forKey: "mods.\(title).generatedArtwork.enabled")
+                artworkEnabled(title)
             let artwork = GeneratedArtworkPack.forLaunch(nativeRoot: dataPath, enabled: wantsArtwork) {
                 guard let pack = try generatedArtworkPack(for: title, verifyHashes: true), dataReady(title, at: pack.root) else {
                     throw GeneratedArtworkPack.InvalidPack("The selected artwork pack is unavailable.")
@@ -1086,11 +1086,21 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             scaledUI: (Bundle.main.object(forInfoDictionaryKey: "ECUIScaleSupportedTitles") as? [String] ?? []).contains(title))
     }
 
+    private func artworkPath(for title: String) -> String? {
+        preferences.string(forKey: "mods.\(title).generatedArtwork.path") ??
+            GeneratedArtworkPack.defaultRoot(support: supportPath, game: title)?.path
+    }
+
+    private func artworkEnabled(_ title: String) -> Bool {
+        GeneratedArtworkPack.isEnabled(stored: preferences.object(forKey: "mods.\(title).generatedArtwork.enabled") as? Bool,
+                                       defaultPackPresent: GeneratedArtworkPack.defaultRoot(support: supportPath, game: title) != nil)
+    }
+
     private func generatedArtworkPack(for title: String, verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
         guard artworkHelperReady(title) else {
             throw GeneratedArtworkPack.InvalidPack("An updated MM8 helper is required for upscaled artwork.")
         }
-        guard let path = preferences.string(forKey: "mods.\(title).generatedArtwork.path") else { return nil }
+        guard let path = artworkPath(for: title) else { return nil }
         guard let nativeRoot = dataPath(for: title) else {
             throw GeneratedArtworkPack.InvalidPack("Choose the original \(title.uppercased()) game folder first.")
         }

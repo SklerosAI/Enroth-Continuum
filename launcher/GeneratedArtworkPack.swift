@@ -39,6 +39,23 @@ struct GeneratedArtworkPack {
         let fellBackToOriginal: Bool
     }
 
+    /**
+     * @param support                   The Atlas support folder.
+     * @param game                      `mm6`, `mm7` or `mm8`.
+     * @return                          `Mods/<GAME>/Upscale` when it holds a pack manifest, otherwise `nil`.
+     */
+    static func defaultRoot(support: URL, game: String) -> URL? {
+        let root = support.appendingPathComponent("Mods/\(game.uppercased())/Upscale", isDirectory: true)
+        return FileManager.default.fileExists(atPath: root.appendingPathComponent("generated-art.json").path) ? root : nil
+    }
+
+    /**
+     * @param stored                    The player's saved switch, `nil` if it was never set.
+     * @param defaultPackPresent        Whether `defaultRoot` found a pack.
+     * @return                          Whether the title launches with upscaled artwork.
+     */
+    static func isEnabled(stored: Bool?, defaultPackPresent: Bool) -> Bool { stored ?? defaultPackPresent }
+
     /** Invalid optional artwork must not block the original game or select another save profile. */
     static func forLaunch(nativeRoot: URL, enabled: Bool,
                           load: () throws -> GeneratedArtworkPack?) -> LaunchSelection {

@@ -9,11 +9,12 @@ permanent core behavior for MM6, MM7 and MM8, with the original commits retained
 renderer topic enables compact sprites, eligible world-texture compression, mipmaps and anisotropic filtering by
 default. Its [graphics settings](../src/Application/GameConfig.h) remain independently configurable.
 
-Upscaled artwork is a separate optional Atlas mod for MM6 and MM7. Each artwork switch defaults to off.
+Upscaled artwork is a separate optional Atlas mod for MM6, MM7 and MM8. Each artwork switch defaults to on when its
+pack is in the Atlas `Mods/<GAME>/Upscale` folder.
 Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
 the same MM6 save profile. Original UI, portraits and source archives remain unchanged. Disabling it selects original
-artwork with the improved renderer. MM8 has no artwork pack yet. The monster portrait and chest trap spell spawns
-divide sprite sizes by the world-texture scale, so a 4x pack keeps their original on-screen size and height.
+artwork with the improved renderer. MM8's pack upscales sprites only. The monster portrait and chest trap spell spawns
+divide sprite sizes by the sprite scale, so a 4x pack keeps their original on-screen size and height.
 See [mods and Atlas](mods-and-atlas.md) for pack validation and launch behavior.
 
 The owner's December 12 decision selects plain 4x upscaling from original palette indices for the game-use pack.

@@ -126,7 +126,7 @@ physical-input, native save/quit/relaunch, heard-media or long-campaign acceptan
 
 The MM7 source branch includes the shared renderer upgrades with their original implementation commits retained.
 Compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering are core defaults.
-The independent MM6 artwork control in Atlas defaults to off and selects a separate validated data root when enabled.
+Each title's Atlas artwork control defaults to on when its Upscale pack is installed and selects a separate validated data root.
 Original artwork uses the improved renderer too. Generated UI replacements are outside the selected pack.
 See [graphics](mm6-hd-rendering.md) and [artwork selection](mods-and-atlas.md).
 

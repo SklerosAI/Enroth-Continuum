@@ -38,6 +38,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     mm8::ClassFormIdentity selectedClass(int face) const;
     void changeClass(int direction);
     void changeFace(int direction);
+    void chooseAppearanceAndClass(size_t appearanceIndex, int classIndex);
     void changeVoice(int direction);
     void loadPortrait(const Character &hero);
     void resetChoices();

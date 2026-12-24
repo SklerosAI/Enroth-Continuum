@@ -77,6 +77,15 @@ inline void chooseStarting(EngineController &game) {
     ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), starting());
 }
 
+inline void chooseSecond(EngineController &game) {
+    // The class arrow passes the native class of the second form's shadow before the form itself.
+    for (int i = 0; i < mm8::kClassCount && mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)) != second(); ++i) {
+        game.pressGuiButton("PartyCreation_ClassNext");
+        game.tick();
+    }
+    ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), second());
+}
+
 inline void finish(EngineController &game) {
     game.pressGuiButton("PartyCreation_Name");
     game.tick();

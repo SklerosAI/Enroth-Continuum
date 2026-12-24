@@ -27,7 +27,7 @@ inline void begin(EngineController &game, std::optional<mm8::EnhancedMinotaurPat
     if (!path)
         return;
     const auto wanted = mm8::enhancedMinotaurClass(*path, false);
-    const size_t choices = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + 1;
+    const size_t choices = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + mm8::kClassCount + 1;
     // Select an explicit registered choice even when the face-linked default already has the requested path.
     game.pressGuiButton("PartyCreation_ClassNext");
     game.tick();

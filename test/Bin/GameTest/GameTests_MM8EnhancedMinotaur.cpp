@@ -314,3 +314,30 @@ GAME_TEST(MM8EnhancedMinotaur, NativeClassCustomRecruitJoinsWithFullSpellPointsA
     EXPECT_EQ(recruitTape, tape(mm8::enhancedMinotaurClass(path, false)));
     EXPECT_EQ(manaTape, tape(pParty->pCharacters.rosterAt(roster).GetMaxMana()));
 }
+
+GAME_TEST(MM8EnhancedMinotaur, CreationClassArrowOffersEveryStartingClassAndMovesToItsPortrait) {
+    // The class arrow offered only the face's own class and the two Minotaur paths, and a Minotaur kept the Knight portrait.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        GTEST_SKIP() << "Requires ENROTH_MM8_ENHANCED_MINOTAUR=1 at startup";
+    }
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+    const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
+    using Path = mm8::EnhancedMinotaurPath;
+    const auto other = path == Path::MINOTAUR_PATH_LIGHT ? Path::MINOTAUR_PATH_DARK : Path::MINOTAUR_PATH_LIGHT;
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    auto classTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)); });
+    auto faceTape = tapes.custom([] { return pParty->pCharacters.rosterAt(0).uCurrentFace; });
+    test.startTaping();
+    for (int i = 0; i < 8; ++i) {
+        game.pressGuiButton("PartyCreation_ClassNext");
+        game.tick();
+    }
+    using Identity = mm8::ClassFormIdentity;
+    EXPECT_EQ(classTape, tape(Identity{2, std::nullopt}, Identity{0, std::nullopt}, Identity{12, std::nullopt},
+        Identity{10, std::nullopt}, mm8::enhancedMinotaurClass(path, false), mm8::enhancedMinotaurClass(other, false),
+        Identity{6, std::nullopt}, Identity{4, std::nullopt}));
+    EXPECT_EQ(faceTape, tape(4, 8, 12, 16, 20, 22, 0)); // The first native face of each class.
+}

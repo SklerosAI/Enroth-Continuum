@@ -1086,8 +1086,9 @@ Creation's face arrows cycle native starting faces followed by registered appear
 Profiles with registered art also offer explicit native starting classes alongside opted-in registered forms.
 Registered art pins an explicit class, preserves chosen stats/skills when the appearance changes, and retains the
 existing native voice. This permits the two empty native face shadows without looking up nonexistent voice rows.
-The linked native class choice remains available for native appearances. Class changes and Clear reset creation
-defaults. A candidate character, both equipment views and owned portrait/background/body images stage before a
+The linked native class choice remains available for native appearances. On a native appearance the class arrows
+step through every native starting class in face order, each followed by the forms that share its native class, and
+a class of another race moves to that race's first native face. Class changes and Clear reset creation defaults. A candidate character, both equipment views and owned portrait/background/body images stage before a
 creation appearance is published. Window, resource and session fences reject stale queued choices.
 
 Creation uses the native creation font, full-size left portrait slot, separate portrait/voice rows, two-column skill

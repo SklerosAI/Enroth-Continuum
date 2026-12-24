@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -528,12 +529,59 @@ mm8::ClassFormIdentity GUIWindow_MM8PartyCreation::selectedClass(int face) const
     return _classIndex < 0 ? linkedMM8CreationClass(face) : _classes.at(_classIndex);
 }
 
+/**
+ * @param forms                         Explicit starting choices, in their offered order.
+ * @return                              Every class a native face can start as, in native face order, each followed by
+ *                                      the explicit forms that share its native class.
+ */
+static std::vector<mm8::ClassFormIdentity> nativeFaceClassCycle(const std::vector<mm8::ClassFormIdentity> &forms) {
+    std::vector<mm8::ClassFormIdentity> cycle;
+    const auto add = [&cycle](const mm8::ClassFormIdentity &identity) {
+        if (!std::ranges::contains(cycle, identity))
+            cycle.push_back(identity);
+    };
+    const auto &natives = mm8::portraitRules().nativeClasses;
+    for (int face = 0; face < mm8::kStartingFaceCount; ++face) {
+        const int native = natives.at(face);
+        if (std::ranges::contains(cycle, native, &mm8::ClassFormIdentity::nativeShadow))
+            continue;
+        add(linkedMM8CreationClass(face));
+        for (const auto &form : forms)
+            if (form.nativeShadow == native)
+                add(form);
+    }
+    for (const auto &form : forms)
+        add(form);
+    return cycle;
+}
+
 void GUIWindow_MM8PartyCreation::changeClass(int direction) {
     auto &hero = pParty->pCharacters.rosterAt(0);
-    const bool linked = !hero.mm8Appearance;
-    const int count = static_cast<int>(_classes.size()) + (linked ? 1 : 0);
-    const int next = linked ? (_classIndex + 1 + direction + count) % count - 1 :
-        (_classIndex + direction + count) % count;
+    int next = 0;
+    size_t appearance = _appearanceIndex;
+    if (hero.mm8Appearance) {
+        const int count = static_cast<int>(_classes.size());
+        next = (_classIndex + direction + count) % count;
+    } else {
+        const auto cycle = nativeFaceClassCycle(_classes);
+        const auto current = std::ranges::find(cycle, mm8::characterClassIdentity(hero));
+        assert(current != cycle.end());
+        const auto &wanted = cycle.at((current - cycle.begin() + cycle.size() + direction) % cycle.size());
+        const auto chosen = std::ranges::find(_classes, wanted);
+        next = chosen == _classes.end() ? -1 : static_cast<int>(chosen - _classes.begin());
+        const auto &natives = mm8::portraitRules().nativeClasses;
+        if (natives.at(hero.uCurrentFace) != wanted.nativeShadow) {
+            const auto face = std::ranges::find_if(_appearances, [&](const mm8::AppearanceIdentity &identity) {
+                return !identity.appearance && natives.at(identity.nativeShadow) == wanted.nativeShadow;
+            });
+            if (face != _appearances.end())
+                appearance = face - _appearances.begin();
+        }
+    }
+    if (appearance != _appearanceIndex) {
+        chooseAppearanceAndClass(appearance, next);
+        return;
+    }
     auto staged = std::make_unique<Character>(hero);
     try {
         mm8::resetCharacterCreation(*staged, next < 0 ?
@@ -552,13 +600,16 @@ void GUIWindow_MM8PartyCreation::changeClass(int direction) {
 }
 
 void GUIWindow_MM8PartyCreation::changeFace(int direction) {
+    chooseAppearanceAndClass((_appearanceIndex + _appearances.size() + direction) % _appearances.size(), _classIndex);
+}
+
+void GUIWindow_MM8PartyCreation::chooseAppearanceAndClass(size_t next, int classIndex) {
     Character &hero = pParty->pCharacters.rosterAt(0);
-    const size_t next = (_appearanceIndex + _appearances.size() + direction) % _appearances.size();
     const auto &identity = _appearances.at(next);
     auto staged = std::make_unique<Character>(hero);
     staged->uCurrentFace = identity.nativeShadow;
     staged->mm8Appearance.reset();
-    int nextClass = _classIndex;
+    int nextClass = classIndex;
     try {
         if (identity.appearance) {
             const auto *definition = engine->_mm8SessionResources->view().appearances->resolve(identity);
@@ -578,7 +629,9 @@ void GUIWindow_MM8PartyCreation::changeFace(int direction) {
         if (staged->uSex != SEX_MALE && staged->uSex != SEX_FEMALE)
             throw Exception("MM8 creation requires a defined native face sex");
         if (nextClass < 0)
-            mm8::resetCharacterCreation(*staged, selectedClass(staged->uCurrentFace));
+            mm8::resetCharacterCreation(*staged, linkedMM8CreationClass(staged->uCurrentFace));
+        else if (classIndex != _classIndex)
+            mm8::resetCharacterCreation(*staged, _classes.at(nextClass));
         suggestName(*staged);
         validateCreationAppearance(*staged);
         loadPortrait(*staged); // All owned preview images materialize before the character/choice publication.

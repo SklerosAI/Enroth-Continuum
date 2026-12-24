@@ -502,9 +502,7 @@ GAME_TEST(MM8RegisteredCreation, HeldSkillHelpShowsCurrentPromotionAndUnavailabl
     game.tick();
     EXPECT_EQ(hero._stats, stats);
     EXPECT_EQ(hero.mm8ActiveSkills, skills);
-    game.pressGuiButton("PartyCreation_ClassNext");
-    game.tick();
-    ASSERT_EQ(mm8::characterClassIdentity(hero), creation_test::second());
+    creation_test::chooseSecond(game);
     game.pressButton(BUTTON_RIGHT, {245, 116});
     game.tick();
     EXPECT_TRUE(hasMastery(colorTable.White, MASTERY_GRANDMASTER));
@@ -743,9 +741,7 @@ GAME_TEST(MM8RegisteredCreation, ClassCycleFiltersOptInsAndClearAndFaceKeepTheCh
     game.tick();
     EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::starting());
     EXPECT_NE(hero.uCurrentFace, face);
-    game.pressGuiButton("PartyCreation_ClassNext");
-    game.tick();
-    EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::second());
+    creation_test::chooseSecond(game);
     game.pressGuiButton("PartyCreation_ClassNext");
     game.tick();
     EXPECT_FALSE(hero.mm8ClassForm); // The promoted form never appeared in the starting choices.

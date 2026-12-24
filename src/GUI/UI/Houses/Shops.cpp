@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <algorithm>
 #include <optional>
+#include <span>
 #include <string>
 #include <array>
 #include <vector>
@@ -212,6 +213,10 @@ static constexpr IndexedArray<ItemTreasureLevel, HOUSE_FIRST_ALCHEMY_SHOP, HOUSE
 std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 std::array<int, 6> weaponYPos;
 
+static int mm8ShelfSlots(HouseType type) {
+    return type == HOUSE_TYPE_ARMOR_SHOP ? 8 : 12; // Armor banks keep 12 slots, but the shelf shows the first 8.
+}
+
 Recti mm8ShopWareRect(HouseType type, int slot, GraphicsImage *icon) {
     const int w = icon->width();
     const int h = icon->height();
@@ -230,7 +235,7 @@ Recti mm8ShopWareRect(HouseType type, int slot, GraphicsImage *icon) {
 }
 
 std::optional<int> mm8ShopWareAt(HouseType type, const std::array<Item, 12> &wares, Pointi point) {
-    for (int slot = std::ssize(wares) - 1; slot >= 0; --slot) // Later wares are drawn over earlier ones.
+    for (int slot = mm8ShelfSlots(type) - 1; slot >= 0; --slot) // Later wares are drawn over earlier ones.
         if (wares[slot].itemId != ITEM_NULL && shop_ui_items_in_store[slot] &&
             mm8ShopWareRect(type, slot, shop_ui_items_in_store[slot]).contains(point))
             return slot;
@@ -403,15 +408,16 @@ void GUIWindow_Shop::mm8ShelfWaresDialogue(bool isSpecial) {
 
     render->DrawQuad2D(_shopBackground, {8, 8});
     std::array<Item, 12> &wares = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
-    for (int slot = 0; slot < std::ssize(wares); ++slot)
-        if (wares[slot].itemId != ITEM_NULL)
+    const std::span<const Item> shelf(wares.data(), mm8ShelfSlots(buildingType()));
+    for (int slot = 0; slot < std::ssize(shelf); ++slot)
+        if (shelf[slot].itemId != ITEM_NULL)
             render->DrawQuad2D(shop_ui_items_in_store[slot], mm8ShopWareRect(buildingType(), slot, shop_ui_items_in_store[slot]).topLeft());
 
     if (!checkIfPlayerCanInteract())
         return;
 
     engine->_statusBar->drawForced(localization->str(isStealingModeActive() ? LSTR_STEAL_ITEM : LSTR_SELECT_THE_ITEM_TO_BUY), colorTable.White);
-    if (std::ranges::all_of(wares, [](const Item &item) {
+    if (std::ranges::all_of(shelf, [](const Item &item) {
             return item.itemId == ITEM_NULL;
         })) {
         DrawShops_next_generation_time_string(pParty->PartyTimes.shopNextRefreshTime[houseId()] - pParty->GetPlayingTime(), dialogwin);

@@ -457,9 +457,8 @@ static std::optional<std::filesystem::path> retainLockedSaveFile(const std::file
   struct stat moved = {};
   if (unread ? ::lstat(destination.c_str(), &moved) != 0 || !sameUnmodifiedFile(moved, original)
              : readOwnedFile(destination, policy.maximumBytes) != bytes) {
-    std::error_code error;
-    if (!std::filesystem::exists(std::filesystem::symlink_status(source, error)) && !error &&
-        ::rename(destination.c_str(), source.c_str()) == 0) {
+    struct stat slot = {};
+    if (::lstat(source.c_str(), &slot) != 0 && errno == ENOENT && ::rename(destination.c_str(), source.c_str()) == 0) {
       (void) ::fchmod(pinned, originalMode);
       removeTransaction(transaction);
     }

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <new>
 #include <span>
 #include <string>
 #include <utility>
@@ -87,6 +88,8 @@ Blob decodeMM8MapEntry(const Blob &src) {
     uLong inputSize = payload.size();
     const int status = ::uncompress2(reinterpret_cast<Bytef *>(output.data()), &outputSize,
         static_cast<const Bytef *>(payload.data()), &inputSize);
+    if (status == Z_MEM_ERROR)
+        throw std::bad_alloc();
     if (status != Z_OK || outputSize != decodedSize || inputSize != payload.size())
         throw Exception("MM8 compressed map entry violates its bounded output or exact stream framing");
     return Blob::fromString(std::move(output)).withDisplayPath(src.displayPath());

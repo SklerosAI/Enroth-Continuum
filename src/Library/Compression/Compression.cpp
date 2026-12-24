@@ -6,6 +6,7 @@
 #include <cstring>
 #include <algorithm>
 #include <memory>
+#include <new>
 #include <utility>
 
 #include "Utility/Exception.h"
@@ -24,6 +25,8 @@ Blob compress(const Blob &source) {
             allocatedSize *= 2;
         }
         dest.reset(malloc(allocatedSize));
+        if (!dest)
+            throw std::bad_alloc();
         destLen = allocatedSize;
         res = ::compress(static_cast<Bytef *>(dest.get()), &destLen, static_cast<const Bytef *>(source.data()), source.size());
     }
@@ -45,10 +48,14 @@ Blob uncompress(const Blob &source, size_t sizeHint) {
             allocatedSize *= 2;
         }
         dest.reset(malloc(allocatedSize));
+        if (!dest)
+            throw std::bad_alloc();
         destLen = allocatedSize;
         res = ::uncompress(static_cast<Bytef *>(dest.get()), &destLen, static_cast<const Bytef *>(source.data()), source.size());
     }
 
+    if (res == Z_MEM_ERROR)
+        throw std::bad_alloc();
     if (res != Z_OK)
         throw Exception("Decompression error for '{}': {}", source.displayPath(), zError(res));
 

@@ -14,6 +14,7 @@ Blob compress(const Blob &source);
  * @param sizeHint                     Expected decompressed size. If zero, a default heuristic is used.
  * @return                             Decompressed blob.
  * @throws Exception                   On decompression error.
+ * @throws std::bad_alloc              When memory for the output runs out.
  */
 Blob uncompress(const Blob &source, size_t sizeHint = 0);
 

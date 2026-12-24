@@ -1,3 +1,6 @@
+#include <cstddef>
+#include <limits>
+#include <new>
 #include <string>
 
 #include "Testing/Unit/UnitTest.h"
@@ -38,4 +41,11 @@ UNIT_TEST(Compression, UncompressBestEffort_CorruptChecksum) {
 
 UNIT_TEST(Compression, UncompressBestEffort_EmptyReturnsEmpty) {
     EXPECT_FALSE(zlib::uncompressBestEffort(Blob()));
+}
+
+UNIT_TEST(Compression, UncompressReportsOutOfMemoryAsAllocationFailure) {
+    // A decompression buffer that could not be allocated was reported as damaged data.
+    const Blob compressed = zlib::compress(Blob::fromString(std::string(1000, 'A')));
+    const size_t unallocatable = static_cast<size_t>(std::numeric_limits<std::ptrdiff_t>::max()) + 1;
+    EXPECT_THROW((void) zlib::uncompress(compressed, unallocatable), std::bad_alloc);
 }

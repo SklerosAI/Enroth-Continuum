@@ -213,6 +213,10 @@ static constexpr IndexedArray<ItemTreasureLevel, HOUSE_FIRST_ALCHEMY_SHOP, HOUSE
 std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 std::array<int, 6> weaponYPos;
 
+Pointi shopBackgroundPosition() {
+    return engine->gameTitle() == GameTitle::MM8 ? Pointi(8, 23) : Pointi(8, 8); // MM8-Rel.exe 0x4B4382.
+}
+
 static int mm8ShelfSlots(HouseType type) {
     return type == HOUSE_TYPE_ARMOR_SHOP ? 8 : 12; // Armor banks keep 12 slots, but the shelf shows the first 8.
 }
@@ -406,7 +410,7 @@ void GUIWindow_Shop::mm8ShelfWaresDialogue(bool isSpecial) {
     dialogwin.x = SIDE_TEXT_BOX_POS_X;
     dialogwin.w = SIDE_TEXT_BOX_WIDTH;
 
-    render->DrawQuad2D(_shopBackground, {8, 8});
+    render->DrawQuad2D(_shopBackground, shopBackgroundPosition());
     std::array<Item, 12> &wares = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
     const std::span<const Item> shelf(wares.data(), mm8ShelfSlots(buildingType()));
     for (int slot = 0; slot < std::ssize(shelf); ++slot)
@@ -445,7 +449,7 @@ void GUIWindow_WeaponShop::shopWaresDialogue(bool isSpecial) {
     dialogwin.x = SIDE_TEXT_BOX_POS_X;
     dialogwin.w = SIDE_TEXT_BOX_WIDTH;
 
-    render->DrawQuad2D(_shopBackground, {8, 8});
+    render->DrawQuad2D(_shopBackground, shopBackgroundPosition());
     int item_X = 0;
 
     for (int i = 0; i < 6; ++i) {

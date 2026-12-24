@@ -38,6 +38,7 @@
 #include "GUI/UI/ItemGrid.h"
 #include "Library/Config/AnyConfigEntry.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -850,6 +851,22 @@ GAME_TEST(MM8Shops, ArmorMagicAndAlchemyWaresStandOnTheNativeShelves) {
         clickItem(game, shelfPixel(type, 0, shop_ui_items_in_store[0]));
         EXPECT_EQ(wares[0].itemId, ITEM_NULL);
         EXPECT_TRUE(static_cast<bool>(pParty->pCharacters[0].inventory.find(item.itemId)));
+        shop_stock_test::leaveShelf(game);
+    }
+}
+
+GAME_TEST(MM8Shops, ShelfBackgroundsStandWhereMM8DrawsThem) {
+    // Shop shelf backgrounds were drawn 15 pixels too high, so every ware sank into its shelf.
+    createClassProfileHero(game);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    for (auto [houseNumber, background] : {std::pair(1, "WEPNTABL"), std::pair(15, "ARMORY"), std::pair(29, "MAGSHELF"), std::pair(42, "MAGSHELF")}) {
+        SCOPED_TRACE(houseNumber);
+        enterShop(game, static_cast<HouseId>(houseNumber));
+        shop_stock_test::openShelf(game, false);
+        EXPECT_TRUE(quads.back().contains([&](const DrawnQuad &quad) {
+            return ascii::noCaseEquals(quad.texture, background) && quad.position == Pointi(8, 23);
+        }));
         shop_stock_test::leaveShelf(game);
     }
 }

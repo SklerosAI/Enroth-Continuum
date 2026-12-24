@@ -107,6 +107,11 @@ extern std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 extern std::array<int, 6> weaponYPos;
 
 /**
+ * @return                              Top left corner of a shop or guild shelf background.
+ */
+Pointi shopBackgroundPosition();
+
+/**
  * @param type                          Armor, magic or alchemy shop.
  * @param slot                          Ware slot.
  * @param icon                          The slot's item icon.

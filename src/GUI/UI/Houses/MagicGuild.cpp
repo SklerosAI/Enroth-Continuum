@@ -218,7 +218,7 @@ void GUIWindow_MagicGuild::mm8BuyBooksDialogue() {
     working_window.x = SIDE_TEXT_BOX_POS_X;
     working_window.w = SIDE_TEXT_BOX_WIDTH;
 
-    render->DrawQuad2D(_shopBackground, {8, 8});
+    render->DrawQuad2D(_shopBackground, shopBackgroundPosition());
     const std::array<Item, 12> &shelf = mm8Shelf();
     for (int slot = 0; slot < shelf.size(); slot++)
         if (shelf[slot].itemId != ITEM_NULL)

@@ -231,7 +231,7 @@ GAME_TEST(MM8FrameComposition, DISABLED_CaptureShop) {
     game.pressGuiButton("HouseDialogue_Option0");
     game.tick();
     ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
-    capture.take(game, SCREEN_HOUSE, "shelf", {"wepntabl", {8, 8}}, 1);
+    capture.take(game, SCREEN_HOUSE, "shelf", {"wepntabl", {8, 23}}, 1);
 }
 
 GAME_TEST(MM8FrameComposition, DISABLED_CaptureSpellbook) {
@@ -318,7 +318,7 @@ GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
 }
 
 GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {
-    // A vampire's stats page, the turn-based hand and the alchemist's and armorer's shelves on their native MM8 positions.
+    // A vampire's stats page, the turn-based hand and the alchemist's, armorer's and magic shop's shelves on their native MM8 positions.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
     CompositionCapture capture(tapes);
     ASSERT_NO_FATAL_FAILURE(capture.begin(test, game));
@@ -387,6 +387,14 @@ GAME_TEST(MM8LocalizedLayout, WidestShippedNamesAndWindows1252BytesFitTheSkillsH
     const std::string accented = "A\xE9\x80\x92Z"; // Test name with a Windows-1252 accent, euro and right apostrophe.
     const Recti nameField(106, 34, 220, assets->pFontArrus->GetHeight());
     auto drawn = tapes.textBounds();
+    const HouseId magicShop = static_cast<HouseId>(29);
+    ASSERT_NO_FATAL_FAILURE(enterHouseNpc(game, "out01.odm", magicShop));
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
+    GraphicsImage *magic = shop_ui_items_in_store[0];
+    ASSERT_NE(magic, nullptr);
+    capture.take(game, SCREEN_HOUSE, "magic", {magic->name(), mm8ShopWareRect(HOUSE_TYPE_MAGIC_SHOP, 0, magic).topLeft()}, 1);
     test.startTaping();
     game.tick();
     for (const std::string &name : {widestSuggested, widestRecruit->name, accented}) {

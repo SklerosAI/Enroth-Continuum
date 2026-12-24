@@ -62,17 +62,6 @@ static ManualSaveOutcome manualSaveOutcome(V5FirstMapSaveOutcome outcome) {
     return MANUAL_SAVE_UNCONFIRMED;
 }
 
-static std::string firstFreeSlot(const std::filesystem::path &root) {
-    for (int i = 0; i < 1000; i++) {
-        std::string name = fmt::format("save{:03}.ec6", i);
-        const auto primary = std::filesystem::symlink_status(root / "saves" / name);
-        const auto backup = std::filesystem::symlink_status(root / "saves" / (name + ".bak"));
-        if (!std::filesystem::exists(primary) && !std::filesystem::exists(backup))
-            return name;
-    }
-    throw std::runtime_error("MM6 profile has no free numbered save slot");
-}
-
 void setStartupNativeProfileRoot(bool ramFsUserData, const std::filesystem::path &userPath) {
     if (ramFsUserData) {
         startupRoot.reset();
@@ -135,22 +124,27 @@ static FirstMapManualSaveResult saveSlot(std::string_view fileName, std::string_
         const auto &root = profileRoot();
         if (!engine || engine->gameTitle() != GameTitle::MM6 || !sessionTemplate || !root)
             throw std::runtime_error("MM6 manual save has no armed session or profile root");
-        result.fileName = fileName.empty() ? firstFreeSlot(*root) : std::string(fileName);
+        result.fileName = fileName;
         if (armedSourceV4 && pParty->pPickedItem.itemId == ITEM_NULL) { // A v5 load admits only an empty cursor.
             try {
-                result.outcome = manualSaveOutcome(writeV5FirstMapNativeLiveSave({*root, *root}, result.fileName, *armedSourceV4, displayName,
-                                                                                 boundary, GameTitle::MM6, numberedSlotValidator(), testFault, captureThumbnailPixels).outcome);
+                V5FirstMapSaveAttempt attempt = writeV5FirstMapNativeLiveSave({*root, *root}, fileName, *armedSourceV4, displayName,
+                                                                              boundary, GameTitle::MM6, numberedSlotValidator(), testFault,
+                                                                              captureThumbnailPixels);
+                result.fileName = std::move(attempt.slotName);
+                result.outcome = manualSaveOutcome(attempt.outcome);
                 return result;
             } catch (const std::exception &e) {
                 // A v5 save holds the first map's ground items and actors in their native slots, an emptied or added
                 // slot doesn't fit.
-                MM_INFO("MM6 save to '{}' falls back to a v7 save, the v5 capture refused: {}", result.fileName, e.what());
+                MM_INFO("MM6 save to '{}' falls back to a v7 save, the v5 capture refused: {}", fileName, e.what());
             }
         }
         const std::vector<std::uint8_t> gameplay = captureSessionSave(*sessionTemplate, displayName, GameTitle::MM6);
         const std::vector<std::uint8_t> candidate = withSaveThumbnail(gameplay, captureThumbnailPixels(), GameTitle::MM6);
-        result.outcome = manualSaveOutcome(writeNumberedSlotCandidate({*root, *root}, result.fileName, candidate, GameTitle::MM6,
-                                                                      numberedSlotValidator(), testFault));
+        V5FirstMapSlotWrite written = writeNumberedSlotCandidate({*root, *root}, fileName, candidate, GameTitle::MM6,
+                                                                 numberedSlotValidator(), testFault);
+        result.fileName = std::move(written.slotName);
+        result.outcome = manualSaveOutcome(written.outcome);
     } catch (const std::exception &e) {
         MM_WARNING("MM6 save to '{}' refused before writing: {}", fileName, e.what());
         result.outcome = MANUAL_SAVE_REFUSED;

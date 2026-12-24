@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -64,20 +65,27 @@ V5FirstMapSaveOutcome writeV5FirstMapNativeCandidateForTest(
     const SaveCandidateValidator &validate,
     const detail::AtomicSaveFault &fault = {});
 
+/** Slot a write went into and its atomic outcome. */
+struct V5FirstMapSlotWrite {
+    std::string slotName; // Empty when a new save failed before it got a slot.
+    V5FirstMapSaveOutcome outcome = V5FirstMapSaveOutcome::IndeterminateNeedsPreflight;
+};
+
 /**
  * Commits a v7 or first-map v5 candidate using the retention and backup rules of
  * `atomic_save::writeAtomicSaveSlot`.
  *
  * @param root                          Startup-resolved MM6 profile root.
- * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.
+ * @param slotName                      Slot of the profile, see `isMM6SaveSlot`. Empty for a new save into the first
+ *                                      free numbered slot, picked as `atomic_save::writeNewAtomicSaveSlot` does.
  * @param candidate                     Encoded save.
  * @param title                         Must be MM6.
  * @param validate                      Full semantic validator for one candidate.
  * @param fault                         Fault injection for tests, empty otherwise.
- * @return                              Atomic outcome. Anything but `Committed` leaves the slot for read-only
- *                                      preflight before a retry. Throws when refused before writing.
+ * @return                              Slot and atomic outcome. Anything but `Committed` leaves the slot for
+ *                                      read-only preflight before a retry. Throws when refused before writing.
  */
-V5FirstMapSaveOutcome writeNumberedSlotCandidate(
+V5FirstMapSlotWrite writeNumberedSlotCandidate(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
     const SaveCandidateValidator &validate,
@@ -88,7 +96,8 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
  * all run before the first file change, and throw on refusal.
  *
  * @param root                          Startup-resolved MM6 profile root.
- * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.
+ * @param slotName                      Slot of the profile, see `isMM6SaveSlot`, or empty for a new save as in
+ *                                      `writeNumberedSlotCandidate`.
  * @param sourceV4                      First-map v4 anchor of the running session.
  * @param displayName                   Title shown in the save list.
  * @param boundary                      Where the capture runs, the idle paused Save menu or settled input.

@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "MM6V5FirstMapLoadPreflight.h"
@@ -67,7 +68,7 @@ V5FirstMapSaveAttempt writeV5FirstMapLiveSaveForTest(
     };
     const V5FirstMapSaveOutcome outcome = detail::writeV5FirstMapCandidateForTest(
         profileRoot, slotName, candidate, title, validate, {});
-    return {std::move(candidate), outcome};
+    return {std::move(candidate), outcome, std::string(slotName)};
 }
 
 } // namespace mm6

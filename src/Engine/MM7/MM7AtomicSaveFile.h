@@ -58,6 +58,17 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                          std::span<const std::uint8_t> bytes,
                          const SaveBytesValidator &validate);
 
+/**
+ * `writeAtomicSaveSlot` into the first free numbered slot, picked as `atomic_save::writeNewAtomicSaveSlot` does.
+ *
+ * @param profileRoot                   Native profile directory that holds `saves`.
+ * @param bytes                         New save. It must pass `validate`.
+ * @param validate                      Content check for the new save.
+ */
+void writeNewAtomicSaveSlot(const std::filesystem::path &profileRoot,
+                            std::span<const std::uint8_t> bytes,
+                            const SaveBytesValidator &validate);
+
 namespace detail {
 
 using AtomicSaveStep = atomic_save::AtomicSaveStep;

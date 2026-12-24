@@ -125,28 +125,30 @@ std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::
     return SessionFileCandidate{std::move(staged), candidate->fromBackup};
 }
 
-void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
+std::string writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
     std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault,
     const StandbySessionResources &standby) {
     requireSessionFileTitle(title);
     const bool fixedSlot = atomic_save::isFixedSaveSlot(slotName);
-    atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, sessionSlotPolicy,
-        [&](std::span<const uint8_t> candidate) {
+    const auto validate = [&](std::span<const uint8_t> candidate) {
+        try {
+            return static_cast<bool>(stageSessionCandidate(candidate, resources));
+        } catch (const SessionCompatibilityError &) {
             try {
-                return static_cast<bool>(stageSessionCandidate(candidate, resources));
-            } catch (const SessionCompatibilityError &) {
-                try {
-                    if (const MM8SessionResources *other = standby ? standby() : nullptr)
-                        if (stageSessionCandidate(candidate, *other))
-                            return true;
-                } catch (const Exception &) {
-                    // The refusal of the live resources decides.
-                }
-                if (fixedSlot)
-                    return false;
-                throw;
+                if (const MM8SessionResources *other = standby ? standby() : nullptr)
+                    if (stageSessionCandidate(candidate, *other))
+                        return true;
+            } catch (const Exception &) {
+                // The refusal of the live resources decides.
             }
-        }, fault);
+            if (fixedSlot)
+                return false;
+            throw;
+        }
+    };
+    if (slotName.empty())
+        return std::move(atomic_save::writeNewAtomicSaveSlot(profileRoot, bytes, sessionSlotPolicy, validate, fault).slotName);
+    return std::move(atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, sessionSlotPolicy, validate, fault).slotName);
 }
 
 } // namespace mm8

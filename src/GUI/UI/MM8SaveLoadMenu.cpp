@@ -158,16 +158,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
 }
 
 void mm8SaveFromMenu(std::string_view fileName, std::string_view title) {
-    std::string name(fileName);
-    if (name.empty()) {
-        for (int index = 0;; ++index) {
-            name = fmt::format("save{:03}.mm8", index);
-            const auto path = fmt::format("saves/{}", name);
-            if (!ufs->exists(path) && !ufs->exists(path + ".bak"))
-                break;
-        }
-    }
-    if (!mm8::saveSession(name, title, mm8::SessionSaveBoundary::PausedSaveMenu))
+    if (!mm8::saveSession(fileName, title, mm8::SessionSaveBoundary::PausedSaveMenu)) // An empty name is a new save.
         return;
     GUI_UpdateWindows();
     pGUIWindow_CurrentMenu = nullptr;

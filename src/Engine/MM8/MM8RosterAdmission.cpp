@@ -232,14 +232,16 @@ void MM8RosterAdmissionPlan::validate(const MM8FreshSessionSource &current, cons
     const MM8StagedSession checked(_state->proposed, resources); // Includes selected definition/version compatibility.
 }
 
-bool MM8RosterAdmissionPlan::writeAndPublish(Party &party, const MM8FreshSessionSource &current, const MM8SessionResources &resources,
-    const std::filesystem::path &profile, std::string_view slot, const atomic_save::AtomicSaveFault &fault) {
+std::optional<std::string> MM8RosterAdmissionPlan::writeAndPublish(Party &party, const MM8FreshSessionSource &current,
+    const MM8SessionResources &resources, const std::filesystem::path &profile, std::string_view slot,
+    const atomic_save::AtomicSaveFault &fault) {
     if (&party != &current.party)
         throw Exception("MM8 admission publication target differs from its source");
     validate(current, resources); // All allocations and whole-packet/source preflight happen before IO.
     _state->receipt->refreshLiveBodies(party); // Same-wire fractions are preserved, not overwritten by an older copy.
+    std::string written;
     try {
-        mm8::writeSessionFile(GameTitle::MM8, profile, slot,
+        written = mm8::writeSessionFile(GameTitle::MM8, profile, slot,
             std::span(reinterpret_cast<const uint8_t *>(_state->proposed.data()), _state->proposed.size()), resources, fault);
     } catch (const atomic_save::CommitUncertain &) {
         _state->consumed = true;
@@ -249,9 +251,9 @@ bool MM8RosterAdmissionPlan::writeAndPublish(Party &party, const MM8FreshSession
     _state->consumed = true;
     if (!_state->receipt->commit(party)) {
         clearMM8SessionBacking();
-        return false;
+        return std::nullopt;
     }
-    return true;
+    return std::optional<std::string>(std::move(written));
 }
 
 void mm8::validateLiveRecruitNewGame() {

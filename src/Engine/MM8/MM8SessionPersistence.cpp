@@ -7,6 +7,7 @@
 #include <utility>
 #include <set>
 #include <vector>
+#include <optional>
 #include <string>
 
 #include "Arcomage/Arcomage.h"
@@ -189,8 +190,8 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
             if (boundary != SessionSaveBoundary::PausedSaveMenu || !rosterAdmissionCheckpointToken() || !rosterAdmission->handedOff)
                 throw Exception("The recruit admission checkpoint was canceled or changed");
             auto plan = prepareMM8RosterAdmission(source, resources, rosterAdmission->ids);
-            std::string selection(slot); // Success metadata must allocate before durable IO.
-            if (!plan.writeAndPublish(*pParty, source, resources, *profile, slot)) {
+            std::optional<std::string> selection = plan.writeAndPublish(*pParty, source, resources, *profile, slot);
+            if (!selection) {
                 cancelRosterAdmissionCheckpoint();
                 abandonSessionRestore(true);
                 GUIWindow_MainMenu::queueRefusal(std::move(admissionQuarantineMessage));
@@ -198,7 +199,7 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
             }
             cancelRosterAdmissionCheckpoint();
             engine->_mm8SaveMenuSelections = {};
-            engine->_lastLoadedSaveFileName.swap(selection);
+            engine->_lastLoadedSaveFileName.swap(*selection);
             return true;
         }
         const auto retained = retainMM8SessionPacket(*pParty);
@@ -207,9 +208,9 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         serialize(packet, &bytes);
         const MM8StagedSession staged(bytes, resources);
         MM8SessionBackingCommit receipt(*pParty, staged);
-        std::string selection(slot); // Allocate success metadata before durable publication.
+        std::string selection;
         try {
-            writeSessionFile(GameTitle::MM8, *profile, slot,
+            selection = writeSessionFile(GameTitle::MM8, *profile, slot,
                 std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources, {}, [] {
                     // An existing save that loads with the Dragoon class is kept like any other loadable save.
                     const auto *dragoon = mods::dragoonClassEnabled(GameTitle::MM8) ? nullptr : dragoonSessionResources();

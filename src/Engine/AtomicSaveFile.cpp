@@ -528,16 +528,19 @@ preflightSaveSlot(const std::filesystem::path &profileRoot,
   return std::nullopt;
 }
 
-SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
-                                     std::string_view slotName,
-                                     std::span<const std::uint8_t> bytes,
-                                     const SlotPolicy &policy, const SaveBytesValidator &validate,
-                                     const AtomicSaveFault &fault) {
-#ifdef _WIN32
-  throw std::runtime_error(
-      "native atomic saves are unsupported on Windows");
-#else
-  const std::runtime_error uncertainDiagnostic("save primary replaced but durable completion is unconfirmed");
+#ifndef _WIN32
+/**
+ * @param profileRoot                   Native profile directory that holds `saves`.
+ * @param slotName                      A slot name the policy accepts.
+ * @param bytes                         Candidate save bytes.
+ * @param policy                        File naming and size limits.
+ * @param validate                      Content check for the candidate.
+ * @return                              The profile's `saves` directory, created if it was missing. Throws for an
+ *                                      invalid candidate before creating anything.
+ */
+static std::filesystem::path prepareSavesDirectory(const std::filesystem::path &profileRoot, std::string_view slotName,
+                                                   std::span<const std::uint8_t> bytes, const SlotPolicy &policy,
+                                                   const SaveBytesValidator &validate) {
   if (!validate || bytes.empty() || bytes.size() > policy.maximumBytes ||
       !validate(bytes))
     throw std::invalid_argument("invalid save candidate");
@@ -546,7 +549,15 @@ SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     std::filesystem::create_directory(directory);
     syncDirectory(profileRoot); // Persist saves/ in its parent before the first slot.
   }
-  const SavesLock lock(directory);
+  return directory;
+}
+
+/** `writeAtomicSaveSlot` for a caller that holds the `SavesLock` of `directory` and has validated the candidate. */
+static SaveWriteReceipt writeLockedSaveSlot(const std::filesystem::path &profileRoot, const std::filesystem::path &directory,
+                                            std::string_view slotName, std::span<const std::uint8_t> bytes,
+                                            const SlotPolicy &policy, const SaveBytesValidator &validate,
+                                            const AtomicSaveFault &fault) {
+  const std::runtime_error uncertainDiagnostic("save primary replaced but durable completion is unconfirmed");
   const std::string primaryName(slotName);
   const std::string backupName = primaryName + ".bak";
   const std::filesystem::path primary = directory / primaryName;
@@ -602,6 +613,7 @@ SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   if (retainBackup)
     retain(backupName, *oldBackup);
   SaveWriteReceipt receipt;
+  receipt.slotName = primaryName;
   if (oldPrimary)
     receipt.before.primary = oldPrimary->bytes;
   if (oldBackup)
@@ -633,6 +645,41 @@ SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
     throw CommitUncertain(uncertainDiagnostic); // Base copy and nested cause capture cannot allocate.
   }
   return receipt;
+}
+#endif
+
+SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
+                                     std::string_view slotName,
+                                     std::span<const std::uint8_t> bytes,
+                                     const SlotPolicy &policy, const SaveBytesValidator &validate,
+                                     const AtomicSaveFault &fault) {
+#ifdef _WIN32
+  throw std::runtime_error(
+      "native atomic saves are unsupported on Windows");
+#else
+  const std::filesystem::path directory = prepareSavesDirectory(profileRoot, slotName, bytes, policy, validate);
+  const SavesLock lock(directory);
+  return writeLockedSaveSlot(profileRoot, directory, slotName, bytes, policy, validate, fault);
+#endif
+}
+
+SaveWriteReceipt writeNewAtomicSaveSlot(const std::filesystem::path &profileRoot, std::span<const std::uint8_t> bytes,
+                                        const SlotPolicy &policy, const SaveBytesValidator &validate,
+                                        const AtomicSaveFault &fault) {
+#ifdef _WIN32
+  throw std::runtime_error(
+      "native atomic saves are unsupported on Windows");
+#else
+  const auto slotName = [&](int index) { return fmt::format("save{:03}{}", index, policy.suffix); };
+  const std::filesystem::path directory = prepareSavesDirectory(profileRoot, slotName(0), bytes, policy, validate);
+  const SavesLock lock(directory);
+  for (int index = 0; index < 1000; index++) {
+    const std::string name = slotName(index);
+    if (!std::filesystem::exists(std::filesystem::symlink_status(directory / name)) &&
+        !std::filesystem::exists(std::filesystem::symlink_status(directory / (name + ".bak"))))
+      return writeLockedSaveSlot(profileRoot, directory, name, bytes, policy, validate, fault);
+  }
+  throw std::runtime_error("the profile has no free numbered save slot");
 #endif
 }
 

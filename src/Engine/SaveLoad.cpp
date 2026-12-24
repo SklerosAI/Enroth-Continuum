@@ -74,12 +74,25 @@ void reportFailedMM7SaveAction() {
         pAudioPlayer->playUISound(SOUND_error);
 }
 
+std::string firstFreeMm7SavePath() {
+    for (int i = 0;; i++) {
+        const std::string path = fmt::format("saves/save{:03}.mm7", i);
+        if (!ufs->exists(path) && !ufs->exists(path + ".bak"))
+            return path;
+    }
+}
+
+/**
+ * @param path                          `saves/` and the slot's file name, or `saves/` alone for a new numbered save.
+ * @param bytes                         Encoded save.
+ * @return                              True. A refused or failed write throws.
+ */
 bool writeMm7Save(std::string_view path, const Blob &bytes) {
     const auto profileRoot = mm7::startupNativeProfileRoot();
     constexpr std::string_view savesPrefix = "saves/";
-    if (!profileRoot || !path.starts_with(savesPrefix) || path.size() == savesPrefix.size() ||
-        !pGames_LOD || !pGames_LOD->isOpen()) {
-        ufs->write(path, bytes);
+    const bool newSave = path == savesPrefix;
+    if (!profileRoot || !path.starts_with(savesPrefix) || !pGames_LOD || !pGames_LOD->isOpen()) {
+        ufs->write(newSave ? firstFreeMm7SavePath() : std::string(path), bytes);
         return true;
     }
 
@@ -87,10 +100,11 @@ bool writeMm7Save(std::string_view path, const Blob &bytes) {
     const auto validate = [](std::span<const std::uint8_t> candidate) {
         return mm7::preflightNativeSaveStructure(candidate, GameTitle::MM7, *pGames_LOD);
     };
-    mm7::writeAtomicSaveSlot(*profileRoot, slotName,
-                             std::span<const std::uint8_t>(
-                                 static_cast<const std::uint8_t *>(bytes.data()), bytes.size()),
-                             validate);
+    const std::span<const std::uint8_t> candidate(static_cast<const std::uint8_t *>(bytes.data()), bytes.size());
+    if (newSave)
+        mm7::writeNewAtomicSaveSlot(*profileRoot, candidate, validate);
+    else
+        mm7::writeAtomicSaveSlot(*profileRoot, slotName, candidate, validate);
     return true;
 }
 } // namespace
@@ -542,16 +556,7 @@ void doSavegame(std::string fileName, std::string_view title) {
     }
     assert(engine->_currentLoadedMapId != MAP_ARENA); // Not Arena.
 
-    if (fileName.empty()) {
-        for (int i = 0;; i++) { // New save, pick the first free numbered name.
-            fileName = fmt::format("save{:03}.mm7", i);
-            const std::string path = fmt::format("saves/{}", fileName);
-            if (!ufs->exists(path) && !ufs->exists(path + ".bak"))
-                break;
-        }
-    }
-
-    if (saveGame(false, false, fmt::format("saves/{}", fileName), title).locationName.empty()) {
+    if (saveGame(false, false, fmt::format("saves/{}", fileName), title).locationName.empty()) { // An empty name is a new save.
         reportFailedMM7SaveAction();
         return;
     }

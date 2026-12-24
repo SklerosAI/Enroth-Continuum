@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,6 +24,7 @@ enum class V5FirstMapSaveOutcome {
 struct V5FirstMapSaveAttempt {
     std::vector<std::uint8_t> candidate;
     V5FirstMapSaveOutcome outcome;
+    std::string slotName; // Empty when a new save failed before it got a slot.
 };
 
 // Capture exact MM6 first-map owners at the selected live boundary from a

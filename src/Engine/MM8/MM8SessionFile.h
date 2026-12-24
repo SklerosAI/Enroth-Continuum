@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "Engine/AtomicSaveFile.h"
@@ -44,9 +45,12 @@ using StandbySessionResources = std::function<const MM8SessionResources *()>;
  * outer session bridge. Content refusals preserve existing files. Allocation/process/IO
  * failures propagate. A post-rename failure has an uncertain commit, never an implied successful save or rollback.
  * Fault callbacks are deterministic test seams and must not be installed by gameplay. An existing file the live
- * resources refuse as incompatible still counts as loadable when the `standby` resources stage it.
+ * resources refuse as incompatible still counts as loadable when the `standby` resources stage it. An empty
+ * `slotName` writes a new save into the first free numbered slot, as `atomic_save::writeNewAtomicSaveSlot` does.
+ *
+ * @return                              Name of the slot the save went into.
  */
-void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
+std::string writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
     std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault = {},
     const StandbySessionResources &standby = {});
 

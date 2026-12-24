@@ -183,30 +183,48 @@ V5FirstMapSaveOutcome writeV5FirstMapNativeCandidateForTest(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
     const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
-    return writeNumberedSlotCandidate(root, slotName, candidate, title, validate, fault);
+    return writeNumberedSlotCandidate(root, slotName, candidate, title, validate, fault).outcome;
 }
 
-V5FirstMapSaveOutcome writeNumberedSlotCandidate(
+V5FirstMapSlotWrite writeNumberedSlotCandidate(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
     const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
-    const auto before = preflightV5FirstMapNativeWriteSlot(
-        root, slotName, candidate, title, validate);
+    const bool newSave = slotName.empty();
+    V5FirstMapSlotState before;
+    if (newSave) {
+        requireNativeRoot(root, title, validate);
+        validateNumberedSlot(candidate, validate);
+    } else {
+        before = preflightV5FirstMapNativeWriteSlot(root, slotName, candidate, title, validate);
+    }
     std::optional<atomic_save::SaveWriteReceipt> receipt;
+    bool commitUncertain = false;
     try {
-        receipt = atomic_save::writeAtomicSaveSlot(root.requestedRoot, slotName, candidate, slotPolicy, readable(validate), fault);
+        receipt = newSave ? atomic_save::writeNewAtomicSaveSlot(root.requestedRoot, candidate, slotPolicy, readable(validate), fault)
+                          : atomic_save::writeAtomicSaveSlot(root.requestedRoot, slotName, candidate, slotPolicy, readable(validate), fault);
+    } catch (const atomic_save::CommitUncertain &) {
+        commitUncertain = true;
     } catch (...) {
         // A failed directory sync can leave a new readable but unconfirmed
         // primary. Never turn this into a successful result.
     }
+    V5FirstMapSlotWrite result{std::string(slotName)};
     try {
-        if (receipt) // Another game can write the slot as soon as the writer releases the lock.
-            return classify({std::move(receipt->before.primary), std::move(receipt->before.backup)},
-                            {std::move(receipt->after.primary), std::move(receipt->after.backup)}, candidate, true, validate);
-        return classify(before, snapshot(root.requestedRoot, slotName), candidate, false, validate);
+        if (receipt) { // Another game can write the slot as soon as the writer releases the lock.
+            result.slotName = std::move(receipt->slotName);
+            result.outcome = classify({std::move(receipt->before.primary), std::move(receipt->before.backup)},
+                                      {std::move(receipt->after.primary), std::move(receipt->after.backup)}, candidate, true, validate);
+        } else if (newSave) { // The writer renames a new slot's primary last, and throws CommitUncertain after it.
+            result.outcome = commitUncertain ? V5FirstMapSaveOutcome::IndeterminateNeedsPreflight
+                                             : V5FirstMapSaveOutcome::NoNewPrimaryNeedsPreflight;
+        } else {
+            result.outcome = classify(before, snapshot(root.requestedRoot, slotName), candidate, false, validate);
+        }
     } catch (...) {
-        return V5FirstMapSaveOutcome::IndeterminateNeedsPreflight;
+        result.outcome = V5FirstMapSaveOutcome::IndeterminateNeedsPreflight;
     }
+    return result;
 }
 
 V5FirstMapSaveAttempt writeV5FirstMapNativeLiveSave(
@@ -214,15 +232,17 @@ V5FirstMapSaveAttempt writeV5FirstMapNativeLiveSave(
     std::span<const std::uint8_t> sourceV4, std::string_view displayName, V5FirstMapCaptureBoundary boundary,
     GameTitle title, const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault,
     const SaveThumbnailCapture &captureThumbnail) {
-    requireNativeRootAndSlot(root, slotName, title, validate);
+    if (slotName.empty())
+        requireNativeRoot(root, title, validate);
+    else
+        requireNativeRootAndSlot(root, slotName, title, validate);
     const auto source = std::unique_ptr<V4SaveFields>(new V4SaveFields(decodeV4Save(sourceV4, title)));
     source->v3.raw.metadata.header.displayName = displayName;
     auto candidate = captureV5FirstMapLiveSession(encodeV4Save(*source, title), boundary);
     if (captureThumbnail)
         candidate = withSaveThumbnail(candidate, captureThumbnail(), title);
-    const V5FirstMapSaveOutcome outcome = writeNumberedSlotCandidate(
-        root, slotName, candidate, title, validate, fault);
-    return {std::move(candidate), outcome};
+    V5FirstMapSlotWrite written = writeNumberedSlotCandidate(root, slotName, candidate, title, validate, fault);
+    return {std::move(candidate), written.outcome, std::move(written.slotName)};
 }
 
 std::vector<SaveSlotInfo> listV5FirstMapNativeSlots(

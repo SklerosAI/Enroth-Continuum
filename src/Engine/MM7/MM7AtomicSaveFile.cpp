@@ -77,4 +77,10 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   detail::writeAtomicSaveSlot(profileRoot, slotName, bytes, validate, {});
 }
 
+void writeNewAtomicSaveSlot(const std::filesystem::path &profileRoot,
+                            std::span<const std::uint8_t> bytes,
+                            const SaveBytesValidator &validate) {
+  atomic_save::writeNewAtomicSaveSlot(profileRoot, bytes, slotPolicy, validate);
+}
+
 } // namespace mm7

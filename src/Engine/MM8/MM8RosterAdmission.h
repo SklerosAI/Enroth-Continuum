@@ -33,11 +33,15 @@ class MM8RosterAdmissionPlan {
     const MM8StagedSession &checkpoint() const;
     void validate(const MM8FreshSessionSource &current, const MM8SessionResources &resources) const;
     /**
-     * All staging/allocation precedes IO. After a confirmed write, publication is noexcept. False means bytes
+     * All staging/allocation precedes IO. After a confirmed write, publication is noexcept. Nothing means bytes
      * committed but publication could not be confirmed; authority is cleared and the caller MUST quarantine.
      * CommitUncertain likewise clears authority and propagates. Pre-primary failures preserve live state.
+     * An empty `slot` writes into the first free numbered slot, as `mm8::writeSessionFile` does.
+     *
+     * @return                              Name of the slot the checkpoint went into, nothing when publication
+     *                                      could not be confirmed.
      */
-    bool writeAndPublish(Party &party, const MM8FreshSessionSource &current, const MM8SessionResources &resources,
+    std::optional<std::string> writeAndPublish(Party &party, const MM8FreshSessionSource &current, const MM8SessionResources &resources,
         const std::filesystem::path &profile, std::string_view slot, const atomic_save::AtomicSaveFault &fault = {});
 
  private:

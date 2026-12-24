@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -35,6 +36,7 @@ struct SaveSlotFiles {
 
 /** Files a committed write found in its slot and the files it left there, both under the profile's save lock. */
 struct SaveWriteReceipt {
+    std::string slotName;
     SaveSlotFiles before;
     SaveSlotFiles after;
 };
@@ -113,10 +115,26 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
  * @param policy                        File naming and size limits.
  * @param validate                      Content check for the candidate and existing files.
  * @param fault                         Optional fault injection callback for tests.
- * @return                              The slot's files before and after the write.
+ * @return                              The slot's name and its files before and after the write.
  */
 SaveWriteReceipt writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName,
                                      std::span<const std::uint8_t> bytes, const SlotPolicy &policy,
                                      const SaveBytesValidator &validate, const AtomicSaveFault &fault = {});
+
+/**
+ * `writeAtomicSaveSlot` into the first numbered slot, `save000` to `save999` with the policy's suffix, that has
+ * neither a primary nor a backup. The slot is picked under the profile's save lock, so two games saving a new save
+ * at once get two slots.
+ *
+ * @param profileRoot                   Native profile directory that holds `saves`.
+ * @param bytes                         Candidate save bytes.
+ * @param policy                        File naming and size limits.
+ * @param validate                      Content check for the candidate.
+ * @param fault                         Optional fault injection callback for tests.
+ * @return                              The slot's name and its files before and after the write.
+ */
+SaveWriteReceipt writeNewAtomicSaveSlot(const std::filesystem::path &profileRoot, std::span<const std::uint8_t> bytes,
+                                        const SlotPolicy &policy, const SaveBytesValidator &validate,
+                                        const AtomicSaveFault &fault = {});
 
 } // namespace atomic_save

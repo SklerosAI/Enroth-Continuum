@@ -1,14 +1,17 @@
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <limits>
 #include <new>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
@@ -240,6 +243,36 @@ UNIT_TEST(AtomicSaveFile, WriterKeepsASaveAnotherProgramPutIntoTheSlot) {
         EXPECT_EQ(readAtomicBytes(primary), atomicBytes(2));
         EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save001.mm8.bak"));
     }
+}
+
+UNIT_TEST(AtomicSaveFile, NewSavesFromTwoGamesGetTheirOwnSlots) {
+    // Two games saving a new save at once picked the same numbered slot, and one new save became the other's backup.
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8", 64 * 1024 * 1024, "mm8"};
+    std::promise<void> paused, resume;
+    std::future<void> firstPaused = paused.get_future();
+    std::shared_future<void> resumed = resume.get_future().share();
+    std::future<std::string> first = std::async(std::launch::async, [&] {
+        return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(1), policy, validAtomicBytes, [&](auto step) {
+            if (step == atomic_save::AtomicSaveStep::BeforeTempWrite) {
+                paused.set_value();
+                resumed.wait();
+            }
+        }).slotName;
+    });
+    firstPaused.wait(); // The first game has picked its slot and not written it yet.
+    std::future<std::string> second = std::async(std::launch::async, [&] {
+        return atomic_save::writeNewAtomicSaveSlot(profile.root(), atomicBytes(2), policy, validAtomicBytes).slotName;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500)); // The second game asks for a slot.
+    resume.set_value();
+
+    EXPECT_EQ(first.get(), "save000.mm8");
+    EXPECT_EQ(second.get(), "save001.mm8");
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save000.mm8"), atomicBytes(1));
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), atomicBytes(2));
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save000.mm8.bak"));
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save001.mm8.bak"));
 }
 
 UNIT_TEST(AtomicSaveFile, FixedSlotNamesAreTheSameInEveryTitle) {

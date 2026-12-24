@@ -366,8 +366,8 @@ UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
     const auto slot = root / "saves/save001.ec6";
     const auto backup = root / "saves/save001.ec6.bak";
     using Outcome = mm6::V5FirstMapSaveOutcome;
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept), Outcome::Committed);
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept).outcome, Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept).outcome, Outcome::Committed);
     EXPECT_EQ(read(slot), dungeon);
     EXPECT_EQ(read(backup), firstMap);
     const auto slots = mm6::listV5FirstMapNativeSlots(binding, GameTitle::MM6, accept);
@@ -375,16 +375,16 @@ UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
     EXPECT_EQ(slots[0].header.mapFileName, "d0.blv");
     EXPECT_EQ(slots[0].header.displayName, "V7 131");
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save001.ec6", GameTitle::MM6, accept), dungeon);
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept).outcome, Outcome::Committed);
     EXPECT_EQ(read(slot), firstMap);
     EXPECT_EQ(read(backup), dungeon);
 
     write(backup, sampleV4(132));
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", dungeon, GameTitle::MM6, accept).outcome, Outcome::Committed);
     EXPECT_EQ(read(slot), dungeon);
     EXPECT_EQ(read(backup), firstMap);
     EXPECT_EQ(read(root / "quarantined-saves/save-0000/save001.ec6.bak"), sampleV4(132));
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", firstMap, GameTitle::MM6, accept).outcome, Outcome::Committed);
     std::filesystem::remove(backup);
     std::vector<std::uint8_t> future = dungeon;
     future[8] = 8;
@@ -411,8 +411,8 @@ UNIT_TEST(MM6AtomicSaveFile, V7ResumePairAndLegacySlotsKeepExactShellAndOwners) 
     const mm6::V5FirstMapNativeRoot binding{root, root};
     const auto accept = [](std::span<const std::uint8_t> bytes) { (void) mm6::decodeSessionSave(bytes, GameTitle::MM6); };
     using Outcome = mm6::V5FirstMapSaveOutcome;
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", legacy, GameTitle::MM6, accept), Outcome::Committed);
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", resumable, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", legacy, GameTitle::MM6, accept).outcome, Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", resumable, GameTitle::MM6, accept).outcome, Outcome::Committed);
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save001.ec6", GameTitle::MM6, accept), resumable);
     EXPECT_EQ(read(root / "saves/save001.ec6.bak"), legacy);
 }
@@ -424,7 +424,7 @@ UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBefo
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
     const auto accept = [](std::span<const std::uint8_t> bytes) { (void) mm6::decodeSessionSave(bytes, GameTitle::MM6); };
-    ASSERT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", valid, GameTitle::MM6, accept), mm6::V5FirstMapSaveOutcome::Committed);
+    ASSERT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", valid, GameTitle::MM6, accept).outcome, mm6::V5FirstMapSaveOutcome::Committed);
     for (int mutation = 0; mutation < 8; ++mutation) {
         SCOPED_TRACE(mutation);
         auto bad = container;
@@ -467,13 +467,13 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
     for (std::string_view name : {"autosave.ec6", "crashsave.ec6", "quicksave3.ec6"}) {
         const auto slot = root / "saves" / name;
         const auto backup = root / "saves" / (std::string(name) + ".bak");
-        EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, name, firstMap, GameTitle::MM6, accept), Outcome::Committed);
-        EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, name, dungeon, GameTitle::MM6, accept), Outcome::Committed);
+        EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, name, firstMap, GameTitle::MM6, accept).outcome, Outcome::Committed);
+        EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, name, dungeon, GameTitle::MM6, accept).outcome, Outcome::Committed);
         EXPECT_EQ(read(slot), dungeon);
         EXPECT_EQ(read(backup), firstMap);
     }
     write(root / "saves/autosave.ec6", sampleV4(136));
-    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "autosave.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "autosave.ec6", dungeon, GameTitle::MM6, accept).outcome, Outcome::Committed);
     EXPECT_EQ(read(root / "saves/autosave.ec6"), dungeon);
     EXPECT_EQ(read(root / "saves/autosave.ec6.bak"), firstMap);
     EXPECT_EQ(read(root / "quarantined-saves/save-0000/autosave.ec6"), sampleV4(136));

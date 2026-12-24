@@ -302,6 +302,20 @@ GAME_TEST(MM8FrameComposition, DISABLED_CaptureSaveLoad) {
     }
 }
 
+GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
+    // The turn-based hand was drawn at MM7's spot, low in the middle of MM8's wider 3D view.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    auto quads = tapes.hudQuads();
+    auto turnBased = tapes.custom([] { return pParty->bTurnBasedModeOn; });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    EXPECT_EQ(turnBased, tape(false, true));
+    EXPECT_TRUE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(574, 298); }));
+    EXPECT_FALSE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(394, 288); }));
+}
+
 GAME_TEST(MM8LocalizedLayout, LanguageArtAndWorldArtUseSeparateArchiveRoles) {
     // Localized button lettering and spellbook pages come from EnglishD, while world HUD and book frames come from icons.
     auto *resources = engine->resources();

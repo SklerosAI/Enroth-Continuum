@@ -88,7 +88,7 @@ void TurnBasedOverlay::draw() {
     if (_initialIconId < 0)
         return;
 
-    render->DrawQuad2D(currentIcon(), {394, 288});
+    render->DrawQuad2D(currentIcon(), engine->gameTitle() == GameTitle::MM8 ? Pointi(574, 298) : Pointi(394, 288)); // MM8-Rel.exe 0x43F633.
 }
 
 GraphicsImage *TurnBasedOverlay::currentIcon() const {

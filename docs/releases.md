@@ -9,7 +9,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | `ECv0.1.0` | MM7 | Published 2026-11-16 |
 | `ECv0.1.1` | MM7 patch | Published 2026-11-20 |
 | `ECv0.2.0` | MM6 alpha | Published 2026-12-06. Initial exact-tag acceptance passed. Post-tag owner repairs are installed. |
-| `ECv0.3.0` | MM8 | Planned after MM6 |
+| `ECv0.3.0` | MM8, consolidated trilogy | Published 2026-12-24. Installed locally with all three helpers rebuilt. |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
 no release ever contains game data. A published tag is never moved or rewritten. Later documentation commits on
@@ -22,6 +22,7 @@ no release ever contains game data. A published tag is never moved or rewritten.
 | `ECv0.1.0` | Annotated, tag object `9757e16d394f`, pushed to `origin` | Commit `50d7d4197eece1805866a2cc33977f44b9a2dd87`, tree `dd124fb2abdf302eaeb2beb6dfeae0b8bf63a4d1` | The MM7 release |
 | `ECv0.1.1` | Annotated, tag object `d5907f2d30e3`, pushed to `origin` | Commit `e7ed060979d2942f92f0dd10f312914a3efd0947`, tree `54e392993be87d53d30211d57af135c869af8879` | The MM7 patch |
 | `ECv0.2.0` | Annotated, pushed to `origin`; tag object `6636b69739367ea68f3779b5deef117ab50ea1d2` | Commit `7859346b089f341355a75205d8869c8428f601b7`, tree `112904f105e392d5ef8bb8eea258d54c0002ff78` | MM6 alpha, offline native acceptance passed |
+| `ECv0.3.0` | Annotated, pushed to `origin`; tag object `554979a9c22c6c9e64d2308fc9b4ab8bc1e926ee` | Commit `8f349d6e270962ccfb4fd7320fad9ebfaff9ec3f`, tree `06026691a6321c3385489e610a0eaef1267c3e84` | MM8 and the consolidated three-title source, the base for new branches |
 | `nightly` | Lightweight, local only | Upstream commit `8010ac364` (2026-11-09) | A stale local copy of upstream OpenEnroth's moving `nightly` tag. Not a fork release. |
 
 Check a tag with `git tag -l` and `git show <tag> --no-patch`.
@@ -209,6 +210,20 @@ long-play acceptance retain their separate scope.
 
 For `ECv0.1.0` the install check verified Atlas rendering and exact bytes. Neither game was launched in that final
 check.
+
+## ECv0.3.0
+
+The first release with all three games on one source line. `master` fast-forwards to it, and new work branches from
+there. It adds MM8 across the campaign, saves, required mods and the GrayFace ledger, with MM6 and MM7 on the same
+shared engine and renderer. The Atlas turns upscaled artwork on by default when a title's Upscale pack is installed.
+
+Evidence gathered before tagging: the final local run's full unit, MM6, MM7 and MM8 suites, mod passes and campaign
+chains, focused rounds for every later engine change, `check_style`, the launcher checks and a clean game data scan of
+the published history. The exact-tag Release arm64 build rebuilt the MM6, MM7 and MM8 helpers. The MM8-only stage
+passed `launcher/verify_mm8_delivery.py`, and the three-helper stage carried the identical MM8 helper. Every helper
+refused the other titles and named the tagged commit at headless startup, and the native-profile gates passed from the
+same build. The installed Atlas matched the stage, and the owner's profiles were unchanged. The previous Atlas is kept
+on the development SSD only. Visible launches, input, sound and long play are left to the owner's play testing.
 
 ## Local MM8 delivery gate
 

@@ -685,3 +685,6 @@ GF-S12, GF-S28, GF-S31, GF-M4, GF-M44, GF-O16 and GF-K3 close as not applicable 
 sign-off, and GF-10 closes with them.
 
 FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.
+
+The ECv0.3.0 Atlas with all three rebuilt helpers is installed. INT-09, INT-10, DELIVERY-04, DELIVERY-07 and VERIFY-15
+close on its staged and installed identity checks.

@@ -7,11 +7,14 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and 300
 open**. The new target is **560 checked and 100 open**. The owner later widened the round to every open row and moved
 character transfer and the remaining custom recruits off the list, leaving 651 rows.
-The round has 263 of 291 requirements accepted. 28 remain.
+The round has 268 of 291 requirements accepted. 23 remain.
 Prioritize remaining systems, keep development headless and on SSD, and show one current capture representing each
 work area. One final full local run accepts the remaining rows together, with focused coherent batches and
 file-boundary gates before it. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier
 stopped-round records below remain historical evidence and do not constrain the newly authorized scope.
+
+The ECv0.3.0 Atlas with all three rebuilt helpers is installed. INT-09, INT-10, DELIVERY-04, DELIVERY-07 and VERIFY-15
+close on its staged and installed identity checks.
 
 FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.
 
@@ -34,19 +37,20 @@ installed Atlas. These rows stay open until that play testing accepts them:
   native control state.
 - Mac window and input: UI-12 and UI-13, window modes, Retina, focus and physical keyboard and mouse input.
 - Sound and movies: MEDIA-06 and MEDIA-08, volume, mute, devices and heard and seen playback.
+- Atlas launches: DELIVERY-01, DELIVERY-02 and DELIVERY-10, each title's Play button starting its own helper with its own
+  data, profile, settings and mods.
 - Installed behaviour: DELIVERY-11 to DELIVERY-14, quitting and crash reports, recording permissions, long-session
   memory and pacing, and an ordinary save, quit, relaunch and load.
 - Final acceptance: VERIFY-10 to VERIFY-13 and VERIFY-16, fresh and resumed campaigns on the installed build, the mod
   combinations, the full-frame review, visible and heard acceptance, and closing the goal.
 
 The automated suites, campaign chains and hidden captures behind these rows passed in the final local run. They do not
-replace hands, eyes and ears on the installed app. GF-05 and FUTURE-04 stay open as their own work, and FUTURE-11
-stays deferred.
+replace hands, eyes and ears on the installed app. GF-05, FUTURE-04 and DELIVERY-05, a repeat build compared byte for byte, stay open as their
+own work, and FUTURE-11 stays deferred.
 
 Event census and ordering, campaign ledgers, media catalog, world sweep and reconstruction, terrain,
 original save providers, save states, long sessions and data overlays. The round reaches one hundred and
 sixty two of two hundred.
-
 
 Movement, boundaries, shops, recruits, media, input, mod controls, rest, transport and event effects. The round
 reaches one hundred and forty eight of two hundred.
@@ -908,13 +912,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 416 | 442 |
+| Main delivery | 78 | 162 | 421 | 442 |
 | GrayFace entries | 61 | 67 | 189 | 189 |
 | Deferred future | 0 | 0 | 3 | 5 |
-| Total | 154 | 244 | 623 | 651 |
+| Total | 154 | 244 | 628 | 651 |
 
-The current census is **623 of 651**, or 95.7%, with **28 open**. Excluding foundations and separately deferred
-work gives **605 of 631 active delivery/GrayFace requirements**, or 95.9%. These are fixed requirement counts,
+The current census is **628 of 651**, or 96.5%, with **23 open**. Excluding foundations and separately deferred
+work gives **610 of 631 active delivery/GrayFace requirements**, or 96.7%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

@@ -211,8 +211,8 @@ explicit contracts, rather than every theoretical combination of world states.
   sessions are RAM-only.
 - [x] **INT-08** Commit the integration and owning documentation without including proprietary data, local logs or
   save fixtures.
-- [ ] **INT-09** Rebuild the committed revision and confirm the helper embeds that exact revision.
-- [ ] **INT-10** Reapply the original MM8 dragon icon to the final helper and verify icon metadata and strict
+- [x] **INT-09** Rebuild the committed revision and confirm the helper embeds that exact revision.
+- [x] **INT-10** Reapply the original MM8 dragon icon to the final helper and verify icon metadata and strict
   signature.
 - [x] **INT-11** Consolidate verified lane work into codex/mm8 and preserve uncommitted/private contents before
   retirement.
@@ -1168,11 +1168,11 @@ interfaces](../src/Engine/Mods/PrivateMods.h), [Atlas/mod behavior](mods-and-atl
 - [ ] **DELIVERY-02** Keep MM8 settings, mod assets and environment variables independent from MM6/MM7.
 - [x] **DELIVERY-03** Show effective enabled capabilities and missing dependencies in the read-only session status
   surface.
-- [ ] **DELIVERY-04** Verify actual helper metadata, version, architecture, linkage, credits/notices and native app
+- [x] **DELIVERY-04** Verify actual helper metadata, version, architecture, linkage, credits/notices and native app
   icon.
 - [ ] **DELIVERY-05** Build from one frozen source/dependency configuration with reproducible artifact identity.
 - [x] **DELIVERY-06** Preserve OpenEnroth history, license, notices and attribution.
-- [ ] **DELIVERY-07** Verify staged helper startup, title refusal and native-profile continuation before installation.
+- [x] **DELIVERY-07** Verify staged helper startup, title refusal and native-profile continuation before installation.
 - [x] **DELIVERY-08** Take a fresh verified external snapshot of protected owner saves/settings before replacing an
   installed app.
 - [x] **DELIVERY-09** Compare protected data before/after installation and bounded owner-copy load checks.
@@ -1213,7 +1213,7 @@ Source and existing controls: [launcher](../launcher/GameBuild.swift), [assembly
 - [ ] **VERIFY-12** Complete hidden full-frame review for all affected UI surfaces and related controls.
 - [ ] **VERIFY-13** Complete owner-only visible Mac input, sound/movie and extended-play acceptance.
 - [x] **VERIFY-14** Audit each explicit requirement and artifact against current evidence before a completion claim.
-- [ ] **VERIFY-15** Confirm final source is committed, relevant checks passed and installed artifact identity matches
+- [x] **VERIFY-15** Confirm final source is committed, relevant checks passed and installed artifact identity matches
   the accepted candidate.
 - [ ] **VERIFY-16** Close the goal only when the full original campaign, required mods/customs, durable saves and
   installed acceptance requirements are proved.

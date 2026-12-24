@@ -5735,6 +5735,49 @@ fail when the lower bound is widened to zero. `MM6CreationPointBudget`, `MM7Crea
 Limits: the game tests passed in the final local run at the same engine source. No engine-side red was rerun for this
 row.
 
+### INT-09
+
+MM6, MM7 and MM8 helpers were rebuilt from the ECv0.3.0 source, built once in a fresh Release arm64 local-only
+configuration with the pinned dependency prefix and SOURCE_DATE_EPOCH set to the commit time. Each staged and
+installed helper prints the tagged commit on its headless startup line, and each bundle's build record names the same
+commit, tree and tag.
+
+Limits: headless startup only. Visible launches belong to the owner's play testing.
+
+### INT-10
+
+The MM8 helper carries MM8.icns extracted from the owner's MM8-Rel.exe, and its digest matches the Atlas icon source
+record. `launcher/verify_mm8_delivery.py candidate` passes, including the strict helper signature and the deep strict
+Atlas signature, and the installed Atlas verifies deep strict too.
+
+Limits: the icon source is the owner's local executable and stays out of git.
+
+### DELIVERY-04
+
+The delivery verifier passes for the MM8 helper: bundle identity, name, version from the tag, icon, copyright, thin
+arm64, Apple system linkage only, and the upstream and media notices against the dependency report. The rebuilt MM6
+and MM7 helpers are also thin arm64, strictly signed and link only Apple system libraries.
+
+Limits: MM6 and MM7 keep their fixed bundle version strings, 0.2.0 and 0.1.1, from the build files.
+
+### DELIVERY-07
+
+Before installation each staged helper refuses the other two titles with its title message and a nonzero exit, and
+reaches headless startup naming the tagged commit with owned data and a fresh scratch profile. The three
+native-profile gates pass in separate processes from the same frozen build: write, reload through the Load menu, and
+verify the retained resave.
+
+Limits: the startup check runs headless for a fixed window. Visible menus belong to the owner's play testing.
+
+### VERIFY-15
+
+The final source is committed and tagged ECv0.3.0. Focused checks at the tag pass, and the last full local run's
+engine source differs only by the compression fix, which has its own focused round. The installed Atlas's file tree
+digest equals the verified staged Atlas, its deep strict signature passes, its helpers repeat the startup and refusal
+checks, and the owner's profiles are byte-identical to the pre-install snapshot.
+
+Limits: the old Atlas is kept only on the development SSD.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

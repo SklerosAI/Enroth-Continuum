@@ -875,3 +875,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-24: The finishing local MM8 run accepts UI-10, bringing the checklist to 614 of 651.
 - 2026-12-24: Accept seven GrayFace platform-replacement and patch-only rows as not applicable on the owner's sign-off, closing the GrayFace ledger (GF-10).
 - 2026-12-24: Accept FUTURE-01, the optional creation budget bounded at 10 to 200 points per created character.
+- 2026-12-24: Install the ECv0.3.0 Atlas with rebuilt MM6, MM7 and MM8 helpers and upscaled artwork on by default. Staged and installed identity checks pass.

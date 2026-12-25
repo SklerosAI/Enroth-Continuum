@@ -479,6 +479,8 @@ void Menu::MenuLoop(bool beginSave) {
         MessageLoopWithWait();
 
         GameUI_WritePointedObjectStatusString();
+        if (engine->gameTitle() == GameTitle::MM8)
+            engine->_statusBar->update(); // MM8-Rel.exe runs its menus in the game loop, which expires status messages (0x462904).
         render->BeginScene2D();
         engine->DrawGUI();
         GUI_UpdateWindows();

@@ -367,6 +367,54 @@ GAME_TEST(MM8FrameComposition, ClickOnTheGameMenuConfirmationKeepsTheMenuOpen) {
     EXPECT_EQ(status.back(), localization->str(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_QUIT));
 }
 
+GAME_TEST(MM8FrameComposition, GameMenuOpensWithAnEmptyStatusLine) {
+    // A world message up when the game menu opened stayed in the menu's status strip and hid the Session mods label.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    auto status = tapes.statusBar();
+    auto text = tapes.textBounds();
+    const auto sessionModsShown = [&] { return std::ranges::contains(text.back(), std::string("Session mods"), &DrawnTextBounds::text); };
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    EXPECT_EQ(status.back(), "");
+    EXPECT_TRUE(sessionModsShown());
+    EXPECT_CONTAINS(status, std::string(localization->str(LSTR_YOU_CANT_REST_IN_TURN_BASED_MODE)));
+
+    // A confirmation left behind for Controls is gone on the way back.
+    game.pressGuiButton("GameMenu_Quit");
+    game.tick(2);
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick(2);
+    game.moveMouse({320, 50});
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    EXPECT_EQ(status.back(), "");
+    EXPECT_TRUE(sessionModsShown());
+}
+
+GAME_TEST(MM8FrameComposition, GameMenuConfirmationRunsOut) {
+    // The game menu never expired its status messages, so a "click again" confirmation hid the Session mods label for good.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    auto status = tapes.statusBar();
+    auto text = tapes.textBounds();
+    test.startTaping();
+    game.pressGuiButton("GameMenu_NewGame");
+    game.tick(2); // The menu dispatches clicks after presenting the current frame.
+    game.moveMouse({320, 50});
+    game.tick(20); // The confirmation's two seconds run out.
+    EXPECT_EQ(status, tape(std::string(localization->str(LSTR_NEW_GAME)), std::string(localization->str(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_START_A_NEW)),
+                           std::string()));
+    EXPECT_TRUE(std::ranges::contains(text.back(), std::string("Session mods"), &DrawnTextBounds::text));
+}
+
 GAME_TEST(MM8FrameComposition, SpellbookHoverTextSitsAtTheTopLeftOfTheBook) {
     // Hovering a spell picture in the open spellbook drew no status text anywhere, the book covered the HUD status line.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_CLERIC));

@@ -209,6 +209,7 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
     // MM8-Rel.exe reads its options screen from EnglishD.lod (0x4CC088).
     game_ui_menu_options = engine->gameTitle() == GameTitle::MM8 ? assets->getLocalizedIcon("options") : assets->getIcon("options");
     if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->clearAll(); // MM8-Rel.exe 0x4CBD88 empties both status strings as the menu opens.
         // MM8-Rel.exe 0x4CBD0F creates six separate EnglishD button images on the full options canvas.
         auto button = [this](std::string_view id, std::string_view stem, Pointi position,
                              UIMessageType message, InputAction action, std::string_view label) {

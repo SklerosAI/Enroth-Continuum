@@ -496,8 +496,8 @@ The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer 
 Minotaur route. The MM8-specific progression below defines the chosen Light or Dark path.
 
 The enhancement is a separate MM8 option over the existing Minotaur family. Self Magic means all three schools:
-**Body, Mind and Spirit**. Planned character creation offers **Light Minotaur** or **Dark Minotaur**, selecting
-full progression in the chosen school to Grandmaster at Lord. This selector remains planned work.
+**Body, Mind and Spirit**. Character creation offers **Light Minotaur** or **Dark Minotaur**, selecting full
+progression in the chosen school to Grandmaster at Lord.
 
 | Class | Body | Mind | Spirit | Chosen Light or Dark school |
 | --- | --- | --- | --- | --- |

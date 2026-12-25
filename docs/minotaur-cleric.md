@@ -115,10 +115,11 @@ All three variants use their destination game's Cleric spell-point base, per-lev
 Personality. The MM6 and MM7 adapters use those native Cleric rules. MM8's Minotaur and Lord target the corresponding
 native Cleric and promoted Cleric SP tiers.
 
-Planned MM8 character creation offers **Light Minotaur** and **Dark Minotaur**. This selects the magic progression,
-not free starting Grandmaster mastery. Both have full Self progression to Grandmaster at Lord, plus the selected
-Light or Dark school to Grandmaster at Lord. Learning still needs normal skill investment and training.
-Both vanilla MM8 Minotaur appearances remain available to either choice. Do not implement this selector yet.
+With the enhanced Minotaur option on, MM8 character creation offers **Light Minotaur** and **Dark Minotaur**. This
+selects the magic progression, not free starting Grandmaster mastery. Both have full Self progression to Grandmaster
+at Lord, plus the selected Light or Dark school to Grandmaster at Lord. Learning still needs normal skill investment
+and training. Both vanilla MM8 Minotaur appearances remain available to either choice. In play the class keeps the
+native Minotaur and Minotaur Lord names. The [MM8 mods page](mm8-mods-and-custom-characters.md) has the full rules.
 
 MM7 Minotaurs can pursue either Light or Dark. Its native alignment and Cleric promotion path choose the final
 school, with Grandmaster Light for the Light Lord and Grandmaster Dark for the Dark Lord. This does not grant both

@@ -215,6 +215,24 @@ inline void defendParty(EngineController &game, bool spendCloseRangeMagic = fals
         journey_test::phase("native-encounters-settled");
 }
 
+/**
+ * @param target                        Point the party walks toward.
+ * @return                              Strafe that steps away from a friendly actor standing against the party on its
+ *                                      way to `target`, or a left strafe when nobody does.
+ */
+inline InputAction sideStep(Vec2f target) {
+    const Vec2f heading = target - pParty->pos.xy();
+    for (Actor &actor : pActors) {
+        const Vec2f offset = actor.pos.xy() - pParty->pos.xy();
+        if (!actor.CanAct() || actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY || dot(offset, heading) <= 0 ||
+            offset.length() > pParty->radius + actor.radius + 32)
+            continue;
+        // A friendly actor that walks into the party turns to face it and stands, so it stays until the party steps aside.
+        return heading.x * offset.y - heading.y * offset.x > 0 ? INPUT_ACTION_STRAFE_RIGHT : INPUT_ACTION_STRAFE_LEFT;
+    }
+    return INPUT_ACTION_STRAFE_LEFT;
+}
+
 inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance = 70, bool spendCloseRangeMagic = false) {
     const MapId map = engine->_currentLoadedMapId;
     float best = (target - pParty->pos.xy()).length();
@@ -248,13 +266,18 @@ inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance
         if (stalled == 8)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         if (stalled && stalled % 16 == 0)
-            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_LEFT), 8);
+            journey_test::tap(game, keyboardActionMapping->keyFor(sideStep(target)), 8);
         if (stalled >= 64) {
             for (const LevelDecoration &decoration : pLevelDecorations)
                 if ((decoration.vPosition.xy() - pParty->pos.xy()).length() < 600)
                     std::printf("Nearby native decoration %d at (%.0f,%.0f,%.0f)\n",
                         std::to_underlying(decoration.uDecorationDescID), decoration.vPosition.x,
                         decoration.vPosition.y, decoration.vPosition.z);
+            for (Actor &actor : pActors)
+                if ((actor.pos.xy() - pParty->pos.xy()).length() < 600)
+                    std::printf("Nearby actor %d monster=%d at (%.0f,%.0f,%.0f) radius=%d ai=%d relation=%d\n", actor.id,
+                        std::to_underlying(actor.monsterInfo.id), actor.pos.x, actor.pos.y, actor.pos.z, actor.radius,
+                        std::to_underlying(actor.aiState), std::to_underlying(actor.GetActorsRelation(nullptr)));
             if (mm8::startupSessionProfile())
                 ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
             std::fflush(stdout);

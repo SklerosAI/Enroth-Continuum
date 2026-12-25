@@ -4563,7 +4563,8 @@ void Character::giveAward(AwardId award) {
 }
 
 void Character::giveAutonote(int autonote) {
-    if (!pParty->hasAutonote(autonote) && !pAutonoteTxt[autonote].pText.empty()) {
+    const bool added = !pParty->hasAutonote(autonote) && !pAutonoteTxt[autonote].pText.empty();
+    if (added) {
         if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
             return &character == this;
         }))
@@ -4573,7 +4574,8 @@ void Character::giveAutonote(int autonote) {
         autonoteBookDisplayType = pAutonoteTxt[autonote].eType;
     }
     pParty->setAutonote(autonote);
-    PlayAwardSound();
+    if (added || engine->gameTitle() != GameTitle::MM8)
+        PlayAwardSound(); // MM8-Rel.exe 0x449597 sounds only a note it just added.
 }
 
 //----- (new function) --------------------------------------------------------

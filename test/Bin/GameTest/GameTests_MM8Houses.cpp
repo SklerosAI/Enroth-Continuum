@@ -17,6 +17,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8MapNotes.h"
 #include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -254,6 +255,24 @@ GAME_TEST(MM8Houses, TeacherHouseGetsABluePin) {
     game.tick();
     EXPECT_EQ(notesTape, tape(MapNoteList(), MapNoteList{{227, 12196, 12304, "Expert Leather"}})); // Where the party stood at the door.
     EXPECT_TRUE(quadsTape.back().contains(DrawnQuad("map-pin2", {349, 183})));
+}
+
+GAME_TEST(MM8Houses, KnownAutonoteIsSilent) {
+    // A script that set an autonote the party already had played the reward sound again.
+    createHero(game, CLASS_MM8_KNIGHT);
+    pack_test::enterOutdoorHouse(game, "out01.odm", thadinsHouse);
+    ASSERT_FALSE(pParty->hasAutonote(156));
+    auto noteTape = tapes.custom([] { return pParty->hasAutonote(156); });
+    auto soundsTape = tapes.sounds();
+    auto speechesTape = tapes.speeches();
+    test.startTaping();
+    for (int click = 0; click < 2; click++) {
+        pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_2); // Shamus Hollyfield, who notes down where he teaches.
+        game.tick(); // A quiet frame keeps the two clicks' sounds apart on the tape.
+    }
+    EXPECT_EQ(noteTape, tape(true));
+    EXPECT_EQ(soundsTape.flatten().count(mm8::kEventRewardSound), 1);
+    EXPECT_EQ(speechesTape.flatten().count(SPEECH_AWARD_GOT), 1);
 }
 
 static void openTrainingHall(EngineController &game, std::string_view map, HouseId house) {

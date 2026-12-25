@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -24,10 +25,12 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/Houses/Shops.h"
 
 #include "Media/MediaPlayer.h"
@@ -273,6 +276,30 @@ GAME_TEST(MM8Houses, KnownAutonoteIsSilent) {
     EXPECT_EQ(noteTape, tape(true));
     EXPECT_EQ(soundsTape.flatten().count(mm8::kEventRewardSound), 1);
     EXPECT_EQ(speechesTape.flatten().count(SPEECH_AWARD_GOT), 1);
+}
+
+GAME_TEST(MM8Houses, TeacherConversationNotesTheTeacher) {
+    // Talking to a teacher didn't note down where the teacher lives.
+    createHero(game, CLASS_MM8_KNIGHT);
+    const int id = pIconsFrameTable->animationId("spboost1");
+    std::set<std::string> sparkleFrames;
+    for (Duration time = 0_ticks; time < pIconsFrameTable->animationLength(id); time += 1_ticks)
+        sparkleFrames.insert(pIconsFrameTable->animationFrame(id, time)->name());
+    auto noteTape = tapes.custom([] { return pParty->hasAutonote(155); }); // Thadin teaches Expert Leather.
+    auto soundsTape = tapes.sounds();
+    auto speechesTape = tapes.speeches();
+    auto quadsTape = tapes.hudQuads();
+    test.startTaping();
+    for (int visit = 0; visit < 2; visit++) {
+        pack_test::enterOutdoorHouse(game, "out01.odm", thadinsHouse);
+        game.goToGame();
+    }
+    EXPECT_EQ(noteTape, tape(false, true));
+    EXPECT_EQ(soundsTape.flatten().count(mm8::kEventRewardSound), 1);
+    EXPECT_EQ(speechesTape.flatten().count(SPEECH_AWARD_GOT), 1);
+    EXPECT_TRUE(quadsTape.flatten().contains([&](const DrawnQuad &quad) {
+        return sparkleFrames.contains(quad.texture) && quad.position == mm8HudPortraitPosition(0);
+    }));
 }
 
 static void openTrainingHall(EngineController &game, std::string_view map, HouseId house) {

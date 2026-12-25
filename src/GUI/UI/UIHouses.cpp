@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <map>
 #include <optional>
@@ -486,6 +487,7 @@ bool enterHouse(HouseId uHouseID) {
 
 static constexpr unsigned int kFirstTeacherTopic = 300; // npctopic.txt "Expert Staff".
 static constexpr unsigned int kLastTeacherTopic = 416; // npctopic.txt "Grand Master Learning".
+static constexpr unsigned int kTeacherAutonoteOffset = 172; // Autonotes 128 to 244 tell where each teacher lives.
 
 bool addMM8TeacherMapNote(std::vector<uint8_t> *notes, HouseId house, Pointi position) {
     if (notes->size() != mm8::MapNotes::kSize)
@@ -988,6 +990,27 @@ int64_t houseSoundLengthMs(HouseId houseId, HouseSoundType type) {
     return static_cast<int64_t>(std::ceil(pAudioPlayer->getSoundLength(houseSoundId(roomSoundId, type)) * 1000));
 }
 
+/**
+ * Gives the first character the autonote of every teacher topic on the conversation's buttons. MM8-Rel.exe 0x4B3984 does
+ * this on every draw of the conversation, and a note the party has already got changes nothing.
+ *
+ * @param npc                           House resident the party talks to.
+ */
+static void giveMM8TeacherAutonotes(const NPCData &npc) {
+    const std::array<unsigned int, 6> topics = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                                                npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+    const int end = pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton;
+    for (int i = pDialogueWindow->pStartingPosActiveItem; i < end; ++i) {
+        const GUIButton *button = pDialogueWindow->GetControl(i);
+        const int slot = button ? static_cast<int>(button->msg_param) - std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) : -1;
+        if (slot < 0 || slot >= topics.size())
+            continue;
+        const unsigned int topic = topics[slot];
+        if (topic >= kFirstTeacherTopic && topic <= kLastTeacherTopic)
+            pParty->pCharacters[0].giveAutonote(topic - kTeacherAutonoteOffset);
+    }
+}
+
 void GUIWindow_House::houseNPCDialogue() {
     if (houseNpcs[currentHouseNpc].type == HOUSE_TRANSITION) {
         Recti house_window = this->frameRect;
@@ -1009,6 +1032,8 @@ void GUIWindow_House::houseNPCDialogue() {
     }
 
     NPCData *pNPC = houseNpcs[currentHouseNpc].npc;
+    if (engine->gameTitle() == GameTitle::MM8)
+        giveMM8TeacherAutonotes(*pNPC);
     drawNpcHouseNameAndTitle(pNPC);
     const bool questionBody = pGUIWindow_BranchlessDialogue && pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(*pNPC);
     if (!questionBody)

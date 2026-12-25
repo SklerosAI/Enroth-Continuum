@@ -7,9 +7,11 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/EngineIocContainer.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Timer.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
 #include "Engine/Components/Trace/EngineTraceStateAccessor.h"
 #include "Engine/Components/Control/EngineController.h"
@@ -171,6 +173,7 @@ void TestController::prepareForNextTestInternal() {
     spellbookSelectedSpell = SPELL_NONE; // Outlives the spellbook window, and tapes read it.
     current_npc_text.clear(); // Dialogue text also outlives its window, and tapes read it.
     engine->_statusBar->clearAll(); // An event message expires on the tick clock that the restart below rewinds.
+    EngineIocContainer::ResolveSpellFxRenderer()->pCharacterBuffs.fill({}); // A portrait sparkle outlives a new game.
 
     // Menu transition might depend on the previous test's state and consume rng calls. We don't want that, so restart
     // the deterministic component last.

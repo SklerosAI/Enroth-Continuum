@@ -17,6 +17,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Interaction.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8PcNames.h"
 #include "Engine/MM8/MM8Roster.h"
@@ -443,6 +444,28 @@ GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {
     EXPECT_EQ(turnBased, tape(false, true));
     EXPECT_TRUE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(574, 298); }));
     EXPECT_FALSE(quads.back().contains([](const DrawnQuad &quad) { return quad.position == Pointi(394, 288); }));
+}
+
+GAME_TEST(MM8FrameComposition, StreetTalkCoversTheStripLeftOfTheView) {
+    // The 3D world showed in the strip left of the view while the party talked to a street NPC.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    const auto npc = std::ranges::find_if(pActors, [](Actor &actor) {
+        return actor.npcId > 0 && actor.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && actor.CanAct() && CanInteractWithActor(actor.id);
+    });
+    ASSERT_NE(npc, pActors.end());
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    test.startTaping();
+    game.teleportTo(engine->_currentLoadedMapId, npc->pos - Vec3f(180, 0, 0), 0);
+    game.pointMouseAtActor(npc->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_NPC_DIALOGUE));
+    EXPECT_FALSE(quads.front().contains([](const DrawnQuad &quad) { return quad.texture == "ib-8pxbar"; }));
+    const auto &frame = quads.back();
+    const auto bar = std::ranges::find(frame, DrawnQuad("ib-8pxbar", {0, 21}));
+    ASSERT_NE(bar, frame.end());
+    EXPECT_NE(std::find(bar, frame.end(), DrawnQuad("topbar", {0, 0})), frame.end()); // The top bar covers the side bar's first rows.
 }
 
 GAME_TEST(MM8FrameComposition, DISABLED_CapturePlaytestLayouts) {

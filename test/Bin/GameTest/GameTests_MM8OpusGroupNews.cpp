@@ -281,6 +281,28 @@ GAME_TEST(MM8OpusGroupNews, StreetNewsPanelSpansTheViewAndSitsOnTheBaseBar) {
     EXPECT_EQ(news->bounds.y + news->bounds.h, bottom - 2);
 }
 
+GAME_TEST(MM8OpusGroupNews, StreetNewsCoversTheStripLeftOfTheView) {
+    // The 3D world showed in the strip left of the view under a street actor's news.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const std::optional<GroupNewsActor> found = reachableAuthoredGroupNewsActor(game);
+    ASSERT_TRUE(found);
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    test.startTaping();
+    approachGroupNewsActor(game, *found);
+    game.pointMouseAtActor(found->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BRANCHLESS_NPC_DIALOG));
+    EXPECT_FALSE(quads.front().contains([](const DrawnQuad &quad) { return quad.texture == "ib-8pxbar"; }));
+    const auto &frame = quads.back();
+    const auto bar = std::ranges::find(frame, DrawnQuad("ib-8pxbar", {0, 23}));
+    ASSERT_NE(bar, frame.end());
+    EXPECT_NE(std::find(bar, frame.end(), DrawnQuad("topbar", {0, 0})), frame.end()); // The top bar covers the side bar's first rows.
+}
+
 GAME_TEST(MM8OpusGroupNews, DISABLED_CaptureStreetNews) {
     // A street actor's news panel over the 3D view.
     ASSERT_FALSE(window->isVisible());

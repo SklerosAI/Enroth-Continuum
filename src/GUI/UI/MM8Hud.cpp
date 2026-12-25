@@ -334,6 +334,10 @@ void drawMM8Hud() {
         current_screen_type == SCREEN_CHANGE_LOCATION || current_screen_type == SCREEN_INPUT_BLV ||
         current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_MONSTER_LOOT || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
         dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get());
+    if (current_screen_type == SCREEN_NPC_DIALOGUE)
+        drawImage(mm8HudConversationSideBar); // MM8-Rel.exe 0x4434C5 draws it under the top bar.
+    else if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG)
+        drawImage(mm8HudMessageSideBar);
     if (current_screen_type != SCREEN_HOUSE)
         drawImage(mm8HudTopBar); // Houses draw their own shorter bar.
     drawImage(mm8HudBaseBar);

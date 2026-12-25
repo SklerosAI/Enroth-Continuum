@@ -1215,7 +1215,7 @@ void GUIWindow_House::houseDialogManager() {
     Recti pWindow = this->frameRect;
     pWindow.w -= 18;
     if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_HOUSE) {
-        render->DrawQuad2D(assets->getIcon(mm8HudHouseSideBar.name), mm8HudHouseSideBar.position);
+        render->DrawQuad2D(assets->getIcon(mm8HudConversationSideBar.name), mm8HudConversationSideBar.position);
         render->DrawQuad2D(assets->getIcon(mm8HudHouseTopBar.name), mm8HudHouseTopBar.position);
     }
     if (_dialogueBackground)

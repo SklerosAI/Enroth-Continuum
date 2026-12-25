@@ -28,6 +28,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
@@ -441,6 +442,52 @@ GAME_TEST(MM8Hazards, LevitationCarriesThePartyOverTheSeaAndIronsandLava) {
         EXPECT_GE(east.max(), 2 * 512 + 256); // Into the third liquid tile.
     }
     EXPECT_FALSE(frames.contains([](const auto &frame) { return std::get<3>(frame); }));
+    EXPECT_EQ(health.size(), 1);
+}
+
+GAME_TEST(MM8Hazards, OnlyAPartyMembersLevitationCarriesThePartyOverTheSea) {
+    // Levitate on a roster member outside the party doesn't carry the party over the sea. Once a party member
+    // levitates, the party walks out over it.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    ASSERT_GT(pParty->pCharacters.rosterSize(), 6);
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(6));
+    const Time expiry = pParty->GetPlayingTime() + Duration::fromDays(20);
+    ASSERT_TRUE(mm8::applyPersonalBuff(&pParty->pCharacters.rosterAt(6).mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE],
+        expiry, MASTERY_EXPERT, 2)); // Declared instead of cast.
+    arriveAtMapCenter(game, "out01.odm");
+    const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_WATER, false);
+    int walkIndex = -1; // 0 walks with only the roster member levitating, 1 with the hero levitating too.
+    auto frames = tapes.custom([&] {
+        return std::tuple(walkIndex, mm8::partyLevitates(), static_cast<int>(pParty->pos.x - shore.x));
+    });
+    auto health = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    for (int index : {0, 1}) {
+        walkIndex = -1;
+        game.teleportTo(engine->_currentLoadedMapId, shore, 0);
+        if (index == 1)
+            ASSERT_TRUE(mm8::applyPersonalBuff(&pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE],
+                expiry, MASTERY_EXPERT, 2)); // Declared instead of cast.
+        walkIndex = index;
+        walkEast(game, shore);
+    }
+
+    for (int index : {0, 1}) {
+        SCOPED_TRACE(index);
+        const auto walk = frames.filter([index](const auto &frame) { return std::get<0>(frame) == index; });
+        const auto east = walk.map([](const auto &frame) { return std::get<2>(frame); });
+        EXPECT_EQ(walk.map([](const auto &frame) { return std::get<1>(frame); }).unique(), tape(index == 1));
+        EXPECT_GT(east.max(), 128); // The party walks up to the water.
+        if (index == 1) {
+            EXPECT_GE(east.max(), 2 * 512 + 256); // Into the third tile of the sea.
+        } else {
+            EXPECT_LT(east.max(), 256); // The sea starts a half tile east of the shore tile's middle.
+        }
+    }
     EXPECT_EQ(health.size(), 1);
 }
 

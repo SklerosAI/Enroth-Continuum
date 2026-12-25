@@ -32,6 +32,13 @@ void drawMM8DialogueButton(Recti rect, std::string_view label);
 GUIButton *createMM8DialogueExitButton(GUIWindow *window, std::string id, std::string_view hint);
 void drawMM8DialogueExitButton();
 
+inline constexpr Recti MM8_HOUSE_VIEW_RECT{8, 8, 460, 344};
+
+/**
+ * @return                              Height of the house dialogue window, which takes the clicks on the house view.
+ */
+int houseDialogueWindowHeight();
+
 void BackToHouseMenu();
 
 /**

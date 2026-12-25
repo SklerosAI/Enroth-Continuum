@@ -73,6 +73,7 @@
 #include "ItemGrid.h"
 #include "MM8Paperdoll.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/MM8ChestLayout.h"
@@ -2106,7 +2107,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                     house->showItemInfo();
                 break;
             }
-            if ((signed int)pY < 345 && (signed int)pX < 469)
+            if ((signed int)pY < houseDialogueWindowHeight() && (signed int)pX < 469)
                 ShowPopupShopItem();
             if ((signed int)pX >= 469)
                 ShowPopupShopSkills();

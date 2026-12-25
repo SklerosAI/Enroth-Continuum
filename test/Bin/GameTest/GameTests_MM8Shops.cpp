@@ -70,6 +70,14 @@ static Pointi shelfPixel(HouseType type, int slot, GraphicsImage *icon) {
     return nativeShelfRect(type, slot, icon).center();
 }
 
+static int lowerShelfWare(const std::array<Item, 12> &wares) {
+    // The first ware on a magic or alchemy shop's lower shelf.
+    for (int slot = 6; slot < 12; ++slot)
+        if (wares[slot].itemId != ITEM_NULL)
+            return slot;
+    return -1;
+}
+
 static void enterShop(EngineController &game, HouseId house) {
     pack_test::enterOutdoorHouse(game, "out01.odm", house);
     if (currentHouseNpc == -1) {
@@ -869,6 +877,59 @@ GAME_TEST(MM8Shops, ShelfBackgroundsStandWhereMM8DrawsThem) {
         }));
         shop_stock_test::leaveShelf(game);
     }
+}
+
+GAME_TEST(MM8Shops, LowerShelfWareSellsFromItsBottomPixelRow) {
+    // A lower-shelf ware in an MM8 armor, magic or alchemy shop took no clicks on its bottom seven pixel rows.
+    createClassProfileHero(game);
+    const HouseId house = static_cast<HouseId>(29);
+    enterShop(game, house);
+    shop_stock_test::openShelf(game, false);
+    auto &wares = pParty->standartItemsInShops[house];
+    const int slot = lowerShelfWare(wares);
+    ASSERT_GE(slot, 0);
+    const ItemId item = wares[slot].itemId;
+    const Recti ware = nativeShelfRect(HOUSE_TYPE_MAGIC_SHOP, slot, shop_ui_items_in_store[slot]);
+    ASSERT_EQ(ware.y + ware.h, 352);
+    ASSERT_LT(ware.y, 345);
+    pParty->pCharacters[0].inventory.clear();
+    pParty->SetGold(1000000);
+    auto stock = tapes.custom([&] { return wares[slot].itemId; });
+    auto carried = tapes.totalItemCount(item);
+    auto gold = tapes.gold();
+    test.startTaping();
+    clickItem(game, {ware.center().x, 351});
+    EXPECT_EQ(stock, tape(item, ITEM_NULL));
+    EXPECT_EQ(carried.delta(), 1);
+    EXPECT_LT(gold.delta(), 0);
+}
+
+GAME_TEST(MM8Shops, LowerShelfWareShowsItsPopupFromItsBottomPixelRow) {
+    // A right click on the bottom seven pixel rows of a lower-shelf ware in an MM8 magic shop showed no item popup.
+    createClassProfileHero(game);
+    const HouseId house = static_cast<HouseId>(29);
+    enterShop(game, house);
+    shop_stock_test::openShelf(game, false);
+    auto &wares = pParty->standartItemsInShops[house];
+    const int slot = lowerShelfWare(wares);
+    ASSERT_GE(slot, 0);
+    const std::string name = wares[slot].GetIdentifiedName();
+    const Recti ware = nativeShelfRect(HOUSE_TYPE_MAGIC_SHOP, slot, shop_ui_items_in_store[slot]);
+    ASSERT_EQ(ware.y + ware.h, 352);
+    ASSERT_LT(ware.y, 345);
+    const Pointi point(ware.center().x, 351);
+    auto lines = tapes.titleLines();
+    test.startTaping();
+    game.moveMouse(point);
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT, point);
+    game.tick();
+    const auto popup = lines.map([&](const AccessibleVector<DrawnLine> &frame) {
+        return frame.contains([&](const DrawnLine &line) { return line.text == name; });
+    });
+    EXPECT_EQ(popup.unique(), tape(false, true, false));
 }
 
 struct ShopVenue {

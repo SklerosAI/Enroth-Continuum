@@ -126,6 +126,10 @@ void drawMM8DialogueExitButton() {
     drawMM8DialogueButton(MM8_DIALOGUE_EXIT_RECT, localization->str(LSTR_EXIT_DIALOGUE));
 }
 
+int houseDialogueWindowHeight() {
+    return engine->gameTitle() == GameTitle::MM8 ? MM8_HOUSE_VIEW_RECT.y + MM8_HOUSE_VIEW_RECT.h : 345;
+}
+
 std::vector<HouseNpcDesc> houseNpcs;
 int currentHouseNpc;
 
@@ -1019,12 +1023,12 @@ void GUIWindow_House::drawNpcHouseDialogueResponse() {
 void GUIWindow_House::reinitDialogueWindow() {
     if (pDialogueWindow) {
         // reset dialogue window to default state, so it can be reused for different NPCs dialogues without creating new one
-        pDialogueWindow->frameRect = { 0, 0, render->GetPresentDimensions().w, 345 };
+        pDialogueWindow->frameRect = { 0, 0, render->GetPresentDimensions().w, houseDialogueWindowHeight() };
         pDialogueWindow->sHint = "";
         pDialogueWindow->receives_keyboard_input = false;
         pDialogueWindow->DeleteButtons();
     } else {
-        pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(render->GetPresentDimensions().w, 345));
+        pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(render->GetPresentDimensions().w, houseDialogueWindowHeight()));
     }
 
     if (engine->gameTitle() == GameTitle::MM8)
@@ -1032,7 +1036,7 @@ void GUIWindow_House::reinitDialogueWindow() {
     else
         pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
             localization->str(LSTR_END_CONVERSATION), {ui_exit_cancel_button_background});
-    const Sizei screen = engine->gameTitle() == GameTitle::MM8 ? Sizei(459, 343) : Sizei(450, 320); // MM8's house view is 460x344.
+    const Sizei screen = engine->gameTitle() == GameTitle::MM8 ? Sizei(MM8_HOUSE_VIEW_RECT.w - 1, MM8_HOUSE_VIEW_RECT.h - 1) : Sizei(450, 320);
     pDialogueWindow->CreateButton({8, 8}, screen, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0, INPUT_ACTION_INVALID, "");
 }
 

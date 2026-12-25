@@ -521,6 +521,7 @@ static void trainEarnedLevel(EngineController &game, TestController &test, Commo
 } // namespace dungeon_journey_test
 
 GAME_TEST(MM8DungeonJourney, MissingBookQuestOfferHasNoPaymentOrExperienceReward) {
+    engine->config->debug.NoActors.setValue(true); // Dagger Wound's walkers can stand in the street the party walks.
     journey_test::createJourneyHero(game);
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::acceptQuest(game, test, tapes));
 }

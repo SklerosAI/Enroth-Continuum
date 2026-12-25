@@ -249,12 +249,18 @@ for (const [index, title] of ['mm6', 'mm7', 'mm8'].entries()) {
 assert.doesNotMatch(html, /Explore campaign|data-detail/);
 const mm8 = document.getElementById('play-mm8');
 const mm8Note = document.getElementById('mm8-note');
-for (const [available, dataReady] of [[false, false], [false, true], [true, false]]) {
-  window.Atlas.receive(state({mm8Available: available, data: {...titles, mm8: dataReady}}));
+for (const dataReady of [false, true]) {
+  window.Atlas.receive(state({mm8Available: false, data: {...titles, mm8: dataReady}}));
   assert.strictEqual(mm8.disabled, true);
   assert.strictEqual(mm8.hidden, false);
   assert.strictEqual(mm8.textContent, dataReady ? 'Play MM8' : 'Choose MM8 data');
 }
+// The MM8 card offered Choose MM8 data on a disabled button that could only ever send play-mm8.
+window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: false}}));
+assert.strictEqual(mm8.disabled, false);
+assert.strictEqual(mm8.textContent, 'Choose MM8 data');
+mm8.click();
+assert.strictEqual(sent.at(-1), 'choose-data-mm8');
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}}));
 assert.strictEqual(mm8.disabled, false);
 assert.strictEqual(mm8.hidden, false);

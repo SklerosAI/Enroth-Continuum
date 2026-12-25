@@ -184,6 +184,8 @@ static void drawMM8SpellbookForCharacter(const Character &character, bool inspec
 void drawMM8Spellbook() {
     drawMM8SpellbookForCharacter(pParty->activeCharacter(), false);
     engine->_statusBar->draw(); // MM8-Rel.exe 0x4CCD26 draws the status line over the book.
+    GUIWindow::DrawText(assets->pFontLucida.get(), {442, 13}, Color::fromC16(1), pParty->activeCharacter().name, Recti(0, 0, 640, 480), 0,
+                        colorTable.White); // MM8-Rel.exe 0x4CCD68 writes the book owner's name at the top right.
 }
 
 void createMM8SpellbookInspectionButtons(GUIWindow *window, const Character &character, uint32_t controlBase) {

@@ -522,8 +522,9 @@ GAME_TEST(MM8InputSurfaces, ReleasingADraggedItemOverTheDollKeepsItOnTheCursor) 
     EXPECT_EQ(mainHand, tape(ITEM_NULL, weapon));
 }
 
-GAME_TEST(MM8InputSurfaces, SpellHoverOffersTheSpellAndADoubleClickCastsIt) {
-    // A spell under the mouse offers to select it, then to cast it once selected, and a double click casts it.
+GAME_TEST(MM8InputSurfaces, SpellHoverNamesTheSpellAndADoubleClickCastsIt) {
+    // A spell under the mouse offered to select it and then to cast it, where MM8 names the spell alone. A double click
+    // casts it.
     createHeroOfClass(game, CLASS_MM8_VAMPIRE);
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job.
@@ -547,11 +548,38 @@ GAME_TEST(MM8InputSurfaces, SpellHoverOffersTheSpellAndADoubleClickCastsIt) {
     game.tick();
     game.doubleClickGuiButton(spellButton);
     const std::string &name = pSpellStats->pInfos[SPELL_VAMPIRE_LEVITATE].name;
-    EXPECT_EQ(status, tape(localization->format(LSTR_SELECT_S, name), localization->format(LSTR_CAST_S, name)));
+    EXPECT_EQ(status, tape(name));
     game.tick(2); // The second click closes the book, and the spell goes out on the next frame.
     EXPECT_EQ(screen, tape(SCREEN_SPELL_BOOK, SCREEN_GAME));
     EXPECT_EQ(levitates, tape(false, true));
     EXPECT_EQ(mp, tape(100, 90));
+}
+
+GAME_TEST(MM8InputSurfaces, RightPressOnASpellOffersToSelectIt) {
+    // A right press on a spell in the open spellbook offers to select it, while a plain hover names the spell alone.
+    createHeroOfClass(game, CLASS_MM8_VAMPIRE);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job.
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE, true);
+    const std::optional<int> native = mm8::nativeSpellNumber(SPELL_VAMPIRE_LEVITATE);
+    ASSERT_TRUE(native);
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", (*native - 1) / 11));
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    auto status = tapes.statusBar();
+    engine->_statusBar->clearEvent();
+    test.startTaping();
+    game.hoverGuiButton(fmt::format("SpellBook_Spell{}", (*native - 1) % 11));
+    game.tick();
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    test.stopTaping();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    const std::string &name = pSpellStats->pInfos[SPELL_VAMPIRE_LEVITATE].name;
+    EXPECT_EQ(status, tape(name, localization->format(LSTR_SELECT_S, name)));
 }
 
 GAME_TEST(MM8InputSurfaces, ShopQuotesUnderTheMouseNameThePriceTheClickPays) {

@@ -427,9 +427,20 @@ GAME_TEST(MM8FrameComposition, SpellbookHoverTextSitsAtTheTopLeftOfTheBook) {
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
     game.hoverGuiButton("SpellBook_Spell0");
     game.tick();
-    const std::string wanted = localization->format(LSTR_SELECT_S, pSpellStats->pInfos[SPELL_BODY_CURE_WEAKNESS].name);
+    const std::string &wanted = pSpellStats->pInfos[SPELL_BODY_CURE_WEAKNESS].name;
     EXPECT_EQ(status, tape(std::string(), wanted));
     EXPECT_CONTAINS(texts.back(), (DrawnText{wanted, Color::fromC16(1), {52, 13}}));
+}
+
+GAME_TEST(MM8FrameComposition, SpellbookNamesItsOwnerAtTheTopRight) {
+    // The open spellbook didn't name the character whose spells it shows.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_CLERIC));
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    EXPECT_CONTAINS(texts.back(), (DrawnText{pParty->pCharacters[0].name, Color::fromC16(1), {442, 13}}));
 }
 
 GAME_TEST(MM8FrameComposition, TurnBasedHandSitsAboveTheMinimap) {

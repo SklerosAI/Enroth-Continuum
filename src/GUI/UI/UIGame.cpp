@@ -2218,7 +2218,9 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
             if (isHoldingMouseRightButton()) {
                 dword_507B00_spell_info_to_draw_in_popup = selectedSpell;
             }
-            if (spellbookSelectedSpell == selectedSpell) {
+            if (engine->gameTitle() == GameTitle::MM8 && !isHoldingMouseRightButton()) {
+                engine->_statusBar->setPermanent(pSpellStats->pInfos[selectedSpell].name); // MM8-Rel.exe 0x4D3229, only a right press (0x432747) offers to select or cast.
+            } else if (spellbookSelectedSpell == selectedSpell) {
                 engine->_statusBar->setPermanent(LSTR_CAST_S, pSpellStats->pInfos[selectedSpell].name);
             } else {
                 engine->_statusBar->setPermanent(LSTR_SELECT_S, pSpellStats->pInfos[selectedSpell].name);

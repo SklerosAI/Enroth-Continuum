@@ -106,7 +106,7 @@ UNIT_TEST(MM8AppearanceScene, FullEquipmentFollowsNativeOcclusionOrderWithExactP
         {ITEM_SLOT_ARMOUR, 4, 31, ITEM_TYPE_ARMOUR}, {ITEM_SLOT_BOW, 3, 25, ITEM_TYPE_BOW}}};
     const auto scene = source.scene(equipment);
     EXPECT_EQ(roles(scene), (std::vector<std::string>{"background", "3:body:stored-bow", "7:body:cloak-back", "body",
-        "right-holding", "left-closed", "4:body:armor", "5:body:boots", "4:right-holding:sleeve", "6:body:belt",
+        "right-holding", "left-closed", "4:body:armor", "4:right-holding:sleeve", "5:body:boots", "6:body:belt",
         "7:body:cloak-front", "8:body:helmet", "7:body:cloak-collar", "1:right-holding:main-hand", "right-fingers", "2:left-closed:off-hand"}));
     for (const auto &layer : scene.layers) {
         if (!layer.equipment)

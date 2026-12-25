@@ -17,9 +17,9 @@ namespace {
 constexpr AppearanceWearableRole wearableRoles[] = {
     {ITEM_SLOT_CLOAK, "", "body", "cloak-back"},
     {ITEM_SLOT_ARMOUR, "", "body", "armor"},
-    {ITEM_SLOT_BOOTS, "", "body", "boots"},
     {ITEM_SLOT_ARMOUR, "arm1", "right-holding", "sleeve"},
     {ITEM_SLOT_ARMOUR, "arm1f", "right-free", "sleeve"},
+    {ITEM_SLOT_BOOTS, "", "body", "boots"},
     {ITEM_SLOT_BELT, "", "body", "belt"},
     {ITEM_SLOT_CLOAK, "scarf", "body", "cloak-front"},
     {ITEM_SLOT_HELMET, "", "body", "helmet"},
@@ -208,8 +208,8 @@ AppearanceScene makeAppearanceScene(const AppearanceCatalog &catalog, const Appe
         else if (off->type == ITEM_TYPE_SHIELD)
             pose("left-closed");
         fit(ITEM_SLOT_ARMOUR);
-        fit(ITEM_SLOT_BOOTS);
         fit(ITEM_SLOT_ARMOUR, main ? "arm1" : "arm1f");
+        fit(ITEM_SLOT_BOOTS);
         fit(ITEM_SLOT_BELT);
         fit(ITEM_SLOT_CLOAK, "scarf");
         fit(ITEM_SLOT_HELMET);

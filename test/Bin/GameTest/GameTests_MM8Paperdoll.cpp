@@ -110,10 +110,20 @@
 #include "OffscreenCaptureForTest.h"
 #include "MM8PaperdollAuditHelpers.h"
 
-static void createPaperdollHero(EngineController &game) {
-    // Creates the MM8 hero with the default class and enters the first map.
+static constexpr int vampireFace = 13; // A female vampire, drawn on the shared female body.
+static constexpr ItemId leatherJerkin = static_cast<ItemId>(84);
+static constexpr ItemId walkingBoots = static_cast<ItemId>(132);
+
+static void createPaperdollHero(EngineController &game, std::optional<int> face = std::nullopt) {
+    // Creates the MM8 hero with the given face, or the default one, and enters the first map.
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
+    for (int press = 0; face && press < mm8::kClassFaceCount && pParty->pCharacters[0].uCurrentFace != *face; ++press) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    if (face)
+        ASSERT_EQ(pParty->pCharacters[0].uCurrentFace, *face);
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
@@ -2034,10 +2044,10 @@ std::vector<DrawnQuad> expectedPaperdollDraw(int face, const PaperdollOutfit &ou
             arm(art.closedLeftHand, 0x4F8340, 8);
         if (armor && model >= 2)
             wearable(ITEM_SLOT_ARMOUR, 0x4F7A60, 19, armorRow, model == 2 ? "v3" : "v4");
-        if (boots)
-            wearable(ITEM_SLOT_BOOTS, 0x4F7CC0, 6, boots == 518 ? 5 : boots - 132, fmt::format("v{}", model + 1));
         if (armor && model < 2)
             wearable(ITEM_SLOT_ARMOUR, 0x4F7A60, 19, armorRow, fmt::format("v{}{}", model + 1, main == ITEM_NULL ? "a" : ""));
+        if (boots)
+            wearable(ITEM_SLOT_BOOTS, 0x4F7CC0, 6, boots == 518 ? 5 : boots - 132, fmt::format("v{}", model + 1));
         if (belt)
             wearable(ITEM_SLOT_BELT, 0x4F7F00, 6, belt == 537 ? 5 : belt - 117, model == 1 ? "v2" : "v1");
         if (cloak)
@@ -2299,6 +2309,34 @@ GAME_TEST(MM8PaperdollNative, EquippingATwoHandedWeaponFromTheCursorReplacesTheS
     EXPECT_EQ(hands, tape(std::pair{ITEM_NULL, shield}, std::pair{two, ITEM_NULL}));
     EXPECT_EQ(cursor, tape(ITEM_NULL, shield));
     expectPaperdollDraw(quads.back(), expectedPaperdollDraw(hero.uCurrentFace, {{ITEM_SLOT_MAIN_HAND, two}}, false));
+}
+
+GAME_TEST(MM8PaperdollNative, BootsDrawOverTheVampiresLeatherJerkin) {
+    // A female vampire's leather jerkin covered her boots on the paper doll.
+    ASSERT_NO_FATAL_FAILURE(createPaperdollHero(game, vampireFace));
+    auto &hero = pParty->pCharacters[0];
+    auto quads = tapes.hudQuads();
+    auto worn = tapes.custom([&] {
+        const auto armour = hero.inventory.entry(ITEM_SLOT_ARMOUR);
+        const auto boots = hero.inventory.entry(ITEM_SLOT_BOOTS);
+        return std::pair{armour ? armour->itemId : ITEM_NULL, boots ? boots->itemId : ITEM_NULL};
+    });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    for (ItemId id : {leatherJerkin, walkingBoots}) {
+        pParty->setHoldingItem(registeredHeldEquipment(hero, id));
+        game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+        game.tick();
+    }
+    EXPECT_EQ(worn, tape(std::pair{ITEM_NULL, ITEM_NULL}, std::pair{leatherJerkin, ITEM_NULL}, std::pair{leatherJerkin, walkingBoots}));
+    const std::string jerkin = paperdollQuad("item084v2a", {}).texture; // The female body's jerkin with an empty right hand.
+    const std::string boots = paperdollQuad("item132v2", {}).texture;
+    std::vector<std::string> gear;
+    for (const DrawnQuad &quad : quads.back())
+        if (quad.texture == jerkin || quad.texture == boots)
+            gear.push_back(quad.texture);
+    EXPECT_EQ(gear, (std::vector<std::string>{jerkin, boots}));
 }
 
 GAME_TEST(MM8PaperdollNative, FatigueAndMentalConditionsUseTheCurrentFace) {

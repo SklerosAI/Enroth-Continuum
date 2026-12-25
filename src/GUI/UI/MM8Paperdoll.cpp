@@ -489,8 +489,8 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
         else if (off->isShield())
             part(art.closedLeftHand, leftClosed[model], "left-closed");
         item(ITEM_SLOT_ARMOUR);
-        item(ITEM_SLOT_BOOTS);
         item(ITEM_SLOT_ARMOUR, main ? "arm1" : "arm1f");
+        item(ITEM_SLOT_BOOTS);
         item(ITEM_SLOT_BELT);
         item(ITEM_SLOT_CLOAK, "scarf");
         item(ITEM_SLOT_HELMET);

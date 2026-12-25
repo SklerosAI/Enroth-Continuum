@@ -878,3 +878,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-24: Install the ECv0.3.0 Atlas with rebuilt MM6, MM7 and MM8 helpers and upscaled artwork on by default. Staged and installed identity checks pass.
 - 2026-12-24: `master` becomes the single base branch at ECv0.3.0. The workflow docs describe the orchestrator and CRC model, and `tools/check_staged_atlas.sh` checks an Atlas.
 - 2026-12-25: MM8 picks each outdoor map's native sky, rests the roster outside the party at dawn and plays native terrain footsteps.
+- 2026-12-25: ECv0.3.1 patch release, MM8 play-test fixes checked against MM8-Rel.exe, with the Atlas and all three helpers at 0.3.1.

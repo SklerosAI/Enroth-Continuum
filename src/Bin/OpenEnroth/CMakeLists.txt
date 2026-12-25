@@ -58,9 +58,9 @@ else()
             MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/MM7Info.plist.in
             MACOSX_BUNDLE_ICON_FILE "AtlasIcon"
             MACOSX_BUNDLE_BUNDLE_NAME "Enroth Continuum MM7"
-            MACOSX_BUNDLE_BUNDLE_VERSION "0.1.1"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "0.1.1"
-            MACOSX_BUNDLE_LONG_VERSION_STRING "Enroth Continuum MM7 0.1.1"
+            MACOSX_BUNDLE_BUNDLE_VERSION "0.3.1"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "0.3.1"
+            MACOSX_BUNDLE_LONG_VERSION_STRING "Enroth Continuum MM7 0.3.1"
             MACOSX_BUNDLE_GUI_IDENTIFIER "org.sklerosai.enrothcontinuum.mm7"
             MACOSX_BUNDLE_INFO_STRING "Personal Might and Magic VII runtime based on OpenEnroth."
             MACOSX_BUNDLE_COPYRIGHT "OpenEnroth and Enroth Continuum contributors (LGPL-3.0-or-later)")
@@ -81,9 +81,9 @@ else()
         set_target_properties(MM6 PROPERTIES
             MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/OpenEnrothInfo.plist.in
             MACOSX_BUNDLE_BUNDLE_NAME "Might and Magic VI"
-            MACOSX_BUNDLE_BUNDLE_VERSION "0.2.0"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "0.2.0"
-            MACOSX_BUNDLE_LONG_VERSION_STRING "Enroth Continuum MM6 0.2.0 alpha"
+            MACOSX_BUNDLE_BUNDLE_VERSION "0.3.1"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "0.3.1"
+            MACOSX_BUNDLE_LONG_VERSION_STRING "Enroth Continuum MM6 0.3.1"
             MACOSX_BUNDLE_GUI_IDENTIFIER "org.sklerosai.enrothcontinuum.mm6"
             MACOSX_BUNDLE_INFO_STRING "Personal Might and Magic VI runtime based on OpenEnroth."
             MACOSX_BUNDLE_COPYRIGHT "OpenEnroth and Enroth Continuum contributors (LGPLv3)")

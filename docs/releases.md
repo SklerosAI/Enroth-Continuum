@@ -10,6 +10,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | `ECv0.1.1` | MM7 patch | Published 2026-11-20 |
 | `ECv0.2.0` | MM6 alpha | Published 2026-12-06. Initial exact-tag acceptance passed. Post-tag owner repairs are installed. |
 | `ECv0.3.0` | MM8, consolidated trilogy | Published 2026-12-24. Installed locally with all three helpers rebuilt. |
+| `ECv0.3.1` | Trilogy patch | Published 2026-12-25 |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
 no release ever contains game data. A published tag is never moved or rewritten. Later documentation commits on
@@ -224,6 +225,23 @@ passed `launcher/verify_mm8_delivery.py`, and the three-helper stage carried the
 refused the other titles and named the tagged commit at headless startup, and the native-profile gates passed from the
 same build. The installed Atlas matched the stage, and the owner's profiles were unchanged. The previous Atlas is kept
 on the development SSD only. Visible launches, input, sound and long play are left to the owner's play testing.
+
+## ECv0.3.1
+
+A patch release for the owner's first MM8 play tests. It fixes behaviour that MM8 had taken from MM7's rules, each
+checked against MM8-Rel.exe: trap plates fire only under the party and not under a levitating one, low plants no
+longer block movement, portrait sparkles play, house and street-talk screens fill the view, teacher houses get map
+pins and autonotes, boots draw over armor on the paper doll, and the spellbook status line and owner name match.
+Outdoor maps show their own sky, characters waiting at the Inn recover at dawn, terrain footsteps use MM8's tile
+sounds, and a rest ends only the buffs MM8 ends. Shop shelves, the stats page, the turn-based hand, the game menu
+and creation class arrows match MM8 too. The enhanced Minotaur shows its path only at creation and gains the Cleric's
+non-combat skill ceilings. The Atlas gives every card the same Play button and uses the artwork icons. The Atlas and
+all three helpers report 0.3.1.
+
+Evidence gathered before tagging: the full local unit, MM6, MM7 and MM8 suites with the mod selections, the MM8
+Journey, Regional and Dungeon profile chain, focused red and green rounds for every fix, `check_style`, changed-file
+clang-tidy and a clean game data scan of the new history. The exact-tag Release arm64 build rebuilds the MM6, MM7 and
+MM8 helpers.
 
 ## Local MM8 delivery gate
 

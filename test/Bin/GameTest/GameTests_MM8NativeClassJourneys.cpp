@@ -72,14 +72,25 @@ void charge(Character &hero) {
     hero.timeToRecovery = 0_ticks;
 }
 
-std::string bodyState(const Party &party, size_t roster) {
+std::string bodyState(const Party &party, size_t roster, bool withVitals) {
+    // Vitals are the resources, conditions, buffs and temporary bonuses that a dawn resets.
     const auto &hero = party.pCharacters.rosterAt(roster);
-    std::string value = fmt::format("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:",
-        party.pCharacters.mm8BindingForRoster(roster).instanceId, std::to_underlying(hero.classType),
-        hero.uCurrentFace, hero.uVoiceID, hero.uLevel, hero.sLevelModifier, hero.sACModifier, hero.health, hero.mana,
-        hero.GetMaxHealth(), hero.GetMaxMana(), hero.GetActualAC(), hero.experience, hero.uSkillPoints);
+    std::string value = fmt::format("{}:{}:{}:{}:{}:{}:{}:", party.pCharacters.mm8BindingForRoster(roster).instanceId,
+        std::to_underlying(hero.classType), hero.uCurrentFace, hero.uVoiceID, hero.uLevel, hero.experience, hero.uSkillPoints);
     for (Attribute stat : allStatAttributes())
-        value += fmt::format("{}:{}:{}:", hero._stats[stat], hero._statBonuses[stat], hero.GetActualStat(stat));
+        value += fmt::format("{}:", hero._stats[stat]);
+    for (int skill = 0; skill < mm8::kSkillCount; ++skill)
+        value += fmt::format("{}:", hero.getSkillValue(*mm8::engineSkill(skill)).joined());
+    for (auto entry : hero.inventory.entries()) {
+        const auto record = captureMM8WorldItem(*entry, mm8::liveInventoryContext());
+        value.append(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
+    }
+    if (!withVitals)
+        return value;
+    value += fmt::format("{}:{}:{}:{}:{}:{}:{}:", hero.sLevelModifier, hero.sACModifier, hero.health, hero.mana,
+        hero.GetMaxHealth(), hero.GetMaxMana(), hero.GetActualAC());
+    for (Attribute stat : allStatAttributes())
+        value += fmt::format("{}:{}:", hero._statBonuses[stat], hero.GetActualStat(stat));
     for (int condition = 0; condition < 18; ++condition)
         value += fmt::format("{}:", hero.conditions.get(static_cast<Condition>(condition)).ticks());
     for (const auto &buff : hero.pCharacterBuffs)
@@ -88,23 +99,17 @@ std::string bodyState(const Party &party, size_t roster) {
     for (const auto &buff : hero.mm8CharacterBuffs)
         value += fmt::format("{}:{}:{}:{}:{}:{}:", buff.expireTime.ticks(), buff.power,
             std::to_underlying(buff.skillMastery), buff.overlayId, buff.caster, buff.isGM);
-    for (int skill = 0; skill < mm8::kSkillCount; ++skill)
-        value += fmt::format("{}:", hero.getSkillValue(*mm8::engineSkill(skill)).joined());
-    for (auto entry : hero.inventory.entries()) {
-        const auto record = captureMM8WorldItem(*entry, mm8::liveInventoryContext());
-        value.append(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
-    }
     return value;
 }
 
-std::vector<std::string> states(const Party &party, bool inactiveOnly = false) {
+std::vector<std::string> states(const Party &party, bool inactiveOnly = false, bool withVitals = true) {
     std::vector<std::string> result;
     for (size_t roster = 0; roster < 50; ++roster) {
         bool active = false;
         for (size_t slot = 0; slot < party.pCharacters.size(); ++slot)
             active |= party.pCharacters.rosterIdAt(slot) == roster;
         if (!inactiveOnly || !active)
-            result.push_back(bodyState(party, roster));
+            result.push_back(bodyState(party, roster, withVitals));
     }
     return result;
 }
@@ -247,11 +252,12 @@ void travelAndRest(EngineController &game, TestController &test, CommonTapeRecor
     engine->config->debug.NoDamage.setValue(true);
     for (int first = 0; first < 16; first += 4) {
         ASSERT_NO_FATAL_FAILURE(group(game, first));
-        ASSERT_NO_FATAL_FAILURE(charge(pParty->pCharacters[0]));
+        for (Character &hero : pParty->pCharacters)
+            ASSERT_NO_FATAL_FAILURE(charge(hero));
         ASSERT_NO_FATAL_FAILURE(openBorder(game));
-        auto inactive = tapes.custom([] { return states(*pParty, true); });
+        auto inactive = tapes.custom([] { return states(*pParty, true, false); }); // Every dawn rests the roster outside the party.
         auto vitals = tapes.custom(activeVitals);
-        const auto untouched = states(*pParty, true);
+        const auto untouched = states(*pParty, true, false);
         pParty->SetFood(5);
         pParty->SetGold(1000);
         test.startTaping();

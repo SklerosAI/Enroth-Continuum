@@ -1458,6 +1458,40 @@ void back_to_game() {
     }
 }
 
+/**
+ * @offset 0x4942AB
+ *
+ * Heals a roster character outside the party at dawn.
+ *
+ * @param character                     Roster character outside the party.
+ */
+static void restOutsideParty(Character &character) {
+    for (SpellBuff &buff : character.pCharacterBuffs)
+        buff.Reset();
+    for (SpellBuff &buff : character.mm8CharacterBuffs)
+        buff.Reset();
+    character.resetTempBonuses();
+    if (character.conditions.hasAny({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED}))
+        return;
+
+    for (Condition condition : {CONDITION_UNCONSCIOUS, CONDITION_DRUNK, CONDITION_FEAR, CONDITION_SLEEP, CONDITION_WEAK})
+        character.conditions.reset(condition);
+    character.timeToRecovery = 0_ticks;
+    character.health = character.GetMaxHealth();
+    character.mana = character.GetMaxMana();
+    int divisor = 1;
+    if (character.conditions.hasAny({CONDITION_POISON_SEVERE, CONDITION_DISEASE_SEVERE}))
+        divisor = 4;
+    else if (character.conditions.hasAny({CONDITION_POISON_MEDIUM, CONDITION_DISEASE_MEDIUM}))
+        divisor = 3;
+    else if (character.conditions.hasAny({CONDITION_POISON_WEAK, CONDITION_DISEASE_WEAK}))
+        divisor = 2;
+    character.health /= divisor;
+    character.mana /= divisor;
+    if (character.conditions.has(CONDITION_INSANE))
+        character.mana = 0;
+}
+
 //----- (00494035) --------------------------------------------------------
 void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     Time oldTime = pParty->GetPlayingTime();
@@ -1507,8 +1541,11 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
                 for (Character &character : pParty->pCharacters) {
                     character.resetTempBonuses();
                     if (!character.IsPetrified() && !character.IsEradicated() && !character.IsDead()) {
-                        if (grng->random(100) < 5 * pParty->days_played_without_rest)
+                        if (grng->random(100) < 5 * pParty->days_played_without_rest) {
                             character.SetCondDeadWithBlockCheck(0);
+                            if (engine->gameTitle() == GameTitle::MM8)
+                                continue; // MM8-Rel.exe 0x494212 skips the madness roll for a character who dies.
+                        }
                         if (grng->random(100) < 10 * pParty->days_played_without_rest)
                             character.SetCondInsaneWithBlockCheck(0);
                     }
@@ -1522,6 +1559,12 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
             character.uNumDivineInterventionCastsThisDay = 0;
             character.uNumArmageddonCasts = 0;
             character.uNumFireSpikeCasts = 0; // TODO(pskelton): adding this here for now but behaviour around firespike permanence needs checking
+        }
+
+        if (engine->gameTitle() == GameTitle::MM8) {
+            for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+                if (!pParty->pCharacters.activeIndexForRoster(roster))
+                    restOutsideParty(pParty->pCharacters.rosterAt(roster));
         }
     }
 

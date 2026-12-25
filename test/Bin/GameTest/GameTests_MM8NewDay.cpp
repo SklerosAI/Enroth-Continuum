@@ -1,4 +1,5 @@
 #include <array>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
@@ -144,4 +145,28 @@ GAME_TEST(MM8NewDayProfile, DISABLED_VerifyRetainedProfile) {
         body.uNumArmageddonCasts = 2; // Declared exhausted daily resources for the next real day, not earned casts.
     }
     ASSERT_NO_FATAL_FAILURE(daily_test::dawnAndEscape(game, 3, 8, 1, 1));
+}
+
+GAME_TEST(MM8NewDay, SleeplessDawnKillsOrMaddensButNeverBoth) {
+    // A character who died of sleeplessness at dawn was driven insane as well.
+    ASSERT_NO_FATAL_FAILURE(daily_test::create(game, false));
+    pParty->days_played_without_rest = 10; // Every character who lives through the next dawn goes insane.
+    auto fates = charTapes.custom([](const Character &character) {
+        return std::pair(character.conditions.has(CONDITION_DEAD), character.conditions.has(CONDITION_INSANE));
+    });
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.pressGuiButton("Rest_WaitTillDawn");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Cancelling finishes the wait at once.
+    game.tick();
+    test.stopTaping();
+    ASSERT_EQ(pParty->days_played_without_rest, 11);
+    EXPECT_EQ(fates.front(), tape(std::pair(false, false), std::pair(false, false), std::pair(false, false), std::pair(false, false),
+                                  std::pair(false, false)));
+    EXPECT_TRUE(fates.back().contains(std::pair(true, false)));
+    EXPECT_FALSE(fates.back().contains(std::pair(true, true)));
+    EXPECT_FALSE(fates.back().contains(std::pair(false, false)));
 }

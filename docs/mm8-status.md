@@ -546,7 +546,8 @@ Physical item/cursor and other-owner conservation pass alongside current focused
 controls. CLASS-12 closes, reaching six of 200. The native-vital journey then covers all sixteen forms through
 four actual border trips, four tavern rests and four actual combat defeats in one initialized game. Whole active
 vital tapes distinguish the native rest reset from preserved temporary growth after death, while inactive owners
-remain unchanged. Four fresh-file processes preserve partial resources, conditions, buffs, exact backups and
+keep their records through the dawn rest. Four fresh-file processes preserve partial resources, conditions,
+buffs, exact backups and
 immediate equipment-derived maxima without load healing. Thirteen MM8 focused cases, three shared MM7 controls,
 both scoped static translation units and the hidden revived-vitals frame pass. CLASS-14 closes, reaching seven of
 200. The class-consistency matrix then checks actual headers, class/skill/spell help, original cap colors and

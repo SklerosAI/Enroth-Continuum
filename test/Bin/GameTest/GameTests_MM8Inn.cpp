@@ -12,6 +12,7 @@
 #include "Utility/ScopeGuard.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8CreationTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -900,6 +901,57 @@ GAME_TEST(MM8Inn, ArtifactRecruitAcceptsTheAwardInPlaceOfTheArtifact) {
     EXPECT_EQ(registered, tape(false, true));
     EXPECT_EQ(experience.delta(), 5000);
     EXPECT_EQ(roster, tape(std::vector<size_t>{0}));
+}
+
+GAME_TEST(MM8Inn, ResidentHealsAtDawn) {
+    // A character left at the Inn kept its wounds and its weakness through every dawn.
+    createHero(game);
+    completeMM8FirstMapGreeting(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    hireInnOffer(game, 1);
+    ASSERT_EQ(rosterIds(), (std::vector<size_t>{0, 1}));
+    Character &recruit = pParty->pCharacters.rosterAt(1);
+    recruit.health = 1;
+    recruit.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    auto texts = tapes.allGUIWindowsText();
+    auto days = tapes.custom([] { return pParty->uCurrentDayOfMonth; });
+    test.startTaping();
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissSelected(game);
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    exitNativeRecruitHouse(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.pressGuiButton("Rest_WaitTillDawn");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Cancelling finishes the wait at once.
+    game.tick();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    test.stopTaping();
+
+    const std::string name = localization->str(LSTR_NAME) + ": " + recruit.name;
+    const auto summary = [&](LstrId label) {
+        // The lines the Inn shows for the recruit, leaving out frames that show the hero.
+        const std::string prefix = localization->str(label) + ": ";
+        AccessibleVector<std::string> result;
+        for (const auto &frame : texts)
+            if (frame.contains(name))
+                for (const std::string &text : frame)
+                    if (text.starts_with(prefix))
+                        result.push_back(text);
+        return result.unique();
+    };
+    const std::string hp = localization->str(LSTR_HP);
+    const std::string cond = localization->str(LSTR_COND);
+    EXPECT_EQ(days.size(), 2);
+    EXPECT_EQ(summary(LSTR_HP), tape(hp + ": 1", fmt::format("{}: {}", hp, recruit.GetMaxHealth())));
+    EXPECT_EQ(summary(LSTR_COND), tape(cond + ": " + localization->characterConditionName(CONDITION_WEAK),
+                                       cond + ": " + localization->characterConditionName(CONDITION_GOOD)));
 }
 
 GAME_TEST(MM8RecruitOfferProfile, DISABLED_WriteProfile) {

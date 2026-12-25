@@ -2156,6 +2156,14 @@ Ironsand Desert plansky3. The other outdoor maps from Ravenshore to the Tutorial
 reroll, one draw in five from eight cloudy skies and otherwise plansky3 or plansky1. A return on the same day keeps
 the stored sky, as GrayFace's E18 fix does.
 
+## Native dawn for the roster
+
+Every dawn heals each roster character outside the party who isn't dead, stoned or eradicated (MM8-Rel.exe
+`0x4942AB`). Buffs and temporary bonuses clear, recovery ends, and the unconscious, drunk, asleep, afraid and weak
+conditions lift. Health and spell points refill, then divide by 4, 3 or 2 under severe, medium or weak poison or
+disease. Insanity leaves no spell points. More than three days without rest rolls death at 5 percent a day for each
+party member. Only a member who survives that roll rolls madness at 10 percent a day (`0x4941C1`).
+
 ## Source
 
 - [Outdoor decoration rendering and monster portrait placement](../test/Bin/GameTest/GameTests_MM8Data12.cpp)

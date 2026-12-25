@@ -195,6 +195,16 @@ static constexpr IndexedArray<FogProbabilityTableEntry, MAP_EMERALD_ISLAND, MAP_
 static constexpr std::array<int, 9> skyTexturesIds1 = {{3, 3, 3, 3, 3, 3, 3, 3, 3}};
 static constexpr std::array<int, 7> skyTexturesIds2 = {{3, 3, 3, 3, 3, 3, 3}};
 
+/**
+ * @param pos                           Position of the party on MM8 terrain.
+ * @param isRunning                     Whether the party runs.
+ * @return                              Footstep sound for the tile under `pos`.
+ */
+static SoundId mm8TerrainWalkSound(const Vec3f &pos, bool isRunning) {
+    const int tileId = pOutdoor->pTerrain.tileIdByGrid(worldToGrid(pos));
+    return mm8::walkSound(pOutdoor->mm8TileTable, tileId, pTileTable->tile(tileId).sourceTileset, isRunning);
+}
+
 //----- (0047A59E) --------------------------------------------------------
 void OutdoorLocation::ExecDraw(unsigned int bRedraw) {
     /*pCamera3D->debug_flags = 0;
@@ -1835,6 +1845,8 @@ void ODM_ProcessPartyActions() {
                                     const Pointi grid = worldToGrid(partyOldPosition);
                                     if (pOutdoor->pTerrain.containsGrid(grid))
                                         sound = walkSoundForTile(GameTitle::MM6, pOutdoor->pTerrain.tileDataByGrid(grid), true);
+                                } else if (engine->gameTitle() == GameTitle::MM8) {
+                                    sound = mm8TerrainWalkSound(partyOldPosition, true);
                                 } else {
                                     sound = walkSoundForTileset(pOutdoor->pTerrain.tilesetByPos(partyOldPosition), true);
                                 }
@@ -1849,6 +1861,8 @@ void ODM_ProcessPartyActions() {
                                     const Pointi grid = worldToGrid(partyOldPosition);
                                     if (pOutdoor->pTerrain.containsGrid(grid))
                                         sound = walkSoundForTile(GameTitle::MM6, pOutdoor->pTerrain.tileDataByGrid(grid), false);
+                                } else if (engine->gameTitle() == GameTitle::MM8) {
+                                    sound = mm8TerrainWalkSound(partyOldPosition, false);
                                 } else {
                                     sound = walkSoundForTileset(pOutdoor->pTerrain.tilesetByPos(partyOldPosition), false);
                                 }

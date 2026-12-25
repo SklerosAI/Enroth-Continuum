@@ -1,3 +1,4 @@
+#include <functional>
 #include <string>
 
 #include "Testing/Game/GameTest.h"
@@ -8,12 +9,14 @@
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/TileTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIChest.h"
@@ -45,6 +48,23 @@ static constexpr SoundId kMM8OpenBook = static_cast<SoundId>(163); // MM8's "ope
 static constexpr SoundId kMM8CloseBook = static_cast<SoundId>(164); // MM8's "closebook".
 static constexpr SoundId kMM8AlarmBell = static_cast<SoundId>(200); // MM8's "Alarm Bell 1b", MM7's gold01 number.
 static constexpr SoundId kMM8Quest = static_cast<SoundId>(205); // MM8's "quest", MM7's TurnPageD number.
+
+static Vec3f terrainStripWest(const std::function<bool(int)> &matches) {
+    // The middle of a gentle inland tile with ten more matching tiles east of it.
+    for (int y = 24; y < 104; ++y) {
+        for (int x = 24; x < 94; ++x) {
+            bool strip = true;
+            for (int dx = -1; dx <= 10 && strip; ++dx)
+                strip = matches(pOutdoor->pTerrain.tileIdByGrid({x + dx, y}));
+            const Vec2i corner = gridToWorld({x, y});
+            Vec3f start(corner.x + 256, corner.y - 256, 0);
+            start.z = pOutdoor->pTerrain.heightByPos(start);
+            if (strip && !pOutdoor->pTerrain.isSlopeTooHighByPos(start))
+                return start;
+        }
+    }
+    throw Exception("No terrain strip matches");
+}
 
 static HouseId firstMapTemple() {
     for (auto trigger : engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse)) {
@@ -177,6 +197,7 @@ static void witnessOutdoorModelFootsteps(EngineController &game, TestController 
     auto positions = tapes.custom([] { return pParty->pos; });
     auto onModel = tapes.custom([] { return pParty->floor_face_id >= 0 && pOutdoor->faces[pParty->floor_face_id].Visible(); });
     auto footsteps = tapes.custom([] { return pParty->currentWalkingSound; });
+    auto tiles = tapes.custom([] { return pOutdoor->pTerrain.tileIdByGrid(worldToGrid(pParty->pos)); });
     auto samplePlaying = tapes.custom([] { return pAudioPlayer->isWalkingSoundPlays(); });
     auto &fix = engine->config->gameplay.FixOutdoorModelWalkSound;
     ASSERT_TRUE(fix.value());
@@ -219,6 +240,34 @@ GAME_TEST(MM6OutdoorSounds, WalkingAndRunningOnTheOutdoorModelPlayDifferentFoots
     // Walking on an outdoor model used the running sample even while the party walked.
     ASSERT_NO_FATAL_FAILURE(startMM6SideQuestGame(game));
     ASSERT_NO_FATAL_FAILURE(witnessOutdoorModelFootsteps(game, test, tapes, "oute3.odm", {-14200, -6952, 753}));
+}
+
+GAME_TEST(MM8Sounds, DaggerWoundTerrainPlaysItsOwnFootsteps) {
+    // Dagger Wound's volcanic rock played the dirt footsteps instead of MM8's cooled lava ones.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->settings.AlwaysRun.setValue(false);
+    const Vec3f dirt = terrainStripWest([](int tile) { return tile < 90; });
+    const Vec3f rock = terrainStripWest([](int tile) { return tile >= 90 && pTileTable->tile(tile).sourceTileset == 3; });
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    auto footsteps = tapes.custom([] { return pParty->currentWalkingSound; });
+    auto tiles = tapes.custom([] { return pOutdoor->pTerrain.tileIdByGrid(worldToGrid(pParty->pos)); });
+    test.startTaping();
+    game.tick();
+    for (const Vec3f &start : {dirt, rock}) {
+        game.teleportTo(engine->_currentLoadedMapId, start, 0);
+        game.pressKey(forward);
+        game.tick();
+        game.pressKey(PlatformKey::KEY_SHIFT);
+        game.tick();
+        game.releaseKey(forward);
+        game.releaseKey(PlatformKey::KEY_SHIFT);
+        game.tick();
+    }
+    EXPECT_EQ(tiles, tape(91, 1, 220)); // Grass at the start, then dirt and volcanic rock.
+    EXPECT_EQ(footsteps, tape(SOUND_Invalid, SOUND_WalkDirt, SOUND_RunDirt, SOUND_WalkCooledLava, SOUND_RunCooledLava));
 }
 
 GAME_TEST(MM8Sounds, AHitPlaysTheMonsterPainCueAndTheWeaponSwing) {

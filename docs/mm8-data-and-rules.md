@@ -2164,6 +2164,15 @@ conditions lift. Health and spell points refill, then divide by 4, 3 or 2 under 
 disease. Insanity leaves no spell points. More than three days without rest rolls death at 5 percent a day for each
 party member. Only a member who survives that roll rolls madness at 10 percent a day (`0x4941C1`).
 
+## Native terrain footsteps
+
+Outdoor footsteps follow the terrain tile under the party (MM8-Rel.exe `0x48001D`). Local tiles below 90 play dirt.
+Tilesets 0 and 8 play grass, 1 and 6 badlands, 2 desert, 3 cooled lava, 5 water, 7 swamp, 10 to 17 and 22 to 27
+road, and the rest ground. Shadowspire and the Plane of Fire select a tile table that plays water on tilesets 2 and 3.
+Ironsand Desert and the Plane of Water select one that plays water on tileset 3. Running plays the matching run
+sound. MM8-Rel.exe samples shore tile pixels for water or swamp only when it renders in software, and the port
+renders like its hardware path.
+
 ## Source
 
 - [Outdoor decoration rendering and monster portrait placement](../test/Bin/GameTest/GameTests_MM8Data12.cpp)

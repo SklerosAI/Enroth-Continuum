@@ -136,8 +136,11 @@ inline int headingError(Vec2f target) {
 }
 
 inline bool turnToward(EngineController &game, Vec2f target) {
-    for (int step = 0; step < 80 && std::abs(headingError(target)) > 55; ++step)
+    for (int step = 0; step < 80 && std::abs(headingError(target)) > 55; ++step) {
+        if (current_screen_type == SCREEN_NPC_DIALOGUE)
+            closeToGame(game); // Dagger Wound's authored greeting, acknowledged with Escape.
         tap(game, headingError(target) > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
+    }
     return std::abs(headingError(target)) <= 55;
 }
 

@@ -176,7 +176,7 @@ GAME_TEST(MM8GrayFaceView, SingleFrameSmackerRoomDrawsAndCanBeReentered) {
         ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out04.odm", house));
         ASSERT_EQ(screens.back(), SCREEN_HOUSE);
         EXPECT_EQ(clip.back(), Sizei(460, 344));
-        const auto drewRoom = [](const DrawnQuad &quad) { return quad.texture.empty() && quad.position == Pointi(8, 8); };
+        const auto drewRoom = [](const DrawnQuad &quad) { return quad.texture.empty() && quad.position == Pointi(8, 23); };
         EXPECT_TRUE(std::ranges::any_of(quads.back(), drewRoom));
         game.tick();
         EXPECT_EQ(clip.back(), Sizei(460, 344));

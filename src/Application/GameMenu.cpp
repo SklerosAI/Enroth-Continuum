@@ -255,6 +255,8 @@ void Menu::EventLoop() {
             }
 
             case UIMSG_OpenMM7SessionMods:
+                if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_MENU && engine->_statusBar->showsEvent())
+                    continue; // The message covers the MM8 menu's Session mods button, which GUIWindow_GameMenu::Update leaves undrawn.
                 if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8) {
                     engine->_messageQueue->clear();
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM7SessionMods>();

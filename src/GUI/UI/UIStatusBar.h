@@ -57,8 +57,12 @@ class StatusBar {
     // is silent, and so is Space with nothing in reach. Make it consistent.
     void nothingHere();
 
- private:
+    /**
+     * @return                          Whether the status line shows a timed message, which hides hover hints.
+     */
     bool showsEvent() const;
+
+ private:
     std::string _statusString = "";
     void startEvent(std::string_view str, int duration);
 

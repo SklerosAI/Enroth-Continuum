@@ -342,6 +342,31 @@ GAME_TEST(MM8FrameComposition, GameMenuConfirmationSitsInTheStripBelowTheButtons
     }
 }
 
+GAME_TEST(MM8FrameComposition, ClickOnTheGameMenuConfirmationKeepsTheMenuOpen) {
+    // A click on the game menu's "click again" confirmation opened Session mods, whose undrawn button lay under the text.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    for (bool confirming : {false, true}) {
+        SCOPED_TRACE(confirming);
+        if (confirming) {
+            game.pressGuiButton("GameMenu_Quit");
+            game.tick(2); // The menu dispatches clicks after presenting the current frame.
+        }
+        game.pressAndReleaseButton(BUTTON_LEFT, {320, 450});
+        game.tick(2);
+        if (!confirming) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick(2);
+        }
+    }
+    EXPECT_EQ(screen, tape(SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU));
+    EXPECT_EQ(status.back(), localization->str(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_QUIT));
+}
+
 GAME_TEST(MM8FrameComposition, SpellbookHoverTextSitsAtTheTopLeftOfTheBook) {
     // Hovering a spell picture in the open spellbook drew no status text anywhere, the book covered the HUD status line.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_CLERIC));

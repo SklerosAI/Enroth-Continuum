@@ -60,6 +60,7 @@
 #include "Engine/Snapshots/MM6OutdoorDeltaSnapshot.h"
 #include "Engine/MM6/MM6Archive.h"
 #include "Engine/SpellFxRenderer.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/MapEnumFunctions.h"
@@ -1645,6 +1646,17 @@ void BLV_UpdateUserInputAndOther() {
     BLV_UpdateDoors();
 }
 
+/**
+ * @offset 0x473272
+ *
+ * @param face                          Pressure plate the party steps onto.
+ * @return                              Whether the party floats over the plate without setting it off. MM8 skips the
+ *                                      plates that carry `FACE_TriggerByMonster` while any party member levitates.
+ */
+static bool levitatesOverPlate(const BLVFace &face) {
+    return engine->gameTitle() == GameTitle::MM8 && (face.attributes & FACE_TriggerByMonster) && mm8::partyLevitates();
+}
+
 //----- (00472866) --------------------------------------------------------
 void BLV_ProcessPartyActions() {  // could this be combined with odm process actions?
     const Vec3f previousPartyPosition = pParty->pos;
@@ -1726,7 +1738,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     const bool touchingRamp = engine->config->gameplay.FixIndoorRampPlates.value() && onRamp &&
         floorFace.facePlane.signedDistanceTo(collisionSphereCenter) <= pParty->radius + rampContactMargin;
     if (!isAboveGround || touchingRamp) {
-        if (pParty->floor_face_id != -1 && pParty->floor_face_id != faceId && floorFace.Pressure_Plate())
+        if (pParty->floor_face_id != -1 && pParty->floor_face_id != faceId && floorFace.Pressure_Plate() && !levitatesOverPlate(floorFace))
             faceEvent = floorFace.eventId;
         pParty->floor_face_id = faceId;
     }

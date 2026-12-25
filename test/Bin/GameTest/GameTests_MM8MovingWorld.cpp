@@ -3,10 +3,12 @@
 #include <cmath>
 #include <functional>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 
 #include "Application/GameConfig.h"
@@ -15,9 +17,11 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Character.h"
 #include "Engine/Objects/SpriteEnums.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -227,6 +231,35 @@ GAME_TEST(MM8MovingWorld, TemplePlateFiresUnderThePartyButNotUnderAMonster) {
     EXPECT_EQ(onPlate, tape(false, true, false));
     EXPECT_EQ(couatlOverPlate, tape(false, true));
     EXPECT_LT(hp.delta(), 0);
+}
+
+GAME_TEST(MM8MovingWorld, TemplePlateFiresUnderAWalkingPartyButNotUnderALevitatingOne) {
+    // A levitating party set off the Abandoned Temple's trap plates, which MM8 lets it float over.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
+    engine->config->debug.NoActors.setValue(true);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job.
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE);
+    hero.mana = 100;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    travel(game, 501); // The temple entrance on the island.
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    auto frames = tapes.custom([] { return std::tuple(mm8::partyLevitates(), onEventPlate(kSprayEvent), sprayInFlight()); });
+    test.startTaping();
+    for (bool levitate : {false, true}) {
+        if (levitate)
+            game.castSpell(0, SPELL_VAMPIRE_LEVITATE);
+        game.teleportTo(temple, Vec3f(12800, 2650, -639), 90); // On the floor south of a plate, facing it.
+        ASSERT_NO_FATAL_FAILURE(walkUntil(game, INPUT_ACTION_MOVE_FORWARD, [] { return onEventPlate(kSprayEvent); }));
+        for (int frame = 0; frame < 100 && sprayInFlight(); ++frame)
+            game.tick(); // The sprays fly at the party.
+    }
+    test.stopTaping();
+    for (bool levitate : {false, true}) {
+        const auto walk = frames.filter([levitate](const auto &frame) { return std::get<0>(frame) == levitate; });
+        EXPECT_TRUE(walk.contains([](const auto &frame) { return std::get<1>(frame); })) << levitate;
+        EXPECT_EQ(walk.contains([](const auto &frame) { return std::get<2>(frame); }), !levitate) << levitate;
+    }
 }
 
 GAME_TEST(MM8MovingWorld, TempleLightPuzzleStopsItsFourWallsWhereTheyAre) {

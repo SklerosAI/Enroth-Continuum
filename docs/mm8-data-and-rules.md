@@ -2148,6 +2148,14 @@ The outdoor map uncovers the seven-cell disc and glimpses the ten-cell disc thro
 The extreme west and north cells at distance ten are glimpsed. The corresponding east and south cells are not.
 The normal map updates and a focused edge regression preserve this native asymmetry.
 
+## Native outdoor sky
+
+MM8-Rel.exe picks an outdoor map's sky on every load (`0x47FD2E`). Dagger Wound Island shows sunsetclouds until quest
+bit 228 records the endgame movie, then plansky3. Shadowspire shows stormclds, the Plane of Fire sunsetclouds and
+Ironsand Desert plansky3. The other outdoor maps from Ravenshore to the Tutorial start with plansky3. On a later day they
+reroll, one draw in five from eight cloudy skies and otherwise plansky3 or plansky1. A return on the same day keeps
+the stored sky, as GrayFace's E18 fix does.
+
 ## Source
 
 - [Outdoor decoration rendering and monster portrait placement](../test/Bin/GameTest/GameTests_MM8Data12.cpp)

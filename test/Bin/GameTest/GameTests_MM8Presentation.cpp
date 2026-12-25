@@ -1,4 +1,5 @@
 #include <array>
+#include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -8,7 +9,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -109,4 +112,21 @@ GAME_TEST(MM8Presentation, NullDecorationDrawsNothing) {
     test.startTaping();
     game.tick();
     EXPECT_EQ(mapTape, tape(ravenshore));
+}
+
+GAME_TEST(MM8Presentation, OutdoorMapsShowTheirOwnSkyOnTheFirstVisit) {
+    // Every MM8 outdoor map showed plansky3 on the first visit, so Dagger Wound lost its sunset and Shadowspire its storm.
+    createProtagonist(game);
+    dismissIntroductoryConversation(game);
+    engine->config->debug.NoActors.setValue(true);
+    auto skyTape = tapes.custom([] {
+        return uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && pOutdoor->sky_texture ? pOutdoor->sky_texture->name() : std::string();
+    });
+    test.startTaping();
+    game.tick();
+    for (const char *map : {"out06.odm", "out02.odm"}) {
+        game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(0, 0, 1000), 0);
+        game.tick();
+    }
+    EXPECT_EQ(skyTape, tape<std::string>("sunsetclouds", "", "stormclds", "", "plansky3"));
 }

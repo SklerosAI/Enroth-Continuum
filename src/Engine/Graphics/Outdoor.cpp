@@ -17,6 +17,7 @@
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8Fog.h"
+#include "Engine/MM8/MM8OutdoorSky.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
@@ -768,6 +769,9 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     if (engine->gameTitle() == GameTitle::MM6) {
         weather.skyTextureName = mm6::outdoorSky(mm6DeltaBytes, pParty->uCurrentDayOfMonth, vrng);
         setMM6Fog(&weather, mm6::mapVisitFog(mm6DeltaBytes));
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        weather.skyTextureName = mm8::outdoorSky(mm8::executable(), pMapTable->GetMapInfo(filename), pParty->_questBits[static_cast<QuestBit>(228)],
+                                                 lastVisitTime, weather.skyTextureName, pParty->uCurrentDayOfMonth, vrng);
     } else if (pWeather->bRenderSnow) {  // Ritor1: it's include for snow
         weather.skyTextureName = "sky19";
     } else if (lastVisitTime) {

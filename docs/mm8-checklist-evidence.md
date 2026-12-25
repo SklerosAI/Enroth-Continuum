@@ -4055,7 +4055,7 @@ choices.
 ### GF-E18
 
 Loading an outdoor game keeps the sky the map had when it was saved. A session saved under sky02 restores
-sky02 rather than the plansky3 a fresh visit picks. The save keeps the native 12-byte sky name field.
+sky02 rather than the sunsetclouds a fresh Dagger Wound visit picks. The save keeps the native 12-byte sky name field.
 
 ### MINO-11
 

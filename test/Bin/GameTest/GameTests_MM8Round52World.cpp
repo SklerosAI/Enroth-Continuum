@@ -61,6 +61,8 @@
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
+#include "Utility/MapAccess.h"
+#include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 
 static std::vector<MapId> sweptMaps() {
@@ -368,7 +370,9 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
 
         if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
             ASSERT_TRUE(archiveHasBitmap(pOutdoor->sky_texture));
-            EXPECT_EQ(pOutdoor->weather.skyTextureName, "plansky3"); // First visit.
+            const std::map<std::string, std::string> ownSkies = {
+                {"out01.odm", "sunsetclouds"}, {"out06.odm", "stormclds"}, {"elemf.odm", "sunsetclouds"}};
+            EXPECT_EQ(pOutdoor->weather.skyTextureName, valueOr(ownSkies, ascii::toLower(file), "plansky3")); // First visit.
             EXPECT_EQ(pOutdoor->sky_texture->name(), pOutdoor->weather.skyTextureName);
             auto base = std::make_unique<OutdoorLocation_MM8>();
             decodeMM8OutdoorBase(pGames_LOD->read(file), base.get());

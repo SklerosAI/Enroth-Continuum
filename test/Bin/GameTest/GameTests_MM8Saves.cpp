@@ -1150,7 +1150,7 @@ GAME_TEST(MM8Saves, RestoredOutdoorMapKeepsTheSavedSky) {
     game.runGameRoutine([&] {
         gameTimer->setPaused(true);
         withMM8RestoreResources([&](const MM8SessionResources &resources) {
-            pOutdoor->weather.skyTextureName = "sky02"; // A saved sky that differs from the plansky3 a fresh visit picks.
+            pOutdoor->weather.skyTextureName = "sky02"; // A saved sky that differs from the sunsetclouds a fresh visit picks.
             const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
             const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
             const auto dates = snapshotMM8DateSchedule();
@@ -1158,7 +1158,7 @@ GAME_TEST(MM8Saves, RestoredOutdoorMapKeepsTheSavedSky) {
                 engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Sky control", dates};
             Blob bytes;
             serialize(captureMM8FreshSession(source, resources), &bytes);
-            pOutdoor->weather.skyTextureName = "plansky3";
+            pOutdoor->weather.skyTextureName = "sunsetclouds";
             mm8::beginSessionRestore(bytes, resources);
             GameUI_LoadPlayerPortraitsAndVoices();
             DoPrepareWorld(true, 1);
@@ -1171,7 +1171,7 @@ GAME_TEST(MM8Saves, RestoredOutdoorMapKeepsTheSavedSky) {
     ASSERT_TRUE(completed);
     test.startTaping();
     game.tick(); // Record the sky after the load.
-    EXPECT_EQ(sky, tape("plansky3", "sky02"));
+    EXPECT_EQ(sky, tape("sunsetclouds", "sky02"));
 }
 
 GAME_TEST(MM8Saves, RestoredGameKeepsTheWornWarlordRingAndItsSkills) {

@@ -33,6 +33,7 @@ extern "C" {
 #include "Engine/Timer.h"
 
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -905,9 +906,7 @@ void MPlayer::HouseMovieLoop() {
     if (engine->gameTitle() == GameTitle::MM6) {
         rect = Recti(8, 8, pMovie_Track->GetWidth(), pMovie_Track->GetHeight()); // MM6 copies its 460x344 room movies unscaled.
     } else if (engine->gameTitle() == GameTitle::MM8) {
-        // The configured margins name both edges. The native 460x344 movie ends before the conversation frame.
-        rect.w -= rect.x;
-        rect.h -= rect.y;
+        rect = Recti(mm8HouseViewPosition, Sizei(pMovie_Track->GetWidth(), pMovie_Track->GetHeight())); // MM8 copies its 460x344 movies unscaled too.
     }
 
     // TODO(captainurist): no need to copy here.

@@ -364,8 +364,7 @@ void GUIWindow::DrawDialoguePanel(std::string_view text, DialoguePanelSpan span)
 
     int leatherWidth = ui_leather_mm7->width();
     if (engine->gameTitle() == GameTitle::MM8) {
-        // MM8-Rel.exe 0x4436B4 stacks the panel on the base bar. A house movie ends 15 pixels higher.
-        const int bottom = window_SpeakInHouse ? 352 : mm8HudViewport.y + mm8HudViewport.h;
+        const int bottom = mm8HudViewport.y + mm8HudViewport.h; // MM8-Rel.exe 0x4436B4 stacks the panel on the base bar.
         const int width = span == DIALOGUE_PANEL_FULL_VIEW ? mm8HudViewport.w - 16 : 460; // 460 is MM8-Rel.exe 0x443693.
         GUIFont *font = assets->pFontArrus.get();
         int height = font->CalcTextHeight(text, width, 12) + 10; // Leaves the last line's descenders 2 pixels above the panel's bottom edge.

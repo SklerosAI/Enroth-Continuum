@@ -40,6 +40,9 @@ inline constexpr int mm8HudPartySlotCount = 5;
 inline constexpr Recti mm8HudViewport = {0, 29, 640, 338}; // The 3D view between the top bar and the base bar.
 
 inline constexpr MM8HudImage mm8HudTopBar = {"topbar", MM8_HUD_ARCHIVE_ICONS, {0, 0}};
+inline constexpr MM8HudImage mm8HudHouseTopBar = {"topbar2", MM8_HUD_ARCHIVE_ICONS, {0, 0}}; // Six rows shorter, so the house view starts at y=23.
+inline constexpr MM8HudImage mm8HudHouseSideBar = {"ib-8pxbar", MM8_HUD_ARCHIVE_ICONS, {0, 21}}; // Covers the strip left of the house view.
+inline constexpr Pointi mm8HouseViewPosition = {8, 23}; // MM8-Rel.exe 0x4BF27E blits the house movie 8 pixels in and 6 above the 3D view.
 inline constexpr MM8HudImage mm8HudBaseBar = {"Basebar", MM8_HUD_ARCHIVE_ICONS, {0, 367}}; // 114 rows, the last one falls off the screen.
 inline constexpr std::string_view mm8SharedExitIcon = "but24u";
 

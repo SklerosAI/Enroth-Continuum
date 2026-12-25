@@ -396,6 +396,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
     drawMM8Hud();
     render->DrawQuad2D(assets->getIcon("rost_bg"), mm8InnBackgroundPosition);
     render->DrawQuad2D(assets->getIcon("ib-8pxbar"), mm8InnSeparatorPosition);
+    render->DrawQuad2D(assets->getIcon(mm8HudHouseTopBar.name), mm8HudHouseTopBar.position); // MM8-Rel.exe 0x4CABF0.
     const size_t count = _admissionMode ? _newOffers.size() : _offers.size();
     const size_t first = _scrollRow * mm8InnScrollStride;
     const int selectionFrame = 1 + static_cast<int>((animTimer->time().realtimeMilliseconds() / 250) % 4);

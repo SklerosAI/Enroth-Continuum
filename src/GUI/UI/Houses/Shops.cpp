@@ -30,6 +30,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -214,7 +215,7 @@ std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 std::array<int, 6> weaponYPos;
 
 Pointi shopBackgroundPosition() {
-    return engine->gameTitle() == GameTitle::MM8 ? Pointi(8, 23) : Pointi(8, 8); // MM8-Rel.exe 0x4B4382.
+    return engine->gameTitle() == GameTitle::MM8 ? mm8HouseViewPosition : Pointi(8, 8); // MM8-Rel.exe 0x4B4382.
 }
 
 static int mm8ShelfSlots(HouseType type) {

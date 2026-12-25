@@ -42,6 +42,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -1144,6 +1145,10 @@ void GUIWindow_House::houseDialogManager() {
 
     Recti pWindow = this->frameRect;
     pWindow.w -= 18;
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_HOUSE) {
+        render->DrawQuad2D(assets->getIcon(mm8HudHouseSideBar.name), mm8HudHouseSideBar.position);
+        render->DrawQuad2D(assets->getIcon(mm8HudHouseTopBar.name), mm8HudHouseTopBar.position);
+    }
     if (_dialogueBackground)
         render->DrawQuad2D(_dialogueBackground, {477, 0});
     if (game_ui_right_panel_frame)

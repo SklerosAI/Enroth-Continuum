@@ -26,6 +26,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/Houses/Shops.h"
 
+#include "Media/MediaPlayer.h"
+
 static void createHero(EngineController &game, Class classType) {
     // Creates a one-member MM8 party of the given starting class and enters Dagger Wound Island.
     game.pressGuiButton("MainMenu_NewGame");
@@ -87,6 +89,8 @@ static void enterHouse(EngineController &game, Vec3f doorstep, int yaw) {
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
 }
+
+static constexpr HouseId thadinsHouse = static_cast<HouseId>(227); // Thadin, the Expert Leather teacher.
 
 GAME_TEST(MM8Houses, Boat) {
     // Entering the Dagger Wound Island boat read MM7's route table and crashed.
@@ -200,6 +204,24 @@ GAME_TEST(MM8Houses, TavernRoom) {
     EXPECT_EQ(goldTape, tape(200, 190, 188));
     EXPECT_EQ(dayTape, tape(0, 1));
     EXPECT_EQ(reputationTape, tape(0, -1));
+}
+
+GAME_TEST(MM8Houses, HouseScreenFillsTheView) {
+    // A house movie hid its top rows under the top bar and left the world showing beside and below it.
+    engine->config->debug.NoVideo.setValue(false);
+    createHero(game, CLASS_MM8_KNIGHT);
+    auto quadsTape = tapes.hudQuads();
+    auto boundsTape = tapes.textBounds();
+    test.startTaping();
+    pack_test::enterOutdoorHouse(game, "out01.odm", thadinsHouse);
+    ASSERT_NE(pMovie_Track, nullptr);
+    const auto &quads = quadsTape.back();
+    EXPECT_TRUE(quads.contains(DrawnQuad("", {8, 23}))); // The movie, 460x344, down to the base bar.
+    EXPECT_TRUE(quads.contains(DrawnQuad("ib-8pxbar", {0, 21})));
+    EXPECT_TRUE(quads.contains(DrawnQuad("topbar2", {0, 0})));
+    EXPECT_FALSE(quads.contains([](const DrawnQuad &quad) { return quad.texture == "topbar"; }));
+    // Thadin's greeting sits on the base bar.
+    EXPECT_TRUE(boundsTape.back().contains([](const DrawnTextBounds &bounds) { return bounds.frame == Recti(0, 0, 468, 367); }));
 }
 
 static void openTrainingHall(EngineController &game, std::string_view map, HouseId house) {

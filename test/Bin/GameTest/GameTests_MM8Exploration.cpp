@@ -17,8 +17,10 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -30,6 +32,8 @@ static constexpr int firstBrazier = 102; // Switches light group 1 and the brazi
 static constexpr int secretPanel = 13; // A secret wall panel of the temple, which opens door 3.
 static constexpr int secretDoor = 3;
 static constexpr int outpostSwitch = 14; // The Pirate Outpost's secret wall switch, which works doors 4 and 5.
+static constexpr int islandFern = 96; // Index of a fern among Dagger Wound Island's decorations.
+static constexpr int islandPalm = 688; // And of a palm.
 static constexpr QuestBit pirateLeaderKilled = static_cast<QuestBit>(6); // Dagger Wound shows the Pirate Outpost once its leader is dead or the council has sent the party after the Regnan fleet.
 
 static void createExplorationParty(EngineController &game) {
@@ -210,6 +214,32 @@ GAME_TEST(MM8Exploration, PirateOutpostShowsItsSecretsOnlyToPerceptionTwoAndItsS
     EXPECT_EQ(marked, tape(false, true));
     EXPECT_EQ(doors, tape({DOOR_CLOSED, DOOR_CLOSED}, {DOOR_OPENING, DOOR_OPENING}, {DOOR_OPENING, DOOR_OPEN}, {DOOR_OPEN, DOOR_OPEN},
                           {DOOR_CLOSING, DOOR_CLOSING}, {DOOR_CLOSING, DOOR_CLOSED}, {DOOR_CLOSED, DOOR_CLOSED})); // Door 5 settles a frame first.
+}
+
+GAME_TEST(MM8Exploration, PartyWalksOverAFernButNotIntoAPalm) {
+    // Ferns and other low plants on Dagger Wound Island stopped the party like trees.
+    engine->config->debug.NoActors.setValue(true); // The walk is about the plants.
+    createClassProfileHero(game);
+    const MapId island = engine->_currentLoadedMapId;
+    Vec3f plant;
+    auto past = tapes.custom([&] { return pParty->pos.x > plant.x; });
+    for (auto [decoration, name] : {std::pair{islandFern, "plant05"}, std::pair{islandPalm, "tree01"}}) {
+        ASSERT_EQ(ascii::toLower(pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->internalName), name);
+        plant = pLevelDecorations[decoration].vPosition;
+        Vec3f start = plant - Vec3f(200, 0, 0);
+        start.z = pOutdoor->pTerrain.heightByPos(start) + 1;
+        game.teleportTo(island, start, 0); // Fixture: due west of the plant, facing it.
+        test.startTaping();
+        game.pressKey(PlatformKey::KEY_UP);
+        float lastX = 0;
+        for (int frame = 0; frame < 20 && pParty->pos.x <= plant.x && pParty->pos.x != lastX; ++frame) {
+            lastX = pParty->pos.x;
+            game.tick();
+        }
+        game.releaseKey(PlatformKey::KEY_UP);
+        test.stopTaping();
+    }
+    EXPECT_EQ(past, tape(false, true, false));
 }
 
 GAME_TEST(MM8ExplorationProfile, DISABLED_WriteProfile) {

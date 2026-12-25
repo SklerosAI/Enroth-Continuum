@@ -550,6 +550,7 @@ GAME_TEST(MM8WorldConnections, BorderToASideWithoutAStartMarkerArrivesInsideThat
 GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCameOver) {
     // A party that walks over a border, turns round where it arrives and walks back over the nearest border comes home
     // over the same connection whenever that border leads home, eating a day's food for each day on the road both ways.
+    engine->config->debug.NoActors.setValue(true); // Town guards stop to face the party and can stand on its way to a border.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(bounty_test::recruitDeliveryCleric(game));
     const auto &rules = mm8::travelRules();

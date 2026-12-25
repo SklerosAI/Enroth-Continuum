@@ -385,8 +385,9 @@ static void CollideWithDecoration(int id) {
         engine->resources()->hasMM8ArenaTorch() && isCurrentMapArena())
         return;
 
-    if (engine->gameTitle() == GameTitle::MM6) {
-        // MM6.exe 0x45F180 checks the low sphere's centre against the decoration's vertical span.
+    if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
+        // MM6.exe 0x45F180 and MM8-Rel.exe 0x46E2DC/0x46E493 check the low sphere's centre against the decoration's
+        // vertical span, so the party and monsters pass over plants lower than that centre.
         const Vec3f offset = decor->vPosition - collision_state.position_lo;
         const Vec3f direction = collision_state.direction;
         const float along = offset.x * direction.x + offset.y * direction.y;

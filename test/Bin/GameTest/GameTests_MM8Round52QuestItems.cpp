@@ -834,6 +834,7 @@ GAME_TEST(MM8Round52QuestItems, AnointedHerbPotion) {
 
 GAME_TEST(MM8Round52QuestItems, IdolOfTheSnake) {
     // Hiss asks for the Idol of the Snake from the Abandoned Temple and pays for it once.
+    engine->config->debug.NoActors.setValue(true); // The Couatls by the idol's chest would keep the party from opening it.
     quest_items_test::runErrand(game, test, tapes, {"out01.odm", 224, 89, 0, 182, 183, 630, 746, 628, 2000, 7500, 111, 51, 0,
                                                     {"d05.blv", {-3008, -1696, 2464}, 100}});
 }

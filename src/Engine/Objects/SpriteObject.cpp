@@ -148,6 +148,15 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
     return sprite_slot;
 }
 
+/**
+ * @param face                          A face a sprite object bounced off or slid along.
+ * @return                              Whether that runs the face's event. MM8-Rel.exe's object updates never run
+ *                                      face events.
+ */
+static bool objectTriggersFace(const BLVFace &face) {
+    return engine->gameTitle() != GameTitle::MM8 && (face.attributes & FACE_TriggerByObject);
+}
+
 static void createSpriteTrailParticle(Vec3f pos, ObjectDescFlags flags, Color color) {
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6::createTrailDot(pos, flags, color);
@@ -351,7 +360,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             if (face->polygonType == POLYGON_Floor) {
                 pSpriteObjects[uLayingItemID].vPosition.z = pOutdoor->vertices[face->vertexIds[0]].z + 1;
                 if (pSpriteObjects[uLayingItemID].vVelocity.xy().lengthSqr() >= 400) {
-                    if (face->attributes & FACE_TriggerByObject)
+                    if (objectTriggersFace(*face))
                         runEvent(EvtContext(EVT_SOURCE_MAP, face->eventId));
                 } else {
                     pSpriteObjects[uLayingItemID].vVelocity = Vec3f(0, 0, 0);
@@ -369,7 +378,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
                     newZVel = 0.48828125f * newZVel;
                 }
                 pSpriteObjects[uLayingItemID].vVelocity.z += newZVel;
-                if (face->attributes & FACE_TriggerByObject)
+                if (objectTriggersFace(*face))
                     runEvent(EvtContext(EVT_SOURCE_MAP, face->eventId));
             }
         }
@@ -515,7 +524,7 @@ LABEL_25:
                         newZVel = 0.48828125f * newZVel;
                     }
                     pSpriteObject->vVelocity.z += newZVel;
-                    if (pIndoor->faces[pidId].attributes & FACE_TriggerByObject)
+                    if (objectTriggersFace(pIndoor->faces[pidId]))
                         runEvent(EvtContext(EVT_SOURCE_MAP, pIndoor->faces[pidId].eventId));
                     pSpriteObject->vVelocity *= 0.89263916f; // was 58500 fp
                     continue;
@@ -525,14 +534,14 @@ LABEL_25:
                     if (pSpriteObject->vVelocity.z < 10) {
                         pSpriteObject->vVelocity.z = 0;
                     }
-                    if (pIndoor->faces[pidId].attributes & FACE_TriggerByObject)
+                    if (objectTriggersFace(pIndoor->faces[pidId]))
                         runEvent(EvtContext(EVT_SOURCE_MAP, pIndoor->faces[pidId].eventId));
                     pSpriteObject->vVelocity *= 0.89263916f; // was 58500 fp
                     continue;
                 }
                 pSpriteObject->vVelocity.z = 0;
                 if (pSpriteObject->vVelocity.xy().lengthSqr() >= 400) {
-                    if (pIndoor->faces[pidId].attributes & FACE_TriggerByObject)
+                    if (objectTriggersFace(pIndoor->faces[pidId]))
                         runEvent(EvtContext(EVT_SOURCE_MAP, pIndoor->faces[pidId].eventId));
                     pSpriteObject->vVelocity *= 0.89263916f; // was 58500 fp
                     continue;

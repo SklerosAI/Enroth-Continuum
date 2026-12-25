@@ -782,7 +782,7 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
             // set movement speed along sliding plane
             actor.velocity = newDirection * dot(newDirection, actor.velocity);
 
-            if (pIndoor->faces[id].attributes & FACE_TriggerByMonster)
+            if (engine->gameTitle() != GameTitle::MM8 && (pIndoor->faces[id].attributes & FACE_TriggerByMonster)) // MM8-Rel.exe's actor update runs no face events.
                 runEvent(EvtContext(EVT_SOURCE_MAP, pIndoor->faces[id].eventId));
 
             if (pIndoor->faces[id].polygonType == POLYGON_Floor) {

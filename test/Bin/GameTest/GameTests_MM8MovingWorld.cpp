@@ -14,6 +14,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteEnums.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -28,6 +29,7 @@ constexpr int kLiftEvent = 71; // The lift's own floor, a plate that sends it th
 constexpr float kLiftStep = 10; // The lift moves 7.5 a frame and the party catches up on the next one.
 constexpr int kSprayEvent = 111; // Abandoned Temple plates that fire four Poison Sprays at the party.
 constexpr std::array<int, 4> kTempleWalls = {110, 111, 112, 113};
+constexpr MonsterId kYoungCouatl = static_cast<MonsterId>(7); // One of the monsters in the temple's trap room.
 
 static void beginMovingWorld(EngineController &game) {
     // A new hero on Dagger Wound. Monsters stay out of the way.
@@ -79,10 +81,22 @@ static bool onEventPlate(int eventId) {
     return face.eventId == eventId && face.Pressure_Plate();
 }
 
-static bool sprayInFlight() {
-    return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &object) {
+static int sprayCount() {
+    return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
         return object.uObjectDescID && object.spriteId == SPRITE_SPELL_WATER_POISON_SPRAY;
     });
+}
+
+static bool sprayInFlight() {
+    return sprayCount() > 0;
+}
+
+static bool overEventPlate(const Actor &actor, int eventId) {
+    // Whether the floor under the actor is a plate running the event, wherever the actor is above it.
+    int sector = pIndoor->GetSector(actor.pos);
+    int faceId = -1;
+    GetIndoorFloorZ(actor.pos, &sector, &faceId);
+    return faceId >= 0 && pIndoor->faces[faceId].eventId == eventId && pIndoor->faces[faceId].Pressure_Plate();
 }
 
 static void walkUntil(EngineController &game, InputAction action, const std::function<bool()> &arrived) {
@@ -184,6 +198,34 @@ GAME_TEST(MM8MovingWorld, TemplePlateSpraysPoisonEachTimeThePartyStepsOnIt) {
     EXPECT_EQ(onPlate, tape(false, true, false, true, false));
     EXPECT_EQ(spraying, tape(false, true, false, true, false));
     EXPECT_CONTAINS(sprites.flatten(), SPRITE_SPELL_WATER_POISON_SPRAY_IMPACT);
+    EXPECT_LT(hp.delta(), 0);
+}
+
+GAME_TEST(MM8MovingWorld, TemplePlateFiresUnderThePartyButNotUnderAMonster) {
+    // A monster over one of the Abandoned Temple's trap plates set it off every frame, and the volleys killed the party.
+    ASSERT_NO_FATAL_FAILURE(beginMovingWorld(game));
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    travel(game, 501); // The temple entrance on the island.
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    engine->config->debug.NoActors.setValue(false); // The temple loaded without monsters, the one below is spawned.
+    pParty->pCharacters[0].health = 1000; // Survival fixture for sprays from a level 10 caster.
+    int couatl = -1;
+    auto sprays = tapes.custom([] { return sprayCount(); });
+    auto onPlate = tapes.custom([] { return onEventPlate(kSprayEvent); });
+    auto couatlOverPlate = tapes.custom([&] { return couatl >= 0 && overEventPlate(pActors[couatl], kSprayEvent); });
+    auto hp = tapes.totalHp();
+    test.startTaping();
+    game.teleportTo(temple, Vec3f(12800, 2650, -639), 90); // On the floor south of a plate, facing it.
+    ASSERT_NO_FATAL_FAILURE(walkUntil(game, INPUT_ACTION_MOVE_FORWARD, [] { return onEventPlate(kSprayEvent); }));
+    for (int frame = 0; frame < 100 && sprayInFlight(); ++frame)
+        game.tick(); // The sprays fly at the party.
+    game.teleportTo(temple, Vec3f(12800, 2450, -639), 90); // Back on the floor, further from the plate.
+    couatl = game.spawnMonster(Vec3f(12800, 2944, -600), kYoungCouatl)->id;
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(sprays, tape(0, 4, 3, 1, 0));
+    EXPECT_EQ(onPlate, tape(false, true, false));
+    EXPECT_EQ(couatlOverPlate, tape(false, true));
     EXPECT_LT(hp.delta(), 0);
 }
 

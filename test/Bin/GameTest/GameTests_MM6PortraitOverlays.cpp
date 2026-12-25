@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <cctype>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -261,6 +263,68 @@ GAME_TEST(MM6PortraitOverlays, HirelingBlessSparkles) {
     EXPECT_EQ(portraitsWith(quadsTape.flatten(), "spark03"), std::vector(4, true));
     EXPECT_EQ(portraitsWith(quadsTape.back(), "spark03"), std::vector(4, false));
     EXPECT_EQ(portraitsWith(quadsTape.back(), "c1_bless"), std::vector(4, true));
+}
+
+GAME_TEST(MM6PortraitOverlays, EveryPartyBuffShowsItsIcon) {
+    // Every party buff spell shows its icon, on the shelf, around the portraits or in the view.
+    auto quadsTape = tapes.hudQuads();
+    enterFirstMapFromNewGame(game);
+    struct Buff {
+        SpellId spell;
+        std::vector<DrawnQuad> icons;
+    };
+    const std::vector<Buff> buffs = {
+        {static_cast<SpellId>(3), {{"i2_fire", {513, 231}}}}, // Protection from Fire.
+        {static_cast<SpellId>(14), {{"i3_ltng", {530, 231}}}}, // Protection from Electricity.
+        {static_cast<SpellId>(25), {{"i4_cold", {555, 231}}}}, // Protection from Cold.
+        {mm6::SPELL_PROTECTION_FROM_MAGIC, {{"i6_magc", {597, 231}}}},
+        {static_cast<SpellId>(69), {{"i5_pois", {579, 231}}}}, // Protection from Poison.
+        {mm6::SPELL_FEATHER_FALL, {{"i1_ffal", {490, 231}}}},
+        {static_cast<SpellId>(12), {{"wizeye", {547, 20}}}}, // Wizard Eye.
+        {mm6::SPELL_BLESS, {{"c1_bless", {13, 449}}, {"c1_bless", {126, 449}}, {"c1_bless", {239, 449}}, {"c1_bless", {351, 449}}}},
+        {mm6::SPELL_HEROISM, {{"c2_hero", {22, 461}}, {"c2_hero", {135, 461}}, {"c2_hero", {248, 461}}, {"c2_hero", {360, 461}}}},
+        {mm6::SPELL_HASTE, {{"c3_haste", {41, 469}}, {"c3_haste", {154, 469}}, {"c3_haste", {267, 469}}, {"c3_haste", {379, 469}}}},
+        {mm6::SPELL_SHIELD, {{"c4_shild", {61, 460}}, {"c4_shild", {174, 460}}, {"c4_shild", {287, 460}}, {"c4_shild", {399, 460}}}},
+        {mm6::SPELL_STONE_SKIN, {{"c5_sskin", {77, 464}}, {"c5_sskin", {190, 464}}, {"c5_sskin", {303, 464}}, {"c5_sskin", {415, 464}}}},
+        {mm6::SPELL_FLY, {{"fly", {431, 2}}}},
+        {mm6::SPELL_WATER_WALK, {{"watwalk", {11, 310}}}},
+        {mm6::SPELL_GUARDIAN_ANGEL, {{"guardang", {0, -8}}}},
+    };
+    const auto iconOrder = [](const DrawnQuad &quad) { return std::tuple(quad.texture, quad.position.x, quad.position.y); };
+    for (const Buff &buff : buffs)
+        teachSorcerer(buff.spell, CombinedSkillValue(10, MASTERY_MASTER));
+    pParty->pCharacters[SORCERER].mana = 10000;
+    test.startTaping();
+
+    for (const Buff &buff : buffs) {
+        castFromSpellbook(game, buff.spell);
+        for (int frame = 0; frame < 1000 && pParty->pCharacters[SORCERER].timeToRecovery > 0_ticks; frame++)
+            game.tick();
+    }
+
+    auto withoutBook = quadsTape.filter([](const AccessibleVector<DrawnQuad> &quads) {
+        return !quads.contains([](const DrawnQuad &quad) { return quad.texture == "book"; }); // The spellbook hides the view icons.
+    });
+    auto icons = withoutBook.map([&](const AccessibleVector<DrawnQuad> &quads) {
+        std::vector<DrawnQuad> result;
+        for (DrawnQuad quad : quads) {
+            while (!quad.texture.empty() && std::isdigit(static_cast<unsigned char>(quad.texture.back())))
+                quad.texture.pop_back(); // Animation frames are numbered, fly1 and on.
+            for (const Buff &buff : buffs)
+                if (std::ranges::contains(buff.icons, quad))
+                    result.push_back(quad);
+        }
+        std::ranges::sort(result, {}, iconOrder);
+        return AccessibleVector<DrawnQuad>(result.begin(), result.end());
+    });
+    AccessibleVector<AccessibleVector<DrawnQuad>> expected = {{}};
+    std::vector<DrawnQuad> lit;
+    for (const Buff &buff : buffs) {
+        lit.insert(lit.end(), buff.icons.begin(), buff.icons.end());
+        std::ranges::sort(lit, {}, iconOrder);
+        expected.push_back(AccessibleVector<DrawnQuad>(lit.begin(), lit.end()));
+    }
+    EXPECT_EQ(icons.unique(), expected);
 }
 
 GAME_TEST(MM6ViewOverlays, FlyIcon) {

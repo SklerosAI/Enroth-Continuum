@@ -65,6 +65,8 @@ static constexpr std::array<Vec2f, 12> ascendingTower = {{
     {-3264, -1536}, {-3264, -1088}, {-2752, -1088}, {-2752, -1536}, {-3008, -1536}, {-3008, -1696},
 }};
 
+static constexpr float hallWestAisle = -448; // West of blocks 94 to 99, which the ramp down into the hall raises (event 512).
+
 static constexpr std::array<Vec2f, 9> bookAlcoveRoute = {{
     {-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344}, {-224, 1344}, {-160, 1344},
     {64, 1344}, {64, 1536}, {64, 1792},
@@ -207,12 +209,46 @@ static void buyCampFood(EngineController &game, TestController &test, CommonTape
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
 }
 
+static bool badlyHurt() {
+    return std::ranges::any_of(pParty->pCharacters, [](const Character &member) { return member.health < member.GetMaxHealth() / 2; });
+}
+
+static int hostilesNearParty() {
+    return std::ranges::count_if(pActors, [](Actor &actor) {
+        return actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY &&
+            (actor.pos.xy() - pParty->pos.xy()).length() < 3000;
+    });
+}
+
+static void holdIslandLanding(EngineController &game) {
+    // The island's monsters pursue the party from the portal landing as one pack. The party fights them there, steps
+    // back through the portal to camp in town whenever a member is badly hurt, and comes back to fight on.
+    journey_test::phase("hold-island-landing");
+    int hostiles = hostilesNearParty();
+    int quiet = 0;
+    for (int frame = 0; frame < 3000 && hostiles && quiet < 300; frame += 4) {
+        ASSERT_NO_FATAL_FAILURE(defendParty(game, true, badlyHurt));
+        if (badlyHurt()) {
+            ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+            ASSERT_NO_FATAL_FAILURE(camp(game));
+            ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+        }
+        game.tick(4);
+        const int remaining = hostilesNearParty();
+        quiet = remaining < hostiles ? 0 : quiet + 4;
+        hostiles = remaining;
+    }
+    std::printf("Island landing held with %d hostiles near\n", hostiles);
+    std::fflush(stdout);
+}
+
 static void outbound(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     const std::array<Vec2f, 5> toPortal = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-opening-portal", toPortal));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
+    ASSERT_NO_FATAL_FAILURE(holdIslandLanding(game));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute, 70, true)); // A camp follows, so the casters spend their mana.
     ASSERT_NO_FATAL_FAILURE(camp(game));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-island-rested-save"));
     ASSERT_NO_FATAL_FAILURE(crossIslandGates(game));
@@ -246,7 +282,12 @@ static void raiseBookStairs(EngineController &game) {
         if (counter > step)
             continue;
         const auto &[event, approach] = controls[step];
-        const std::array<Vec2f, 3> points = {Vec2f(64, pParty->pos.y), Vec2f(64, approach.y), approach};
+        std::vector<Vec2f> points;
+        if (pParty->pos.y < -300)
+            points.emplace_back(64, -300); // Off the center platform's north edge.
+        points.emplace_back(hallWestAisle, std::max(pParty->pos.y, -300.0f));
+        points.emplace_back(hallWestAisle, approach.y);
+        points.push_back(approach);
         ASSERT_NO_FATAL_FAILURE(walkLeg(game, fmt::format("stair-control-{}", event), points, 70, true));
         const auto face = std::ranges::find_if(pIndoor->faces, [event](const BLVFace &candidate) {
             return candidate.eventId == event && candidate.Clickable() && std::abs(candidate.facePlane.normal.x) > 0.5f;
@@ -274,6 +315,7 @@ static void raiseBookStairs(EngineController &game) {
 
 static void enterBookAlcove(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(raiseBookStairs(game));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "hall-west-aisle", std::array<Vec2f, 1>{{{hallWestAisle, pParty->pos.y}}}, 70, true));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "raised-book-stairs", bookAlcoveRoute, 70, true));
     const auto door = std::ranges::find(pIndoor->doors, 3, &BLVDoor::doorId);
     ASSERT_NE(door, pIndoor->doors.end());

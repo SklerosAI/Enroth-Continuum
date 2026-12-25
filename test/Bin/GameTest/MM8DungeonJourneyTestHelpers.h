@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <limits>
 #include <span>
 #include <string>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "MM8JourneyTestHelpers.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
@@ -77,7 +79,14 @@ inline bool healActingCleric(EngineController &game) {
     return true;
 }
 
-inline void defendParty(EngineController &game, bool spendCloseRangeMagic = false) {
+/**
+ * Fights the hostile actors that target the party, one at a time and in turn-based mode, then leaves turn-based mode.
+ *
+ * @param game                          Game to play.
+ * @param spendCloseRangeMagic          Whether casters also spend their mana on actors within melee reach.
+ * @param breakOff                      Condition under which the party stops fighting at once, empty to fight on.
+ */
+inline void defendParty(EngineController &game, bool spendCloseRangeMagic = false, const std::function<bool()> &breakOff = {}) {
     ASSERT_FALSE(pParty->bTurnBasedModeOn);
     bool fought = false;
     for (int encounter = 0; encounter < 24; ++encounter) {
@@ -124,7 +133,12 @@ inline void defendParty(EngineController &game, bool spendCloseRangeMagic = fals
         int lastHealth = pActors[target].hp;
         int unchangedFrames = 0;
         bool approachNeeded = false;
+        bool brokeOff = false;
         for (int frame = 0; frame < 2000 && pActors[target].CanAct(); ++frame) {
+            if (breakOff && breakOff()) {
+                brokeOff = true;
+                break;
+            }
             if (pActors[target].hp == lastHealth) {
                 if (++unchangedFrames >= 128) {
                     approachNeeded = true;
@@ -195,6 +209,10 @@ inline void defendParty(EngineController &game, bool spendCloseRangeMagic = fals
             } else {
                 game.tick();
             }
+        }
+        if (brokeOff) {
+            journey_test::phase("native-encounter-broken-off");
+            break;
         }
         if (approachNeeded) {
             journey_test::phase("native-encounter-needs-approach");
@@ -327,25 +345,38 @@ inline bool ailing(const Character &member) {
 
 inline void camp(EngineController &game) {
     journey_test::phase("ordinary-camp");
-    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-    journey_test::tap(game, PlatformKey::KEY_R);
-    ASSERT_EQ(current_screen_type, SCREEN_REST);
-    const auto before = pParty->GetPlayingTime();
-    const auto food = pParty->GetFood();
-    const int meal = foodRequiredToRest;
-    std::printf("Camp food=%d meal=%d\n", food, meal);
-    std::fflush(stdout);
-    ASSERT_GE(food, meal);
-    game.pressGuiButton("Rest_RestAndHeal");
-    game.tick();
+    Time before;
+    int food = 0;
+    int meal = 0;
     std::vector<int> sleepingMaxHealth;
-    for (const Character &member : pParty->pCharacters)
-        sleepingMaxHealth.push_back(member.GetMaxHealth()); // Sleep displaces an ailment's stat penalty. Regeneration fills to this.
-    for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        journey_test::tap(game, PlatformKey::KEY_R);
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        before = pParty->GetPlayingTime();
+        food = pParty->GetFood();
+        meal = foodRequiredToRest;
+        std::printf("Camp food=%d meal=%d\n", food, meal);
+        std::fflush(stdout);
+        ASSERT_GE(food, meal);
+        game.pressGuiButton("Rest_RestAndHeal");
         game.tick();
-    ASSERT_EQ(remainingRestTime, 0_ticks);
-    journey_test::closeToGame(game);
-    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        sleepingMaxHealth.clear();
+        for (const Character &member : pParty->pCharacters)
+            sleepingMaxHealth.push_back(member.GetMaxHealth()); // Sleep displaces an ailment's stat penalty. Regeneration fills to this.
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+        journey_test::closeToGame(game);
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        if (pParty->GetPlayingTime() >= before + Duration::fromHours(8))
+            break;
+        journey_test::phase("rest-encounter"); // The map's rest encounter woke the party. It fights and lies down again.
+        for (int frame = 0; frame < 2400 && CheckActors_proximity(); frame += 8) {
+            ASSERT_NO_FATAL_FAILURE(defendParty(game, true));
+            game.tick(8);
+        }
+    }
     ASSERT_GE(pParty->GetPlayingTime(), before + Duration::fromHours(8)); // An interrupted rest cannot donate recovery.
     EXPECT_EQ(pParty->GetFood(), food - meal);
     for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {

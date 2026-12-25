@@ -10,6 +10,8 @@
 
 #include "GUI/GUIWindow.h"
 
+#include "Library/Geometry/Point.h"
+
 #include "Utility/IndexedArray.h"
 
 #include "UIHouseEnums.h"
@@ -40,6 +42,17 @@ inline constexpr Recti MM8_HOUSE_VIEW_RECT{8, 8, 460, 344};
 int houseDialogueWindowHeight();
 
 void BackToHouseMenu();
+
+/**
+ * Adds the blue map pin that names a house's teachers, as MM8-Rel.exe 0x44420D does when the party enters a house.
+ *
+ * @param notes                         Map notes of the house's map, in the native layout.
+ * @param house                         House whose resident teachers the pin names.
+ * @param position                      Map position of the pin.
+ * @return                              Whether a pin was added. A house that has its pin already, or has no teachers,
+ *                                      gets none.
+ */
+bool addMM8TeacherMapNote(std::vector<uint8_t> *notes, HouseId house, Pointi position);
 
 /**
  * @offset 0x4BCACC

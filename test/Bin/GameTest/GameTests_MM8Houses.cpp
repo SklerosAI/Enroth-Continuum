@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -14,7 +15,9 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8MapNotes.h"
 #include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Character.h"
@@ -90,7 +93,20 @@ static void enterHouse(EngineController &game, Vec3f doorstep, int yaw) {
     game.tick();
 }
 
+static constexpr HouseId hissHut = static_cast<HouseId>(224); // Hiss lives there, and teaches nothing.
 static constexpr HouseId thadinsHouse = static_cast<HouseId>(227); // Thadin, the Expert Leather teacher.
+
+using MapNoteList = std::vector<std::tuple<int, int, int, std::string>>;
+
+static MapNoteList mapNotes() {
+    // Id, position and text of every note on the current outdoor map.
+    MapNoteList result;
+    const mm8::MapNotes notes(pOutdoor->mm8MapNotes);
+    for (size_t i = 0; i < mm8::MapNotes::kCapacity; i++)
+        if (notes.at(i).active)
+            result.emplace_back(notes.at(i).id, notes.at(i).x, notes.at(i).y, notes.at(i).text);
+    return result;
+}
 
 GAME_TEST(MM8Houses, Boat) {
     // Entering the Dagger Wound Island boat read MM7's route table and crashed.
@@ -222,6 +238,22 @@ GAME_TEST(MM8Houses, HouseScreenFillsTheView) {
     EXPECT_FALSE(quads.contains([](const DrawnQuad &quad) { return quad.texture == "topbar"; }));
     // Thadin's greeting sits on the base bar.
     EXPECT_TRUE(boundsTape.back().contains([](const DrawnTextBounds &bounds) { return bounds.frame == Recti(0, 0, 468, 367); }));
+}
+
+GAME_TEST(MM8Houses, TeacherHouseGetsABluePin) {
+    // Entering a teacher's house didn't pin it on the map.
+    createHero(game, CLASS_MM8_KNIGHT);
+    auto notesTape = tapes.custom([] { return mapNotes(); });
+    auto quadsTape = tapes.hudQuads();
+    test.startTaping();
+    for (HouseId house : {hissHut, thadinsHouse, thadinsHouse}) {
+        pack_test::enterOutdoorHouse(game, "out01.odm", house);
+        game.goToGame();
+    }
+    game.pressGuiButton("Game_MapBook");
+    game.tick();
+    EXPECT_EQ(notesTape, tape(MapNoteList(), MapNoteList{{227, 12196, 12304, "Expert Leather"}})); // Where the party stood at the door.
+    EXPECT_TRUE(quadsTape.back().contains(DrawnQuad("map-pin2", {349, 183})));
 }
 
 static void openTrainingHall(EngineController &game, std::string_view map, HouseId house) {

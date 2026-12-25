@@ -20,12 +20,15 @@
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/MM8/MM8HouseMovies.h"
+#include "Engine/MM8/MM8MapNotes.h"
 #include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -454,6 +457,11 @@ bool enterHouse(HouseId uHouseID) {
     currentHouseNpc = -1;
 
     prepareHouse(uHouseID);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        std::vector<uint8_t> &notes = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->mm8MapNotes : pOutdoor->mm8MapNotes;
+        const Vec3i position = pParty->pos.toInt();
+        addMM8TeacherMapNote(&notes, uHouseID, {position.x, position.y});
+    }
 
     if (houseNpcs.size() == 1) {
         currentHouseNpc = 0;
@@ -473,6 +481,42 @@ bool enterHouse(HouseId uHouseID) {
         return true;
     }
     playHouseSound(uHouseID, HOUSE_SOUND_GENERAL_GREETING);
+    return true;
+}
+
+static constexpr unsigned int kFirstTeacherTopic = 300; // npctopic.txt "Expert Staff".
+static constexpr unsigned int kLastTeacherTopic = 416; // npctopic.txt "Grand Master Learning".
+
+bool addMM8TeacherMapNote(std::vector<uint8_t> *notes, HouseId house, Pointi position) {
+    if (notes->size() != mm8::MapNotes::kSize)
+        return false;
+    mm8::MapNotes bank(*notes);
+    const int16_t id = static_cast<int16_t>(std::to_underlying(house));
+    if (bank.containsId(id))
+        return false;
+
+    std::string text;
+    int teachers = 0;
+    for (int i = 1; i < pNPCStats->uNumNewNPCs; ++i) {
+        const NPCData &npc = pNPCStats->pNPCData[i];
+        if (npc.house != house || (npc.flags & NPC_HIRED))
+            continue;
+        for (unsigned int topic : {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                                   npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id}) {
+            if (topic < kFirstTeacherTopic || topic > kLastTeacherTopic)
+                continue;
+            const std::string &title = pNPCTopics[topic].pTopic;
+            if (title.size() + text.size() + 4 < mm8::MapNotes::kTextSize) { // MM8-Rel.exe 0x4442E7 counts a title that doesn't fit too.
+                if (teachers)
+                    text += " - ";
+                text += title;
+            }
+            teachers++;
+        }
+    }
+    if (!teachers || !bank.add(text, position.x, position.y, id))
+        return false;
+    *notes = bank.bytes();
     return true;
 }
 

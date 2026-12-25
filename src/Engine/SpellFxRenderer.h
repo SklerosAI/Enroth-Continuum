@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <cstdint>
+#include <span>
 
 #include "Engine/Spells/SpellEnums.h"
 
@@ -10,6 +11,7 @@
 
 #include "Library/Color/ColorTable.h"
 
+#include "Library/Geometry/Point.h"
 #include "Library/Geometry/Vec.h"
 
 class Actor;
@@ -133,7 +135,12 @@ struct SpellFxRenderer {
     void FadeScreen__like_Turn_Undead_and_mb_Armageddon(Color uDiffuseColor, Duration uFadeTime);
     void _4A8BFC_prismatic_light();
     void RenderSpecialEffects();
-    void DrawPlayerBuffAnims();
+    /**
+     * Advances the portrait buff animations and draws them.
+     *
+     * @param positions                 Top left of each party slot's animation, one per slot to draw.
+     */
+    void DrawPlayerBuffAnims(std::span<const Pointi> positions);
     void loadEffectBitmaps();
 
     int field_0 = 0;  // count of have many stored in array_4

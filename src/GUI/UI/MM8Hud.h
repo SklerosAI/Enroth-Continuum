@@ -18,6 +18,12 @@ void createMM8HudButtons();
 void drawMM8Hud();
 
 /**
+ * Draws the spell and award animations over the party portraits, after the HUD and before the windows as MM8-Rel.exe
+ * 0x43F0E5 does. MM8-Rel.exe hides them on full-screen windows and while resting, and the animations don't advance meanwhile.
+ */
+void drawMM8PortraitSparkles();
+
+/**
  * Draws food and gold over their background in the top bar.
  */
 void drawMM8FoodAndGold();

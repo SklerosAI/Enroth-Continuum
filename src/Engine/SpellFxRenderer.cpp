@@ -1308,8 +1308,9 @@ void SpellFxRenderer::RenderSpecialEffects() {
 }
 
 //----- (004A902A) --------------------------------------------------------
-void SpellFxRenderer::DrawPlayerBuffAnims() {
-    for (unsigned i = 0; i < 4; ++i) {
+void SpellFxRenderer::DrawPlayerBuffAnims(std::span<const Pointi> positions) {
+    assert(positions.size() <= pCharacterBuffs.size());
+    for (size_t i = 0; i < positions.size(); ++i) {
         PlayerBuffAnim *buff = &pCharacterBuffs[i];
         if (!buff->bRender) continue;
 
@@ -1320,7 +1321,7 @@ void SpellFxRenderer::DrawPlayerBuffAnims() {
         }
 
         GraphicsImage *icon = pIconsFrameTable->animationFrame(buff->uSpellIconID, buff->uSpellAnimTimeElapsed);
-        render->DrawQuad2D(icon, {pPlayerPortraitsXCoords_For_PlayerBuffAnimsDrawing[i], 385});
+        render->DrawQuad2D(icon, positions[i]);
     }
 }
 

@@ -1,3 +1,4 @@
+#include <array>
 #include <bit>
 #include <cassert>
 #include <cstdint>
@@ -52,6 +53,7 @@
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Graphics/TurnBasedOverlay.h"
 #include "Engine/Localization.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -251,6 +253,7 @@ void Engine::DrawGUI() {
 
     if (gameTitle() == GameTitle::MM8) {
         drawMM8Hud();
+        drawMM8PortraitSparkles();
     } else {
         GameUI_DrawRightPanelFrames();
         _statusBar->draw();
@@ -269,10 +272,14 @@ void Engine::DrawGUI() {
     }
 
     if (!pMovie_Track) {
-        if (gameTitle() == GameTitle::MM6)
+        if (gameTitle() == GameTitle::MM6) {
             mm6::drawScreenOverlays();
-        else if (gameTitle() == GameTitle::MM7)
-            spell_fx_renedrer->DrawPlayerBuffAnims(); // Draws over MM7's four portrait slots.
+        } else if (gameTitle() == GameTitle::MM7) {
+            std::array<Pointi, 4> positions;
+            for (int i = 0; i < positions.size(); i++)
+                positions[i] = {pPlayerPortraitsXCoords_For_PlayerBuffAnimsDrawing[i], 385};
+            spell_fx_renedrer->DrawPlayerBuffAnims(positions);
+        }
         turnBasedOverlay.draw();
         if (gameTitle() != GameTitle::MM8)
             GameUI_DrawTorchlightAndWizardEye(); // MM8 shows torch light and wizard eye in its buff panels.

@@ -9,6 +9,7 @@
 #include "Engine/Mods/MM8PrivateMods.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineIocContainer.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
@@ -18,6 +19,7 @@
 #include "Engine/mm7_data.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Timer.h"
@@ -355,6 +357,15 @@ void drawMM8Hud() {
     engine->_statusBar->draw();
     drawPartyPanel();
     updateFortunesTurnToggles();
+}
+
+void drawMM8PortraitSparkles() {
+    if (fullScreenMM8Window() || current_screen_type == SCREEN_REST)
+        return;
+    std::array<Pointi, mm8HudPartySlotCount> positions;
+    for (int i = 0; i < mm8HudPartySlotCount; i++)
+        positions[i] = mm8HudPortraitPosition(i); // MM8-Rel.exe 0x4A96EA draws at each portrait widget's top left.
+    EngineIocContainer::ResolveSpellFxRenderer()->DrawPlayerBuffAnims(positions);
 }
 
 void drawMM8FoodAndGold() {

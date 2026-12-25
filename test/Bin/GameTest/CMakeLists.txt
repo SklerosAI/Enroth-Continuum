@@ -147,6 +147,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Round52UI.cpp
         GameTests_MM8EquipmentSelection.cpp
         GameTests_MM8Paperdoll.cpp
+        GameTests_MM8HudSpellEffects.cpp
         GameTests_MM8PartyDeath.cpp
         GameTests_MM8PartyDeathProfile.cpp
         GameTests_MM8MagicGuildsProfile.cpp

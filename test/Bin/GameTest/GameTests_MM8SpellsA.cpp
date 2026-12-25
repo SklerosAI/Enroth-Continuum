@@ -220,6 +220,7 @@ GAME_TEST(MM8RacialSpells, BlindLandsOnTarget) {
 GAME_TEST(MM8RacialSpells, BlindedMonsterNeverCasts) {
     // A blinded monster only uses its first attack, so a spellcaster stops casting. MM8 has no spellbook page yet, so
     // the cast is the message the spellbook's second click sends.
+    engine->config->debug.NoActors.setValue(true); // Dagger Wound's lizardmen would come and kill the pirates.
     createHero(game, CLASS_MM8_DARK_ELF);
     teachAbility(SPELL_DARK_ELF_BLIND, SKILL_DARK_ELF_ABILITY, 10, MASTERY_MASTER);
     pParty->pCharacters[0].health = 10000; // Outlasts the monsters' spells.

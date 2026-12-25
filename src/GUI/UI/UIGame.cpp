@@ -1225,7 +1225,21 @@ void GUIWindow_CharacterRecord::writeInspectionStatus(Pointi position) {
     uLastPointedObjectID = hint.empty() ? Pid() : Pid::dummy();
 }
 
+/**
+ * The status line of the spell under the mouse in the MM8 spellbook. MM8-Rel.exe names the spell when the mouse enters
+ * it (0x4D3229), replaces the name at each right press (0x432747) and clears the line when the mouse leaves (0x4D330D).
+ */
+struct MM8SpellHover {
+    SpellId spell = SPELL_NONE;
+    std::string offer; // "Select" or "Cast" line of the last right press, empty before one.
+    bool rightHeld = false;
+    bool hovered = false; // In the frame being written.
+    bool hoveredBefore = false; // In the previous frame.
+};
+static MM8SpellHover mm8SpellHover;
+
 void GameUI_WritePointedObjectStatusString() {
+    mm8SpellHover.hoveredBefore = std::exchange(mm8SpellHover.hovered, false);
     if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()); record && record->isMM8Inspection()) {
         record->writeInspectionStatus(mouse->position());
         return;
@@ -2218,8 +2232,16 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
             if (isHoldingMouseRightButton()) {
                 dword_507B00_spell_info_to_draw_in_popup = selectedSpell;
             }
-            if (engine->gameTitle() == GameTitle::MM8 && !isHoldingMouseRightButton()) {
-                engine->_statusBar->setPermanent(pSpellStats->pInfos[selectedSpell].name); // MM8-Rel.exe 0x4D3229, only a right press (0x432747) offers to select or cast.
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const std::string &name = pSpellStats->pInfos[selectedSpell].name;
+                MM8SpellHover &hover = mm8SpellHover;
+                if (!hover.hoveredBefore || hover.spell != selectedSpell)
+                    hover = {selectedSpell, {}, isHoldingMouseRightButton()}; // A right press made elsewhere offers nothing.
+                hover.hovered = true;
+                if (isHoldingMouseRightButton() && !hover.rightHeld)
+                    hover.offer = localization->format(spellbookSelectedSpell == selectedSpell ? LSTR_CAST_S : LSTR_SELECT_S, name);
+                hover.rightHeld = isHoldingMouseRightButton();
+                engine->_statusBar->setPermanent(hover.offer.empty() ? name : hover.offer);
             } else if (spellbookSelectedSpell == selectedSpell) {
                 engine->_statusBar->setPermanent(LSTR_CAST_S, pSpellStats->pInfos[selectedSpell].name);
             } else {

@@ -40,6 +40,7 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -580,6 +581,47 @@ GAME_TEST(MM8InputSurfaces, RightPressOnASpellOffersToSelectIt) {
     game.tick();
     const std::string &name = pSpellStats->pInfos[SPELL_VAMPIRE_LEVITATE].name;
     EXPECT_EQ(status, tape(name, localization->format(LSTR_SELECT_S, name)));
+}
+
+GAME_TEST(MM8InputSurfaces, RightPressOfferLastsUntilTheMouseLeavesTheSpell) {
+    // The offer to select a spell went back to the bare name when the right button came up, where MM8 keeps the line of
+    // the last right press until the mouse leaves the spell.
+    createHeroOfClass(game, CLASS_MM8_VAMPIRE);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job.
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE, true);
+    const std::optional<int> native = mm8::nativeSpellNumber(SPELL_VAMPIRE_LEVITATE);
+    ASSERT_TRUE(native);
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", (*native - 1) / 11));
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    const std::string spellButton = fmt::format("SpellBook_Spell{}", (*native - 1) % 11);
+    auto status = tapes.statusBar();
+    auto selected = tapes.custom([] { return spellbookSelectedSpell; });
+    engine->_statusBar->clearEvent();
+    test.startTaping();
+    game.hoverGuiButton(spellButton);
+    game.tick();
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    game.moveMouse(5, 5);
+    game.tick();
+    game.hoverGuiButton(spellButton);
+    game.tick();
+    const std::string &name = pSpellStats->pInfos[SPELL_VAMPIRE_LEVITATE].name;
+    EXPECT_EQ(status, tape<std::string>(name, localization->format(LSTR_SELECT_S, name), localization->format(LSTR_CAST_S, name), "", name));
+    EXPECT_EQ(selected, tape(SPELL_NONE, SPELL_VAMPIRE_LEVITATE));
+    EXPECT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
 }
 
 GAME_TEST(MM8InputSurfaces, ShopQuotesUnderTheMouseNameThePriceTheClickPays) {

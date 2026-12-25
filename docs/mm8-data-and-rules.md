@@ -2148,6 +2148,12 @@ The outdoor map uncovers the seven-cell disc and glimpses the ten-cell disc thro
 The extreme west and north cells at distance ten are glimpsed. The corresponding east and south cells are not.
 The normal map updates and a focused edge regression preserve this native asymmetry.
 
+## Native spellbook status line
+
+Entering a spell in the MM8 spellbook names it on the status line (MM8-Rel.exe `0x4D3229`). Each right press replaces
+the name with "Select", or "Cast" for the selected spell (`0x432747`). The line stays until the mouse leaves the spell
+(`0x4D330D`), and a left click that selects the spell leaves it as it was.
+
 ## Native outdoor sky
 
 MM8-Rel.exe picks an outdoor map's sky on every load (`0x47FD2E`). Dagger Wound Island shows sunsetclouds until quest

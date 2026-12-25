@@ -23,6 +23,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
@@ -1086,11 +1087,12 @@ void Party::restAndHeal() {
 
     for (int pPlayerID = 0; pPlayerID < this->pCharacters.size(); ++pPlayerID) {
         pPlayer = &pParty->pCharacters[pPlayerID];
-        for (SpellBuff &buff : pPlayer->pCharacterBuffs)
-            buff.Reset();
-        if (engine->gameTitle() == GameTitle::MM8)
-            for (SpellBuff &buff : pPlayer->mm8CharacterBuffs)
+        if (engine->gameTitle() == GameTitle::MM8) {
+            mm8::resetRestedBuffs(pPlayer);
+        } else {
+            for (SpellBuff &buff : pPlayer->pCharacterBuffs)
                 buff.Reset();
+        }
 
         pPlayer->resetTempBonuses();
         if (pPlayer->conditions.hasAny({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {

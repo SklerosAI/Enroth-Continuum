@@ -2,6 +2,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/Objects/Character.h"
 #include "Engine/Spells/SpellBuff.h"
 
 #include "Utility/Exception.h"
@@ -28,6 +29,12 @@ bool applyPersonalBuff(SpellBuff *buff, Time expiry, Mastery mastery, uint16_t p
     buff->overlayId = overlayId;
     buff->caster = 0;
     return true;
+}
+
+void resetRestedBuffs(Character *character) {
+    for (CharacterBuff buff : character->pCharacterBuffs.indices())
+        if (buff < CHARACTER_BUFF_PERSONALITY)
+            character->pCharacterBuffs[buff].Reset();
 }
 
 } // namespace mm8

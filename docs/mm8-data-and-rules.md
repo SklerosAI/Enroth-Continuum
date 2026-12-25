@@ -1293,8 +1293,9 @@ frames and keeps native text positions aligned with the control rectangles. Bake
 with the shared font. Input covers all eleven authored inn doors and a native Exit pixel, with late-map placement,
 protection, wounds and funds declared as fixtures. Its paid-room clock uses the original minute calculation and
 5 am cutoff; MM7's three night-inn shifts do not apply to MM8. Ordinary Wait Until Dawn uses the same whole-minute
-calculation without the room's extra hour. Healing rest clears all occupied personal buffs before terminal-condition
-checks, including the separate Glamour, Levitate and Mistform storage. Inactive roster records remain untouched.
+calculation without the room's extra hour. Healing rest ends the first 20 of each occupied member's 27 personal buffs
+before terminal-condition checks (MM8-Rel.exe `0x491B7F`). Personality, Speed, Resist Water, Water Walk, Glamour,
+Levitate and Mistform outlast it. Inactive roster records remain untouched.
 Input controls cover food refusal, exact meal consumption and wait-state preservation with explicit roster, buff,
 wound, food and encounter-suppression fixtures. Random rest encounters require an eligible map actor under the
 original native-family and CanAct gates. Outdoor encounter placement rejects water and model bounds using the
@@ -2165,7 +2166,7 @@ the stored sky, as GrayFace's E18 fix does.
 ## Native dawn for the roster
 
 Every dawn heals each roster character outside the party who isn't dead, stoned or eradicated (MM8-Rel.exe
-`0x4942AB`). Buffs and temporary bonuses clear, recovery ends, and the unconscious, drunk, asleep, afraid and weak
+`0x4942AB`). The buffs a rest ends and temporary bonuses clear, recovery ends, and the unconscious, drunk, asleep, afraid and weak
 conditions lift. Health and spell points refill, then divide by 4, 3 or 2 under severe, medium or weak poison or
 disease. Insanity leaves no spell points. More than three days without rest rolls death at 5 percent a day for each
 party member. Only a member who survives that roll rolls madness at 10 percent a day (`0x4941C1`).

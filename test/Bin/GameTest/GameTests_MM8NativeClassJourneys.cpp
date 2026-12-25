@@ -183,7 +183,7 @@ void verifyForms(int phase) {
             EXPECT_EQ(hero._statBonuses[stat], phase == 1 ? 0 : 7);
         }
         EXPECT_EQ(hero.pCharacterBuffs[CHARACTER_BUFF_ENDURANCE].Active(), phase == 0);
-        EXPECT_EQ(hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active(), phase == 0);
+        EXPECT_EQ(hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active(), phase != 2); // Glamour outlasts a rest.
         const auto item = hero.inventory.find(ring());
         ASSERT_TRUE(item);
         EXPECT_EQ(item.zone(), INVENTORY_ZONE_EQUIPMENT);
@@ -292,7 +292,7 @@ void travelAndRest(EngineController &game, TestController &test, CommonTapeRecor
             EXPECT_EQ(hero.mana, restedSp[cls]);
             EXPECT_EQ(hero.GetMaxHealth(), restedHp[cls]);
             EXPECT_EQ(hero.GetMaxMana(), restedSp[cls]);
-            EXPECT_FALSE(hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active());
+            EXPECT_TRUE(hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active());
         }
         EXPECT_EQ(vitals, tape(expectedVitals(first, 0), expectedVitals(first, 1), expectedVitals(first, 0), expectedVitals(first, 1)));
         EXPECT_EQ(inactive, tape(untouched));

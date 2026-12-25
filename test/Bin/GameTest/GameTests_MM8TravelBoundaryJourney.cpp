@@ -50,7 +50,7 @@ struct Phase {
     TestTape<Time> time;
     TestTape<int> food;
     TestTape<int> hp;
-    TestTape<BuffRecord> mistform;
+    TestTape<BuffRecord> bless;
     TestTape<ParkedHashes> parked;
     TestTape<std::optional<Time>> sourceStamp;
 };
@@ -112,8 +112,8 @@ static Phase observe(CommonTapeRecorder &tapes, CharacterTapeRecorder &charTapes
         .time = tapes.time(),
         .food = tapes.food(),
         .hp = charTapes.hp(0),
-        .mistform = charTapes.custom(0, [](const Character &character) {
-            const SpellBuff &buff = character.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM];
+        .bless = charTapes.custom(0, [](const Character &character) {
+            const SpellBuff &buff = character.pCharacterBuffs[CHARACTER_BUFF_BLESS];
             return BuffRecord(buff.expireTime, buff.power, buff.skillMastery);
         }),
         .parked = tapes.custom(parkedHashes),
@@ -321,7 +321,7 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     const auto hero = []() -> Character & { return pParty->pCharacters[0]; };
     const MapId island = engine->_currentLoadedMapId;
     ASSERT_EQ(pMapTable->pInfos[island].fileName, "out01.odm");
-    ASSERT_TRUE(mm8::applyPersonalBuff(&hero().mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM],
+    ASSERT_TRUE(mm8::applyPersonalBuff(&hero().pCharacterBuffs[CHARACTER_BUFF_BLESS],
         pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 7)); // Declared instead of cast. It outlasts the journey unless rest clears it.
 
     std::vector<tb::FaceExit> doors = tb::faceExits(true);
@@ -339,8 +339,8 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     auto mapTape = tapes.map();
     auto goldTape = tapes.gold();
     auto itemsTape = tapes.totalItemCount();
-    auto mistformTape = charTapes.custom(0, [](const Character &character) {
-        return character.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active();
+    auto blessTape = charTapes.custom(0, [](const Character &character) {
+        return character.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active();
     });
 
     ASSERT_TRUE(tb::useExitFace(game, door.event));
@@ -359,7 +359,7 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     EXPECT_LT(doorRefusal.time.delta(), Duration::fromMinutes(1));
     EXPECT_EQ(doorRefusal.food.size(), 1);
     EXPECT_EQ(doorRefusal.hp, tape(1));
-    EXPECT_EQ(doorRefusal.mistform.size(), 1);
+    EXPECT_EQ(doorRefusal.bless.size(), 1);
 
     ASSERT_TRUE(tb::useExitFace(game, door.event));
     const tb::Phase entering = tb::observe(tapes, charTapes, island);
@@ -380,7 +380,7 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     EXPECT_LT(entering.time.delta(), Duration::fromMinutes(1));
     EXPECT_EQ(entering.food.size(), 1);
     EXPECT_LT(entering.hp.max(), hero().GetMaxHealth());
-    EXPECT_EQ(entering.mistform.size(), 1);
+    EXPECT_EQ(entering.bless.size(), 1);
 
     std::vector<tb::FaceExit> exits = tb::faceExits(false);
     std::erase_if(exits, [&](const tb::FaceExit &candidate) { return pMapTable->GetMapInfo(candidate.move.str) != island; });
@@ -405,7 +405,7 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     EXPECT_LT(leaving.time.back() - dungeonParked, Duration::fromMinutes(1));
     EXPECT_EQ(leaving.food.size(), 1);
     EXPECT_LT(leaving.hp.max(), hero().GetMaxHealth());
-    EXPECT_EQ(leaving.mistform.size(), 1);
+    EXPECT_EQ(leaving.bless.size(), 1);
 
     tb::openBorder(game, field, 2);
     pParty->SetFood(route.travelDays); // Declared rations for exactly one crossing.
@@ -424,7 +424,7 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     EXPECT_EQ(borderRefusal.food, tape(route.travelDays));
     EXPECT_EQ(borderRefusal.hp.size(), 1);
     EXPECT_LT(borderRefusal.hp.front(), hero().GetMaxHealth());
-    EXPECT_EQ(borderRefusal.mistform.size(), 1);
+    EXPECT_EQ(borderRefusal.bless.size(), 1);
 
     tb::openBorder(game, field, 2);
     const tb::Phase crossing = tb::observe(tapes, charTapes, field);
@@ -446,10 +446,10 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     EXPECT_EQ(crossing.food, tape(route.travelDays, 0));
     EXPECT_LT(crossing.hp.front(), hero().GetMaxHealth());
     EXPECT_EQ(crossing.hp.back(), hero().GetMaxHealth());
-    EXPECT_EQ(crossing.mistform.size(), 2);
+    EXPECT_EQ(crossing.bless.size(), 2);
 
     EXPECT_EQ(mapTape, tape(island, dungeon, island, field, beyond));
-    EXPECT_EQ(mistformTape, tape(true, false));
+    EXPECT_EQ(blessTape, tape(true, false));
     EXPECT_EQ(goldTape.size(), 1);
     EXPECT_EQ(itemsTape.size(), 1);
 

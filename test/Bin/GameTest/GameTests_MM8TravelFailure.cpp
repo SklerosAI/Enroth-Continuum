@@ -318,7 +318,7 @@ GAME_TEST(MM8TravelFailure, FailedWalkHomeFromTheArenaKeepsTheWoundsBuffsFoodAnd
     Character &hero = pParty->pCharacters[0];
     hero.health = 1; // Declared wound.
     hero.timeToRecovery = Duration::fromMinutes(30); // Declared recovery, far longer than the frames below.
-    ASSERT_TRUE(mm8::applyPersonalBuff(&hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM],
+    ASSERT_TRUE(mm8::applyPersonalBuff(&hero.pCharacterBuffs[CHARACTER_BUFF_BLESS],
         pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 7)); // Declared instead of cast. Only the walk's rest ends it.
     ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 8, 0, 0));
     pParty->SetFood(4); // One ration short of the walk, so it leaves the party weak.
@@ -332,7 +332,7 @@ GAME_TEST(MM8TravelFailure, FailedWalkHomeFromTheArenaKeepsTheWoundsBuffsFoodAnd
     auto hpTape = charTapes.hp(0);
     auto recoveringTape = charTapes.isRecovering(0);
     auto weakTape = charTapes.custom(0, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
-    auto mistformTape = charTapes.custom(0, mistformActive);
+    auto blessTape = charTapes.custom(0, [](const Character &character) { return character.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active(); });
     auto statusTape = tapes.statusBar();
     auto screenTape = tapes.screen();
     test.startTaping();
@@ -350,7 +350,7 @@ GAME_TEST(MM8TravelFailure, FailedWalkHomeFromTheArenaKeepsTheWoundsBuffsFoodAnd
     EXPECT_EQ(hpTape, tape(1, pParty->pCharacters[0].GetMaxHealth(), 1)); // The rollback replaces the characters, so `hero` is stale.
     EXPECT_EQ(recoveringTape, tape(true, false, true));
     EXPECT_EQ(weakTape, tape(false, true, false));
-    EXPECT_EQ(mistformTape, tape(true, false, true));
+    EXPECT_EQ(blessTape, tape(true, false, true));
     EXPECT_EQ(heroismTape, tape(true, false, true));
     EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
     EXPECT_EQ(screenTape.back(), SCREEN_GAME);

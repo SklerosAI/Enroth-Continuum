@@ -543,9 +543,9 @@ receipts remain on the SSD.
 All native forms keep current HP/SP and live maxima consistent across actual border travel, ordinary tavern
 rest and actual combat defeat. Each form carries an equipped Endurance enchantment, temporary level/stat/armor
 terms, Fear and long-lived personal buffs. Whole tapes pin the rest/travel reset and refill. Defeat clears
-conditions and buffs while preserving temporary growth before refilling. Inactive retained bodies remain unchanged.
-Existing terminal-rest, complete personal-buff clear and zero/short-food travel controls retain their separate
-branches. Native defeat uses its own cleared-condition maximum queries without the rest bonus reset.
+conditions and buffs while preserving temporary growth before refilling. Inactive retained bodies keep their records
+through the dawn rest. Existing terminal-rest, rested personal-buff and zero/short-food travel controls retain their
+separate branches. Native defeat uses its own cleared-condition maximum queries without the rest bonus reset.
 
 Four fresh-process phases save the initial partial resources, reload and travel/rest, reload and fight through
 defeat, then reload and remove/re-equip every form's enchanted ring. All retained derived/lifecycle signatures
@@ -572,7 +572,7 @@ Executed witnesses:
   ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassJourneys.cpp)).
 - All-form rest growth and equipment terms in CLASS-06
   ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
-- Existing terminal/all-buff rest, shortage travel and nonadjacent actual defeat controls
+- Existing terminal/rested-buff rest, shortage travel and nonadjacent actual defeat controls
   ([rest](../test/Bin/GameTest/GameTests_MM8Rest.cpp),
   [travel](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp),
   [defeat](../test/Bin/GameTest/GameTests_MM8PartyDeath.cpp)).

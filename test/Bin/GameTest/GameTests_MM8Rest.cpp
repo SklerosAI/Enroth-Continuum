@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -120,12 +121,12 @@ static void checkOrdinaryRest(EngineController &game, int count, const std::func
     EXPECT_EQ(pParty->GetPlayingTime() + remainingRestTime, before + Duration::fromHours(8));
     for (const auto &member : pParty->pCharacters) {
         EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
-        expectNativeBuffs(member, false);
+        expectNativeBuffs(member, true);
         EXPECT_EQ(member.health, member.GetMaxHealth());
         EXPECT_EQ(member.mana, member.GetMaxMana());
     }
     expectNativeBuffs(inactive, true);
-    EXPECT_FALSE(mm8::partyLevitates()); // An inactive recruit's retained Levitate cannot keep the party airborne.
+    EXPECT_TRUE(mm8::partyLevitates());
     EXPECT_TRUE(inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
     EXPECT_EQ(inactive.health, 7);
     if (capture)
@@ -142,13 +143,13 @@ static void checkOrdinaryRest(EngineController &game, int count, const std::func
     EXPECT_EQ(pParty->pCharacters.size(), count);
     for (const auto &member : pParty->pCharacters) {
         EXPECT_TRUE(member.CanAct());
-        expectNativeBuffs(member, false);
+        expectNativeBuffs(member, true);
     }
     expectNativeBuffs(inactive, true);
     EXPECT_EQ(pParty->uNumDeaths, 0);
 }
 
-GAME_TEST(MM8Rest, FoodRefusalAndExactMealHealEveryOccupiedMemberAndClearAllPersonalBuffs) {
+GAME_TEST(MM8Rest, FoodRefusalAndExactMealHealEveryOccupiedMemberAndEndTheirRestedBuffs) {
     for (int count : {1, 2, 5}) {
         SCOPED_TRACE(count);
         game.goToMainMenu();
@@ -157,7 +158,7 @@ GAME_TEST(MM8Rest, FoodRefusalAndExactMealHealEveryOccupiedMemberAndClearAllPers
     }
 }
 
-GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveRecords) {
+GAME_TEST(MM8Rest, TerminalMembersLoseRestedBuffsWithoutBeingRevivedOrHealingInactiveRecords) {
     prepareRest(game, 5);
     const bool noActors = engine->config->debug.NoActors.value();
     ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
@@ -191,8 +192,34 @@ GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveR
         EXPECT_EQ(member.mana, 3);
         EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active());
         EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
-        expectNativeBuffs(member, false);
+        expectNativeBuffs(member, true);
     }
+}
+
+GAME_TEST(MM8Rest, RestEndsOnlyTheFirstTwentyPersonalBuffs) {
+    // A rest ended every personal buff, where MM8 keeps Personality, Speed, Resist Water, Water Walk, Glamour, Levitate
+    // and Mist Form.
+    prepareRest(game, 1);
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    engine->config->debug.NoActors.setValue(true);
+    Character &hero = pParty->pCharacters[0];
+    const Time expiry = pParty->GetPlayingTime() + Duration::fromDays(20);
+    for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_PERSONALITY})
+        ASSERT_TRUE(hero.pCharacterBuffs[buff].Apply(expiry, MASTERY_MASTER, 7, 0, 0));
+    ASSERT_TRUE(mm8::applyPersonalBuff(&hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR], expiry, MASTERY_MASTER, 7));
+    pParty->SetFood(foodRequiredToRest);
+    auto food = tapes.food();
+    auto buffs = tapes.custom([&hero] {
+        return std::tuple(hero.pCharacterBuffs[CHARACTER_BUFF_STRENGTH].Active(), hero.pCharacterBuffs[CHARACTER_BUFF_PERSONALITY].Active(),
+                          hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active());
+    });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177}); // Rest & Heal.
+    game.tick();
+    EXPECT_EQ(food.delta(), -foodRequiredToRest);
+    EXPECT_EQ(buffs, tape(std::tuple(true, true, true), std::tuple(false, true, true)));
 }
 
 GAME_TEST(MM8Rest, RestShowsItsClockAndWaitControlChangesOnHover) {

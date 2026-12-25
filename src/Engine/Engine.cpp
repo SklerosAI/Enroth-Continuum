@@ -18,6 +18,7 @@
 
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8HazardRules.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPack.h"
@@ -1466,10 +1467,7 @@ void back_to_game() {
  * @param character                     Roster character outside the party.
  */
 static void restOutsideParty(Character &character) {
-    for (SpellBuff &buff : character.pCharacterBuffs)
-        buff.Reset();
-    for (SpellBuff &buff : character.mm8CharacterBuffs)
-        buff.Reset();
+    mm8::resetRestedBuffs(&character);
     character.resetTempBonuses();
     if (character.conditions.hasAny({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED}))
         return;

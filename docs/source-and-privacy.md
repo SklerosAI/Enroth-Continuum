@@ -87,8 +87,10 @@ command line.
 | Game tests | `OpenEnroth_GameTest --game mm6 --data-path <folder>`, or the same environment variables. |
 | Gate and sweep tools | `MM6_DATA_PATH` and `MM7_DATA_PATH`, as `tools/run_mm6_firstmap_gate.py`, `tools/run_mm6_combat_sweep.py` and `tools/run_mm7_campaign_chain.py` read them. |
 
-The [testing page](testing.md) has the full option list. CI has no game data, so a data-backed test proves nothing
-until someone runs it locally against all the titles it touches.
+The [testing page](testing.md) has the full option list. CI never uses the owner's local game data. The build
+workflow runs game and retrace tests only when the authorized upstream private-data cache is available. Without
+that cache it reports explicit skips and still compiles and runs unit tests. Data-backed behavior without a CI
+result needs local evidence against every affected title.
 
 ## Captures and recordings
 

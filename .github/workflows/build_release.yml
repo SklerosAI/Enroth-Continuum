@@ -1,8 +1,7 @@
 name: Build Release
 
+# Release publication is manual only. Never publish on a timer or a source push.
 on:
-  schedule:
-    - cron: '6 11 * * *'
   workflow_dispatch:
     inputs:
       myCommit:
@@ -10,9 +9,9 @@ on:
         required: false
         default: ''
         type: string
-  push:
-    branches:
-      - master
+
+permissions:
+  contents: read
 
 env:
   TAG_NAME: nightly
@@ -23,6 +22,8 @@ defaults:
 
 jobs:
   advance_nightly_tag:
+    permissions:
+      contents: write
     name: Advance Nightly
     timeout-minutes: 60
     runs-on: ubuntu-26.04
@@ -55,6 +56,8 @@ jobs:
           echo "tagName=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
   build_all:
+    permissions:
+      contents: write
     needs: advance_nightly_tag
     uses: ./.github/workflows/build_all.yml
     secrets: inherit
@@ -63,6 +66,8 @@ jobs:
       myCommit: ${{inputs.myCommit}}
 
   build_linux_flatpak:
+    permissions:
+      contents: write
     needs: advance_nightly_tag
     uses: ./.github/workflows/linux_flatpak.yml
     secrets: inherit

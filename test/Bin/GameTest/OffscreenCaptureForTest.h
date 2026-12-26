@@ -24,6 +24,7 @@
  * Draws the current game screen with the world and the HUD into an image, without presenting it.
  *
  * @param game                          Controller to run the draw in.
+ * @param preserveScreen                Keep the current screen instead of switching to the game screen.
  * @return                              The 640x480 frame.
  */
 inline RgbaImage drawOffscreenGameFrame(EngineController &game, bool preserveScreen = false) {

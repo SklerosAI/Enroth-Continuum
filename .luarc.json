@@ -94,6 +94,9 @@
         "maxPreload": 1600,
         "preloadFileSize": 1000,
         "ignoreDir": [
+            "thirdparty",
+            "build",
+            "local-game-data",
             "/locale/",
             "/libs/",
             "/3rd",

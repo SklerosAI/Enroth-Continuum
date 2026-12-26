@@ -375,7 +375,13 @@ bool isFixedSaveSlot(std::string_view slotName) {
 /**
  * `retainSaveFile` for a caller that holds the `SavesLock` of `profileRoot`.
  *
+ * @param profileRoot                   Locked native profile directory that holds `saves`.
+ * @param fileName                      Primary or backup file name in `saves`.
  * @param retainedName                  Name of the file in the transaction folder and its notice.
+ * @param policy                        Slot policy with the size limit and game ID.
+ * @param reason                        Player-facing reason for retaining the file.
+ * @param check                         Validates the pinned bytes before an ordinary-sized file moves.
+ * @param fault                         Optional fault injection callback for tests.
  * @param oversized                     Status of a file over the size limit that may move unread while it is still
  *                                      that file, unmodified. Null refuses files over the limit.
  */

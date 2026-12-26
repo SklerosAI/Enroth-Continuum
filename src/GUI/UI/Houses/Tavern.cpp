@@ -25,6 +25,7 @@
 #include "Media/MediaPlayer.h"
 
 /**
+ * @param character                     Character whose Merchant skill supplies the discount.
  * @param base                          Price before the merchant discount, as MM8-Rel.exe truncates it.
  * @return                              What MM8-Rel.exe charges for it.
  */

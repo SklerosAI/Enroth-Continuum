@@ -1092,9 +1092,6 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
   * @offset 0x00417BB5
   *
   * @brief Generating message for skill description popup.
-  *
-  * @param character                     Character whose learned and effective skills are described.
-  * @param uPlayerSkillType              Skill type identifier.
   */
 std::string CharacterUI_GetSkillDescText(const Character &character, Skill uPlayerSkillType) {
     if (engine->gameTitle() == GameTitle::MM8 &&

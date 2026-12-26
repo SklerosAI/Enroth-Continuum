@@ -58,6 +58,7 @@ ShopStockRules decodeShopStockRules(const Executable &exe);
 const ShopStockRules &shopStockRules();
 
 /**
+ * @param rules                         Decoded MM6 shop stock tables.
  * @param type                          Shop's house type.
  * @return                              How many stock slots the shop shows and generates.
  */

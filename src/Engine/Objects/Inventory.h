@@ -147,6 +147,7 @@ class Inventory {
     /**
      * @param gridSize                  Size of inventory's grid, WxH must be less or equal to `MAX_ITEMS`.
      * @param capacity                  Inventory capacity, must be less or equal to `MAX_ITEMS`.
+     * @param allocationCapacity        Limit for new item allocation, or negative to use the full capacity.
      */
     explicit Inventory(Sizei gridSize, int capacity, int allocationCapacity = -1);
 

@@ -23,6 +23,14 @@ Original game installations, saves, private mods, captures and logs remain outsi
 that MM7 profile too. See [runtime paths](engine-architecture.md#data-paths-and-filesystems) and
 [source and privacy](source-and-privacy.md). Build output never includes original game data.
 
+## CI lint tools
+
+The [lint workflow](../.github/workflows/lint.yml) pins Lua Language Server 3.19.1, clang-tidy 22.1.8 and
+Doxygen 1.15.0. Lua diagnostics check the project scripts and exclude third-party dependencies, build output and
+private game data through [.luarc.json](../.luarc.json). API documentation checks read `src/` and `test/` through
+[Doxyfile](../Doxyfile). Project guides and historical agent notes are outside that API input. Doxygen warnings
+remain fatal.
+
 ## Runtime paths on macOS
 
 `--data-path` selects an explicit data folder first. Without it, an environment override becomes the only candidate.

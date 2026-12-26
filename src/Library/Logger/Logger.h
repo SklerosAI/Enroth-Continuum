@@ -156,7 +156,9 @@ class Logger {
 
  private:
     friend constexpr Logger *detail::fallbackLogger();
-    friend detail::Undying<Logger>;
+    /// @cond
+    friend detail::Undying<Logger>; // Doxygen mistakes this friend specialization for a constructor.
+    /// @endcond
 
     /**
      * Fallback logger that writes everything to stderr. The global `logger` points here until the user creates a

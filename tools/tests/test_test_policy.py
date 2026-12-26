@@ -1314,6 +1314,11 @@ else:
             stamp = path.stat().st_mtime - seconds
             os.utime(path, (stamp, stamp))
 
+    def newer_than(self, path, reference):
+        # touch() can share a timestamp with a just-written binary on a fast Linux runner.
+        stamp = reference.stat().st_mtime_ns + 1_000_000_000
+        os.utime(path, ns=(stamp, stamp))
+
     def check(self, root=None):
         root = root or self.root
         REAL_CHECK_BINARY_SOURCE(root, self.binary.resolve(), policy.runtime_identity(root))
@@ -1325,7 +1330,7 @@ else:
         # A round whose build step was skipped ran the previous binary, and the receipt said it covered the new source.
         for name in ('a.cpp', 'a.h'):
             with self.subTest(source=name):
-                (self.root / 'src' / name).touch()
+                self.newer_than(self.root / 'src' / name, self.binary)
                 with self.assertRaisesRegex(ValueError, 'older than 1 of its source files, .*' + name):
                     self.check()
                 self.age(self.root / 'src', 100)
@@ -1346,6 +1351,7 @@ else:
     def test_build_tree_that_cmake_would_regenerate_is_refused(self):
         # A test registered in CMake without rerunning it was missing from the binary, and the full run never noticed.
         (self.root / 'CMakeLists.txt').write_text('add_executable(a src/a.cpp src/b.cpp)\n')
+        self.newer_than(self.root / 'CMakeLists.txt', self.build / 'build.ninja')
         with self.assertRaisesRegex(ValueError, 'older than 1 of the files CMake generates it from, .*CMakeLists.txt'):
             self.check()
         (self.root / 'CMakeLists.txt').unlink()
@@ -1377,7 +1383,7 @@ else:
             self.check()
 
     def test_runner_refuses_a_stale_binary_before_launching(self):
-        (self.root / 'src/a.h').touch()
+        self.newer_than(self.root / 'src/a.h', self.binary)
         args = argparse.Namespace(receipt=self.base / 'receipt.json', game_binary=self.binary, unit_binary=self.binary,
                                   mm6_data=None, mm7_data=None, mm8_data=None, jobs=1)
         value = {'base': 'HEAD', 'title': 'mm8', 'boundary': 'batch', 'steps': ['Fix'], 'early_reason': 'Short',

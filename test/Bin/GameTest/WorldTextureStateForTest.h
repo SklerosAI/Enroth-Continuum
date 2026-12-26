@@ -242,6 +242,8 @@ struct WorldTextureStateResultForTest {
  * draw. An array that fell back from mipmaps must show exactly the documented fallback: linear filtering, a maximum
  * level of zero and no anisotropy.
  *
+ * @param gl                            Renderer whose world arrays are checked.
+ * @param expected                      Required sampler and storage settings.
  * @param label                         Profile name for failure messages.
  */
 inline WorldTextureStateResultForTest checkWorldTextureStateForTest(OpenGLRenderer &gl, const WorldTextureExpectationForTest &expected,
@@ -377,6 +379,7 @@ struct OutdoorModelFaceLayersForTest {
  * animation. `wtrtyl` must sit at array 0, layer 0, the animated water. Restores the texture unit, array binding,
  * pixel pack buffer and pack state. Run on the game thread of a desktop GL renderer after a world draw.
  *
+ * @param gl                            Renderer whose outdoor model arrays are read back.
  * @param label                         Context for failure messages.
  * @return                              Textured faces without the invisible flag, and those of them that hold a layer.
  *                                      A face retextured after the last array build holds none until it is drawn.
@@ -483,6 +486,7 @@ inline OutdoorModelFaceLayersForTest checkOutdoorModelFaceLayersForTest(OpenGLRe
  * RendererBitmapIntegrityForTest.h and RendererBenchmarkForTest.h. With `ENROTH_RENDERER_STATE_CAPTURE` their results
  * are written next to the captures.
  *
+ * @param game                          Controller that draws frames and switches renderer profiles.
  * @param outdoor                       Whether the map has terrain, whose land layers follow the mipmap setting.
  */
 inline void checkWorldTextureProfilesForTest(EngineController &game, bool outdoor) {

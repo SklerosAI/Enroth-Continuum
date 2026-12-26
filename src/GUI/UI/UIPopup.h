@@ -10,8 +10,13 @@
 struct Item;
 class Character;
 
-/** Skill description with the character's current, promoted and unavailable mastery colors. */
-std::string CharacterUI_GetSkillDescText(const Character &character, Skill skill);
+/**
+ * Skill description with the character's current, promoted and unavailable mastery colors.
+ *
+ * @param character                     Character whose skill masteries determine the colors.
+ * @param uPlayerSkillType              Skill to describe.
+ */
+std::string CharacterUI_GetSkillDescText(const Character &character, Skill uPlayerSkillType);
 
 void DrawPopupWindow(int uX, int uY, int uWidth, int uHeight);  // idb
 
@@ -41,6 +46,7 @@ void UI_OnMouseRightClick(Pointi mousePos);
  * with his skills.
  *
  * @param inspect_item                  Item to show.
+ * @param inspectionOnly                Show the item without attempting identification or repair.
  * @offset 0x0041D895
  */
 void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly = false);

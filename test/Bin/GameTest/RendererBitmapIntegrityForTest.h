@@ -35,6 +35,10 @@ struct OpenGLRendererTestAccess {
      * Builds the array bound to `GL_TEXTURE_2D_ARRAY` on the active unit through the production world array builder,
      * following the current `compress_world_textures`, `world_texture_mipmaps` and `world_texture_anisotropy`.
      *
+     * @param gl                        Renderer that builds the array.
+     * @param width                     Layer width in pixels.
+     * @param height                    Layer height in pixels.
+     * @param repeat                    Whether the array repeats instead of clamping texture coordinates.
      * @param layers                    RGBA8 layers of `width` x `height`, uploaded as layers 0, 1, ...
      */
     static void buildWorldTextureArray(OpenGLRenderer &gl, int width, int height, bool repeat,

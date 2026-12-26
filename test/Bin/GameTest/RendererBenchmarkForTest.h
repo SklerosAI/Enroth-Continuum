@@ -362,6 +362,10 @@ inline void runRendererBenchmarkOnGameThreadForTest(OpenGLRenderer &gl, Renderer
  * writes `<capture stem>-<outdoor|indoor>-benchmark.csv` and `...-benchmark-device.txt` after all frames are drawn.
  * Timings only, no FPS or speedups: analysis happens outside.
  *
+ * @param game                          Controller that runs the benchmark frames.
+ * @param gl                            Renderer whose world texture profiles are measured.
+ * @param outdoor                       Whether the current map is outdoors.
+ * @param capture                       Validated capture path used to name the benchmark outputs.
  * @param ran                           Set when the benchmark ran and wrote its outputs.
  */
 inline void runRendererBenchmarkIfRequestedForTest(EngineController &game, OpenGLRenderer &gl, bool outdoor, const char *capture, bool *ran) {

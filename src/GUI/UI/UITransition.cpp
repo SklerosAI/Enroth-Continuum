@@ -173,7 +173,7 @@ static bool isMM8StillTransition(HouseId house) {
 }
 
 //----- (00444839) --------------------------------------------------------
-GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, unsigned exit_pic_id, const MapDestination &destination, std::string_view locationName,
+GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, uint32_t exit_pic_id, const MapDestination &destination, std::string_view locationName,
                                                      EvtContinuation continuation)
     : GUIWindow_IndoorEntryExit(transitionHouse, exit_pic_id, destination, locationName, continuation, claimNpcContinuation(continuation)) {}
 

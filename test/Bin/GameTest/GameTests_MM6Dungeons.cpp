@@ -483,6 +483,35 @@ GAME_TEST(MM6Dungeons, WalkAndJumpUpTheSecretDoorRamp) {
     }
 }
 
+GAME_TEST(MM6Dungeons, DragoonsCavernsSlidingDoorBlocksOnlyUntilOpened) {
+    // Small walking steps stopped at the fully open doorway in Dragoons' Caverns.
+    test.prepareForNextTest(16, RANDOM_ENGINE_MERSENNE_TWISTER);
+    engine->config->debug.NoActors.setValue(true);
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("d06.blv"), {-4460, -1420, -383}, 180);
+    game.tick();
+    auto door = tapes.doorState(14);
+    auto crossed = tapes.custom([] { return pParty->pos.x < -4640; });
+    test.startTaping();
+
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(24);
+    game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_FALSE(crossed.back());
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    for (int frame = 0; frame < 80 && door.back() != DOOR_CLOSED; ++frame)
+        game.tick();
+    ASSERT_EQ(door.back(), DOOR_CLOSED);
+
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 80 && !crossed.back(); ++frame)
+        game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+
+    EXPECT_EQ(door, tape(DOOR_OPEN, DOOR_CLOSING, DOOR_CLOSED));
+    EXPECT_EQ(crossed, tape(false, true));
+}
+
 GAME_TEST(MM6Dungeons, SteepRockBesideTheSecretDoorStillBlocksWalking) {
     // Fixture: no actors, on the actual steeper rock beside the secret-door ramp, facing uphill.
     engine->config->debug.NoActors.setValue(true);

@@ -24,6 +24,7 @@ class GUIWindow_MM6Shop : public GUIWindow_MM6House {
  public:
     GUIWindow_MM6Shop(HouseId houseId, const mm6::HousePresentationState &presentation);
 
+    virtual void onHouseEntered() override;
     virtual void Update() override;
     virtual void selectService(int index) override;
     virtual bool goBack() override;
@@ -50,7 +51,7 @@ class GUIWindow_MM6Shop : public GUIWindow_MM6House {
  private:
     void openScreen(mm6::HouseServiceOption option);
     void closeScreen();
-    bool refreshStock();
+    bool refreshStock(mm6::HouseServiceOption option);
     void buy(int slot);
     void sell();
     void identify();
@@ -75,5 +76,5 @@ class GUIWindow_MM6Shop : public GUIWindow_MM6House {
     std::optional<mm6::HouseServiceOption> _screen;
     GUIButton *_screenButton = nullptr;
     std::array<int, 6> _weaponDrops = {}; // How far below the top of the table each weapon hangs, rolled when the buy screen opens.
-    mm6::ShopRefreshPolicy _refreshPolicy = mm6::vendorRefreshPolicy(); // A window is one visit, and an OnEntry visit restocks on its first buy screen.
+    mm6::ShopRefreshPolicy _refreshPolicy = mm6::vendorRefreshPolicy();
 };

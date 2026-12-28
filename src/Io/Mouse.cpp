@@ -120,7 +120,8 @@ void Io::Mouse::DrawCursor() {
 
     // for party held item
     if (pParty->pPickedItem.itemId != ITEM_NULL) {
-        DrawPickedItem();
+        if (!pGUIWindow_ScrollWindow)
+            DrawPickedItem();
         // TODO(pskelton): consider this in future - hide cursor when holding item
         //platform->setCursorShown(false);
     } else {

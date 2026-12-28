@@ -142,6 +142,11 @@ static std::string coloredItemName(std::string_view itemName) {
 GUIWindow_MM6Shop::GUIWindow_MM6Shop(HouseId houseId, const mm6::HousePresentationState &presentation)
     : GUIWindow_MM6House(houseId, presentation) {}
 
+void GUIWindow_MM6Shop::onHouseEntered() {
+    if (_house.family == mm6::HouseServiceFamily::MagicGuild && _refreshPolicy == mm6::ShopRefreshPolicy::OnEntry)
+        refreshStock(mm6::HouseServiceOption::BuySpells);
+}
+
 void GUIWindow_MM6Shop::Update() {
     GUIWindow_MM6House::Update();
     if (!_screen)
@@ -298,7 +303,7 @@ bool GUIWindow_MM6Shop::menuNeedsActingCharacter() const {
 
 void GUIWindow_MM6Shop::openScreen(mm6::HouseServiceOption option) {
     _screen = option;
-    if (isBuyScreen(option) && !refreshStock()) {
+    if (isBuyScreen(option) && !refreshStock(option)) {
         _screen.reset();
         engine->_statusBar->setEvent("This service is not available yet.");
         return;
@@ -321,7 +326,7 @@ void GUIWindow_MM6Shop::closeScreen() {
     showServiceButtons();
 }
 
-bool GUIWindow_MM6Shop::refreshStock() {
+bool GUIWindow_MM6Shop::refreshStock(mm6::HouseServiceOption option) {
     mm6::ShopTitleState &shops = mm6::shopTitleState();
     if (!shops.ready())
         return false;
@@ -333,7 +338,7 @@ bool GUIWindow_MM6Shop::refreshStock() {
         const std::uint64_t now = pParty->GetPlayingTime().ticks();
         const std::uint64_t next = now + mm6::shopRefreshTicks(houseTable[houseId()].generation_interval_days);
         bool refreshed = false;
-        if (_screen == mm6::HouseServiceOption::BuySpells) {
+        if (option == mm6::HouseServiceOption::BuySpells) {
             refreshed = mm6::refreshGuildStockForEntry(&shops.stock, &shops.clocks, house, now, next, [&](mm6::ShopStockFields &stock) {
                 mm6::generateGuildStockWithTitleRng(&stock, rules, house, type, &rng);
             }, GameTitle::MM6, _refreshPolicy);

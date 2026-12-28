@@ -492,13 +492,12 @@ is unchanged.
 #### MM6
 
 `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` accepts only the exact string `1` (`mm6::vendorRefreshPolicy` in
-`src/Engine/MM6/MM6ShopRefreshBoundary.{h,cpp}`). Each MM6 shop and spell guild window (`GUIWindow_MM6Shop`) reads it
-when the party enters and holds an `OnEntry` policy for that visit. MM6 rolls stock when a buy screen opens, so the
-first buy screen of the visit regenerates the stock through the same generator and title RNG as the vanilla deadline
-refresh, and writes the ordinary next deadline. A shop rolls both banks, a guild its spellbooks. Later buy screens of
-the visit go back to the deadline rule, so switching between Buy Items and Special Items doesn't reroll. The result
-lives in the normal stock and clock owners and is saved in `SHOP` and `SCLK` like any other stock. With the flag off
-the deadline schedule resumes from the last written deadline.
+`src/Engine/MM6/MM6ShopRefreshBoundary.{h,cpp}`). A spell guild refreshes its books when the party enters, before the
+proprietor offers Buy Spells. Ordinary shops regenerate both banks when the first buy screen opens. Each visit consumes
+the opt-in refresh once. Later buying screens follow the normal deadline, and guild membership still governs service.
+
+Stock and the next refresh deadline use the regular `SHOP` and `SCLK` save owners. With the opt-in off, buying screens
+use the ordinary deadline schedule, including any deadline written during an earlier enabled visit.
 
 #### Atlas
 

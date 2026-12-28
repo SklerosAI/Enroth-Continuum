@@ -1,5 +1,7 @@
 #include "TurnBasedOverlay.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
@@ -81,7 +83,9 @@ void TurnBasedOverlay::draw() {
         const char *name = pTurnEngine->flags & TE_PLAYER_TURN ? "newhand1" : "newglas1";
         SpriteFrame *frame = pSpriteFrameTable->GetFrame(pSpriteFrameTable->FastFindSprite(name), animTimer->time());
         GraphicsImage *sprite = frame->sprites[0];
-        render->DrawImage(sprite, Recti({444 - sprite->width() / 2, 326 - sprite->height() / 2}, sprite->size()), frame->paletteId);
+        const int scale = engine->config->graphics.SpriteScale.value();
+        const Sizei size(sprite->width() / scale, sprite->height() / scale);
+        render->DrawImage(sprite, Recti({444 - size.w / 2, 326 - size.h / 2}, size), frame->paletteId);
         return;
     }
 

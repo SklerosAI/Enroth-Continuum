@@ -735,6 +735,27 @@ void BLVFace::Flatten(FlatFace *points, int model_idx, FaceAttributes override_p
     }
 }
 
+static bool containsProjectedFloorOutline(const FlatFace &points, size_t vertexCount, float u, float v, int slack) {
+    bool inside = false;
+    const float slackSquared = static_cast<float>(slack) * slack;
+    for (size_t i = 0, j = vertexCount - 1; i < vertexCount; j = i++) {
+        const float dx = points.u[i] - points.u[j];
+        const float dy = points.v[i] - points.v[j];
+        const float px = u - points.u[j];
+        const float py = v - points.v[j];
+        const float lengthSquared = dx * dx + dy * dy;
+        const float cross = dx * py - dy * px;
+        if (lengthSquared > 0 && (fuzzyIsNull(cross) || (slack > 0 && cross * cross < slackSquared * lengthSquared))) {
+            const float projection = dx * px + dy * py;
+            if (projection >= 0 && projection <= lengthSquared)
+                return true;
+        }
+        if ((points.v[i] > v) != (points.v[j] > v) && px < dx * py / dy)
+            inside = !inside;
+    }
+    return inside;
+}
+
 bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttributes override_plane) const {
     assert(!override_plane ||
             override_plane == FACE_XY_PLANE || override_plane == FACE_YZ_PLANE || override_plane == FACE_XZ_PLANE);
@@ -766,22 +787,7 @@ bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttribute
         v = pos.z;
     }
 
-#if 0
-    // Old algo for reference.
-    bool inside = false;
-    for (int i = 0, j = this->numVertices - 1; i < this->numVertices; j = i++) {
-        if ((points.v[i] > v) == (points.v[j] > v))
-            continue;
-
-        float edge_x = points.u[i] + (points.u[j] - points.u[i]) * (v - points.v[i]) / (points.v[j] - points.v[i]);
-        if (u < edge_x)
-            inside = !inside;
-    }
-    return inside;
-#endif
-
-    // The polygons we're dealing with are convex, so instead of the usual ray casting algorithm we can simply
-    // check that the point in question lies on the same side relative to all of the polygon's edges.
+    // A point on the same side of every edge is inside without a ray crossing test.
     int sign = 0;
     for (int i = 0, j = this->vertexIds.size() - 1; i < this->vertexIds.size(); j = i++) {
         float a_u = points.u[j] - points.u[i];
@@ -805,7 +811,9 @@ bool BLVFace::Contains(const Vec3f &pos, int model_idx, int slack, FaceAttribute
         if (sign == 0) {
             sign = cross_sign;
         } else if (sign != cross_sign) {
-            return false;
+            // Authored indoor floor outlines can have concave recesses.
+            return model_idx == MODEL_INDOOR && override_plane == FACE_XY_PLANE &&
+                   containsProjectedFloorOutline(points, vertexIds.size(), u, v, slack);
         }
     }
 

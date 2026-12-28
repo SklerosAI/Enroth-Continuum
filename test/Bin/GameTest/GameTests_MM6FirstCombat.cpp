@@ -24,10 +24,13 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/MessageScrollTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM6HudLayout.h"
 #include "GUI/UI/UIRest.h"
+#include "GUI/UI/UIMessageScroll.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Library/Config/AnyConfigEntry.h"
@@ -36,6 +39,8 @@
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
+
+#include "OffscreenCaptureForTest.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -439,6 +444,43 @@ GAME_TEST(MM6Potion, RepeatedEssenceIsNotWasted) {
     EXPECT_EQ(soundsTape.flatten().count(SOUND_drink), 1);
     EXPECT_EQ(soundsTape.flatten().count(SOUND_error), 1);
     EXPECT_EQ(statusTape, tape(""));
+}
+
+GAME_TEST(MM6MessageScroll, ReadsNativeLettersFromBackpack) {
+    // Using the held MM6 letter on a portrait failed to open its message.
+    startNewGameThroughInput(game);
+    const auto firstId = static_cast<ItemId>(505);
+    const auto secondId = static_cast<ItemId>(540); // Cavern code scroll.
+    const Pointi firstCell = giveToBackpack(0, firstId);
+    const Pointi secondCell = giveToBackpack(0, secondId);
+    auto scrollTape = tapes.custom([] { return pGUIWindow_ScrollWindow ? pGUIWindow_ScrollWindow->scroll_type : ITEM_NULL; });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto firstCount = tapes.totalItemCount(firstId);
+    auto secondCount = tapes.totalItemCount(secondId);
+    auto shownText = tapes.allGUIWindowsText();
+    test.startTaping();
+
+    game.goToInventory(0);
+    for (Pointi cell : {firstCell, secondCell}) {
+        const Pointi itemPosition = Pointi(14, 17) + cell * 32 + Pointi(16, 16);
+        game.pressAndReleaseButton(BUTTON_LEFT, itemPosition);
+        game.tick();
+        game.pressButton(BUTTON_RIGHT, mm6HudPortraitCenters[0]);
+        game.tick();
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, itemPosition);
+        game.tick();
+    }
+
+    EXPECT_EQ(scrollTape, tape(ITEM_NULL, firstId, ITEM_NULL, secondId, ITEM_NULL));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, firstId, ITEM_NULL, secondId, ITEM_NULL));
+    EXPECT_EQ(firstCount, tape(2));
+    EXPECT_EQ(secondCount, tape(1));
+    ASSERT_FALSE(pMessageScrolls[firstId].empty());
+    ASSERT_FALSE(pMessageScrolls[secondId].empty());
+    EXPECT_TRUE(shownText.flatten().contains(pMessageScrolls[firstId]));
+    EXPECT_TRUE(shownText.flatten().contains(pMessageScrolls[secondId]));
 }
 
 GAME_TEST(MM6TurnBased, PartyAndMonstersTakeTurns) {
@@ -958,23 +1000,51 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_TurnBasedCapture) {
     startNewGameThroughInput(game);
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     game.spawnMonster(pParty->pos + ahead * 400, static_cast<MonsterId>(76), SPAWN_DUMMY);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    const auto capture = [&](const char *path, std::string_view spritePrefix, Pointi expectedOrigin) {
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+
+        const auto indicator = quads.flatten().filter([spritePrefix](const DrawnQuad &quad) {
+            return quad.texture.starts_with(spritePrefix);
+        });
+        ASSERT_FALSE(indicator.empty());
+        const Pointi origin = indicator.back().position;
+        fmt::println("{} indicator origin {} {}", spritePrefix, origin.x, origin.y);
+        EXPECT_EQ(origin, expectedOrigin);
+    };
+
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
     game.tick();
-    while (!(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN))
-        game.tick(); // The monsters finish their opening move.
+    ASSERT_FALSE(pTurnEngine->flags & TE_PLAYER_TURN);
+    const std::string monsterPath = std::string(capturePath).substr(0, std::string_view(capturePath).size() - 4) + "-monster.png";
+    capture(monsterPath.c_str(), "newglas", {433, 306});
+    for (int frame = 0; frame < 256 && !(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN); ++frame)
+        game.tick();
+    ASSERT_TRUE(pTurnEngine->flags & TE_PLAYER_TURN);
+    capture(capturePath, "newhand", {432, 305});
+}
 
-    RgbaImage frame;
-    game.runGameRoutine([&frame] {
-        render->ClearTarget(Color(0, 0, 0));
-        engine->drawWorld();
-        engine->drawHUD();
-        render->flushAndScale();
-        engine->drawOverlay();
-        frame = render->MakeFullScreenshot();
-    });
-    FileOutputStream output{Path(capturePath)};
-    output.write(png::encode(frame));
-    output.close();
+GAME_TEST(MM6OffscreenFrame, DISABLED_MessageScrollCapture) {
+    // Hidden capture of a native letter in the inventory screen.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *capturePath = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(capturePath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capturePath));
+
+    startNewGameThroughInput(game);
+    const auto id = static_cast<ItemId>(505);
+    const Pointi cell = giveToBackpack(0, id);
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + cell * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, mm6HudPortraitCenters[0]);
+    game.tick();
+    ASSERT_NE(pGUIWindow_ScrollWindow, nullptr);
+    ASSERT_EQ(pGUIWindow_ScrollWindow->scroll_type, id);
+    writeOffscreenCapture(capturePath, drawOffscreenGameFrame(game, true));
+    game.releaseButton(BUTTON_RIGHT);
 }
 
 GAME_TEST(MM6Potion, MixPotionsInTheBackpack) {

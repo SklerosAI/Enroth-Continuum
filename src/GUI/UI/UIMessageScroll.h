@@ -1,22 +1,15 @@
 #pragma once
 
-#include <string>
+#include <string_view>
 
 #include "Engine/Objects/ItemEnums.h"
-#include "Engine/Objects/ItemEnumFunctions.h"
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIWindow.h"
 
 class GUIWindow_MessageScroll : public GUIWindow {
  public:
-    GUIWindow_MessageScroll(Pointi position, Sizei dimensions, ItemId scroll_type, std::string_view hint = {}) :
-        GUIWindow(WINDOW_SCROLL, position, dimensions, hint) {
-        assert(isMessageScroll(scroll_type));
-
-        this->scroll_type = scroll_type;
-        CreateCharacterButtons();
-    }
+    GUIWindow_MessageScroll(Pointi position, Sizei dimensions, ItemId scrollType, std::string_view hint = {});
     virtual ~GUIWindow_MessageScroll() {}
 
     virtual void Update() override;

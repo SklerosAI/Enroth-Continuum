@@ -876,6 +876,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_HousesCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_QuestionCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_TurnBasedCapture" ||
+               filter == "MM6OffscreenFrame.DISABLED_MessageScrollCapture" ||
+               filter == "MM6OffscreenFrame.DISABLED_EnemyArtworkComparison" ||
                filter == "MM6Arena.DISABLED_OffscreenCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_MenusCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||

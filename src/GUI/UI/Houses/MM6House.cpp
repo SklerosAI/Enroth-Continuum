@@ -1255,6 +1255,7 @@ void mm6CreateHouseUI(HouseId houseId) {
     } else {
         window_SpeakInHouse = std::make_unique<GUIWindow_MM6House>(houseId, presentation);
     }
+    window_SpeakInHouse->onHouseEntered();
 }
 
 void mm6SelectHouseTopic(DialogueId topic) {

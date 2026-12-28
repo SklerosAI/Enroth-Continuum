@@ -11,6 +11,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | `ECv0.2.0` | MM6 alpha | Published 2026-12-06. Initial exact-tag acceptance passed. Post-tag owner repairs are installed. |
 | `ECv0.3.0` | MM8, consolidated trilogy | Published 2026-12-24. Installed locally with all three helpers rebuilt. |
 | `ECv0.3.1` | Trilogy patch | Published 2026-12-25. Installed locally with all three helpers rebuilt. |
+| `ECv0.3.2` | Trilogy patch for MM6 play testing | Candidate. |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
 no release ever contains game data. A published tag is never moved or rewritten. Later documentation commits on
@@ -248,6 +249,17 @@ The MM8-only stage passed `launcher/verify_mm8_delivery.py`, and the installed t
 MM8 helper. Every helper refused the other titles and named the tagged commit at headless startup, and the
 native-profile gates passed, on the stage and again on the installed Atlas. The installed Atlas matched the stage, and
 the owner's profiles were unchanged.
+
+## ECv0.3.2
+
+The MM6 turn-based hand and hourglass keep their native HUD dimensions with upscaled sprite packs. Written message
+scrolls use the active title's item table and draw above the underlying text without covering their own contents with
+the held item. The MM6 vendor refresh option includes spell guilds at physical entry. Indoor floor checks handle
+concave outlines, allowing small walking steps across the open Dragoons' Caverns doorway.
+
+The Atlas and all three helpers report 0.3.2. Release acceptance requires regular unit and three-title checks,
+the applicable native save and campaign gates, and staged and installed helper checks. The previously installed
+app is replaced only after the candidate and an external profile snapshot are verified.
 
 ## Local MM8 delivery gate
 

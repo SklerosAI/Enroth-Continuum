@@ -720,6 +720,7 @@ GAME_TEST(MM6Houses, GuildVendorRefreshOnEntry) {
         pParty->pCharacters[0]._achievedAwardsBits.set(kElementalGuildMember);
         test.startTaping();
         enterThroughDoor(game, kGuildDoor, 1536);
+        EXPECT_EQ(stockTape.back()[0] != 0, refresh);
         clickHouseOption(game, localization->str(static_cast<LstrId>(400))); // Buy Spells.
         GUIWindow_MM6Shop *guild = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
         ASSERT_NE(guild, nullptr);
@@ -730,6 +731,7 @@ GAME_TEST(MM6Houses, GuildVendorRefreshOnEntry) {
         game.pressGuiButton("House_Exit");
         game.tick();
         enterThroughDoor(game, kGuildDoor, 1536);
+        EXPECT_EQ(stockTape.back()[0] != 0, refresh);
         clickHouseOption(game, localization->str(static_cast<LstrId>(400))); // Buy Spells.
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();

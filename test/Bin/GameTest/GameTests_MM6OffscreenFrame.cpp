@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <memory>
 #include <set>
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "Application/GameConfig.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -13,12 +16,15 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/MM6/MM6Archive.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -39,10 +45,13 @@
 
 #include "Library/Image/Png.h"
 
+#include "Utility/Math/TrigLut.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
+
+#include "OffscreenCaptureForTest.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -81,6 +90,74 @@ static void startNewGameThroughInput(EngineController &game) {
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
     game.tick();
+}
+
+GAME_TEST(MM6OffscreenFrame, DISABLED_EnemyArtworkComparison) {
+    // Stage each authored enemy in the same first-map lighting and camera for paired artwork captures.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *capturePath = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(capturePath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capturePath));
+
+    struct Subject {
+        std::string_view name;
+        MonsterId monster;
+        float distance;
+        float elevationOffset;
+    };
+    constexpr std::array<Subject, 6> subjects = {{
+        {"goblin", static_cast<MonsterId>(76), 300, 0},
+        {"skeleton", static_cast<MonsterId>(154), 300, 0},
+        {"minotaur", static_cast<MonsterId>(106), 400, 0},
+        {"spider", static_cast<MonsterId>(160), 325, 0},
+        {"dragon", static_cast<MonsterId>(31), 650, 45},
+        {"titan", static_cast<MonsterId>(166), 750, 0},
+    }};
+    engine->config->debug.NoActors.setValue(true);
+    startNewGameThroughInput(game);
+    const char *highResValue = std::getenv("MM6_ENEMY_COMPARE_HIGH_RES");
+    if (highResValue)
+        ASSERT_EQ(std::string_view(highResValue), "1920x1440");
+    const Sizei highRes(1920, 1440);
+    if (highResValue) {
+        game.runGameRoutine([&] {
+            render->setRenderDimensionsOverride(highRes);
+            pViewport = Recti(Pointi(0, 0), highRes);
+        });
+    }
+
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f partyPosition = pParty->pos;
+    const int facing = (pParty->_viewYaw + 1024) % 2048;
+    const std::string_view output(capturePath);
+    for (const Subject &subject : subjects) {
+        SCOPED_TRACE(subject.name);
+        const Vec3f position = partyPosition + forward * subject.distance + Vec3f(0, 0, subject.elevationOffset);
+        Actor *actor = game.spawnMonster(position, subject.monster, SPAWN_STATIONARY | SPAWN_FRIENDLY);
+        game.runGameRoutine([&] {
+            actor->yawAngle = facing;
+            actor->currentActionAnimation = ANIM_Standing;
+            actor->currentActionTime = 0_ticks;
+        });
+        const std::string framePath = fmt::format("{}-{}.png", output.substr(0, output.size() - 4), subject.name);
+        RgbaImage frame;
+        if (highResValue) {
+            game.runGameRoutine([&] {
+                render->ClearTarget(Color(0, 0, 0));
+                engine->drawWorld();
+                render->flushAndScale();
+                frame = render->MakeFullScreenshot();
+                for (Color &pixel : frame.pixels())
+                    pixel.a = 255;
+            });
+            ASSERT_EQ(frame.size(), highRes);
+        } else {
+            frame = drawOffscreenGameFrame(game);
+        }
+        writeOffscreenCapture(framePath.c_str(), frame);
+        game.runGameRoutine([&] { actor->aiState = Removed; });
+    }
 }
 
 GAME_TEST(MM6SpriteOctants, SevenCharacterDirectionalPrefix) {

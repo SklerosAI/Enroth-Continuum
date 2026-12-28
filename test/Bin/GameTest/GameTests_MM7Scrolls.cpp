@@ -7,9 +7,11 @@
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Objects/MonsterEnums.h"
+#include "Engine/Tables/MessageScrollTable.h"
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIMessageScroll.h"
 
 #include "GameTestCommon.h"
 
@@ -200,4 +202,28 @@ GAME_TEST(MM7Scrolls, CancelActorTargetScrollFromInventory) {
             EXPECT_LT(hpTape.delta(), 0);
         }
     }
+}
+
+GAME_TEST(MM7Scrolls, ReadsHeldMessageWithoutConsumption) {
+    // A held message can be read by right-clicking a portrait.
+    game.startNewGame();
+    const ItemId id = ITEM_MESSAGE_LETTER_FROM_MR_STANTLEY_2;
+    pParty->setHoldingItem(Item(id));
+    auto popup = tapes.custom([] { return pGUIWindow_ScrollWindow ? pGUIWindow_ScrollWindow->scroll_type : ITEM_NULL; });
+    auto ownership = tapes.totalItemCount(id);
+    auto shownText = tapes.allGUIWindowsText();
+    test.startTaping();
+
+    game.tick();
+    game.hoverGuiButton("Game_Character1");
+    game.tick();
+    game.pressButton(BUTTON_RIGHT);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+
+    EXPECT_EQ(popup, tape(ITEM_NULL, id, ITEM_NULL));
+    EXPECT_EQ(ownership, tape(1));
+    ASSERT_FALSE(pMessageScrolls[id].empty());
+    EXPECT_TRUE(shownText.flatten().contains(pMessageScrolls[id]));
 }

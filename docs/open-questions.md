@@ -62,10 +62,6 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: media and UI
 
-- **Turn-based indicator and message scrolls.** The owner authorized fixes for both MM6 reports. Source restores the
-  native indicator size with upscaled sprites and opens message scrolls using MM6's item table. Candidate evidence and
-  delivery gates are tracked under [ECv0.3.2](releases.md#ecv032).
-
 - **Generated reconstruction experiments.** The active MM6 pack uses approved plain upscales and is installed locally.
   Earlier redraws remain private experiments with their separate review boundary. They are outside the installed pack.
   The [artwork state](mm6-campaign-status.md#artwork-state) owns the distinction.

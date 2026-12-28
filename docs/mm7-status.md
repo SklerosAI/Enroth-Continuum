@@ -1,13 +1,15 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-19 UTC: what is playable and verified, the audit and its fixes, the
-harnesses that prove it, the runtime paths and what remains.
+Where Might and Magic VII stands, with the current installed source, historical verification and remaining work.
 
 ## Summary
 
-The December 19 UTC playtest replacement rebuilds Atlas and the current MM7/MM8 helpers. MM6 retains its
-already installed `cfb68cfb6` native temple movement repair. The MM8 helper is frozen at `8468b48ab` on its continuing
-branch. Each title keeps its own data and profile. The complete signed app replaces the previous bundle.
+The locally installed MM7 helper is 0.3.2 from the shared [ECv0.3.2 release](releases.md#ecv032),
+source `1af920273`. The earlier installation and verification records below are historical.
+
+The December 19 UTC playtest replacement rebuilt Atlas and the MM7/MM8 helpers. MM6 retained its
+already installed `cfb68cfb6` native temple movement repair. The MM8 helper was frozen at `8468b48ab` on its
+continuing branch. Each title kept its own data and profile. The complete signed app replaced the previous bundle.
 
 The final MM7 Release passes 1,318 unit cases, 824 regular MM7 cases and eight enabled mod controls, with explicit
 conditional/reference skips and shared sibling coverage. Twelve primary/backup copied-owner loads pass.

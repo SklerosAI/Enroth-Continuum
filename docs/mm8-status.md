@@ -4,6 +4,9 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The locally installed MM8 opening-area playtest helper is 0.3.2 from the shared [ECv0.3.2 release](releases.md#ecv032),
+source `1af920273`.
+
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and 300
 open**. The new target is **560 checked and 100 open**. The owner later widened the round to every open row and moved
 character transfer and the remaining custom recruits off the list, leaving 651 rows.
@@ -13,7 +16,7 @@ work area. One final full local run accepts the remaining rows together, with fo
 file-boundary gates before it. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier
 stopped-round records below remain historical evidence and do not constrain the newly authorized scope.
 
-The ECv0.3.0 Atlas with all three rebuilt helpers is installed. INT-09, INT-10, DELIVERY-04, DELIVERY-07 and VERIFY-15
+The ECv0.3.0 Atlas delivery rebuilt all three helpers. INT-09, INT-10, DELIVERY-04, DELIVERY-07 and VERIFY-15
 close on its staged and installed identity checks.
 
 FUTURE-01 closes on the Atlas creation budget bounded at 10 to 200 points per created character.

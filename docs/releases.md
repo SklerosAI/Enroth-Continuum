@@ -11,7 +11,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | `ECv0.2.0` | MM6 alpha | Published 2026-12-06. Initial exact-tag acceptance passed. Post-tag owner repairs are installed. |
 | `ECv0.3.0` | MM8, consolidated trilogy | Published 2026-12-24. Installed locally with all three helpers rebuilt. |
 | `ECv0.3.1` | Trilogy patch | Published 2026-12-25. Installed locally with all three helpers rebuilt. |
-| `ECv0.3.2` | Trilogy patch for MM6 play testing | Candidate. |
+| `ECv0.3.2` | Trilogy patch for MM6 play testing | Published 2026-12-28 UTC. Installed locally with all three helpers rebuilt. |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
 no release ever contains game data. A published tag is never moved or rewritten. Later documentation commits on
@@ -26,6 +26,7 @@ no release ever contains game data. A published tag is never moved or rewritten.
 | `ECv0.2.0` | Annotated, pushed to `origin`; tag object `6636b69739367ea68f3779b5deef117ab50ea1d2` | Commit `7859346b089f341355a75205d8869c8428f601b7`, tree `112904f105e392d5ef8bb8eea258d54c0002ff78` | MM6 alpha, offline native acceptance passed |
 | `ECv0.3.0` | Annotated, pushed to `origin`; tag object `554979a9c22c6c9e64d2308fc9b4ab8bc1e926ee` | Commit `8f349d6e270962ccfb4fd7320fad9ebfaff9ec3f`, tree `06026691a6321c3385489e610a0eaef1267c3e84` | MM8 and the consolidated three-title source, the base for new branches |
 | `ECv0.3.1` | Annotated, pushed to `origin`; tag object `b590170bcb0ed8bfd3436d52f2ab753429bdcb47` | Commit `89871e4024c76de69e009a2b6c0b948989b435e0`, tree `c8d5ad959fbfba19c2177afed48b7fe2aaf00a7b` | The MM8 play-test patch for all three titles |
+| `ECv0.3.2` | Annotated, pushed to `origin`, tag object `84cc25c3bc3c` | Commit `1af920273644bfd5b1843ec782bf4cf3e7588c58`, tree `d1a3e0c33340` | MM6 play-test repairs in the shared trilogy build |
 | `nightly` | Lightweight, local only | Upstream commit `8010ac364` (2026-11-09) | A stale local copy of upstream OpenEnroth's moving `nightly` tag. Not a fork release. |
 
 Check a tag with `git tag -l` and `git show <tag> --no-patch`.
@@ -257,9 +258,14 @@ scrolls use the active title's item table and draw above the underlying text wit
 the held item. The MM6 vendor refresh option includes spell guilds at physical entry. Indoor floor checks handle
 concave outlines, allowing small walking steps across the open Dragoons' Caverns doorway.
 
-The Atlas and all three helpers report 0.3.2. Release acceptance requires regular unit and three-title checks,
-the applicable native save and campaign gates, and staged and installed helper checks. The previously installed
-app is replaced only after the candidate and an external profile snapshot are verified.
+Atlas 0.3.2 build 5 and all three 0.3.2 helpers were installed on 2026-12-28 UTC. The exact-tag build passed the
+full regular unit and three-title suites with declared conditional skips and enabled complements. MM6 fresh-process
+save and early campaign checks passed, along with MM8 native profile persistence. A copied owner save passed MM6
+menu load, save and reload. Hidden captures confirmed native-sized indicators and unobstructed letter text.
+
+The installed app matched the signed stage. All three helpers passed headless startup and refused the other titles.
+Profiles, recordings and preferences matched the verified external snapshot, including original saves and backups.
+Superseded app and staging copies were removed after verification. Ordinary owner play acceptance remains open.
 
 ## Local MM8 delivery gate
 

@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Installed MM6 evidence through 2026-12-16, including the Abandoned Temple movement repair and campaign acceptance boundary.
+Installed MM6 evidence through 2026-12-28 UTC and the campaign acceptance boundary.
 
 ## Summary
 
@@ -9,10 +9,9 @@ The December 7 roadmap update was planning only. The owner separately resumed re
 replacement on December 10, the offline artwork and diagnostics repair on December 14, and the temple movement
 repair on December 16.
 
-MM6 is installed from source `cfb68cfb6`, including the prior owner repairs and native temple movement correction.
-The published
-`ECv0.2.0` alpha tag remains at `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
-with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
+MM6 is installed from the shared [ECv0.3.2 release](releases.md#ecv032), source `1af920273`. Atlas offers separate
+launch actions and profiles for MM6, MM7 and MM8, with owner-local original artwork on each card. The app, helpers,
+game data, profiles and active diagnostics are local.
 
 The initial exact-tag installation passed its bounded release acceptance on 2026-12-06. The owner then resumed the
 MM6 repair round below. Original save, backup and profile-marker payloads remain unchanged after native acceptance
@@ -27,6 +26,13 @@ conditions are on [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
+
+## December 28 UTC MM6 play-test repairs
+
+The installed release restores native-sized turn indicators with upscaled artwork, makes written scrolls readable,
+refreshes opted-in spell guilds at physical entry, and allows small walking steps across the open Dragoons'
+Caverns doorway. The fine-step input regression and owner-copy menu save and load passed on the tagged build.
+Original saves and backups matched the external snapshot after installation. See [ECv0.3.2](releases.md#ecv032).
 
 ## December 16 Abandoned Temple movement repair
 

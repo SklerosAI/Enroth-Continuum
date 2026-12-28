@@ -880,3 +880,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-25: MM8 picks each outdoor map's native sky, rests the roster outside the party at dawn and plays native terrain footsteps.
 - 2026-12-25: ECv0.3.1 patch release, MM8 play-test fixes checked against MM8-Rel.exe, with the Atlas and all three helpers at 0.3.1.
 - 2026-12-25: Install the ECv0.3.1 Atlas with rebuilt MM6, MM7 and MM8 helpers. Staged and installed identity checks pass.
+- 2026-12-28: Publish and install ECv0.3.2 with MM6 turn indicators, scrolls, guild refresh and doorway repaired. Saves and backups verified unchanged.
